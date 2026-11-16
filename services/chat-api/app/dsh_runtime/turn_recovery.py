@@ -22,6 +22,12 @@ from app.dsh_runtime.plugin_command_recovery import recover_plugin_command_termi
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
 from app.dsh_runtime.turn_finalization import TurnAssistantProjection, TurnStateFinalizer
+from app.dsh_runtime.turn_reply_buffer import classified_turn_events
+
+
+async def _aiter(items):
+    for item in items:
+        yield item
 
 
 class TurnTerminalRecovery:
@@ -63,9 +69,20 @@ class TurnTerminalRecovery:
             user_id=str(binding["user_id"]),
             message_id=message_id,
         )
-        for event in native_events:
+        # G3 (2026-11-16, 060): classify replies with the SAME classifier the
+        # live turn_runner path uses, so a recovered mid-turn text reply is
+        # stored as ``commentary`` rather than leaking into ``final_answer``
+        # (``_assistant_text`` only collects final answers). Envelopes
+        # persisted before this fix carry no kind; the projector defaults
+        # them to ``final_answer`` (OQ5=A).
+        async for event, assistant_kind in classified_turn_events(
+            _aiter(native_events), 0
+        ):
             projected = self._events.project(
-                event, message_id=message_id, tool_presentations=tool_ui
+                event,
+                message_id=message_id,
+                tool_presentations=tool_ui,
+                assistant_kind=assistant_kind,
             )
             projected = await delivery_guard.apply(event, projected)
             writes.append(KernelEventWrite(event=event, projected=projected))
