@@ -22,7 +22,10 @@ spec「风险与回滚」明确 Kernel 为新增模块、旧路径保留到下�
 * **统一审计**（R-6/R-7）：每个方法写一条 ``gate_events`` 事件，动作命名
   ``approval.{source_type}.{action}``；``detail`` 含 ``source_id`` / ``run_id`` /
   ``node_id`` / ``previous_state`` / ``new_state`` / ``actor_id``。审计失败
-  fail-open（重试 3 次后记 ``approval.audit_write_failed`` 错误日志），不阻断业务。
+  fail-open（重试 3 次后记 ``approval.audit_write_failed`` 错误日志），不阻断业务；
+  失败事件不再丢弃，而是落业务库 ``approval_audit_outbox``，由
+  ``flush_audit_outbox()`` 后台重放（060 G5 / OQ4=B），超过
+  ``OUTBOX_MAX_ATTEMPTS`` 置 dead 并记 ``approval.audit_dead_letter``。
 * **fail-closed 超时**（R-2）：``resolve_timeout`` 把悬而未决且已过 deadline 的
   票据一律置 ``expired``。
 * 后端透明（E4）：基于 ``app.core.db.get_db()`` 抽象，Mongo 与 PanWeiDB 均可；
@@ -51,8 +54,64 @@ logger = logging.getLogger(__name__)
 TICKETS_COLLECTION = "approval_tickets"
 #: 001 gatekeeper 单一审计汇（与 portal/ontology/employees 同 schema）。
 GATE_EVENTS_COLLECTION = "gate_events"
+#: 060 G5（OQ4=B）：审计 sink 写失败的事件先落业务库 outbox，由后台重试回放；
+#: 不新增数据库拓扑，dead-letter 行保留在集合内供人工处置。
+AUDIT_OUTBOX_COLLECTION = "approval_audit_outbox"
 
 AUDIT_MAX_RETRIES = 3
+#: outbox 重放上限，超过后置 dead（不再被 flush 扫描捞出）。
+OUTBOX_MAX_ATTEMPTS = 5
+
+# 060 G5：park/replay 计数指标。沿用 token_usage dispatcher 约定——
+# registry=None 定义、init_metrics 之后由 register_approval_kernel_metrics 挂载。
+# prometheus_client 缺失时降级为 no-op，保证 5 份 kernel 副本在任何服务可导入。
+try:
+    from prometheus_client import Counter
+
+    metric_audit_parked = Counter(
+        "mogo_approval_audit_parked_total",
+        "Approval audit events parked into the outbox after sink write failures",
+        registry=None,
+    )
+    metric_audit_replayed = Counter(
+        "mogo_approval_audit_replayed_total",
+        "Approval audit outbox events replayed into the audit sink",
+        registry=None,
+    )
+
+    def register_approval_kernel_metrics(registry) -> None:
+        """把内核指标挂到服务专属 CollectorRegistry（须在 init_metrics 之后调用）。"""
+        for metric in (metric_audit_parked, metric_audit_replayed):
+            # fail-open-exempt: 同名指标重复注册的幂等跳过，非治理决策路径
+            try:
+                registry.register(metric)
+            except ValueError:
+                pass  # 已注册 → 幂等跳过
+
+    def audit_parked_count() -> float:
+        return sum(
+            sample.value
+            for metric in metric_audit_parked.collect()
+            for sample in metric.samples
+            if sample.name == "mogo_approval_audit_parked_total"
+        )
+except ImportError:  # pragma: no cover - 硬依赖缺失的兜底
+
+    class _NoopMetric:
+        def inc(self, amount: float = 1.0) -> None:
+            return
+
+        def _get(self) -> float:
+            return 0.0
+
+    metric_audit_parked = _NoopMetric()
+    metric_audit_replayed = _NoopMetric()
+
+    def register_approval_kernel_metrics(registry) -> None:
+        return
+
+    def audit_parked_count() -> float:
+        return 0.0
 
 
 class ApprovalState(str, Enum):
@@ -249,6 +308,75 @@ class ApprovalKernel:
             "approval.audit_write_failed tenant=%s action=%s (gave up after %d retries)",
             tenant_id, action, AUDIT_MAX_RETRIES,
         )
+        # 060 G5（OQ4=B）：放弃直接重试不等于丢事件——落业务库 outbox，
+        # 由 flush_audit_outbox() 后台重放；park 本身失败才记 audit_lost 终态。
+        await self._park_audit_event(event)
+
+    # ── 审计 outbox（060 G5 / D4） ───────────────────────────────────
+    def _outbox(self) -> Any:
+        db = self._db if self._db is not None else _business_db()
+        return db[AUDIT_OUTBOX_COLLECTION]
+
+    async def _park_audit_event(self, event: dict[str, Any]) -> None:
+        row = {
+            "outbox_id": uuid.uuid4().hex,
+            # 060 G5：tenant 提升到顶层，租户 purge 的 tenant_id 键扫描
+            # （TENANT_GOVERNANCE_COLLECTIONS）才能覆盖 outbox 行。
+            "tenant_id": str(event.get("tenant_id") or ""),
+            "event": event,
+            "attempts": 0,
+            "status": "pending",
+            "parked_at": self._clock(),
+        }
+        try:
+            await self._outbox().insert_one(row)
+            metric_audit_parked.inc()
+            logger.warning(
+                "approval.audit_parked tenant=%s tool=%s outbox_id=%s",
+                event.get("tenant_id"), event.get("tool"), row["outbox_id"],
+            )
+        except Exception as exc:
+            logger.error(
+                "approval.audit_lost tenant=%s tool=%s (outbox unavailable): %s",
+                event.get("tenant_id"), event.get("tool"), exc,
+            )
+
+    async def flush_audit_outbox(self, *, limit: int = 100) -> int:
+        """重放 outbox 中未定死的审计事件，返回成功回放条数。"""
+        outbox = self._outbox()
+        rows = await (
+            outbox.find({"status": {"$ne": "dead"}})
+            .sort("parked_at", 1)
+            .limit(limit)
+            .to_list(length=limit)
+        )
+        replayed = 0
+        for row in rows:
+            try:
+                await self._events().insert_one(dict(row["event"]))
+                await outbox.delete_one({"outbox_id": row["outbox_id"]})
+                metric_audit_replayed.inc()
+                replayed += 1
+            except Exception as exc:
+                attempts = int(row.get("attempts") or 0) + 1
+                status = "dead" if attempts >= OUTBOX_MAX_ATTEMPTS else "pending"
+                try:
+                    await outbox.update_one(
+                        {"outbox_id": row["outbox_id"]},
+                        {"$set": {"status": status}, "$inc": {"attempts": 1}},
+                    )
+                except Exception:  # pragma: no cover - outbox 整体不可用
+                    logger.error(
+                        "approval.audit_outbox_unavailable outbox_id=%s: %s",
+                        row.get("outbox_id"), exc,
+                    )
+                    continue
+                if status == "dead":
+                    logger.error(
+                        "approval.audit_dead_letter outbox_id=%s attempts=%d: %s",
+                        row["outbox_id"], attempts, exc,
+                    )
+        return replayed
 
     # ── 核心方法 ─────────────────────────────────────────────────────
     async def issue(
@@ -263,8 +391,15 @@ class ApprovalKernel:
         ttl_seconds: int = 300,
         run_id: str = "",
         node_id: str = "",
+        risk_level: str = "",
+        reason: str = "",
     ) -> ApprovalTicket:
-        """签发待办，返回含一次性 token 的票据（056 R-1）。"""
+        """签发待办，返回含一次性 token 的票据（056 R-1）。
+
+        ``risk_level`` / ``reason`` 为 060 G2 影子对账前置的签发侧透传字段：
+        legacy ``gate_approvals`` 票据一直携带这两项，内核补齐后对账作业的
+        tier/reason 分量才可比。默认空串，既有调用方零改动。
+        """
         token = secrets.token_urlsafe(24)
         ticket_id = uuid.uuid4().hex
         now = self._clock()
@@ -280,6 +415,8 @@ class ApprovalKernel:
             "ttl_seconds": int(ttl_seconds),
             "run_id": str(run_id or ""),
             "node_id": str(node_id or ""),
+            "risk_level": str(risk_level or ""),
+            "reason": str(reason or ""),
             "state": ApprovalState.PENDING.value,
             "revision": 0,
             "created_at": now,
@@ -346,7 +483,9 @@ class ApprovalKernel:
                     "resolved_at": self._clock(),
                     "updated_at": self._clock(),
                     "decided_by": str(actor_id),
-                    "reason": str(reason or ""),
+                    # 060 G2: 决策未带 reason 时保留签发侧写入的 reason，
+                    # 避免审批缘由被静默清空（与 legacy 票据语义对齐）。
+                    "reason": str(reason or "") or str(doc.get("reason") or ""),
                 },
                 "$inc": {"revision": 1},
             },
@@ -690,5 +829,6 @@ __all__ = [
     "ApprovalKernel", "ApprovalState", "ApprovalSource", "ApprovalTicket",
     "ApprovalTodo", "ApprovalOutcome", "ApprovalError", "ApprovalConflictError",
     "ApprovalActorMismatchError", "ApprovalNotFoundError", "resolve_approver",
-    "TICKETS_COLLECTION", "GATE_EVENTS_COLLECTION",
+    "TICKETS_COLLECTION", "GATE_EVENTS_COLLECTION", "AUDIT_OUTBOX_COLLECTION",
+    "OUTBOX_MAX_ATTEMPTS", "register_approval_kernel_metrics", "audit_parked_count",
 ]

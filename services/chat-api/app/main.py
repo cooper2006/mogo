@@ -54,6 +54,9 @@ bind_metrics(circuit_breaker_metrics(get_registry("mogo-chat-api"), "mogo-chat-a
 # 058: 用量日志 queue_full / persist_failed / dlq 指标挂到 /metrics 的服务 registry。
 from app.token_usage.dispatcher import register_token_usage_metrics
 register_token_usage_metrics(get_registry("mogo-chat-api"))
+# 060 G5 (D4 / OQ4=B): 审批审计 outbox park/replay 指标挂到服务 registry。
+from app.governance.approval_kernel import ApprovalKernel, register_approval_kernel_metrics
+register_approval_kernel_metrics(get_registry("mogo-chat-api"))
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +72,7 @@ _receipt_gc_task: asyncio.Task | None = None
 _memory_decay_task: asyncio.Task | None = None
 _orchestration_recovery_task: asyncio.Task | None = None
 _token_usage_reconcile_task: asyncio.Task | None = None
+_approval_audit_flush_task: asyncio.Task | None = None
 
 origins = settings.allowed_origins_list()
 
@@ -456,7 +460,7 @@ async def startup_event() -> None:
     # Both background tasks are assigned below and cancelled in shutdown_event;
     # without the module-level binding those assignments would create locals and
     # shutdown would see None (or, before the declaration existed, NameError).
-    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task, _token_usage_reconcile_task
+    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task, _token_usage_reconcile_task, _approval_audit_flush_task
     await init_backend()
     db = get_db()
     # Keep session history list query fast: find by user_id and sort by updated_at desc.
@@ -604,6 +608,19 @@ async def startup_event() -> None:
             await asyncio.sleep(60)
 
     _orchestration_recovery_task = asyncio.create_task(_orchestration_recovery_loop())
+    # 060 G5 (D4 / OQ4=B)：审批审计 outbox 后台重放——审计 sink 写失败的事件
+    # 先落业务库，本循环每 60s 回放；失败不静默（logger.exception）。
+    _audit_kernel = ApprovalKernel()
+
+    async def _approval_audit_flush_loop() -> None:
+        while True:
+            try:
+                await _audit_kernel.flush_audit_outbox()
+            except Exception:
+                logger.exception("approval audit outbox flush failed")
+            await asyncio.sleep(60)
+
+    _approval_audit_flush_task = asyncio.create_task(_approval_audit_flush_loop())
     # 050 生产 runner 注入：节点技能经 LocalBridge 派给已连接的浏览器 agent
     # （无会话时诚实降级 unavailable，见 production_runner 模块说明）。
     from app.orchestration.production_runner import production_node_runner
@@ -669,7 +686,7 @@ async def startup_event() -> None:
 
 @app.on_event("shutdown")
 async def shutdown_event() -> None:
-    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task
+    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task, _approval_audit_flush_task
     for callback in reversed(product_extension.shutdown):
         result = callback()
         if asyncio.iscoroutine(result):
@@ -686,6 +703,9 @@ async def shutdown_event() -> None:
     if _token_usage_reconcile_task is not None:
         _token_usage_reconcile_task.cancel()
         _token_usage_reconcile_task = None
+    if _approval_audit_flush_task is not None:
+        _approval_audit_flush_task.cancel()
+        _approval_audit_flush_task = None
     from app.core.ttl_purge import ttl_purge_loop
 
     await ttl_purge_loop.stop()
