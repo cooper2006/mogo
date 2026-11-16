@@ -116,7 +116,7 @@ export const knowledgeMessages = {
   'knowledge.upload_drag': { zh: '拖入一个或多个文件', en: 'Drop one or more files' },
   'knowledge.or': { zh: '或', en: 'or' },
   'knowledge.choose_files': { zh: '选择文件', en: 'Choose files' },
-  'knowledge.supported_files': { zh: '支持 PDF、Word、PPT、Excel、Markdown、文本和图片', en: 'Supports PDF, Word, PPT, Excel, Markdown, text, and images' },
+  'knowledge.supported_files': { zh: '支持 PDF、Word、PPT、Excel、Markdown、HTML、文本和图片', en: 'Supports PDF, Word, PPT, Excel, Markdown, HTML, text, and images' },
   'knowledge.remove': { zh: '移除', en: 'Remove' },
   'knowledge.tags': { zh: '标签', en: 'Tags' },
   'knowledge.tags_placeholder': { zh: '多个标签用逗号分隔', en: 'Separate tags with commas' },

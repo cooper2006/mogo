@@ -128,7 +128,7 @@ class Settings(BaseSettings):
     knowledge_storage_type: str = "local"
     knowledge_local_storage_dir: str = "data/knowledge-documents"
     knowledge_max_upload_mb: int = 200
-    knowledge_allowed_extensions: str = "pdf,doc,docx,ppt,pptx,xls,xlsx,txt,md,png,jpg,jpeg,webp"
+    knowledge_allowed_extensions: str = "pdf,doc,docx,ppt,pptx,xls,xlsx,txt,md,markdown,html,png,jpg,jpeg,webp"
     knowledge_oss_endpoint: str = "https://oss-cn-beijing.aliyuncs.com"
     knowledge_oss_bucket: str = "askagentic"
     knowledge_oss_access_key_id: str = ""

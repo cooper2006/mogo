@@ -43,7 +43,7 @@ CHUNK_COLLECTION = "knowledge_document_chunks"
 DIRECTORY_COLLECTION = "knowledge_directories"
 STATUS_VALUES = {"uploaded", "pending_parse", "parsed", "indexed", "failed"}
 PROCESS_STATUS_VALUES = {"not_started", "queued", "running", "succeeded", "failed"}
-SUPPORTED_KNOWLEDGE_EXTENSIONS = {"pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt", "md", "markdown", "png", "jpg", "jpeg", "webp"}
+SUPPORTED_KNOWLEDGE_EXTENSIONS = {"pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt", "md", "markdown", "html", "png", "jpg", "jpeg", "webp"}
 FILE_TYPE_GROUPS = {
     "word": ["doc", "docx"],
     "presentation": ["ppt", "pptx"],
