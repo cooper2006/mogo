@@ -19,7 +19,12 @@ def _matches(doc: dict, flt: dict | None) -> bool:
     if not flt:
         return True
     for key, value in flt.items():
-        if doc.get(key) != value:
+        actual = doc.get(key)
+        if isinstance(value, dict) and "$ne" in value:
+            # Match pymongo's $ne semantics (used by the purge-lock CAS guard).
+            if actual == value["$ne"]:
+                return False
+        elif actual != value:
             return False
     return True
 
@@ -280,3 +285,21 @@ def test_tenant_view_missing_member_limit_is_none(monkeypatch) -> None:
     )
     assert view["memberLimit"] is None
     assert view["edition"] == "community"  # documented default
+
+
+def test_restore_refused_while_purge_lock_held(monkeypatch) -> None:
+    """B2: an archived tenant mid-purge must not be resurrected to active.
+
+    The purge task claims ``purge_lock='active'`` before deleting data. While
+    held, restore must refuse — otherwise an active tenant would be left with
+    its mongo/vector/file data already removed.
+    """
+    mem = _Mem()
+    _seed(mem, status="archived")
+    mem["tenants"].docs[0]["purge_lock"] = "active"
+    _patch(monkeypatch, mem)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(tenant_lifecycle.restore_tenant(mem["tenants"].docs[0]["tenant_id"], actor="platform"))
+    assert exc.value.status_code == 409
+    assert "purge in progress" in exc.value.detail or "purge" in exc.value.detail.lower()
+    assert mem["tenants"].docs[0]["status"] == "archived", "tenant must stay archived during purge"
