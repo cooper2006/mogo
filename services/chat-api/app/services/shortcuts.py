@@ -13,7 +13,7 @@ PREFERENCE_COLLECTION = "user_shortcut_preferences"
 
 class ShortcutService:
     async def _scheme(self, tenant_id: str, user_id: str) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], bool]:
-        scheme = await get_db()[SCHEME_COLLECTION].find_one({"tenant_id": tenant_id, "scheme_key": "default"})
+        scheme = await get_db()[SCHEME_COLLECTION].find_one({"tenant_id": tenant_id, "scheme_key": "default"})  # default-tenant-exempt: scheme key, not a tenant key
         entries = [dict(item) for item in (scheme or {}).get("entries") or [] if item.get("enabled", True)]
         groups = normalize_groups([dict(item) for item in (scheme or {}).get("groups") or []], entries)
         scheme_key = "default"

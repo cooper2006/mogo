@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.core.tenant import resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 from app.llm.configured_image_models import list_image_model_options
 from app.llm.configured_models import (
     ModelConfigError,
@@ -27,18 +27,18 @@ router = APIRouter(dependencies=[Depends(require_api_principal)])
 
 class ModelTestPayload(BaseModel):
     prompt: str = Field(default="请用一句话回复当前模型连接测试。", max_length=500)
-    tenant_id: str = Field(default="default")
+    tenant_id: str = Field(default=DEFAULT_TENANT_ID)
 
 
 class ImageModelTestPayload(BaseModel):
     prompt: str = Field(default="生成一张简洁的科技感封面背景，不要文字。", max_length=2000)
-    tenant_id: str = Field(default="default")
+    tenant_id: str = Field(default=DEFAULT_TENANT_ID)
     size: str | None = Field(default=None, max_length=40)
 
 
 @router.get("/models/available")
 async def available_models(
-    tenant_id: str = Query(default="default"),
+    tenant_id: str = Query(default=DEFAULT_TENANT_ID),
     capability: str = Query(default="chat"),
 ) -> dict[str, Any]:
     resolved_tenant_id = resolve_tenant_id(tenant_id)
@@ -51,14 +51,14 @@ async def available_models(
 
 
 @router.get("/models/images/available")
-async def available_image_models(tenant_id: str = Query(default="default")) -> dict[str, Any]:
+async def available_image_models(tenant_id: str = Query(default=DEFAULT_TENANT_ID)) -> dict[str, Any]:
     options = await list_image_model_options(resolve_tenant_id(tenant_id))
     return {"code": 0, "data": options}
 
 
 @router.post("/models/{model_id}/test/stream")
 async def stream_model_test(model_id: str, payload: Optional[ModelTestPayload] = None) -> StreamingResponse:
-    tenant_id = resolve_tenant_id((payload.tenant_id if payload else "") or "default")
+    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
     prompt = (payload.prompt if payload else "") or "请用一句话回复当前模型连接测试。"
 
     async def event_stream():
@@ -103,7 +103,7 @@ async def stream_model_test(model_id: str, payload: Optional[ModelTestPayload] =
 
 @router.post("/models/{model_id}/test")
 async def model_test(model_id: str, payload: Optional[ModelTestPayload] = None) -> dict[str, Any]:
-    tenant_id = resolve_tenant_id((payload.tenant_id if payload else "") or "default")
+    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
     prompt = (payload.prompt if payload else "") or "请用一句话回复当前模型连接测试。"
     try:
         client = await get_llm_client_by_model_id(
@@ -134,7 +134,7 @@ async def model_test(model_id: str, payload: Optional[ModelTestPayload] = None) 
 
 @router.post("/models/{model_id}/test-image")
 async def image_model_test(model_id: str, payload: Optional[ImageModelTestPayload] = None) -> dict[str, Any]:
-    tenant_id = resolve_tenant_id((payload.tenant_id if payload else "") or "default")
+    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
     prompt = (payload.prompt if payload else "") or "生成一张简洁的科技感封面背景，不要文字。"
     size = (payload.size if payload else None) or None
     try:
@@ -179,7 +179,7 @@ async def model_vision_test(
     """
     if principal.kind != "admin_service":
         raise HTTPException(status_code=403, detail="Admin model testing is required")
-    tenant_id = resolve_tenant_id((payload.tenant_id if payload else "") or "default")
+    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
     try:
         supported, answer = await probe_model_vision(model_id, tenant_id)
         return {"code": 0, "data": {"supported": supported, "answer": answer}}

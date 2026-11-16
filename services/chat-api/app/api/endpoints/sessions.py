@@ -14,7 +14,7 @@ from pydantic import AliasChoices, BaseModel, Field
 
 from app.core.db import get_db
 from app.api.endpoints.auth import _resolve_session_user
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.dsh_runtime.conversation import ConversationRepository
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.events import KernelEventRepository
@@ -89,7 +89,7 @@ class SessionCreate(BaseModel):
 class SessionSummary(BaseModel):
     id: str
     user_id: str
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     title: str
     created_at: datetime
     updated_at: datetime
@@ -339,7 +339,7 @@ def _build_match_snippet(text: str, query: str, radius: int = 72) -> str:
     return f"{prefix}{source[start:end].strip()}{suffix}"
 
 
-async def _next_seq(db, session_id: str, user_id: str, tenant_id: str = "default") -> int:
+async def _next_seq(db, session_id: str, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> int:
     last = await db.chat_messages.find_one(
         add_tenant_scope({"session_id": session_id, "user_id": str(user_id)}, tenant_id),
         sort=[("seq", -1), ("created_at", -1)],
@@ -455,7 +455,7 @@ def _make_version_entry(doc: Dict[str, Any], version: int) -> Dict[str, Any]:
     }
 
 
-async def _latest_user_request_from_db(db, session_id: str, user_id: str, tenant_id: str = "default") -> str:
+async def _latest_user_request_from_db(db, session_id: str, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> str:
     row = await db.chat_messages.find_one(
         add_tenant_scope({"session_id": session_id, "user_id": str(user_id), "role": "user"}, tenant_id),
         sort=[("seq", -1), ("created_at", -1)],
@@ -575,7 +575,7 @@ def _build_context_summary_from_messages(rows: List[Dict[str, Any]]) -> str:
     return context_compactor.heuristic_summary(rows)
 
 
-async def _maybe_compact_session_messages(db, *, session_id: str, user_id: str, tenant_id: str = "default") -> None:
+async def _maybe_compact_session_messages(db, *, session_id: str, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> None:
     cursor = db.chat_messages.find(
         add_tenant_scope({
             "session_id": session_id,
@@ -729,7 +729,7 @@ async def create_session(
 @router.get("/sessions", response_model=ApiResponse)
 async def list_sessions(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     scope: str = Query("owner"),
     paged: bool = Query(False),
     limit: int = Query(30, ge=1, le=100),
@@ -877,7 +877,7 @@ async def list_sessions(
 @router.get("/sessions/search", response_model=ApiResponse)
 async def search_sessions(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     q: str = Query(..., min_length=1),
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
@@ -1050,7 +1050,7 @@ async def search_sessions(
 async def get_session(
     session_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     include_context_summary: bool = Query(False, alias="includeContextSummary"),
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
@@ -1287,7 +1287,7 @@ async def get_session(
 async def mark_scheduled_read(
     session_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     """显式标记会话的计划任务消息为已读（022 FR-15 / T032）。
@@ -1521,7 +1521,7 @@ async def end_session(
 async def delete_session(
     session_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     db = get_db()

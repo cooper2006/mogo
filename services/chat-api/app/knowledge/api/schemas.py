@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from pydantic import BaseModel, Field
 from typing import Any, Dict, List, Optional
@@ -7,7 +8,7 @@ from typing import Any, Dict, List, Optional
 class KnowledgeQARequest(BaseModel):
     query: str = Field(min_length=1)
     user_id: str = ""
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     session_id: str = ""
     knowledge_base_ids: List[str] = Field(default_factory=list)
     top_n: int = Field(default=8, ge=1, le=50)

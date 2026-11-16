@@ -130,7 +130,7 @@ class SkillDistributionService:
     ) -> None:
         db = get_db()
         query = {
-            "tenant_id": str(release.get("tenant_id") or "default"),
+            "tenant_id": resolve_tenant_id(release.get("tenant_id")),
             "distribution_id": str(release.get("distribution_id") or ""),
             "recipient_user_id": str(recipient_user_id),
         }

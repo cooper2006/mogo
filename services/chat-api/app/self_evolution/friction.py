@@ -14,6 +14,7 @@ an explicit mark.
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from dataclasses import dataclass, field
 from enum import Enum
@@ -41,7 +42,7 @@ class FrictionSignal:
     retries: int = 0
     feedback: str = ""
     source_session: str = ""
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
 
     @property
     def captured_automatically(self) -> bool:
@@ -59,7 +60,7 @@ def detect_friction(
     result: str = "",
     feedback: str = "",
     source_session: str = "",
-    tenant_id: str = "default",
+    tenant_id: str = DEFAULT_TENANT_ID,
 ) -> Optional[FrictionSignal]:
     """Classify a call outcome into a friction signal (or ``None``).
 

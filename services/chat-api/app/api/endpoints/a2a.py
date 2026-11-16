@@ -14,6 +14,8 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Header, HTTPException
 
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
+
 from app.a2a.protocol import (
     JsonRpcError,
     JsonRpcRequest,
@@ -34,7 +36,7 @@ _lifecycle = TaskLifecycle()
 @router.get("/agents/{agent_id}/card")
 async def get_agent_card(
     agent_id: str,
-    tenant_id: str = "default",
+    tenant_id: str = DEFAULT_TENANT_ID,
     authorization: str = Header(default=""),
 ) -> dict[str, Any]:
     """Return the A2A AgentCard for an agent (FR-1 / FR-8 / FR-12).
@@ -202,7 +204,7 @@ async def a2a_outbound(
 
     user = dict(identity or {}).get("user") or {}
     user_id = str(user.get("_id") or user.get("id") or "")
-    tenant_id = str(dict(identity or {}).get("tenant_id") or "default")
+    tenant_id = resolve_tenant_id(dict(identity or {}).get("tenant_id"))
 
     try:
         result = await call_external_agent(

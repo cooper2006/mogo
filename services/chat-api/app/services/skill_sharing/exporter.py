@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 import hashlib
 import io
@@ -35,7 +36,7 @@ class SkillShareExporter:
         if package_id:
             package_row = await db.skill_packages.find_one({
                 "_id": package_id,
-                "tenant_id": str(skill.get("tenant_id") or "default"),
+                "tenant_id": resolve_tenant_id(skill.get("tenant_id")),
                 "owner_scope": "personal",
                 "owner_id": str(skill.get("user_id") or ""),
             })

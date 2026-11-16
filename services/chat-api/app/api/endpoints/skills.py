@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 from app.infrastructure.observability.config import log_print
 
 import ast
@@ -526,7 +527,7 @@ def _admin_shape_skill(skill: Dict[str, Any]) -> Dict[str, Any]:
             config = {}
     return {
         "id": str(skill.get("id") or skill.get("_id") or ""),
-        "tenantId": str(skill.get("tenant_id") or skill.get("tenantId") or "default"),
+        "tenantId": resolve_tenant_id(skill.get("tenant_id") or skill.get("tenantId")),
         "name": str(skill.get("name") or ""),
         "description": str(skill.get("description") or ""),
         "scenario": str(skill.get("scenario") or skill.get("notes") or ""),
@@ -572,7 +573,7 @@ def _selectable_skill_item(skill: Dict[str, Any]) -> Dict[str, Any]:
     source_scope = _skill_source_scope(skill)
     return {
         "id": str(skill.get("id") or skill.get("_id") or ""),
-        "tenantId": str(skill.get("tenant_id") or skill.get("tenantId") or "default"),
+        "tenantId": resolve_tenant_id(skill.get("tenant_id") or skill.get("tenantId")),
         "name": str(skill.get("name") or ""),
         "description": str(skill.get("description") or skill.get("summary") or ""),
         "scenario": str(skill.get("scenario") or skill.get("notes") or ""),
@@ -1705,7 +1706,7 @@ async def enrich_skill_draft(payload: SkillEnrichRequest) -> ApiResponse:
 async def enrich_writing_style(
     payload: Dict[str, Any],
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     name = str(payload.get("name") or "").strip()
     if not name:
@@ -1981,7 +1982,7 @@ async def generate_script_plugin(payload: ScriptPluginGenerateRequest) -> ApiRes
 @router.get("/skills", response_model=ApiResponse)
 async def list_skills(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     from app.services.skill_sharing.legacy_migration import legacy_skill_share_migration
     await legacy_skill_share_migration.migrate_owned(tenant_id=tenant_id, owner_user_id=user_id)
@@ -1995,7 +1996,7 @@ async def list_skills(
 @router.get("/skills/selectable", response_model=ApiResponse)
 async def list_selectable_skills(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     scope: str = Query("all"),
     keyword: str = Query(""),
     cursor: Optional[str] = Query(None),
@@ -2056,7 +2057,7 @@ async def list_selectable_skills(
 async def create_admin_shape_skill(
     payload: AdminShapeSkillPayload,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     created = await user_skill_service.create_skill(
@@ -2080,7 +2081,7 @@ async def create_admin_shape_skill(
 async def get_skill(
     skill_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     skill = await user_skill_service.get_skill(user_id, skill_id, tenant_id=resolved_tenant_id)
@@ -2094,7 +2095,7 @@ async def update_skill(
     skill_id: str,
     payload: AdminShapeSkillPayload,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     updates = _admin_shape_payload_to_user_payload(payload, user_id=user_id, tenant_id=resolved_tenant_id)
@@ -2121,7 +2122,7 @@ async def set_skill_enabled(
     skill_id: str,
     payload: SkillEnabledPayload,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     current = await user_skill_service.get_skill(user_id, skill_id, tenant_id=resolved_tenant_id)
@@ -2143,7 +2144,7 @@ async def set_skill_enabled(
 async def delete_skill(
     skill_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     ok = await user_skill_service.delete_skill(user_id, skill_id, tenant_id=tenant_id)
     if not ok:

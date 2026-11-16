@@ -9,6 +9,8 @@ from typing import Any, Dict, Optional
 
 import yaml
 
+from app.core.tenant import resolve_tenant_id
+
 from app.core.config import get_settings
 from app.infrastructure.observability.execution_trace import ensure_trace_id, log_trace
 from app.llm.complexity import DEFAULT_TIER, TaskComplexityFeatures, evaluate_tier
@@ -191,9 +193,9 @@ class ModelRouter:
                 extra={"error": decision.error},
             )
 
-        tenant_id = str(
-            output_spec.get("tenant_id") or output_spec.get("tenantId") or "default"
-        ).strip() or "default"
+        tenant_id = resolve_tenant_id(
+            output_spec.get("tenant_id") or output_spec.get("tenantId")
+        )
 
         resolved_tier = decision.tier
         config_id = self._tier_config_id(

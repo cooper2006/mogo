@@ -24,6 +24,7 @@ background scan. The loop below follows the ``_receipt_gc_loop`` pattern in
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 
 import asyncio
 import contextlib
@@ -89,7 +90,7 @@ def _default_audit_sink(
     from app.services.feature_audit_bridge import emit_feature_event
 
     document = {"actor": actor, "ts": ts, **dict(payload or {})}
-    tenant_id = str(document.get("tenant_id") or "default")
+    tenant_id = resolve_tenant_id(document.get("tenant_id"))
     return emit_feature_event(
         AUDIT_FEATURE,
         event_type,
@@ -128,7 +129,7 @@ def signals_from_rows(rows: Iterable[dict[str, Any]]) -> list[FrictionSignal]:
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
         key = (
-            str(row.get("tenant_id") or "default"),
+            resolve_tenant_id(row.get("tenant_id")),
             str(row.get("message_id") or ""),
         )
         groups.setdefault(key, []).append(row)
@@ -261,7 +262,7 @@ async def _persist_draft(
     )
     document = {
         "skill_id": draft.skill_id,
-        "tenant_id": str(tenant_id or "default"),
+        "tenant_id": resolve_tenant_id(tenant_id),
         "name": draft.name,
         "description": draft.description,
         "scene": list(draft.scene),
@@ -317,7 +318,7 @@ async def _detect_low_adoption_deprecations(
     records: list[dict[str, Any]] = []
     for doc in found:
         skill = adoption_store.get(
-            str(doc.get("skill_key") or ""), str(doc.get("tenant_id") or "default")
+            str(doc.get("skill_key") or ""), resolve_tenant_id(doc.get("tenant_id"))
         )
         if _deprecation.detect_low_adoption(skill):
             records.append(_deprecation.mark_deprecated(skill))
@@ -376,7 +377,7 @@ async def run_once(
     # unchanged.
     history_by_tenant: dict[str, list[ExperienceFragment]] = {}
     if persistent:
-        tenant_ids = sorted({f.tenant_id for f in new_fragments} | {"default"})
+        tenant_ids = sorted({f.tenant_id for f in new_fragments} | {DEFAULT_TENANT_ID})
         for tid in tenant_ids:
             history_by_tenant[tid] = await fragment_persist.load_history(tid)
             fragment_store.extend(history_by_tenant[tid])
@@ -454,7 +455,7 @@ async def run_once(
     for record in deprecations or ():
         # Persist the shared ``marked_low_quality`` bit (read by 016) and audit.
         skill_key = str(record.get("skill_key") or "")
-        tenant_id = str(record.get("tenant_id") or "default")
+        tenant_id = resolve_tenant_id(record.get("tenant_id"))
         if skill_key:
             adoption_store.mark_deprecated(skill_key, tenant_id, dict(record))
         _audit.audit_deprecate(dict(record), sink=audit_sink, actor=actor)
@@ -463,7 +464,7 @@ async def run_once(
     restored = 0
     for record in restorations or ():
         skill_key = str(record.get("skill_key") or "")
-        tenant_id = str(record.get("tenant_id") or "default")
+        tenant_id = resolve_tenant_id(record.get("tenant_id"))
         if skill_key:
             adoption_store.restore(skill_key, tenant_id)
         _audit.audit_restore(dict(record), sink=audit_sink, actor=actor)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 
 from typing import Any
 
@@ -10,9 +11,9 @@ COLLECTION = "page_collection_settings"
 
 
 async def resolve_firecrawl_api_key(tenant_id: str) -> str:
-    resolved_tenant_id = str(tenant_id or "default").strip() or "default"
+    resolved_tenant_id = resolve_tenant_id(tenant_id)
     db = get_db()
-    for candidate_tenant_id in ([resolved_tenant_id, "default"] if resolved_tenant_id != "default" else ["default"]):
+    for candidate_tenant_id in ([resolved_tenant_id, DEFAULT_TENANT_ID] if resolved_tenant_id != DEFAULT_TENANT_ID else [DEFAULT_TENANT_ID]):
         doc = await db[COLLECTION].find_one({"tenant_id": candidate_tenant_id, "provider": "firecrawl", "enabled": True})
         if not doc:
             continue

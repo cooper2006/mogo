@@ -280,6 +280,13 @@ jobs:
         if: matrix.service == 'admin-api'
         run: python3 scripts/check_fail_open_patterns.py services
 
+      # 060 T008：chat-api 裸 "default" 租户字面量守卫。租户值必须经
+      # DEFAULT_TENANT_ID / resolve_tenant_id() 归一；豁免 = core/tenant.py
+      # 常量定义、已收敛写法、行内 # default-tenant-exempt: 注解。
+      - name: Bare "default" tenant literal scan (060 T008)
+        if: matrix.service == 'admin-api'
+        run: python3 scripts/check_default_tenant_literals.py
+
       # 058 T007：拦截新增的 uuid4().hex 实体主键。存量登记在
       # scripts/uuid_hex_baseline.json（渐进收口，替换一批后重建基线），
       # 只有基线之外的新增才失败。跨服务视角只跑一次；纯 stdlib。

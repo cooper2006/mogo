@@ -7,6 +7,7 @@ the entities are marked **unaligned** rather than the query being refused (FR-6)
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 from app.infrastructure.observability.config import log_print
 
 from dataclasses import dataclass, field
@@ -39,7 +40,7 @@ class BizEntity:
     record_id: str
     fields: dict[str, Any] = field(default_factory=dict)
     aligned: bool = True
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
 
     def __post_init__(self) -> None:
         if self.entity_type not in ENTITY_TYPES:

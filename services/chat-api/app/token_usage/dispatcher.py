@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 import asyncio
 import logging
@@ -182,7 +183,7 @@ async def _reconcile_token_usage():
             # （repo.insert 内部调用 record.model_dump()，不能直接传 dict）。
             record_model = TokenUsageRecord(
                 request_id=str(record.get("request_id") or ""),
-                tenant_id=str(record.get("tenant_id") or "default"),
+                tenant_id=resolve_tenant_id(record.get("tenant_id")),
                 user_id=str(record.get("user_id") or ""),
                 session_id=str(record.get("session_id") or ""),
                 trace_id=str(record.get("trace_id") or ""),

@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import httpx
 
 from app.core.config import get_settings
+from app.core.tenant import resolve_tenant_id
 from app.llm.factory import get_openai_compatible_client
 from app.llm.types import Message, Role
 from app.enterprise_capabilities.research.progressive.models import SearchCandidate
@@ -311,9 +312,9 @@ class ProviderRouter:
         settings = get_settings()
         providers: list[SearchProvider] = []
         request_context = get_request_context()
-        tenant_id = str(
-            tenant_id or request_context.get("tenant_id") or request_context.get("tenantId") or "default"
-        ).strip() or "default"
+        tenant_id = resolve_tenant_id(
+            tenant_id or request_context.get("tenant_id") or request_context.get("tenantId")
+        )
         configured: dict[str, Any] | None = None
         try:
             configured = await resolve_default_external_search_provider(tenant_id)

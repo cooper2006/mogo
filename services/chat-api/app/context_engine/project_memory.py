@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from app.core.db import get_db
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 
 
 def _tokens(text: str) -> List[str]:
@@ -98,7 +98,7 @@ class ProjectMemoryService:
         project_id: str,
         memories: List[Dict[str, Any]],
         source: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
     ) -> None:
         uid = str(user_id or "").strip()
         if not uid:

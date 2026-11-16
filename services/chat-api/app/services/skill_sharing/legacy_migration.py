@@ -91,7 +91,7 @@ class LegacySkillShareMigration:
             )
             return share
         distribution = await self._distribution.ensure(
-            tenant_id=str(share.get("tenant_id") or "default"),
+            tenant_id=resolve_tenant_id(share.get("tenant_id")),
             owner_user_id=owner_id,
             source_skill_id=source_skill_id,
         )

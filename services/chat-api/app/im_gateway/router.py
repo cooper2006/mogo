@@ -6,6 +6,7 @@ see ``bindings``). The router is adapter-agnostic and DB-free.
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -75,7 +76,7 @@ class ChannelRouter:
         channel: str,
         conversation_id: str,
         mogo_session_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         initiator: str = "",
     ):
         """Bind an IM conversation, respecting the channel switch (FR-9/FR-14)."""

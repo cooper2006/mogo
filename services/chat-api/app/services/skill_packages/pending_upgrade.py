@@ -1,6 +1,7 @@
 """Keep an active Skill version available while its replacement prepares."""
 
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 from typing import Any
 import logging
@@ -32,7 +33,7 @@ async def promote_if_ready(skill: dict[str, Any]) -> None:
             try:
                 from app.services.skill_sharing.distribution import SkillDistributionService
                 await SkillDistributionService().publish_from_skill(
-                    tenant_id=str(skill.get("tenant_id") or "default"),
+                    tenant_id=resolve_tenant_id(skill.get("tenant_id")),
                     owner_user_id=str(skill["user_id"]),
                     source_skill_id=str(skill.get("_id") or skill.get("id")),
                     version=str(fields.get("package_version") or ""),

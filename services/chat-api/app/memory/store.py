@@ -59,7 +59,7 @@ def _row_to_memory(row: dict[str, Any]) -> Memory:
         scope=str(row.get("scope") or MemoryScope.PERSONAL.value),
         owner_id=str(row.get("owner_id") or ""),
         project_id=str(row.get("project_id") or ""),
-        tenant_id=str(row.get("tenant_id") or "default"),
+        tenant_id=resolve_tenant_id(row.get("tenant_id")),
         department_id=str(row.get("department_id") or ""),
         created_at=float(row.get("created_at") or 0.0),
         last_accessed_at=float(row.get("last_accessed_at") or 0.0),

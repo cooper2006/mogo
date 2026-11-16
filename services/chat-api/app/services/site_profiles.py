@@ -35,7 +35,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.core.db import get_db
 
 
@@ -97,7 +97,7 @@ def _serialize(doc: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class SiteProfileService:
-    async def list_for_user(self, user_id: str, tenant_id: str = "default") -> List[Dict[str, Any]]:
+    async def list_for_user(self, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> List[Dict[str, Any]]:
         """Return profiles visible to ``user_id``: own privates + team + global."""
         db = get_db()
         uid = str(user_id or "").strip()
@@ -113,7 +113,7 @@ class SiteProfileService:
             out.append(_serialize(doc))
         return out
 
-    async def get(self, user_id: str, profile_id: str, tenant_id: str = "default") -> Optional[Dict[str, Any]]:
+    async def get(self, user_id: str, profile_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> Optional[Dict[str, Any]]:
         """Read one profile if it belongs to the user or is team / global."""
         db = get_db()
         uid = str(user_id or "").strip()
@@ -148,7 +148,7 @@ class SiteProfileService:
         auth_method: str = "",
         hints: str = "",
         visibility: str = "private",
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
     ) -> Dict[str, Any]:
         db = get_db()
         uid = str(user_id or "").strip()
@@ -176,7 +176,7 @@ class SiteProfileService:
         user_id: str,
         profile_id: str,
         updates: Dict[str, Any],
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
     ) -> Optional[Dict[str, Any]]:
         db = get_db()
         uid = str(user_id or "").strip()
@@ -210,7 +210,7 @@ class SiteProfileService:
         doc = await db.site_profiles.find_one(add_tenant_scope({"_id": str(profile_id)}, tenant_id))
         return _serialize(doc) if doc else None
 
-    async def delete(self, user_id: str, profile_id: str, tenant_id: str = "default") -> bool:
+    async def delete(self, user_id: str, profile_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> bool:
         db = get_db()
         uid = str(user_id or "").strip()
         result = await db.site_profiles.delete_one(add_tenant_scope({"_id": str(profile_id), "owner_user_id": uid}, tenant_id))

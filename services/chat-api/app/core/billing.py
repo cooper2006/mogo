@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 import logging
 from datetime import datetime, timezone
@@ -20,7 +21,7 @@ class ModelConfigError(ValueError):
 class TenantIdRequiredError(ValueError):
     """058 T021：缺省租户 fail-closed。
 
-    ``tenant_id`` 缺失/为 "default" 时不再短路放行。携带稳定的 ``code``
+    ``tenant_id`` 缺失/为缺省租户（``DEFAULT_TENANT_ID``）时不再短路放行。携带稳定的 ``code``
     （登记在 docs/error-codes.md §3），便于上层映射为 400 而不泄漏内部信息。
     不使用 ``QuotaExceededError``：后者签名只接受 layer/scope_id/kind，
     传 ``code=`` 会抛 TypeError，且语义上「入参缺失」≠「配额超限」。
@@ -67,12 +68,12 @@ async def check_quota_before_request(tenant_id: str, config: Dict[str, Any]) -> 
     """
     # 058 T021 fail-closed：空/缺省/纯空白 tenant_id 一律拒绝，且必须在任何 DB
     # 访问之前生效（否则共享模型额度会被算到 "default" 或空白租户名下）。
-    if not str(tenant_id or "").strip() or str(tenant_id).strip() == "default":
+    if not str(tenant_id or "").strip() or str(tenant_id).strip() == DEFAULT_TENANT_ID:
         raise TenantIdRequiredError()
 
     # 只有当使用的是平台默认提供的共享模型时，才受平台额度限制
-    config_tenant_id = config.get("tenant_id") or "default"
-    is_shared_model = str(config_tenant_id).strip() == "default"
+    config_tenant_id = config.get("tenant_id") or DEFAULT_TENANT_ID
+    is_shared_model = str(config_tenant_id).strip() == DEFAULT_TENANT_ID
 
     org = await get_or_create_organization(tenant_id)
 
@@ -94,7 +95,7 @@ async def deduct_points_after_request(tenant_id: str, total_tokens: int) -> None
     """
     # 058 T021 fail-closed：空/缺省/纯空白 tenant_id 一律拒绝，且必须在任何 DB
     # 访问之前生效（否则共享模型额度会被算到 "default" 或空白租户名下）。
-    if not str(tenant_id or "").strip() or str(tenant_id).strip() == "default":
+    if not str(tenant_id or "").strip() or str(tenant_id).strip() == DEFAULT_TENANT_ID:
         raise TenantIdRequiredError()
 
     db = get_db()

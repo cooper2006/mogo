@@ -8,6 +8,7 @@ the output through the standard runtime event contract.
 """
 
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 from app.infrastructure.observability.config import log_print
 
 import asyncio
@@ -1492,7 +1493,7 @@ class DesktopAgentBrowserExecutor:
             )
             browser_workflow_cache.schedule_success_capture(
                 user_id=self.user_id,
-                tenant_id=str(runtime_output_spec.get("tenant_id") or "default"),
+                tenant_id=resolve_tenant_id(runtime_output_spec.get("tenant_id")),
                 node=node,
                 input_context=input_context,
                 history=learned_history,

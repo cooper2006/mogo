@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -9,7 +10,7 @@ from pydantic import BaseModel, Field
 class TokenUsageRecord(BaseModel):
     request_id: str
     user_request_id: str = ""
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     user_id: str = ""
     session_id: str = ""
     trace_id: str = ""

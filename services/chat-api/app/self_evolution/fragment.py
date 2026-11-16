@@ -18,6 +18,7 @@ Two backends:
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 
 import datetime
 import hashlib
@@ -43,7 +44,7 @@ class ExperienceFragment:
     created_at: datetime.datetime = field(default_factory=_utcnow)
     source_session: str = ""
     feedback: str = ""
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     fragment_id: str = ""
 
     def scene_tokens(self) -> set[str]:
@@ -93,7 +94,7 @@ class ExperienceFragment:
             created_at=document.get("created_at") or _utcnow(),
             source_session=str(document.get("source_session") or ""),
             feedback=str(document.get("feedback") or ""),
-            tenant_id=str(document.get("tenant_id") or "default"),
+            tenant_id=resolve_tenant_id(document.get("tenant_id")),
             fragment_id=str(document.get("fragment_id") or ""),
         )
 

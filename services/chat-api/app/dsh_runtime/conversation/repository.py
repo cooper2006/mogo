@@ -79,7 +79,7 @@ class ConversationRepository:
                 flush=True,
             )
 
-    async def create(self, *, tenant_id: str, user_id: str, title: str, project_id: str = "default") -> dict[str, Any]:
+    async def create(self, *, tenant_id: str, user_id: str, title: str, project_id: str = "default") -> dict[str, Any]:  # default-tenant-exempt: project id fallback, not a tenant key
         now = datetime.now(tz=timezone.utc)
         document = {
             "user_id": user_id,

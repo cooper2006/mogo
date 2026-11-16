@@ -10,6 +10,7 @@
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 from app.infrastructure.observability.config import log_print
 
 from dataclasses import dataclass, field
@@ -27,7 +28,7 @@ class ImSessionBinding:
     channel: str
     channel_conversation_id: str
     mogo_session_id: str
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     initiated_by: str = ""            # MOGO user id resolved from the IM sender
     read_only: bool = False           # set when the channel is disabled (FR-9)
 
@@ -58,7 +59,7 @@ class SessionBindingRegistry:
         channel: str,
         conversation_id: str,
         mogo_session_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         initiator: str = "",
     ) -> ImSessionBinding:
         """Bind an IM conversation to a MOGO session (first binder wins, FR-14)."""
@@ -143,7 +144,7 @@ def _row_to_binding(row: dict) -> ImSessionBinding:
         channel=str(row.get("channel") or ""),
         channel_conversation_id=str(row.get("channel_conversation_id") or ""),
         mogo_session_id=str(row.get("mogo_session_id") or ""),
-        tenant_id=str(row.get("tenant_id") or "default"),
+        tenant_id=resolve_tenant_id(row.get("tenant_id")),
         initiated_by=str(row.get("initiated_by") or ""),
         read_only=bool(row.get("read_only") or False),
     )
@@ -174,7 +175,7 @@ class PersistedSessionBindingRegistry:
         except Exception as exc:
             log_print(f"[im_gateway.bindings] silent exception caught: {exc}", flush=True)
 
-    async def load(self, tenant_id: str = "default") -> SessionBindingRegistry:
+    async def load(self, tenant_id: str = DEFAULT_TENANT_ID) -> SessionBindingRegistry:
         """Load the tenant's persisted state into an in-memory registry."""
         registry = SessionBindingRegistry()
         db = await self._db()
@@ -196,7 +197,7 @@ class PersistedSessionBindingRegistry:
         channel: str,
         conversation_id: str,
         mogo_session_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         initiator: str = "",
     ) -> ImSessionBinding:
         """Bind and persist (first binder wins, FR-14; disabled channel rejected)."""
@@ -221,7 +222,7 @@ class PersistedSessionBindingRegistry:
             )
         return binding
 
-    async def get(self, channel: str, conversation_id: str, tenant_id: str = "default") -> Optional[ImSessionBinding]:
+    async def get(self, channel: str, conversation_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> Optional[ImSessionBinding]:
         db = await self._db()
         if db is None:
             return None
@@ -232,7 +233,7 @@ class PersistedSessionBindingRegistry:
         })
         return _row_to_binding(row) if row else None
 
-    async def disable_channel(self, channel: str, tenant_id: str = "default") -> int:
+    async def disable_channel(self, channel: str, tenant_id: str = DEFAULT_TENANT_ID) -> int:
         """Persist the channel switch; existing bindings become read-only (FR-9)."""
         db = await self._db()
         if db is None:
@@ -248,7 +249,7 @@ class PersistedSessionBindingRegistry:
         )
         return int(getattr(result, "modified_count", 0) or 0)
 
-    async def enable_channel(self, channel: str, tenant_id: str = "default") -> int:
+    async def enable_channel(self, channel: str, tenant_id: str = DEFAULT_TENANT_ID) -> int:
         """Persist the re-enable; clear the read-only flag on that channel's bindings."""
         db = await self._db()
         if db is None:
@@ -264,7 +265,7 @@ class PersistedSessionBindingRegistry:
         )
         return int(getattr(result, "modified_count", 0) or 0)
 
-    async def is_channel_enabled(self, channel: str, tenant_id: str = "default") -> bool:
+    async def is_channel_enabled(self, channel: str, tenant_id: str = DEFAULT_TENANT_ID) -> bool:
         db = await self._db()
         if db is None:
             import logging

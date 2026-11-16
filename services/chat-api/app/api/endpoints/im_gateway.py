@@ -13,6 +13,8 @@ from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Request
 
+from app.core.tenant import resolve_tenant_id
+
 from app.im_gateway.bindings import PersistedSessionBindingRegistry
 from app.im_gateway.router import ChannelRouter
 from app.im_gateway.webhook import NonceCache, verify_signature
@@ -69,7 +71,7 @@ async def handle_webhook(
     # 013 FR-10: channel switch state is persisted (im_channels). A disabled
     # channel rejects new messages (FR-9); DB unavailability degrades to
     # "enabled" (fail-open for routing, the switch itself was never persisted).
-    tenant_id = str(await request.headers.get("x-im-tenant", "default")) or "default"
+    tenant_id = resolve_tenant_id(await request.headers.get("x-im-tenant"))
     if not await _bindings.is_channel_enabled(channel, tenant_id=tenant_id):
         raise HTTPException(status_code=409, detail="channel_disabled")
 

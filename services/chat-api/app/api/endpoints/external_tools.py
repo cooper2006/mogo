@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from typing import Any, Optional
 
@@ -64,7 +65,7 @@ async def _require_tool_access(tenant_id: str, user_id: str, tool_id: str | None
 @router.get("/external-tools/my", response_model=ApiResponse)
 async def list_user_external_tools(
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     data = await external_tool_service.list(tenant_id, scope="user", owner_user_id=uid)
@@ -77,7 +78,7 @@ async def list_user_external_tools(
 async def create_user_external_tool(
     payload: ToolPayload,
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     policy = await _require_tool_access(tenant_id, uid)
@@ -94,7 +95,7 @@ async def create_user_external_tool(
 async def get_user_external_tool(
     tool_id: str,
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     await _require_tool_access(tenant_id, uid, tool_id)
@@ -109,7 +110,7 @@ async def update_user_external_tool(
     tool_id: str,
     payload: ToolPayload,
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     await _require_tool_access(tenant_id, uid, tool_id)
@@ -127,7 +128,7 @@ async def patch_user_external_tool(
     tool_id: str,
     payload: dict[str, Any],
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     await _require_tool_access(tenant_id, uid, tool_id)
@@ -144,7 +145,7 @@ async def patch_user_external_tool(
 async def delete_user_external_tool(
     tool_id: str,
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     await _require_tool_access(tenant_id, uid, tool_id)
@@ -156,7 +157,7 @@ async def delete_user_external_tool(
 
 @router.get("/external-tools/registry", response_model=ApiResponse)
 async def list_external_tool_registry(
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     principal: ApiPrincipal = Depends(require_api_principal),
 ) -> ApiResponse:
     data = await external_tool_registry.list_enabled_descriptors(tenant_id)
@@ -177,7 +178,7 @@ async def list_external_tool_registry(
 async def test_external_tool(
     tool_id: str,
     payload: ToolTestPayload,
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     principal: ApiPrincipal = Depends(require_api_principal),
 ) -> ApiResponse:
     if principal.kind == "end_user" and not await resource_is_allowed(
@@ -199,7 +200,7 @@ async def test_user_external_tool(
     tool_id: str,
     payload: ToolTestPayload,
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     await _require_tool_access(tenant_id, uid, tool_id)
@@ -208,7 +209,7 @@ async def test_user_external_tool(
 
 
 @router.post("/external-tools/test-draft", response_model=ApiResponse)
-async def test_draft_external_tool(payload: ToolDraftTestPayload, tenant_id: str = Query("default", alias="tenantId")) -> ApiResponse:
+async def test_draft_external_tool(payload: ToolDraftTestPayload, tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId")) -> ApiResponse:
     data = await external_tool_service.test_draft(payload.tool, payload.input, tenant_id)
     return ApiResponse(data=data)
 
@@ -216,7 +217,7 @@ async def test_draft_external_tool(payload: ToolDraftTestPayload, tenant_id: str
 @router.post("/external-tools/{tool_id}/discover", response_model=ApiResponse)
 async def discover_mcp_tools(
     tool_id: str,
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     principal: ApiPrincipal = Depends(require_api_principal),
 ) -> ApiResponse:
     if principal.kind == "end_user" and not await resource_is_allowed(
@@ -237,7 +238,7 @@ async def discover_mcp_tools(
 async def discover_user_mcp_tools(
     tool_id: str,
     user_id: str = Query("", alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     uid = _require_user_id(user_id)
     await _require_tool_access(tenant_id, uid, tool_id)
@@ -251,7 +252,7 @@ async def discover_user_mcp_tools(
 @router.post("/external-tools/generate-description", response_model=ApiResponse)
 async def generate_external_tool_description(
     payload: ToolDescriptionGeneratePayload,
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
 ) -> ApiResponse:
     try:
         data = await external_tool_service.generate_description(

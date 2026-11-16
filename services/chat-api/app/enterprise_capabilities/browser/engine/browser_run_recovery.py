@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 from . import desktop_agent_executor as api
 
@@ -84,7 +85,7 @@ async def prepare_recovery(s):
         )
         api.browser_workflow_cache.schedule_success_capture(
             user_id=s.executor.user_id,
-            tenant_id=str(s.runtime_output_spec.get("tenant_id") or s.runtime_output_spec.get("tenantId") or "default"),
+            tenant_id=resolve_tenant_id(s.runtime_output_spec.get("tenant_id") or s.runtime_output_spec.get("tenantId")),
             node=s.node,
             input_context=s.input_context,
             history=learned_history,

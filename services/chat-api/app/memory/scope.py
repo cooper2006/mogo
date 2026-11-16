@@ -25,6 +25,7 @@ Security invariants
 """
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from dataclasses import dataclass
 from enum import Enum
@@ -86,7 +87,7 @@ class Memory:
     scope: str = MemoryScope.PERSONAL.value
     owner_id: str = ""
     project_id: str = ""            # was workspace_id
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     department_id: str = ""         # was org_id
     created_at: float = 0.0
     last_accessed_at: float = 0.0

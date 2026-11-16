@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal
@@ -11,7 +12,7 @@ WorkflowStatus = Literal["candidate", "active", "degraded", "quarantined"]
 
 class WorkflowIdentity(BaseModel):
     user_id: str
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     site_id: str
     operation_id: str
     capability_id: str

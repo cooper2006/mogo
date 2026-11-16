@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 import mimetypes
 from typing import Any
@@ -42,7 +43,7 @@ def _serialize_chunk(chunk: dict[str, Any]) -> dict[str, Any]:
 async def _current_scope(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization)
     user_id = str(resolved["user"].get("_id") or "")
-    tenant_id = str(resolved.get("tenant_id") or resolved["user"].get("tenant_id") or "default")
+    tenant_id = resolve_tenant_id(resolved.get("tenant_id") or resolved["user"].get("tenant_id"))
     return user_id, tenant_id
 
 

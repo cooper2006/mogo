@@ -9,6 +9,7 @@ events are buffered in-process so no feature event is silently lost.
 """
 
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 import logging
 from typing import Any
@@ -97,7 +98,7 @@ def _schedule_insert(feature: str, record: dict[str, Any], db: Any) -> None:
         await db.position_role_audit_logs.insert_one(
             {
                 "_id": uuid.uuid4().hex,
-                "tenant_id": str(record.get("tenant_id") or "default"),
+                "tenant_id": resolve_tenant_id(record.get("tenant_id")),
                 "actor": str(record.get("actor") or ""),
                 "action": _T999_AUDIT_ACTION,
                 "target_type": _T999_TARGET_TYPE,

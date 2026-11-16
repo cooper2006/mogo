@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 
 
 COLLECTION_NAME = "execution_logs"
@@ -32,7 +32,7 @@ class ExecutionEventStore:
         now = datetime.now(tz=timezone.utc)
         resolved_tenant_id = resolve_tenant_id(tenant_id)
         query = {"session_id": session_id, "message_id": message_id}
-        if resolved_tenant_id != "default":
+        if resolved_tenant_id != DEFAULT_TENANT_ID:
             query["tenant_id"] = resolved_tenant_id
         await self._coll.update_one(
             query,

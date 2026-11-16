@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 import hashlib
 import json
@@ -40,7 +41,7 @@ def build_workflow_identity(
     )
     identity_data = {
         "user_id": str(user_id),
-        "tenant_id": str(tenant_id or "default"),
+        "tenant_id": resolve_tenant_id(tenant_id),
         "site_id": site_id,
         "operation_id": operation_id,
         "capability_id": capability_id,

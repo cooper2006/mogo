@@ -1,6 +1,7 @@
 """Authorized preview endpoints for files attached to a chat session."""
 
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 from pathlib import Path
 from urllib.parse import quote
@@ -35,7 +36,7 @@ class DraftPreviewRequest(BaseModel):
 
 async def _authorized_file(session_id: str, object_path: str, authorization: str | None):
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "default")
+    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
     user_id = str(resolved["user"].get("_id") or "")
     document = await require_session_file(session_id, object_path, tenant_id, user_id)
     return document, tenant_id
@@ -43,7 +44,7 @@ async def _authorized_file(session_id: str, object_path: str, authorization: str
 
 async def _authorized_draft(object_path: str, authorization: str | None):
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "default")
+    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
     user_id = str(resolved["user"].get("_id") or "")
     document = await get_db().chat_uploads.find_one({"_id": object_path, "tenant_id": tenant_id, "user_id": user_id})
     if not document:

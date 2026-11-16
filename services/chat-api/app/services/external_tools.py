@@ -14,7 +14,7 @@ import httpx
 
 from app.api.time_utils import utc_iso
 from app.core.db import get_db
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.llm.factory import get_llm_client
 from app.llm.types import Message, Role
 from app.security.kms import KmsConfigError
@@ -187,7 +187,7 @@ class ExternalToolService:
 
     async def list(
         self,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         enabled_only: bool = False,
         scope: str = "organization",
@@ -206,7 +206,7 @@ class ExternalToolService:
         cursor = db.external_tools.find(add_tenant_scope(query, tenant_id)).sort("updated_at", -1)
         return [_serialize(doc) async for doc in cursor]
 
-    async def list_visible(self, tenant_id: str = "default", *, user_id: str = "", enabled_only: bool = False) -> List[Dict[str, Any]]:
+    async def list_visible(self, tenant_id: str = DEFAULT_TENANT_ID, *, user_id: str = "", enabled_only: bool = False) -> List[Dict[str, Any]]:
         user_tools = await self.list(tenant_id, enabled_only=enabled_only, scope="user", owner_user_id=user_id) if str(user_id or "").strip() else []
         org_tools = await self.list(tenant_id, enabled_only=enabled_only, scope="organization")
         hidden_org_keys = {
@@ -248,7 +248,7 @@ class ExternalToolService:
     async def _raw_get(
         self,
         tool_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -265,7 +265,7 @@ class ExternalToolService:
     async def get(
         self,
         tool_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -276,7 +276,7 @@ class ExternalToolService:
     async def create(
         self,
         payload: Dict[str, Any],
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -305,7 +305,7 @@ class ExternalToolService:
         self,
         tool_id: str,
         payload: Dict[str, Any],
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -334,7 +334,7 @@ class ExternalToolService:
     async def delete(
         self,
         tool_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -352,7 +352,7 @@ class ExternalToolService:
         self,
         tool_id: str,
         test_input: Dict[str, Any],
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -413,7 +413,7 @@ class ExternalToolService:
             await self._record_test(tool_id, tenant_id, "failed", str(exc))
             return result
 
-    async def test_draft(self, payload: Dict[str, Any], test_input: Dict[str, Any], tenant_id: str = "default") -> Dict[str, Any]:
+    async def test_draft(self, payload: Dict[str, Any], test_input: Dict[str, Any], tenant_id: str = DEFAULT_TENANT_ID) -> Dict[str, Any]:
         started = time.monotonic()
         try:
             normalized = _normalize_payload(payload, encrypt_config=False)
@@ -466,7 +466,7 @@ class ExternalToolService:
     async def discover_mcp_tools(
         self,
         tool_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         *,
         scope: str = "organization",
         owner_user_id: str = "",
@@ -511,7 +511,7 @@ class ExternalToolService:
     async def execute_runtime(
         self,
         *,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         external_tool_id: str,
         provider_type: str,
         mcp_tool_name: str = "",
@@ -1054,7 +1054,7 @@ external_tool_service = ExternalToolService()
 
 
 class ExternalToolRegistry:
-    async def list_enabled_descriptors(self, tenant_id: str = "default", *, user_id: str = "") -> List[Dict[str, Any]]:
+    async def list_enabled_descriptors(self, tenant_id: str = DEFAULT_TENANT_ID, *, user_id: str = "") -> List[Dict[str, Any]]:
         tools = await external_tool_service.list_visible(tenant_id, user_id=user_id, enabled_only=True)
         descriptors: List[Dict[str, Any]] = []
         for tool in tools:

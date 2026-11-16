@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from typing import List, Optional
 
@@ -44,7 +45,7 @@ class SiteProfileUpdateRequest(BaseModel):
 @router.get("/site-profiles", response_model=ApiResponse)
 async def list_site_profiles(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ) -> ApiResponse:
     data = await site_profile_service.list_for_user(principal.user_id, tenant_id=principal.tenant_id)
@@ -76,7 +77,7 @@ async def create_site_profile(
 async def get_site_profile(
     profile_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ) -> ApiResponse:
     data = await site_profile_service.get(principal.user_id, profile_id, tenant_id=principal.tenant_id)
@@ -107,7 +108,7 @@ async def update_site_profile(
 async def delete_site_profile(
     profile_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query("default", alias="tenantId"),
+    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ) -> ApiResponse:
     ok = await site_profile_service.delete(

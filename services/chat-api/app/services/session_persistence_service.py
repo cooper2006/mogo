@@ -12,7 +12,7 @@ from app.core.ids import is_valid_backend_id, to_backend_id, to_backend_id_stric
 from app.context_engine.compactor import context_compactor
 from app.context_engine.project_memory import project_memory_service
 from app.core.db import get_db
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.llm.factory import get_llm_client
 from app.llm.types import Message, Role
 
@@ -55,7 +55,7 @@ def _normalize_message(message: Any) -> Dict[str, Any]:
     return out
 
 
-async def _next_seq(db: Any, session_id: str, user_id: str, tenant_id: str = "default") -> int:
+async def _next_seq(db: Any, session_id: str, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> int:
     last = await db.chat_messages.find_one(
         add_tenant_scope({"session_id": session_id, "user_id": str(user_id)}, tenant_id),
         sort=[("seq", -1), ("created_at", -1)],
@@ -171,7 +171,7 @@ def _make_version_entry(doc: Dict[str, Any], version: int) -> Dict[str, Any]:
     }
 
 
-async def _latest_user_request_from_db(db: Any, session_id: str, user_id: str, tenant_id: str = "default") -> str:
+async def _latest_user_request_from_db(db: Any, session_id: str, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> str:
     row = await db.chat_messages.find_one(
         add_tenant_scope({"session_id": session_id, "user_id": str(user_id), "role": "user"}, tenant_id),
         sort=[("seq", -1), ("created_at", -1)],
@@ -288,7 +288,7 @@ def _build_context_summary_from_messages(rows: List[Dict[str, Any]]) -> str:
     return context_compactor.heuristic_summary(rows)
 
 
-async def maybe_compact_session_messages(db: Any, *, session_id: str, user_id: str, tenant_id: str = "default") -> None:
+async def maybe_compact_session_messages(db: Any, *, session_id: str, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> None:
     cursor = db.chat_messages.find(
         add_tenant_scope({
             "session_id": session_id,
@@ -357,7 +357,7 @@ class SessionPersistenceService:
         self,
         *,
         user_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         title: str = "New Chat",
         messages: Optional[List[Any]] = None,
     ) -> Dict[str, Any]:
@@ -424,7 +424,7 @@ class SessionPersistenceService:
         *,
         session_id: str,
         user_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         messages: List[Any],
     ) -> Dict[str, Any]:
         db = get_db()
@@ -574,7 +574,7 @@ class SessionPersistenceService:
         *,
         session_id: str,
         user_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         reason: str = "user_ended",
     ) -> Dict[str, Any]:
         """Mark a 002 session as ended and emit the 009 ``SessionEnd`` event.

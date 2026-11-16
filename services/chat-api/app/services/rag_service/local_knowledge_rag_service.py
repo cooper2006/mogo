@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.core.ids import is_valid_backend_id, to_backend_id, to_backend_id_strict
 
 from app.core.db import get_db
-from app.core.tenant import add_tenant_scope
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope
 from app.infrastructure.observability.config import log_print
 from app.utils import storage_utils
 
@@ -80,7 +80,7 @@ class LocalKnowledgeRAGService:
         *,
         query: str,
         user_id: str,
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
         session_id: str = "",
         top_k: int = 8,
         fetch_artifacts: bool = True,

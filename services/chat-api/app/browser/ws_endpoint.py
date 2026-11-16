@@ -1,6 +1,7 @@
 """WebSocket endpoint used by the local browser agent to connect."""
 
 from __future__ import annotations
+from app.core.tenant import DEFAULT_TENANT_ID
 from app.infrastructure.observability.config import log_print
 
 import asyncio
@@ -150,7 +151,7 @@ class RecordingCacheRequest(BaseModel):
     operation: str
     display_name: str = ""
     capability_id: str = ""
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     included_sequences: list[int] | None = None
     variable_names: Dict[int, str] = Field(default_factory=dict)
 

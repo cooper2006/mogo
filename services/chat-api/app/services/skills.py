@@ -12,7 +12,7 @@ import uuid
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.core.db import get_db
 from app.services.skill_assets.publish_channels import publish_channel_registry
 from app.services.skill_assets.composite_task import parse_composite_skill
@@ -958,7 +958,7 @@ class UserSkillService:
             "skill_markdown": fallback_markdown,
         }
 
-    async def list_skills(self, user_id: str, tenant_id: str = "default") -> List[Dict[str, Any]]:
+    async def list_skills(self, user_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> List[Dict[str, Any]]:
         db = get_db()
         cursor = db.user_skills.find(add_tenant_scope({"user_id": str(user_id)}, tenant_id)).sort([("created_at", -1), ("_id", 1)])
         skills = []
@@ -966,14 +966,14 @@ class UserSkillService:
             skills.append(self._serialize(doc))
         return skills
 
-    async def get_skill(self, user_id: str, skill_id: str, tenant_id: str = "default") -> Optional[Dict[str, Any]]:
+    async def get_skill(self, user_id: str, skill_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> Optional[Dict[str, Any]]:
         db = get_db()
         doc = await db.user_skills.find_one(add_tenant_scope({"_id": skill_id, "user_id": str(user_id)}, tenant_id))
         if not doc:
             return None
         return self._serialize(doc)
 
-    async def update_skill(self, user_id: str, skill_id: str, updates: Dict[str, Any], tenant_id: str = "default") -> Optional[Dict[str, Any]]:
+    async def update_skill(self, user_id: str, skill_id: str, updates: Dict[str, Any], tenant_id: str = DEFAULT_TENANT_ID) -> Optional[Dict[str, Any]]:
         db = get_db()
         current = await db.user_skills.find_one(add_tenant_scope({"_id": skill_id, "user_id": str(user_id)}, tenant_id))
         if not current:
@@ -1050,7 +1050,7 @@ class UserSkillService:
             return None
         return self._serialize(doc)
 
-    async def delete_skill(self, user_id: str, skill_id: str, tenant_id: str = "default") -> bool:
+    async def delete_skill(self, user_id: str, skill_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> bool:
         db = get_db()
         current = await db.user_skills.find_one(
             add_tenant_scope({"_id": skill_id, "user_id": str(user_id)}, tenant_id),
@@ -1062,7 +1062,7 @@ class UserSkillService:
             await db.skill_packages.delete_many({"_id": {"$in": [item for item in package_ids if item]}})
         return result.deleted_count > 0
 
-    async def set_skill_enabled(self, user_id: str, skill_id: str, enabled: bool, tenant_id: str = "default") -> Optional[Dict[str, Any]]:
+    async def set_skill_enabled(self, user_id: str, skill_id: str, enabled: bool, tenant_id: str = DEFAULT_TENANT_ID) -> Optional[Dict[str, Any]]:
         db = get_db()
         query = add_tenant_scope({"_id": skill_id, "user_id": str(user_id)}, tenant_id)
         result = await db.user_skills.update_one(query, {"$set": {
@@ -1160,7 +1160,7 @@ class UserSkillService:
         user_text: str,
         intent: str,
         formats: List[str],
-        tenant_id: str = "default",
+        tenant_id: str = DEFAULT_TENANT_ID,
     ) -> Optional[Dict[str, Any]]:
         skills = await self.list_skills(user_id, tenant_id=tenant_id)
         if not skills:

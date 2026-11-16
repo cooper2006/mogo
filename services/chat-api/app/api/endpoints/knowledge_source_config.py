@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.tenant import resolve_tenant_id
 
 from fastapi import APIRouter, Header
 
@@ -14,7 +15,7 @@ async def current_knowledge_source(
     accept_language: str | None = Header(default=None),
 ) -> dict[str, str]:
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or resolved.get("user", {}).get("tenant_id") or "default")
+    tenant_id = resolve_tenant_id(resolved.get("tenant_id") or resolved.get("user", {}).get("tenant_id"))
     source = await get_knowledge_source(tenant_id)
     mode = str(source.get("mode") or "movo")
     language = (accept_language or "zh").split(",", 1)[0].split(";", 1)[0].strip().lower()

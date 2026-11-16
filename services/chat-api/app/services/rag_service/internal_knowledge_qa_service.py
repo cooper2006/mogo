@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from app.core.tenant import resolve_tenant_id
 from app.knowledge.api.schemas import KnowledgeChunk, KnowledgeCitation, KnowledgeQARequest, KnowledgeQAResult
 from app.knowledge.citations.citation_resolver import build_evidence_bundle
 from app.knowledge.citations.evidence_messages import default_knowledge_label, evidence_summary
@@ -180,7 +181,7 @@ class InternalKnowledgeQAService:
         request = KnowledgeQARequest(
             query=q,
             user_id=str(user_id or "").strip(),
-            tenant_id=str(tenant_id or "").strip() or "default",
+            tenant_id=resolve_tenant_id(tenant_id),
             session_id=str(session_id or "").strip(),
             knowledge_base_ids=requested_ids,
             top_n=max(1, min(50, int(top_k or 8))),
