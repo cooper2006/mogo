@@ -54,6 +54,7 @@ export const knowledgeMessages = {
   'knowledge.delete_shared_confirm': { zh: '“{name}”已分享给 {count} 人。删除后，所有被分享者都将无法继续预览、评论、分享或在对话中使用。确定删除吗？', en: '“{name}” is shared with {count} people. Deleting it will prevent every recipient from previewing, commenting, resharing, or using it in chat. Delete it?' },
   'knowledge.upload_submitted': { zh: '文件已提交学习', en: 'Files submitted for learning' },
   'knowledge.upload_failed': { zh: '上传失败', en: 'Upload failed' },
+  'knowledge.upload_too_many_files': { zh: '单次最多上传 {count} 个文件，超出的文件已忽略', en: 'Upload at most {count} files at a time; excess files were ignored' },
   'knowledge.details': { zh: '知识详情', en: 'Knowledge details' },
   'knowledge.share': { zh: '分享知识', en: 'Share knowledge' },
   'knowledge.access_revoked': { zh: '知识所有者已取消你的访问权限', en: 'The owner has revoked your access' },

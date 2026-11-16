@@ -19,7 +19,8 @@ import { t } from '../../composables/i18n'
 const props = defineProps<{ show: boolean; directoryId: string }>()
 const emit = defineEmits<{ 'update:show': [value: boolean]; uploaded: [] }>()
 const message = useMessage(), picker = ref<HTMLInputElement | null>(null), files = ref<File[]>([]), tags = ref(''), dragging = ref(false), uploading = ref(false), progress = ref(0)
-function add(list: FileList | null) { if (!list) return; files.value = Array.from(new Map([...files.value, ...Array.from(list)].map(file => [`${file.name}:${file.size}:${file.lastModified}`, file])).values()) }
+const MAX_UPLOAD_FILES = 50
+function add(list: FileList | null) { if (!list) return; const incoming = Array.from(list); if (files.value.length + incoming.length > MAX_UPLOAD_FILES) { message.warning(t('knowledge.upload_too_many_files', { count: MAX_UPLOAD_FILES })); return } files.value = Array.from(new Map([...files.value, ...incoming].map(file => [`${file.name}:${file.size}:${file.lastModified}`, file])).values()) }
 function pick(event: Event) { add((event.target as HTMLInputElement).files); if (picker.value) picker.value.value = '' }
 function drop(event: DragEvent) { dragging.value = false; add(event.dataTransfer?.files || null) }
 async function submit() { uploading.value = true; progress.value = 0; try { const result = await uploadPersonalKnowledge(files.value, props.directoryId === 'all' ? '' : props.directoryId, tags.value, value => progress.value = value); const failed = result.items.filter(item => item.status === 'failed').length; message[failed ? 'warning' : 'success'](failed ? t('knowledge.upload_partial_failed',{count:failed}) : t('knowledge.upload_submitted')); files.value=[]; tags.value=''; emit('update:show',false); emit('uploaded') } catch (error:any) { message.error(error?.response?.data?.detail || error?.message || t('knowledge.upload_failed')) } finally { uploading.value=false } }
