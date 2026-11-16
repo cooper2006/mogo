@@ -1,14 +1,15 @@
 """Tenant purge service (T045–T053): irreversible, asynchronous.
 
 A purge only runs for a tenant in ``archived`` status (FR-028, re-checked when
-the task starts) and walks three sequential phases:
+the task starts) and walks three sequential phases (060 G1 order: destructive
+external deletes first, Mongo — the source of the vectors document list — last):
 
-1. **mongo** — delete every row in the tenant-scoped collections whose
-   ``tenant_id`` matches.
-2. **vectors** — call the document-parser service to remove Weaviate chunks
-   for this tenant's knowledge documents.
-3. **files** — remove local storage directories for knowledge documents and
+1. **vectors** — call the document-parser service to remove Weaviate chunks
+   for this tenant's knowledge documents (list read from Mongo here).
+2. **files** — remove local storage directories for knowledge documents and
    admin avatars.
+3. **mongo** — delete every row in the tenant-scoped collections whose
+   ``tenant_id`` matches.
 
 FR-033 semantics: if *any* phase fails the tenant is left ``archived`` with the
 failure recorded in ``archive_reason`` and the task marked ``failed``. Only when
@@ -232,6 +233,9 @@ TENANT_GOVERNANCE_COLLECTIONS: list[str] = [
     "gatekeeper_rules",
     "gate_events",
     "gate_approvals",
+    # 060 G5: parked approval audit events — tenant promoted to the top level
+    # at park time so the keyed sweep in the mongo phase covers it.
+    "approval_audit_outbox",
     "permission_grants",
     "approval_events",
     "presentation_generation_jobs",
@@ -715,15 +719,15 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
 
     errors: list[str] = []
 
-    await _task_store.mark_persisted(tenant_id, task_id, "mongo", "running")
-    try:
-        await _phase_mongo(tenant_id)
-        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "done")
-    except Exception as exc:
-        logger.exception("purge %s: mongo phase failed", tenant_id)
-        errors.append(f"mongo: {exc}")
-        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "failed")
-
+    # 060 G1 (2026-11-16 design review): phases run vectors → files → mongo.
+    # Two reasons the order matters:
+    # * the vectors phase resolves its document list from the
+    #   ``knowledge_documents`` collection, so it MUST run before the mongo
+    #   phase deletes it (with the old order the list came back empty and
+    #   Weaviate chunks survived every purge — silent, non-convergent residue);
+    # * mongo last means a failure anywhere upstream leaves the tenant
+    #   ``archived`` with rows still enumerable, so a retry re-attempts the
+    #   idempotent deletes and converges instead of half-destroying state.
     await _task_store.mark_persisted(tenant_id, task_id, "vectors", "running")
     try:
         await _phase_vectors(tenant_id)
@@ -741,6 +745,15 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
         logger.exception("purge %s: files phase failed", tenant_id)
         errors.append(f"files: {exc}")
         await _task_store.mark_persisted(tenant_id, task_id, "files", "failed")
+
+    await _task_store.mark_persisted(tenant_id, task_id, "mongo", "running")
+    try:
+        await _phase_mongo(tenant_id)
+        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "done")
+    except Exception as exc:
+        logger.exception("purge %s: mongo phase failed", tenant_id)
+        errors.append(f"mongo: {exc}")
+        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "failed")
 
     ok = not errors
     error_text = "; ".join(errors)

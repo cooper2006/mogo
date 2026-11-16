@@ -927,3 +927,74 @@ def test_mark_persisted_degrades_when_mongo_unavailable(monkeypatch) -> None:
 
     # get_persisted returns None when Mongo is unavailable.
     assert asyncio.run(store.get_persisted(MAIN_ID, "task-x")) is None
+
+
+# ---------------------------------------------------------------------------
+# 060 G1 (2026-11-16 P3 review): phase order — vectors/files BEFORE mongo
+# ---------------------------------------------------------------------------
+
+
+def test_run_purge_orders_vectors_files_before_mongo(monkeypatch) -> None:
+    """060 G1: the pipeline must run vectors → files → mongo.
+
+    Mongo is the source of the knowledge-document list the vectors phase
+    consumes and the last-mover that must only happen once everything else
+    succeeded, so it runs last (see the sibling regression test).
+    """
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+
+    order: list[str] = []
+
+    async def spy_vectors(tenant_id):
+        order.append("vectors")
+
+    async def spy_files(tenant_id):
+        order.append("files")
+
+    async def spy_mongo(tenant_id):
+        order.append("mongo")
+
+    monkeypatch.setattr(tenant_purge, "_phase_vectors", spy_vectors)
+    monkeypatch.setattr(tenant_purge, "_phase_files", spy_files)
+    monkeypatch.setattr(tenant_purge, "_phase_mongo", spy_mongo)
+
+    asyncio.run(tenant_purge.run_purge(MAIN_ID, "task-order", actor="platform"))
+    assert order == ["vectors", "files", "mongo"]
+
+
+def test_vector_phase_sees_documents_before_mongo_deletes_them(monkeypatch) -> None:
+    """060 G1 regression: the vectors phase resolves its document list from the
+    ``knowledge_documents`` Mongo collection (``_list_knowledge_document_ids``).
+
+    With the old order (mongo first) the collection was already deleted when
+    the vectors phase ran, so the list came back empty and Weaviate chunks
+    survived every purge — a silent residue, and non-convergent on retry.
+    Reversing the phases must make the list visible while vectors executes.
+    """
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+    mem["knowledge_documents"].docs.append({"tenant_id": MAIN_ID, "document_id": "doc-1"})
+
+    captured: dict[str, object] = {}
+
+    async def vectors_reads_list(tenant_id):
+        captured["docs"] = await tenant_purge._list_knowledge_document_ids(tenant_id)
+
+    async def mongo_deletes(tenant_id):
+        # Mimic the phase that deletes knowledge_documents (TENANT_SCOPED list).
+        mem["knowledge_documents"].docs.clear()
+
+    async def files_noop(tenant_id):
+        return None
+
+    monkeypatch.setattr(tenant_purge, "_phase_vectors", vectors_reads_list)
+    monkeypatch.setattr(tenant_purge, "_phase_mongo", mongo_deletes)
+    monkeypatch.setattr(tenant_purge, "_phase_files", files_noop)
+
+    asyncio.run(tenant_purge.run_purge(MAIN_ID, "task-list-visible", actor="platform"))
+    assert captured["docs"] == ["doc-1"], (
+        "vectors phase must run before mongo deletes knowledge_documents"
+    )
