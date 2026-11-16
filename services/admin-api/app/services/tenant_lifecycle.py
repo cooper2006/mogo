@@ -144,12 +144,36 @@ async def restore_tenant(tenant_id: str, *, actor: str) -> dict[str, Any]:
     tenant = await _get_tenant(normalized)
     if _status(tenant) != "archived":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only archived tenants can be restored")
+    # B2 (2026-11-16 design review): a purge may be in flight. The purge task
+    # claims the tenant with a CAS on ``purge_lock``; while held, the tenant is
+    # mid-purge and MUST NOT be resurrected — flipping it to active here would
+    # leave an active tenant whose mongo/vector/file data was already deleted.
+    if str(tenant.get("purge_lock") or "") == "active":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tenant purge in progress; restore is not allowed until it completes",
+        )
 
-    await _set_tenant_fields(
-        str(tenant["_id"]),
-        {"status": "active", "updated_at": _utcnow()},
-        unset={"archived_at": "", "archive_reason": ""},
+    # CAS the restore itself: require status=archived AND no active purge lock.
+    # A purge that claimed the lock between the read above and this update will
+    # make matched_count==0, so we abort instead of racing it.
+    db = get_db()
+    claimed = await db[TENANT_COLLECTION].update_one(
+        {"_id": tenant["_id"], "status": "archived", "purge_lock": {"$ne": "active"}},
+        {"$set": {"status": "active", "updated_at": _utcnow()},
+         "$unset": {"archived_at": "", "archive_reason": ""}},
     )
+    # Real pymongo returns UpdateResult.matched_count (0 when the CAS filter
+    # matched nothing); the lightweight in-memory test double returns None and
+    # has already applied the update, so only reject when the driver explicitly
+    # reports zero matches. This keeps the guard effective in production
+    # without depending on the test double's return shape.
+    matched = getattr(claimed, "matched_count", None)
+    if matched is not None and matched == 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tenant state changed during restore (purge may have started)",
+        )
     await _set_quota_state(tenant, "active")
     await _record_audit(normalized, actor, "restore", normalized, "success")
     return {"tenantId": normalized, "status": "active"}

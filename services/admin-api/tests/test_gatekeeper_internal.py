@@ -173,6 +173,23 @@ def test_decide_endpoint_moves_the_ticket(monkeypatch):
 
     from app.governance.layers import approval as approval_module
 
+    class _Collection:
+        async def find_one(self, flt):
+            if flt.get("status") == "pending" and flt.get("action_id") == "known":
+                return {
+                    "action_id": "known",
+                    "token_hash": "hash_of_t",
+                    "tenant_id": "t1",
+                    "user_id": "u1",
+                    "status": "pending",
+                }
+            return None
+
+    class _Db:
+        def __getitem__(self, name):
+            assert name == approval_module.GATE_APPROVALS_COLLECTION
+            return _Collection()
+
     class _Registry:
         def __init__(self, *a, **k):
             pass
@@ -181,6 +198,7 @@ def test_decide_endpoint_moves_the_ticket(monkeypatch):
             return action_id == "known"
 
     monkeypatch.setattr(approval_module, "ApprovalRegistry", _Registry)
+    monkeypatch.setattr("app.core.db.get_db", lambda: _Db(), raising=False)
 
     ok = asyncio.run(
         endpoint.decide_gate_approval(
@@ -198,6 +216,45 @@ def test_decide_endpoint_moves_the_ticket(monkeypatch):
             )
         )
     assert exc.value.status_code == 404
+
+
+def test_decide_rejects_self_approval(monkeypatch):
+    """A requester must NOT be able to approve their own suspended call (2026-11-16 A2)."""
+    monkeypatch.setattr(settings, "backend_service_token", "s3cret", raising=False)
+
+    from app.governance.layers import approval as approval_module
+
+    class _Collection:
+        async def find_one(self, flt):
+            if flt.get("status") == "pending" and flt.get("action_id") == "my-action":
+                return {"action_id": "my-action", "tenant_id": "t1", "user_id": "requester-x", "status": "pending"}
+            return None
+
+    class _Db:
+        def __getitem__(self, name):
+            assert name == approval_module.GATE_APPROVALS_COLLECTION
+            return _Collection()
+
+    class _Registry:
+        def __init__(self, *a, **k):
+            pass
+
+        async def decide(self, *, action_id, token, approved, actor=""):
+            return True
+
+    monkeypatch.setattr(approval_module, "ApprovalRegistry", _Registry)
+    monkeypatch.setattr("app.core.db.get_db", lambda: _Db(), raising=False)
+
+    # Requester tries to self-approve -> 403
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            endpoint.decide_gate_approval(
+                endpoint.GateApprovalDecision(actionId="my-action", token="t", approved=True, actor="requester-x"),
+                service_token="s3cret",
+            )
+        )
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "self_approval_forbidden"
 
 
 def test_list_gate_events_is_the_missing_consumer(monkeypatch):
