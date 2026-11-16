@@ -147,11 +147,15 @@ class KernelBindingRepository:
             }
         )
 
-    async def by_message(self, message_id: str, *, tenant_id: str) -> dict[str, Any] | None:
+    async def by_message(self, message_id: str, *, tenant_id: str, user_id: str | None = None) -> dict[str, Any] | None:
         # Conversation-scoped: the write stamps attribute a binding to its
         # author, but any member's poll must find it so the terminal/crash
         # recovery (ingest_once) runs for every member of the conversation
         # (session-sharing plan todo 7). user_id was dropped from the filter.
+        # user_id stays in the signature for call-shape compatibility with the
+        # existing runtime callers (chat_service.snapshot / session_live), but
+        # no longer scopes the read — mirroring ``current()``. Optional so tests
+        # (and any other caller) may omit it.
         return await self._collection.find_one(
             {
                 "tenant_id": tenant_id,
