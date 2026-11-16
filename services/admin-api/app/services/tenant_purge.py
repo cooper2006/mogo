@@ -52,9 +52,14 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     "admin_model_groups",
     "admin_model_instances",
     "admin_presentation_settings",
-    # 022 FR-13: separate, tamper-evident audit trail (hash-chained events),
-    # partitioned by tenant_id — distinct from ``audit_logs`` below.
-    "audit_events",
+    # 022 FR-13: ``audit_events`` is a GLOBAL hash chain (single __chain_cursor__,
+    # globally increasing seq, prev_hash pointing at the previous event across
+    # all tenants). Deleting a tenant's rows would create a seq gap + prev_hash
+    # mismatch and permanently break ``verify_chain`` — plus it conflicts with
+    # the >=180-day retention floor (audit_events.MIN_AUDIT_RETENTION_DAYS).
+    # Like ``system_audit_logs``, it is deliberately retained (compliance
+    # forensics) and is NOT swept here. Pinned by
+    # test_audit_chain_survives_tenant_purge.
     "audit_logs",
     "chat_messages",
     "chat_sessions",
@@ -649,20 +654,35 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
     # background task actually starting (restore_tenant() flips it to active),
     # and purging an active tenant would destroy live data.
     db = get_db()
-    tenant = await db[TENANT_COLLECTION].find_one({"tenant_id": tenant_id}, {"status": 1})
-    if tenant is None:
-        logger.error("purge %s: tenant row not found; aborting", tenant_id)
-        await _task_store.finish_persisted(tenant_id, task_id, False, "tenant not found")
-        return
-    if tenant.get("status") != "archived":
-        logger.error(
-            "purge %s: refusing to purge a tenant in status %r (only archived tenants may be purged)",
-            tenant_id,
-            tenant.get("status"),
-        )
-        await _task_store.finish_persisted(
-            tenant_id, task_id, False, f"tenant is not archived (status={tenant.get('status')!r})"
-        )
+    # B2 (2026-11-16 design review): acquire an atomic purge lock via CAS.
+    # The status enum is contract-locked (active|disabled|archived|purged), so
+    # we use a dedicated ``purge_lock`` field instead of inventing a "purging"
+    # status. The single conditional update both (a) re-checks archived at
+    # execution time and (b) claims the tenant so restore_tenant() — which
+    # refuses tenants whose purge_lock is active — cannot flip it back to
+    # active mid-flight. Without this, a restore racing the background task
+    # could resurrect an active tenant whose data was already deleted.
+    lock_filter = {
+        "tenant_id": tenant_id,
+        "status": "archived",
+        "purge_lock": {"$ne": "active"},
+    }
+    claimed = await db[TENANT_COLLECTION].update_one(
+        lock_filter,
+        {"$set": {"purge_lock": "active", "purge_lock_at": datetime.now(timezone.utc)}},
+    )
+    if not getattr(claimed, "matched_count", 0):
+        # Distinguish "not found / not archived" from "another purge holds the
+        # lock" for an actionable error, without giving up atomicity.
+        tenant = await db[TENANT_COLLECTION].find_one({"tenant_id": tenant_id}, {"status": 1, "purge_lock": 1})
+        if tenant is None:
+            reason = "tenant not found"
+        elif tenant.get("status") != "archived":
+            reason = f"tenant is not archived (status={tenant.get('status')!r})"
+        else:
+            reason = "purge already in progress (purge_lock held)"
+        logger.error("purge %s: refusing to start: %s", tenant_id, reason)
+        await _task_store.finish_persisted(tenant_id, task_id, False, reason)
         return
 
     errors: list[str] = []
@@ -719,8 +739,11 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
     # (vectors/files) phase was the one that raced ahead.
     db = get_db()
     await db[TENANT_COLLECTION].update_one(
-        {"tenant_id": tenant_id, "status": {"$ne": "purged"}},
-        {"$set": {"status": "purged", "purged_at": datetime.now(timezone.utc), "updated_at": datetime.now(timezone.utc)}},
+        {"tenant_id": tenant_id, "status": "archived", "purge_lock": "active"},
+        {
+            "$set": {"status": "purged", "purged_at": datetime.now(timezone.utc), "updated_at": datetime.now(timezone.utc)},
+            "$unset": {"purge_lock": "", "purge_lock_at": ""},
+        },
     )
 
 
@@ -746,14 +769,14 @@ async def _record_purge_failure(tenant_id: str, error_text: str) -> None:
     now = datetime.now(timezone.utc)
     db = get_db()
     result = await db[TENANT_COLLECTION].update_one(
-        {"tenant_id": tenant_id, "status": {"$ne": "purged"}},
+        {"tenant_id": tenant_id, "status": "archived", "purge_lock": "active"},
         {
             "$set": {
                 "status": "archived",
                 "archive_reason": f"purge failed: {error_text}"[:500],
                 "updated_at": now,
             },
-            "$unset": {"purged_at": ""},
+            "$unset": {"purged_at": "", "purge_lock": "", "purge_lock_at": ""},
         },
     )
     if result.matched_count:
@@ -765,6 +788,33 @@ async def _record_purge_failure(tenant_id: str, error_text: str) -> None:
             tenant_id,
             error_text,
         )
+
+
+#: A purge lock older than this is considered abandoned (worker crashed / pod
+#: restarted mid-purge). The on_startup reaper releases it so the archived
+#: tenant can be purged or restored again instead of being stuck forever.
+PURGE_LOCK_TIMEOUT = timedelta(hours=2)
+
+
+async def release_stale_purge_locks() -> int:
+    """B2: release ``purge_lock`` left behind by a crashed purge task.
+
+    Called from ``on_startup``. Only archived tenants whose lock timestamp is
+    older than :data:`PURGE_LOCK_TIMEOUT` are released; an in-flight purge on a
+    healthy worker refreshes its own progress and completes well within the
+    window. Returns the number of locks released.
+    """
+    db = get_db()
+    cutoff = datetime.now(timezone.utc) - PURGE_LOCK_TIMEOUT
+    result = await db[TENANT_COLLECTION].update_many(
+        {"status": "archived", "purge_lock": "active", "purge_lock_at": {"$lt": cutoff}},
+        {"$set": {"updated_at": datetime.now(timezone.utc)},
+         "$unset": {"purge_lock": "", "purge_lock_at": ""}},
+    )
+    released = getattr(result, "modified_count", 0) or 0
+    if released:
+        logger.warning("released %d stale purge lock(s) (worker likely crashed)", released)
+    return released
 
 
 async def cleanup_expired_tombstones() -> int:

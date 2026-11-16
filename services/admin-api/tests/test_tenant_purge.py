@@ -265,6 +265,78 @@ def test_purge_aborts_when_tenant_row_missing(monkeypatch) -> None:
 
 
 # ---------------------------------------------------------------------------
+# B2 (2026-11-16): purge/restore mutual exclusion via purge_lock CAS
+# ---------------------------------------------------------------------------
+
+
+def test_purge_releases_lock_on_success(monkeypatch) -> None:
+    """A successful purge must not leave the tenant permanently locked."""
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+    _no_phases(monkeypatch)
+
+    asyncio.run(tenant_purge.run_purge(MAIN_ID, "task-lock-ok", actor="platform"))
+
+    tenant = mem["tenants"].docs[0]
+    assert tenant["status"] == "purged"
+    assert "purge_lock" not in tenant, "lock must be released on success"
+    assert "purge_lock_at" not in tenant
+
+
+def test_purge_releases_lock_on_failure(monkeypatch) -> None:
+    """A failed purge must unlock so the archived tenant can be retried/restored."""
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+    _no_phases(monkeypatch)
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("weaviate down")
+
+    monkeypatch.setattr(tenant_purge, "_phase_vectors", boom)
+    asyncio.run(tenant_purge.run_purge(MAIN_ID, "task-lock-fail", actor="platform"))
+
+    tenant = mem["tenants"].docs[0]
+    assert tenant["status"] == "archived", "FR-033: failure keeps archived"
+    assert "purge_lock" not in tenant, "lock must be released on failure"
+
+
+def test_second_purge_cannot_claim_held_lock(monkeypatch) -> None:
+    """Two concurrent purges: only one may hold the lock; the other aborts."""
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+    _no_phases(monkeypatch)
+
+    # Simulate an in-flight purge holding the lock by making the mongo phase
+    # block long enough for a second run_purge to attempt the claim.
+    first_claimed = asyncio.Event()
+    release_first = asyncio.Event()
+
+    async def blocking_mongo(*args, **kwargs):
+        first_claimed.set()
+        await release_first.wait()
+
+    monkeypatch.setattr(tenant_purge, "_phase_mongo", blocking_mongo)
+
+    async def scenario():
+        t1 = asyncio.create_task(tenant_purge.run_purge(MAIN_ID, "task-first", actor="platform"))
+        await first_claimed.wait()
+        # Lock is held by task-first; a second purge must refuse to claim it.
+        await tenant_purge.run_purge(MAIN_ID, "task-second", actor="platform")
+        release_first.set()
+        await t1
+
+    asyncio.run(scenario())
+
+    second = tenant_purge._task_store.get(f"{MAIN_ID}:task-second")
+    assert second["status"] == "failed"
+    assert "already in progress" in second["error"]
+    assert tenant_purge._task_store.get(f"{MAIN_ID}:task-first")["status"] == "done"
+
+
+# ---------------------------------------------------------------------------
 # FR-031 / SC-005: the collection list must actually cover tenant data
 # ---------------------------------------------------------------------------
 
@@ -411,6 +483,11 @@ def test_every_tenant_id_keyed_collection_in_the_tree_is_covered() -> None:
         # Purge survives these on purpose (see the sibling test).
         "system_audit_logs",
         "tenants",
+        # 022 FR-17: global tamper-evident hash chain. Deleting a tenant's
+        # events would break seq continuity + prev_hash for EVERY tenant and
+        # conflict with the >=180-day retention floor. Compliance retention,
+        # not an omission — pinned by test_audit_chain_survives_tenant_purge.
+        "audit_events",
         # Transient, no business value, TTL or presence-only.
         "end_user_login_challenges",
         "presence_heartbeats",
@@ -479,9 +556,30 @@ def test_platform_side_collections_are_deliberately_exempt() -> None:
     - ``tenants`` is the registry itself; it is turned into a tombstone by
       ``run_purge`` instead of being deleted.
     """
-    for name in ("system_audit_logs", "tenants"):
+    for name in ("system_audit_logs", "tenants", "audit_events"):
         assert name not in tenant_purge.TENANT_SCOPED_COLLECTIONS, f"{name} must survive the sweep"
         assert name not in tenant_purge.TENANT_GOVERNANCE_COLLECTIONS
+
+
+def test_audit_chain_survives_tenant_purge() -> None:
+    """``audit_events`` is a single GLOBAL hash chain, not per-tenant rows.
+
+    ``AuditEventRepository`` uses one cursor (``__chain_cursor__``), a globally
+    increasing ``seq``, and ``prev_hash`` pointing at the previous event across
+    all tenants. ``verify_chain`` therefore requires unbroken seq continuity and
+    prev_hash linkage. Sweeping a tenant's events by ``tenant_id`` would leave a
+    seq gap and a prev_hash mismatch, permanently breaking tamper detection for
+    every tenant, and would violate the >=180-day retention floor (FR-17/T044).
+
+    The chain is a compliance-forensics asset and MUST NOT be a purge target.
+    """
+    from app.security import audit_events as ae
+
+    assert ae.AUDIT_EVENTS_COLLECTION == "audit_events"
+    assert ae.MIN_AUDIT_RETENTION_DAYS >= 180
+    assert "audit_events" not in tenant_purge.TENANT_SCOPED_COLLECTIONS
+    assert "audit_events" not in tenant_purge.TENANT_GOVERNANCE_COLLECTIONS
+    assert "audit_events" not in tenant_purge.TENANT_ORPHANED_COLLECTIONS
 
 
 def test_collection_lists_have_no_duplicates() -> None:

@@ -197,31 +197,75 @@ async def decide_gate_approval(
 
     Moves the ticket ``pending -> approved|denied``. The requester then re-enters
     ``/evaluate`` with the token; only an ``approved`` ticket is consumable.
+
+    056 R-7 + 2026-11-16 design-review: security hardening.
+    - Look up the ticket *before* handing it to the state machine so we can
+      enforce a no-self-approval invariant without mutating the generic
+      ``ApprovalRegistry`` layer (which must remain reusable by callers that do
+      not carry the requester identity).
+    - Pass the ticket's own ``tenant_id`` to the shadow mirror so the audit
+      trail does not collapse every decision onto the empty-string root.
     """
     _require_service(service_token, scope=gk.SCOPE_GATEKEEPER_DECIDE)
 
-    from app.governance.layers.approval import ApprovalRegistry
+    from app.core.db import get_db
+    from app.governance.layers.approval import (
+        APPROVAL_TTL_MINUTES,
+        ApprovalRegistry,
+        GATE_APPROVALS_COLLECTION,
+        _token_hash,
+    )
+
+    action_id = str(payload.actionId or "")
+    token = str(payload.token or "")
+    actor_id = str(payload.actor or "")
+    approved = bool(payload.approved)
+
+    # Pre-fetch the ticket so we can validate jurisdiction and the approval
+    # policy against the ticket's own context — NOT against the caller's
+    # (the caller is only ever the chat-api service whose tokens are broad).
+    db = get_db()
+    ticket = await db[GATE_APPROVALS_COLLECTION].find_one(
+        {"action_id": action_id, "token_hash": _token_hash(token), "status": "pending"},
+    )
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="approval_ticket_not_pending_or_expired")
+
+    ticket_tenant = str(ticket.get("tenant_id") or "")
+    ticket_user = str(ticket.get("user_id") or "")
+
+    # 2026-11-16 A2: block the original requestor from approving their own
+    # suspended call — the split between ``decide`` (human approver) and
+    # ``consume`` (requester) exists precisely to prevent this.
+    if actor_id and ticket_user and actor_id == ticket_user:
+        raise HTTPException(
+            status_code=403,
+            detail="self_approval_forbidden",
+        )
 
     ok = await ApprovalRegistry().decide(
-        action_id=str(payload.actionId or ""),
-        token=str(payload.token or ""),
-        approved=bool(payload.approved),
-        actor=str(payload.actor or ""),
+        action_id=action_id,
+        token=token,
+        approved=approved,
+        actor=actor_id,
     )
     if not ok:
         raise HTTPException(status_code=404, detail="approval_ticket_not_pending_or_expired")
 
     # 056 R-7：迁移期旁路双写（开关默认关闭；失败不阻断旧状态机）。
+    # Bumped tenant_id off the hardcoded empty string using the ticket's real
+    # value — fixes the 2026-11-16 design-review finding where every shadow
+    # entry landed on the root tenant.
     from app.common.approval_mirror import mirror_decision
 
     await mirror_decision(
-        source="tool", source_id=str(payload.actionId or ""), tenant_id="",
-        actor_id=str(payload.actor or ""), approved=bool(payload.approved),
+        source="tool", source_id=action_id, tenant_id=ticket_tenant,
+        actor_id=actor_id, approved=approved,
     )
     return {
         "code": 0,
         "message": "success",
-        "data": {"actionId": str(payload.actionId), "status": "approved" if payload.approved else "denied"},
+        "data": {"actionId": action_id, "status": "approved" if approved else "denied"},
     }
 
 
