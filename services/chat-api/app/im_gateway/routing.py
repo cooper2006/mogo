@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
+
 #: 渠道-员工绑定集合名（027 门面双后端；跨服务共享）。
 CHANNEL_EMPLOYEE_BINDINGS_COLLECTION = "channel_employee_bindings"
 
@@ -41,11 +43,15 @@ class ChannelEmployeeBinding:
     employee_id: str
     keywords: list[str] = field(default_factory=list)
     is_default: bool = False
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
     binding_id: str = ""
     updated_at: str = ""
 
     def __post_init__(self) -> None:
+        # B5 (2026-11-16 design review): bindings are stored per tenant;
+        # normalize through the canonical resolver instead of trusting a bare
+        # "default" literal to appear in the data key.
+        self.tenant_id = resolve_tenant_id(self.tenant_id)
         if not str(self.channel or "").strip():
             raise RoutingRuleError("binding.channel must not be empty")
         if not str(self.employee_id or "").strip():

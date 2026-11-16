@@ -259,9 +259,11 @@ def test_jsonrpc_tasks_get_returns_task_state(monkeypatch):
     import app.api.endpoints.a2a as a2a_endpoint
 
     _patch_auth(monkeypatch)
+    # B4: tasks are keyed by (tenant_id, task_id); the endpoint resolves the
+    # caller tenant ("default" via _patch_auth), so seed under the same tenant.
     lifecycle = TaskLifecycle()
-    lifecycle.submit("task-x", payload={"text": "test"})
-    lifecycle.complete("task-x", {"answer": "ok"})
+    lifecycle.submit("task-x", tenant_id="default", payload={"text": "test"})
+    lifecycle.complete("task-x", {"answer": "ok"}, tenant_id="default")
     a2a_endpoint._lifecycle = lifecycle
 
     result = asyncio.run(a2a_endpoint.a2a_jsonrpc(
@@ -280,10 +282,10 @@ def test_jsonrpc_tasks_result_returns_result_and_error(monkeypatch):
 
     _patch_auth(monkeypatch)
     lifecycle = TaskLifecycle()
-    lifecycle.submit("ok-task")
-    lifecycle.complete("ok-task", {"data": 42})
-    lifecycle.submit("bad-task")
-    lifecycle.fail("bad-task", JsonRpcError(ERROR_MOGO_DENIED, "denied"))
+    lifecycle.submit("ok-task", tenant_id="default")
+    lifecycle.complete("ok-task", {"data": 42}, tenant_id="default")
+    lifecycle.submit("bad-task", tenant_id="default")
+    lifecycle.fail("bad-task", JsonRpcError(ERROR_MOGO_DENIED, "denied"), tenant_id="default")
     a2a_endpoint._lifecycle = lifecycle
 
     ok = asyncio.run(a2a_endpoint.a2a_jsonrpc(
@@ -298,6 +300,55 @@ def test_jsonrpc_tasks_result_returns_result_and_error(monkeypatch):
         authorization="Bearer test",
     ))
     assert bad["result"]["error"]["code"] == ERROR_MOGO_DENIED
+
+
+def test_jsonrpc_task_is_scoped_to_caller_tenant(monkeypatch):
+    """B4: one tenant cannot read or replay another tenant's task state.
+
+    Same external taskId under tenant A and tenant B must be independent:
+    A's submit is not visible to B, and B's own submit does not collide
+    with A's task.
+    """
+    import asyncio
+    from app.api.endpoints import auth as auth_mod
+    import app.api.endpoints.a2a as a2a_endpoint
+
+    def _patch_tenant(tenant_id):
+        async def _fake(authorization=None):
+            return {"user": {"_id": "u-test"}, "tenant_id": tenant_id}
+        monkeypatch.setattr(auth_mod, "_resolve_session_user", _fake)
+
+    a2a_endpoint._lifecycle = TaskLifecycle()
+
+    _patch_tenant("tenant-a")
+    sent = asyncio.run(a2a_endpoint.a2a_jsonrpc(
+        {"method": "message/send", "id": 1, "params": {"taskId": "shared-id", "text": "hi"}},
+        authorization="Bearer test",
+    ))
+    assert sent["result"]["created"] is True
+
+    # Tenant B has never seen this task id — lookup must miss, not leak A.
+    _patch_tenant("tenant-b")
+    miss = asyncio.run(a2a_endpoint.a2a_jsonrpc(
+        {"method": "tasks/get", "id": 2, "params": {"taskId": "shared-id"}},
+        authorization="Bearer test",
+    ))
+    assert miss["error"]["code"] == ERROR_INVALID_PARAMS
+
+    # Tenant B creating the same external taskId is its own new task.
+    own = asyncio.run(a2a_endpoint.a2a_jsonrpc(
+        {"method": "message/send", "id": 3, "params": {"taskId": "shared-id", "text": "yo"}},
+        authorization="Bearer test",
+    ))
+    assert own["result"]["created"] is True
+
+    # And A's task is still its own (idempotent replay within A).
+    _patch_tenant("tenant-a")
+    replay = asyncio.run(a2a_endpoint.a2a_jsonrpc(
+        {"method": "message/send", "id": 4, "params": {"taskId": "shared-id", "text": "hi"}},
+        authorization="Bearer test",
+    ))
+    assert replay["result"]["created"] is False
 
 
 def test_jsonrpc_invalid_params_rejected(monkeypatch):

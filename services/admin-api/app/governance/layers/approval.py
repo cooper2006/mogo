@@ -250,9 +250,12 @@ class ApprovalLayer:
             )
 
         # Fresh path: consult the autonomy matrix.
-        from ..risk import matrix_decision
+        from ..risk import DEFAULT_RISK_LEVEL, matrix_decision
 
-        risk = ctx.risk_level or "R0"
+        # A1 (2026-11-16 design review): a missing risk_level must not mean
+        # "R0 allow everywhere"; unregistered context falls back to the
+        # canonical fail-safe tier shared with risk_level_for().
+        risk = ctx.risk_level or DEFAULT_RISK_LEVEL
         level = ctx.autonomy_level or "L1"
         # 036 FR-8: cap the autonomy level by the asset's trust rating
         # (effective_level = min(autonomy_level, cap(trust_level))). Applied only

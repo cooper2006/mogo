@@ -126,6 +126,50 @@ def _async(value):
     return _inner()
 
 
+def test_evaluate_resolves_the_authoritative_risk_level(monkeypatch):
+    """A1 (2026-11-16 design review): internal evaluate must inject the
+    resolved risk tier into the context.
+
+    Before this wiring, /internal/evaluate reached the approval layer with
+    ``risk_level=None`` and fell through to a legacy allow-all fallback. The
+    endpoint must ask ``risk_level_for(tenant, tool)`` — the same authoritative
+    resolver ``routes/tools.py`` uses — and pass the result down.
+    """
+    monkeypatch.setattr(settings, "backend_service_token", "s3cret", raising=False)
+    captured = {}
+
+    class _Verdict:
+        decision = type("D", (), {"value": "allow"})()
+        layer = "gatekeeper"
+        reason = "all layers passed"
+        status_code = 200
+        detail: dict = {}
+
+    class _FakeGatekeeper:
+        async def evaluate(self, tool, ctx):
+            captured["risk_level"] = ctx.risk_level
+            return _Verdict()
+
+    seen: dict = {}
+
+    async def _fake_risk(*, tenant_id: str, tool: str) -> str:
+        seen["tenant_id"] = tenant_id
+        seen["tool"] = tool
+        return "R3"
+
+    from app.governance import risk as risk_mod
+
+    monkeypatch.setattr(endpoint, "gatekeeper", _FakeGatekeeper())
+    monkeypatch.setattr(endpoint, "_resolve_roles", lambda *a, **k: _async([]))
+    monkeypatch.setattr(risk_mod, "risk_level_for", _fake_risk)
+
+    payload = endpoint.GateEvaluatePayload(tool="file.write", tenantId="t9", userId="u1")
+    asyncio.run(endpoint.evaluate_gate(payload, service_token="s3cret"))
+
+    assert seen == {"tenant_id": "t9", "tool": "file.write"}
+    assert captured["risk_level"] == "R3"
+
+
 def test_evaluate_injects_the_approval_ticket_annotation(monkeypatch):
     """FR-2 resume: the token a caller carries must reach the approval layer."""
     monkeypatch.setattr(settings, "backend_service_token", "s3cret", raising=False)

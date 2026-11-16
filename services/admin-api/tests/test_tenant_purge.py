@@ -62,6 +62,11 @@ def _matches(doc: dict, flt: dict | None) -> bool:
                     return False
                 elif op not in ("$ne", "$lt", "$in"):
                     raise AssertionError(f"unsupported operator in test fake: {op}")
+        elif isinstance(actual, list) and not isinstance(value, list):
+            # Mongo semantics: a scalar filter value matches an array field
+            # when it is one of the members (skill_rollouts.target_tenants).
+            if value not in actual:
+                return False
         elif actual != value:
             return False
     return True
@@ -410,6 +415,22 @@ def test_scheduled_task_collections_are_covered() -> None:
         assert name in scoped, f"{name} is tenant-partitioned and must be purged"
 
 
+def test_dsh_inbox_and_perm_audit_are_covered() -> None:
+    """D2 (2026-11-16 design review): explicit pins for the two escapes the
+    old ``*_COLLECTION``-only regex could not see.
+
+    - ``kernel_event_inbox`` is declared as the bare ``INBOX`` constant in
+      chat-api (dsh_runtime/events/repository.py) and carries a scalar
+      ``tenant_id`` on every insert (persist_batch); it belongs to the
+      governance sweep.
+    - ``mesc_ontology_perm_audit`` is declared as ``AUDIT_TABLE`` in
+      admin-api (ontology_permission) and stamps ``tenant_id`` on every
+      write_audit row.
+    """
+    assert "kernel_event_inbox" in tenant_purge.TENANT_GOVERNANCE_COLLECTIONS
+    assert "mesc_ontology_perm_audit" in tenant_purge.TENANT_SCOPED_COLLECTIONS
+
+
 def test_session_shares_is_resolved_not_matched() -> None:
     """``session_shares`` has no tenant key, so a plain sweep cannot find it.
 
@@ -430,9 +451,10 @@ def test_every_tenant_id_keyed_collection_in_the_tree_is_covered() -> None:
     hand-written list, which is exactly why it drifted. This test does the
     scan for real, so drift fails CI instead of failing an audit.
 
-    It greps every ``*_COLLECTION = "..."`` constant in both services, finds
-    the ones whose write sites include a ``tenant_id``/``tenant_id`` key, and
-    asserts they are covered (or explicitly exempted).
+    It greps every ``*_COLLECTION`` / ``*_TABLE`` collection-name constant in
+    both services, finds the ones whose write sites include a
+    ``tenant_id``/``tenant_id`` key, and asserts they are covered (or
+    explicitly exempted).
     """
     import re
     from pathlib import Path
@@ -449,7 +471,12 @@ def test_every_tenant_id_keyed_collection_in_the_tree_is_covered() -> None:
             text = path.read_text()
         except (OSError, UnicodeDecodeError):
             continue
-        for match in re.finditer(r'[A-Za-z_]*COLLECTION\s*[:=]+\s*["\']([a-z0-9_]+)["\']', text):
+        # D2 (2026-11-16): scan beyond ``*_COLLECTION`` — ontology_permission
+        # declares its collections as ``GRANT_TABLE`` / ``AUDIT_TABLE`` / ...
+        for match in re.finditer(
+            r'[A-Za-z_]*(?:COLLECTION|TABLE)[S]?\s*[:=]+\s*["\']([a-z0-9_]+)["\']',
+            text,
+        ):
             declared.setdefault(match.group(1), []).append(
                 f"{path.relative_to(repo_root)}:{text[: match.start()].count(chr(10)) + 1}"
             )
@@ -511,6 +538,11 @@ def test_every_tenant_id_keyed_collection_in_the_tree_is_covered() -> None:
         # 已在 TENANT_SCOPED_COLLECTIONS 中登记，这里放行反向校验并锁死不漂移。
         "scheduled_jobs",
         "scheduled_job_runs",
+        # D2 (2026-11-16): chat-api dsh_runtime declares this as the bare
+        # ``INBOX`` constant, which no COLLECTION/TABLE-suffixed regex can see.
+        # Registered in TENANT_GOVERNANCE_COLLECTIONS and pinned explicitly by
+        # test_dsh_inbox_and_perm_audit_are_covered.
+        "kernel_event_inbox",
         # ``chat_sessions`` 已由 quota_policy.CHAT_SESSIONS_COLLECTION 声明为常量，
         # 由上面的常量扫描覆盖，故不在此逃生名单内。
         "chat_messages",
@@ -701,6 +733,28 @@ def test_cascade_needs_sessions_so_ordering_matters(monkeypatch) -> None:
     asyncio.run(tenant_purge._purge_key_only_collections(mem, MAIN_ID))
     left = [doc["share_id"] for doc in mem["session_shares"].docs]
     assert left == ["other"], f"only our share should go, got {left}"
+
+
+def test_skill_rollouts_cascade_matches_target_tenants(monkeypatch) -> None:
+    """D3 (2026-11-16 design review): rollout rows carry no ``session_id``.
+
+    They are keyed by ``skill_id`` with a ``target_tenants`` array, so the old
+    ``session_id`` cascade deleted nothing. The sweep must match rows whose
+    ``target_tenants`` includes the purged tenant and leave global rollouts
+    (empty ``target_tenants``) plus other tenants' rows alone.
+    """
+    mem = _Mem()
+    monkeypatch.setattr(tenant_purge, "get_db", lambda: mem)
+    mem["skill_rollouts"].docs.append({"skill_id": "r1", "target_tenants": [MAIN_ID, "other-tenant"]})
+    mem["skill_rollouts"].docs.append({"skill_id": "r2", "target_tenants": ["other-tenant"]})
+    # Empty target_tenants means "all tenants" — a platform decision, not
+    # this tenant's data, so it survives.
+    mem["skill_rollouts"].docs.append({"skill_id": "r3", "target_tenants": []})
+
+    asyncio.run(tenant_purge._purge_key_only_collections(mem, MAIN_ID))
+
+    left = {doc["skill_id"] for doc in mem["skill_rollouts"].docs}
+    assert left == {"r2", "r3"}, f"only rollouts targeting our tenant should go, got {left}"
 
 
 # ---------------------------------------------------------------------------

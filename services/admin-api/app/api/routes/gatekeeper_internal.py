@@ -149,11 +149,22 @@ async def evaluate_gate(
         annotations["approval_action_id"] = str(
             payload.approvalActionId or payload.sessionId or payload.tool or ""
         )
+    # A1 (2026-11-16 design review): resolve the authoritative risk tier
+    # server-side, the same way routes/tools.py does. Without this, internal
+    # evaluations reached the approval layer with no risk_level and fell
+    # through to a legacy allow-all fallback; unregistered tools now land on
+    # DEFAULT_RISK_LEVEL (fail-safe) instead.
+    from app.governance import risk as governance_risk
+
+    risk_level = await governance_risk.risk_level_for(
+        tenant_id=str(payload.tenantId or ""), tool=str(payload.tool or "")
+    )
     ctx = GateContext(
         tool=str(payload.tool or ""),
         tenant_id=str(payload.tenantId or ""),
         user_id=str(payload.userId or ""),
         roles=roles,
+        risk_level=risk_level,
         request=dict(payload.request or {}),
         session_id=str(payload.sessionId or ""),
         scope=str(payload.scope or "tool"),

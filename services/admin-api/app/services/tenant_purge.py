@@ -76,6 +76,11 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     # 把这些 tenant-scoped 集合也收进来，避免跨服务租户数据残留。
     "mesc_ontology_grant",
     "mesc_ontology_class_detail",
+    # 2026-11-16 D2 design review: ontology permission audit rows are written
+    # with a scalar ``tenant_id`` (ontology_permission/repository.py
+    # ``AUDIT_TABLE`` / write_audit). Omitting them left a purged tenant's
+    # config-change audit trail behind (SC-005 residue).
+    "mesc_ontology_perm_audit",
     "sys_config",
     "knowledge_directories",
     "knowledge_document_chunks",

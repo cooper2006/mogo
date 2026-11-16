@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
+
 # A2A protocol version aligned with the standard's latest stable release (clarify OQ-1).
 A2A_PROTOCOL_VERSION = "1.0"
 
@@ -62,9 +64,13 @@ class AgentCard:
     protocol_version: str = A2A_PROTOCOL_VERSION
     auth_method: str = "api_key"
     skills: list[AgentSkill] = field(default_factory=list)
-    tenant_id: str = "default"
+    tenant_id: str = DEFAULT_TENANT_ID
 
     def __post_init__(self) -> None:
+        # B5 (2026-11-16 design review): tenant id is part of the A2A URL data
+        # key; normalize through the canonical resolver so an empty value can
+        # never reach the endpoint path.
+        self.tenant_id = resolve_tenant_id(self.tenant_id)
         if not str(self.agent_id or "").strip():
             raise AgentCardError("agent_id must not be empty")
         if not str(self.name or "").strip():
@@ -95,7 +101,7 @@ def build_agent_card(
     agent_id: str,
     name: str,
     description: str = "",
-    tenant_id: str = "default",
+    tenant_id: str = DEFAULT_TENANT_ID,
     auth_method: str = "api_key",
     endpoint: str = "",
     capabilities: Iterable[dict[str, Any]] = (),
