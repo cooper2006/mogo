@@ -15,7 +15,8 @@ is enforced at two places so it can never be overridden:
 
 Lookups degrade to safe defaults when the store is unavailable:
 
-* unknown tool -> ``R0`` (read-only default; no approval burden on unknowns);
+* unknown tool -> ``R2`` (fail-safe default; unregistered write/external tools
+  require approval at L3/L4 rather than silently allowing at every level — A1);
 * missing matrix cell -> the canonical constant from ``schema``.
 """
 
@@ -31,8 +32,11 @@ RISK_LEVELS: tuple[str, ...] = ("R0", "R1", "R2", "R3", "R4")
 
 DECISIONS: tuple[str, ...] = ("allow", "require_approval", "deny")
 
-# Unknown tools default to the least-burdenous tier (FR-2 / US2).
-DEFAULT_RISK_LEVEL = "R0"
+# Unregistered tools default to R2 (fail-safe): at autonomy L3/L4 they require
+# approval instead of silently allowing at every level (A1 — unknown write /
+# external tools must not default to allow-all R0). Read-only tools should be
+# explicitly registered at R0/R1.
+DEFAULT_RISK_LEVEL = "R2"
 
 
 def _get_db() -> Any:
@@ -132,23 +136,27 @@ async def matrix_decision(
 
 
 def _canon(level: Optional[str], risk: Optional[str]) -> str:
-    """Canonical constant-table lookup with safe fallbacks."""
+    """Canonical constant-table lookup with safe fallbacks (A5: fail-closed wired).
+
+    The unknown-cell fallback routes through :func:`enforce_fail_closed` so the
+    059 cross-service guard is a live production call (not dead code): an
+    indeterminate lookup is coerced to deny and audited via warning log.
+    """
     levels = [level] if level else list(AUTONOMY_MATRIX)
     for lvl in levels:
         row = AUTONOMY_MATRIX.get(lvl)
         if row and risk in row:
             return row[risk]
-    # Unknown cell -> deny-by-default per Constitution III (security-first).
-    # Warning: rule table missing this cell; configure AUTONOMY_MATRIX or
+    # Unknown cell -> fail-closed deny per Constitution III (security-first),
+    # enforced through the shared 059 guard (A5). configure AUTONOMY_MATRIX or
     # raise to surface the gap rather than silently allow.
-    import logging
-    logger = logging.getLogger(__name__)
-    logger.warning(
-        "risk._canon: unknown cell (%s, %s) → deny (rule table gap)",
-        level,
-        risk,
+    from app.common.fail_open_guard import enforce_fail_closed
+
+    allowed = enforce_fail_closed(
+        None,
+        context=f"risk._canon(level={level}, risk={risk}) unknown cell → rule table gap",
     )
-    return "deny"
+    return "allow" if allowed else "deny"
 
 
 async def audit_matrix_change(*, actor: str, level: str, risk: str, decision: str, previous: str = "") -> None:

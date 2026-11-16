@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.db import get_db
+from app.core.tenant import resolve_tenant_id
 
 from .routing import (
     CHANNEL_EMPLOYEE_BINDINGS_COLLECTION,
@@ -34,7 +35,10 @@ class BindingStore:
             employee_id=str(row.get("employee_id") or ""),
             keywords=[str(k) for k in (row.get("keywords") or []) if k],
             is_default=bool(row.get("is_default")),
-            tenant_id=str(row.get("tenant_id") or "default"),
+            # B5 (2026-11-16 design review): use the canonical resolver instead
+            # of a bare "default" literal, so tenant normalisation is consistent
+            # across all entry points.
+            tenant_id=resolve_tenant_id(row.get("tenant_id")),
             binding_id=str(row.get("binding_id") or ""),
             updated_at=str(row.get("updated_at") or ""),
         )

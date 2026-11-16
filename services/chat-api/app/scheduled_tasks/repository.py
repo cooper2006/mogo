@@ -149,10 +149,44 @@ class ScheduledTaskRepository:
     async def delete_job(self, job_id: str, *, tenant_id: str, user_id: str) -> bool:
         if not is_valid_backend_id(job_id):
             return False
+        backend_id = to_backend_id(job_id)
+        # B6 (2026-11-16 design review): cascade-delete the job's run records so
+        # a deleted job cannot leave orphaned rows in scheduled_job_runs that a
+        # later scan would pick up as "orphaned runs".
+        await get_db()[RUNS].delete_many(
+            {"job_id": str(backend_id), "tenant_id": resolve_tenant_id(tenant_id), "owner_user_id": str(user_id)}
+        )
         result = await get_db()[JOBS].delete_one(
-            {"_id": to_backend_id(job_id), "tenant_id": resolve_tenant_id(tenant_id), "owner_user_id": str(user_id)}
+            {"_id": backend_id, "tenant_id": resolve_tenant_id(tenant_id), "owner_user_id": str(user_id)}
         )
         return bool(result.deleted_count)
+
+    async def recover_stale_running_runs(self, *, stale_after_minutes: int = 10) -> int:
+        """B6 (2026-11-16 design review): reset runs stuck in ``running`` back to
+        ``queued`` so the dispatcher can re-claim them on the next pass.
+
+        A DSH turn that started but never finished (worker crash, restart,
+        observer cancellation) leaves the run in ``running`` with no recovery
+        path — the dispatcher only claims ``queued`` / ``dispatching``. This
+        scan resets any ``running`` row whose ``started_at`` is older than
+        ``stale_after_minutes`` back to ``queued`` and clears the lease so
+        :meth:`claim_pending_run` can pick it up. Returns the number of rows
+        recovered.
+        """
+        now = utc_now()
+        cutoff = now - timedelta(minutes=max(1, int(stale_after_minutes)))
+        result = await get_db()[RUNS].update_many(
+            {"status": "running", "started_at": {"$lt": cutoff}},
+            {"$set": {"status": "queued", "updated_at": now},
+             "$unset": {"dispatch_owner": "", "dispatch_lease_until": ""}},
+        )
+        recovered = int(getattr(result, "modified_count", 0) or 0)
+        if recovered:
+            import logging
+            logging.getLogger(__name__).warning(
+                "scheduled running recovery: reset %d stale run(s) to queued", recovered
+            )
+        return recovered
 
     async def claim_due_job(self, *, worker_id: str) -> Dict[str, Any] | None:
         now = utc_now()

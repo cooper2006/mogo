@@ -192,6 +192,8 @@ async def prepare_recovery(s):
             f"assist_{run_id}_{s.node.node_id}_{api.uuid.uuid4().hex[:12]}"
             if run_id else f"assist_{fallback_suffix}"
         )
+        handoff_failed = False
+        handoff_error = ""
         try:
             # Start before transferring ownership so the first human click
             # cannot fall into the handoff race window.
@@ -203,14 +205,31 @@ async def prepare_recovery(s):
                 category=category,
             )
         except Exception as exc:
+            # A7 (2026-11-16 design review): fail-closed on handoff failure.
+            # If the handoff registration fails, the first human click would
+            # fall into the ownership race window — the automation loop and the
+            # human operator could both act on the page simultaneously. Rather
+            # than logging a warning and continuing (the previous behaviour),
+            # abort the resume path and surface an explicit failure so the
+            # operator knows the handoff did not register cleanly.
             s.active_human_recording_id = ""
+            handoff_failed = True
+            handoff_error = str(exc)
             api.logger.warning(
-                "browser human ownership handoff failed",
+                "browser human ownership handoff failed; aborting resume (fail-closed)",
                 extra={
                     "event": "browser.human_ownership_handoff_failed",
-                    "error": str(exc),
+                    "error": handoff_error,
+                    "fail_closed": True,
                 },
             )
+            yield {"type": "subagent_done", "content": {
+                "subagent_id": s.subagent_id,
+                "node_id": s.node.node_id,
+                "status": "handoff_failed",
+                "error": handoff_error[:500],
+            }}, {"gateway": "ABORT", "handoff_failed": True}
+            return
 
         interaction = (
             s.current_obs.interaction

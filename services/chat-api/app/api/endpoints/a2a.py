@@ -97,8 +97,14 @@ async def a2a_jsonrpc(
     ``ERROR_METHOD_NOT_FOUND`` (FR-2 / FR-7).
     """
     from app.api.endpoints.auth import _resolve_session_user
+    from app.core.tenant import resolve_tenant_id
 
-    await _resolve_session_user(authorization)
+    # B4 (2026-11-16 design review): the resolved principal must be received,
+    # not discarded. Without binding the task to the caller's tenant, two
+    # tenants using the same external task_id could collide (or replay
+    # each other's task state).
+    identity = await _resolve_session_user(authorization)
+    caller_tenant_id = resolve_tenant_id(dict(identity or {}).get("tenant_id"))
 
     # Parse the request.
     method = str(payload.get("method") or "")
@@ -133,9 +139,11 @@ async def a2a_jsonrpc(
         if not task_id:
             error = JsonRpcError(ERROR_INVALID_PARAMS, "taskId is required for message/send")
             return JsonRpcResponse(id=rpc_id, error=error).as_dict()
-        task, created = _lifecycle.submit(task_id, payload=params)
+        # B4: bind the task to the caller's resolved tenant, not a module
+        # global, so cross-tenant task_id collisions are impossible.
+        task, created = _lifecycle.submit(task_id, tenant_id=caller_tenant_id, payload=params)
         if created:
-            _lifecycle.set_state(task_id, "working")
+            _lifecycle.set_state(task_id, "working", tenant_id=caller_tenant_id)
         return JsonRpcResponse(
             id=rpc_id,
             result={"taskId": task_id, "state": task["state"], "created": created},
@@ -143,7 +151,7 @@ async def a2a_jsonrpc(
 
     elif method == "tasks/get":
         task_id = str(params.get("taskId") or params.get("task_id") or "")
-        task = _lifecycle.get(task_id)
+        task = _lifecycle.get(task_id, tenant_id=caller_tenant_id)
         if task is None:
             error = JsonRpcError(ERROR_INVALID_PARAMS, f"unknown task: {task_id}")
             return JsonRpcResponse(id=rpc_id, error=error).as_dict()
@@ -154,7 +162,7 @@ async def a2a_jsonrpc(
 
     elif method == "tasks/result":
         task_id = str(params.get("taskId") or params.get("task_id") or "")
-        result = _lifecycle.result(task_id)
+        result = _lifecycle.result(task_id, tenant_id=caller_tenant_id)
         if result is None:
             error = JsonRpcError(ERROR_INVALID_PARAMS, f"unknown task: {task_id}")
             return JsonRpcResponse(id=rpc_id, error=error).as_dict()

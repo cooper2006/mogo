@@ -116,9 +116,11 @@ async def test_unknown_cell_falls_back_to_canonical():
 
 
 @pytest.mark.asyncio
-async def test_unknown_tool_defaults_to_r0():
+async def test_unknown_tool_defaults_to_r2_fail_safe():
+    """A1: unregistered tools default to R2 (require approval at L3/L4), not R0."""
     store = _FakeStore()
-    assert await risk.risk_level_for(tenant_id="t", tool="no-such-tool") == "R0"
+    assert await risk.risk_level_for(tenant_id="t", tool="no-such-tool") == risk.DEFAULT_RISK_LEVEL
+    assert risk.DEFAULT_RISK_LEVEL == "R2"
 
 
 @pytest.mark.asyncio
@@ -135,7 +137,8 @@ async def test_register_and_lookup_risk_tier():
     try:
         await risk_mod.register_risk_tier(tenant_id="t", tool="file.write", risk="R3")
         assert await risk_mod.risk_level_for(tenant_id="t", tool="file.write") == "R3"
-        assert await risk_mod.risk_level_for(tenant_id="other", tool="file.write") == "R0"
+        # Other tenant has no registration -> fail-safe R2 default (A1).
+        assert await risk_mod.risk_level_for(tenant_id="other", tool="file.write") == "R2"
     finally:
         risk_mod._get_db = original
 

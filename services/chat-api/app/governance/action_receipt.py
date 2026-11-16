@@ -23,6 +23,10 @@ class ActionReceipt(BaseModel):
     source_url: str = ""
     operation_id: str = ""
     purpose: str = ""
+    # A4 (2026-11-16 design review): link the receipt to the approval ticket
+    # that authorized this action, so an auditor can verify "executed == approved"
+    # rather than trusting the receipt in isolation.
+    ticket_id: str = ""
     replay_policy: Dict[str, Any] = Field(default_factory=dict)
     error: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(tz=timezone.utc))

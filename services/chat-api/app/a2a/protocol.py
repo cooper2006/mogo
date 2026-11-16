@@ -103,59 +103,95 @@ def rpc_error_from_denial(*, layer: str, reason: str, status_code: Optional[int]
 class TaskLifecycle:
     """Tracks task state and enforces ``task id`` idempotency (FR-10).
 
-    Re-sending the same task id returns the existing task instead of executing it
-    again.
+    B4 (2026-11-16 design review): tasks are keyed on ``(tenant_id, task_id)``
+    so that two tenants that happen to use the same external ``task_id``
+    cannot collide (or replay each other's task). The legacy no-tenant API
+    remains available for backwards compatibility; callers that do not
+    supply a tenant_id fall back to ``""`` (platform-wide / unscoped).
     """
 
     def __init__(self) -> None:
-        self._tasks: dict[str, dict[str, Any]] = {}
+        self._tasks: dict[tuple[str, str], dict[str, Any]] = {}
+        # Keep a flat task-id -> task alias map so existing callers that look
+        # up by task_id alone (pre-B4) keep working for the common single-tenant
+        # case. The alias is updated on submit; on collision (same task_id
+        # under different tenants) the first writer wins — the composite key
+        # is the authoritative lookup, the alias is best-effort.
+        self._by_task_id: dict[str, tuple[str, str]] = {}
 
-    def submit(self, task_id: str, *, payload: dict[str, Any] | None = None) -> tuple[dict[str, Any], bool]:
+    @staticmethod
+    def _key(tenant_id: str, task_id: str) -> tuple[str, str]:
+        return (str(tenant_id or ""), str(task_id or ""))
+
+    def submit(
+        self,
+        task_id: str,
+        *,
+        tenant_id: str = "",
+        payload: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any], bool]:
         """Register a task; returns ``(task, created)``.
 
-        ``created`` is False when the id already exists (idempotent replay).
+        ``created`` is False when the ``(tenant_id, task_id)`` pair already
+        exists (idempotent replay within the same tenant).
         """
-        existing = self._tasks.get(task_id)
+        key = self._key(tenant_id, task_id)
+        existing = self._tasks.get(key)
         if existing is not None:
             return existing, False
         task = {
             "id": task_id,
+            "tenant_id": str(tenant_id or ""),
             "state": TaskState.SUBMITTED.value,
             "payload": dict(payload or {}),
             "result": None,
             "error": None,
         }
-        self._tasks[task_id] = task
+        self._tasks[key] = task
+        alias = str(task_id or "")
+        if alias and alias not in self._by_task_id:
+            self._by_task_id[alias] = key
         return task, True
 
-    def get(self, task_id: str) -> Optional[dict[str, Any]]:
-        return self._tasks.get(task_id)
+    def get(self, task_id: str, *, tenant_id: str = "") -> Optional[dict[str, Any]]:
+        key = self._key(tenant_id, task_id)
+        task = self._tasks.get(key)
+        if task is not None:
+            return task
+        # Legacy fallback: resolve by task_id alone (pre-B4 callers).
+        if not tenant_id:
+            alias_key = self._by_task_id.get(str(task_id or ""))
+            if alias_key:
+                task = self._tasks.get(alias_key)
+                if task is not None and not task.get("tenant_id"):
+                    return task
+        return None
 
-    def set_state(self, task_id: str, state: str) -> Optional[dict[str, Any]]:
-        task = self._tasks.get(task_id)
+    def set_state(self, task_id: str, state: str, *, tenant_id: str = "") -> Optional[dict[str, Any]]:
+        task = self.get(task_id, tenant_id=tenant_id)
         if task is None:
             return None
         task["state"] = state
         return task
 
-    def complete(self, task_id: str, result: dict[str, Any]) -> Optional[dict[str, Any]]:
-        task = self._tasks.get(task_id)
+    def complete(self, task_id: str, result: dict[str, Any], *, tenant_id: str = "") -> Optional[dict[str, Any]]:
+        task = self.get(task_id, tenant_id=tenant_id)
         if task is None:
             return None
         task["state"] = TaskState.COMPLETED.value
         task["result"] = dict(result)
         return task
 
-    def fail(self, task_id: str, error: JsonRpcError) -> Optional[dict[str, Any]]:
-        task = self._tasks.get(task_id)
+    def fail(self, task_id: str, error: JsonRpcError, *, tenant_id: str = "") -> Optional[dict[str, Any]]:
+        task = self.get(task_id, tenant_id=tenant_id)
         if task is None:
             return None
         task["state"] = TaskState.FAILED.value
         task["error"] = error.as_dict()
         return task
 
-    def result(self, task_id: str) -> Optional[dict[str, Any]]:
-        task = self._tasks.get(task_id)
+    def result(self, task_id: str, *, tenant_id: str = "") -> Optional[dict[str, Any]]:
+        task = self.get(task_id, tenant_id=tenant_id)
         if task is None:
             return None
         return {

@@ -25,6 +25,10 @@ class ScheduledTaskScheduler:
             return
         await scheduled_task_repository.ensure_indexes()
         await migrate_legacy_schedules()
+        # B6 (2026-11-16 design review): reset any run left stuck in
+        # ``running`` from a previous crash/restart so it re-enters the
+        # dispatcher queue instead of hanging forever.
+        await scheduled_task_repository.recover_stale_running_runs()
         self._stopping.clear()
         self._task = asyncio.create_task(self._loop(), name="scheduled-task-dispatcher")
 

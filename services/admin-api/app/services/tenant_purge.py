@@ -238,6 +238,10 @@ TENANT_GOVERNANCE_COLLECTIONS: list[str] = [
     "hook_rules",
     # chat-api projected tool outcomes (011 reader source); partitioned by tenant_id.
     "kernel_event_projections",
+    # 011 kernel event inbox (chat-api dsh_runtime/events/repository.py INBOX):
+    # 每条写入时带标量 ``tenant_id``（persist_batch，:97），漏掉会让被删租户的
+    # 内核事件残留。2026-11-16 D2 复审补充。
+    "kernel_event_inbox",
     # 011 low-adoption store, tenant-partitioned by (tenant_id, skill_key);
     # the 016 market side reads ``marked_low_quality`` from here.
     "skill_adoption",
@@ -525,22 +529,41 @@ async def _purge_key_only_collections(db: Any, tenant_id: str) -> None:
     assembled into the HTTP response, never stored). Left alone, a purged
     tenant's share tokens would survive indefinitely with no way to attribute
     or revoke them.
+
+    ``skill_rollouts`` (016 canary) is keyed by ``skill_id`` with a
+    ``target_tenants`` array (no scalar tenant key), so a plain keyed sweep
+    cannot match it. D3 (2026-11-16 design review): match via
+    ``target_tenants`` containing the tenant id, NOT ``session_id``
+    (which is always empty for rollout rows — the previous implementation
+    deleted nothing).
     """
     if not TENANT_ORPHANED_COLLECTIONS:
         return
 
+    # Per-collection match strategies: session_shares cascades from
+    # chat_sessions._id (no tenant key at all); skill_rollouts carries a
+    # target_tenants array and must be matched by $in.
     session_ids = await db["chat_sessions"].distinct("_id", {"tenant_id": tenant_id})
-    if not session_ids:
-        return
+
     for collection in TENANT_ORPHANED_COLLECTIONS:
-        result = await db[collection].delete_many({"session_id": {"$in": list(session_ids)}})
-        if result.deleted_count:
+        if collection == "skill_rollouts":
+            # 016: rollout rows target a *subset* of tenants via the
+            # target_tenants array. A rollout whose target_tenants includes
+            # the purged tenant is stale and must be swept; empty
+            # target_tenants means "all tenants" and is intentionally
+            # left alone (a global rollout is a platform decision, not
+            # tenant data).
+            result = await db[collection].delete_many({"target_tenants": tenant_id})
+        else:
+            if not session_ids:
+                continue
+            result = await db[collection].delete_many({"session_id": {"$in": list(session_ids)}})
+        if getattr(result, "deleted_count", 0):
             logger.info(
-                "purge %s: deleted %d orphan row(s) from %s (via %d session(s))",
+                "purge %s: deleted %d orphan row(s) from %s",
                 tenant_id,
                 result.deleted_count,
                 collection,
-                len(session_ids),
             )
 
 
