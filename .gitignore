@@ -477,3 +477,6 @@ docs/pending-review/amd64-build-*/
 
 # 本地部署状态记录（deployment.json / image-ids.txt），由 movo_record_deployment 生成
 .movo-runtime/
+
+# 本地存储密钥与运行时状态（file-url-signing.key 等签名密钥，禁止入库）
+storage/
