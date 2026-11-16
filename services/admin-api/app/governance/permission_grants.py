@@ -180,7 +180,7 @@ async def audit_permission_change(
                 "detail": {"code": code, "action": action, "scope": scope or {}},
             }
         )
-    except Exception:
+    except Exception:  # fail-open-exempt: audit sink best-effort; loss is logged by callers, decision already returned
         pass
 
 

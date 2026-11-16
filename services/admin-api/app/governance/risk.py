@@ -183,7 +183,7 @@ async def audit_matrix_change(*, actor: str, level: str, risk: str, decision: st
                 "detail": {"cell": f"{level}:{risk}", "decision": decision, "previous": previous},
             }
         )
-    except Exception:
+    except Exception:  # fail-open-exempt: audit sink best-effort; the matrix change itself already validated R4 invariants
         # Audit write failures must never break the admin endpoint; the change
         # itself already validated R4 invariants.
         pass

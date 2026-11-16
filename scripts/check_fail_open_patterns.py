@@ -5,10 +5,17 @@ Pattern 1: except ... : return True (bare allow in exception handler)
 Pattern 2: if db is None: return True / if row is None: return True
 Pattern 3: default="allow" or effectiveDefault="allow"
 Pattern 4: mode == "off" → allowed = True
+Pattern 5: except ... : pass (silently swallow in a decision path) — 060 G6
+Pattern 6: except ... : allowed = True; return allowed (variable-form allow)
+           — 060 G6; only the literal ``return True`` was caught before.
+
+Patterns 5/6 are scoped to governance/approval directories (060 OQ6=A):
+the same shapes in ordinary infrastructure code are not reported, keeping
+the gate signal-to-noise high.
 
 行为：
 - 用 ast 模块扫描 Python 源码（比正则更安全，不误报字符串字面量外的内容）
-- 识别上述四种模式的变体
+- 识别上述六种模式的变体
 - 支持 # fail-open-exempt: <理由> 注释豁免
 - 输出 JSON 清单 + 人类可读摘要
 - Exit code 0 = 全绿，1 = 发现违规
@@ -29,6 +36,14 @@ from _scan_common import iter_python_files, parse_scan_args
 
 # 豁免注释标记（与 fail_open_guard.py 保持一致）
 FAIL_OPEN_EXEMPT_COMMENT = "fail-open-exempt:"
+
+# 060 G6 / OQ6=A：模式 5/6 仅在治理/审批目录树内启用（目录段名为
+# ``governance`` 或路径/文件名含 ``approval``），其余目录不报，避免噪声。
+def _in_governance_scope(py_file) -> bool:
+    parts = [p.lower() for p in Path(str(py_file)).parts]
+    if "governance" in parts:
+        return True
+    return any("approval" in p for p in parts)
 
 
 def is_exempt(node: ast.AST, source: str) -> bool:
@@ -63,8 +78,46 @@ def find_fail_open_patterns(root_dir: str, *, staged: bool = False) -> list[dict
         except SyntaxError:
             continue
 
-        # 模式 1: except ... : return True
+        governance_scope = _in_governance_scope(py_file)
+
+        # 模式 5 / 6（060 G6）+ 模式 1-4
         for node in ast.walk(tree):
+            # 模式 5 / 6：治理/审批目录内的 except 吞异常与变量型 allow 兜底。
+            # 作用域限定见 _in_governance_scope（OQ6=A）。
+            if isinstance(node, ast.ExceptHandler) and governance_scope:
+                inner = [st for stmt in node.body for st in ast.walk(stmt)]
+                has_exit = any(isinstance(st, (ast.Return, ast.Raise)) for st in inner)
+                has_pass = any(isinstance(st, ast.Pass) for st in inner)
+                if has_pass and not has_exit and not is_exempt(node, source):
+                    violations.append({
+                        "file": str(py_file),
+                        "line": node.lineno,
+                        "pattern": "Pattern 5: except ... : pass",
+                        "context": "exception swallowed without decision in a governance path",
+                    })
+                allowed_true = {
+                    target.id
+                    for st in inner
+                    if isinstance(st, ast.Assign)
+                    and isinstance(st.value, ast.Constant)
+                    and st.value.value is True
+                    for target in st.targets
+                    if isinstance(target, ast.Name)
+                }
+                returned = {
+                    st.value.id
+                    for st in inner
+                    if isinstance(st, ast.Return) and isinstance(st.value, ast.Name)
+                }
+                if allowed_true & returned and not is_exempt(node, source):
+                    violations.append({
+                        "file": str(py_file),
+                        "line": node.lineno,
+                        "pattern": "Pattern 6: except ... : allowed = True; return allowed",
+                        "context": "variable-form allow fallback in a governance path",
+                    })
+
+            # 模式 1: except ... : return True
             # 检查 except 捕获块
             if isinstance(node, ast.ExceptHandler):
                 # 检查 return True

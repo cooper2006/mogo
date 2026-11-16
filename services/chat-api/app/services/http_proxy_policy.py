@@ -13,5 +13,5 @@ def should_trust_environment_proxy(endpoint: str) -> bool:
         return False
     try:
         return not ipaddress.ip_address(hostname).is_loopback
-    except ValueError:
+    except ValueError:  # fail-open-exempt: not an authz path — an unparseable host still routes through the controlled proxy
         return True

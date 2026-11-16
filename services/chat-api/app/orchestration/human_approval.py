@@ -361,11 +361,15 @@ class RunDriver:
             raise ApprovalError(f"审批人不存在或已停用，运行转 needs_review 待改派：{actor_id}")
         deadline = todo.get("deadline")
         if isinstance(deadline, str):
+            # 060 G6（fail-closed）：无法解析的截止时间按超时处理，而不是
+            # 跳过超时判定继续放行——deadline 由本模块以 isoformat 写入，
+            # 解析失败只可能来自损坏/篡改的数据。
             try:
-                if datetime.fromisoformat(deadline) < utcnow():
-                    raise ApprovalError("审批已超时（fail-closed，等待恢复扫描判定）")
-            except ValueError:
-                pass
+                parsed_deadline = datetime.fromisoformat(deadline)
+            except ValueError as exc:
+                raise ApprovalError(f"审批截止时间无法解析，按超时处理（fail-closed）：{deadline!r}") from exc
+            if parsed_deadline < utcnow():
+                raise ApprovalError("审批已超时（fail-closed，等待恢复扫描判定）")
 
         # 两段式：先原子消费持久化待办（重启后依然一次性），再经 ApprovalRuntime
         # 即时签发并消费短 TTL 票据（001 的一次性/分离语义不变）。
