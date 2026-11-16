@@ -118,7 +118,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
     suffix = Path(filename).suffix.lower()
     if suffix not in OFFICE_SUFFIXES:
         suffix = Path(object_path).suffix.lower()
-    attempt = uuid.uuid4().hex
+    attempt = uuid.uuid4().hex  # id-unification-hex32-exempt: 文件预览 attempt 令牌，非实体主键游标
     source_key = f"chat-previews/{identifier}/{attempt}/source{suffix}"
     target_key = f"chat-previews/{identifier}/{attempt}/preview.pdf"
     source_file = root / source_key

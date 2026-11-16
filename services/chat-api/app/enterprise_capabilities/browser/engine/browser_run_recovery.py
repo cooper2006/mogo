@@ -185,9 +185,12 @@ async def prepare_recovery(s):
         s.last_progress_signature = None
 
         run_id = str((s.inputs.output_spec or {}).get("run_id") or "")
+        # 人工录制会话短标识：带 assist_ 前缀的令牌，非实体主键游标。
+        # id-unification-hex32-exempt: 人工录制会话短标识，非实体主键游标
+        fallback_suffix = api.uuid.uuid4().hex  # id-unification-hex32-exempt: 人工录制会话短标识令牌，非实体主键游标
         s.active_human_recording_id = (
             f"assist_{run_id}_{s.node.node_id}_{api.uuid.uuid4().hex[:12]}"
-            if run_id else f"assist_{api.uuid.uuid4().hex}"
+            if run_id else f"assist_{fallback_suffix}"
         )
         try:
             # Start before transferring ownership so the first human click

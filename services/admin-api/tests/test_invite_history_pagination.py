@@ -47,7 +47,7 @@ def test_invitation_history_paginates_and_filters_departments(monkeypatch):
         assert final.status_code == 200
         assert final.json()["total"] == 205
         assert len(final.json()["items"]) == 5
-        assert final.json()["items"][0]["inviteUrl"].startswith("http://localhost:3000/")
+        assert final.json()["items"][0]["inviteUrl"].startswith("http://localhost:3100/")
         filtered = client.get("/api/directory/invites", params={"page": 1, "pageSize": 20, "departmentId": "engineering"})
         assert filtered.status_code == 200
         assert filtered.json()["total"] == 102

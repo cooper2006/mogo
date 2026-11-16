@@ -471,3 +471,18 @@
 > **顺带修复 T014 缺陷**（`services/admin-api/app/core/pg_compat.py:1147`）：`compile()` 的 `allowed_alternative` 用 `UNSUPPORTED_STAGE_EXPLANATIONS.get(name, "")`，而 `name` 带 `$` 前缀（如 `$unwind`），字典 key 不带 → 恒为空串；已改 `name.lstrip("$")`，由 `test_pg_compat_runtime_guard.py` 固化。
 >
 > **057 验收勾选状态**：由 3/6 → **5/6**。仅「CI quality-gate workflow 在含 `$unwind` 的 mock PR 上 fail」一项仍保留 `[ ]`（需真 CI 环境构造 mock PR，本地无法端到端实证）。
+
+---
+
+## 2026-11-16 复核增补（standard 深度全量 QA · orbstack 权威环境 · 58 特性口径）
+
+> 来源：`deliverables/QA-AUDIT-STANDARD-2026-11-16.md`。按宪法「文档留档不回改」原则，上文 2026-10-24 / 11-06 / 11-11 / 11-12 / 11-13 各轮进度快照保留原文，**对外权威口径以本节为准**。
+
+- **特性数**：磁盘 **58 个**（001–053 + 055–059；054 资源中心由其它会话在途、磁盘未落地）。上文出现的「54 个特性」「All 54 feature directories」为 11-11 时点快照，现已增至 58（新增 056 审批内核 / 057 pg-compat 能力清单 / 058 主键·用量·价格·配额一致性 / 059 跨服务 fail-closed）。
+- **五件套**：`spec.md` / `plan.md` / `tasks.md` / `checklists/requirements.md` / `quickstart.md` **58/58 齐备**。
+- **tasks.md 勾选**（全量 checkbox 行口径，与 11-11「1681/1696」同法）：**1796/1811 = 99.17%**；100% 勾选 **54 份**，部分勾选 **4 份**（017 41/46、024 112/119、049 23/25、051 29/30，共余 15 项，均为环境 / 维护窗口 / 人工凭据类保留）。上文「1681/1696=99.12%」「1682/1709=98.42%」为旧时点计数，以本行为准。
+- **026 性能与扩展性**：实测 **57/57**（T041 已勾，代码层已就绪）；上文「56/57」为 2026-10-26 快照，现已全勾。
+- **门禁清单**：056/057/058/059 四份 `checklists/requirements.md` 保持 `[ ]` 是 reviewer-owned 需求质量评审的**合规留白**（非实现缺口，代勾违反规约）；003–006 四份既有回溯未审；017 为 v3 Gate 四态表无 checkbox。
+- **版本口径**：7 处版本来源 + `MCP_CLIENT_VERSION` + 3 份 OpenAPI `info.version` 全部 **0.2.8**，与 `git tag v0.2.8` 对齐；HEAD `2408c710`。
+- **权威运行环境**：**orbstack**（`docker context show = orbstack`），movo compose 栈 9 业务容器 healthy，业务镜像 tag `2408c710` = HEAD；网关 200/200/200/200/401。11-11 报告的 k3s 口径为彼时环境，本轮以 orbstack 为准。
+- **本轮 P1 修复**：`tenant_purge.py` 补齐 `scheduled_jobs` / `scheduled_job_runs`（chat-api 定时任务，常量名 JOBS/RUNS 逃逸全树扫描守卫）+ 加显式守卫测试；详见审计报告 §8。

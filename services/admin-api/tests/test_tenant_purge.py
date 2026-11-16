@@ -327,6 +327,17 @@ def test_collection_list_covers_tenant_id_partitioned_preferences() -> None:
         assert name in scoped, f"{name} carries tenant_id and must be purged"
 
 
+def test_scheduled_task_collections_are_covered() -> None:
+    """chat-api scheduled_jobs/scheduled_job_runs (JOBS/RUNS const names) carry
+    scalar ``tenant_id`` and are tenant-partitioned. The tree-wide regex guard
+    only matches ``*_COLLECTION`` constants, so it cannot see JOBS/RUNS — lock
+    these in explicitly to prevent a silent cross-tenant leak on purge.
+    """
+    scoped = set(tenant_purge.TENANT_SCOPED_COLLECTIONS)
+    for name in ("scheduled_jobs", "scheduled_job_runs"):
+        assert name in scoped, f"{name} is tenant-partitioned and must be purged"
+
+
 def test_session_shares_is_resolved_not_matched() -> None:
     """``session_shares`` has no tenant key, so a plain sweep cannot find it.
 
@@ -419,6 +430,10 @@ def test_every_tenant_id_keyed_collection_in_the_tree_is_covered() -> None:
     #    this reason). A typo'd name here deletes nothing, silently.
     literal_only = {
         "business_entity_index",
+        # chat-api 定时任务用 JOBS/RUNS 常量名（非 *_COLLECTION），正则扫不到；
+        # 已在 TENANT_SCOPED_COLLECTIONS 中登记，这里放行反向校验并锁死不漂移。
+        "scheduled_jobs",
+        "scheduled_job_runs",
         # ``chat_sessions`` 已由 quota_policy.CHAT_SESSIONS_COLLECTION 声明为常量，
         # 由上面的常量扫描覆盖，故不在此逃生名单内。
         "chat_messages",

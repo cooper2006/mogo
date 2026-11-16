@@ -115,6 +115,14 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     # 标量 ``tenant_id``（task_audit.finalize_task_audit 落盘）。漏掉会让被删
     # 租户的执行审计记录残留，被同 ID 重建的租户读到。2026-11-16 全树扫描发现。
     "sandbox_execution_records",
+    # chat-api 定时任务（scheduled_tasks/repository.py）：``scheduled_jobs`` (JOBS)
+    # 与 ``scheduled_job_runs`` (RUNS) 均带标量 ``tenant_id`` 并建 tenant_id 索引
+    # （scheduled_jobs_owner_due / scheduled_runs_owner），写入侧由 create_job 落
+    # tenant_id。常量名是 JOBS/RUNS（非 *_COLLECTION），全树扫描守卫的正则捕获
+    # 不到，故除加入本清单外还须在守卫测试的 literal_only 里登记。漏掉会让被删
+    # 租户的定时任务与执行记录残留，被同 ID 重建的租户读到。2026-11-16 QA 发现。
+    "scheduled_jobs",
+    "scheduled_job_runs",
     "session_history_snapshots",
     "session_snapshots",
     # 002 FR-8: reversible secret placeholders for session snapshots. Persisted in

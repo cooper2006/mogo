@@ -5,11 +5,12 @@ from unittest.mock import AsyncMock
 
 from bson import ObjectId
 
+from app.core.ids import new_backend_id
 from app.services.token_usage_chat_history import load_visible_turn
 
 
 def test_dsh_call_displays_persisted_turn_without_internal_prompt() -> None:
-    conversation_id = ObjectId()
+    conversation_id = new_backend_id()
     user = {
         "_id": ObjectId(), "role": "user", "content": "请继续", "seq": 3,
         "created_at": datetime(2026, 9, 28, 8, 0),
@@ -30,11 +31,11 @@ def test_dsh_call_displays_persisted_turn_without_internal_prompt() -> None:
 
     result = asyncio.run(load_visible_turn(db, row, "tenant-a"))
 
-    assert result["sessionId"] == str(conversation_id)
+    assert result["sessionId"] == conversation_id
     assert result["title"] == "真实标题"
     assert [message["content"] for message in result["messages"]] == ["请继续", "好的"]
     assert db.agent_kernel_bindings.find_one.await_args.args[0]["tenant_id"] == "tenant-a"
-    assert db.chat_sessions.find_one.await_args.args[0]["main_id"] == "tenant-a"
+    assert db.chat_sessions.find_one.await_args.args[0]["tenant_id"] == "tenant-a"
 
 
 def test_unlinked_call_does_not_turn_prompt_into_user_message() -> None:
@@ -62,7 +63,7 @@ def test_unlinked_call_uses_english_fallback_title() -> None:
 
 
 def test_legacy_request_uses_saved_assistant_and_previous_user() -> None:
-    conversation_id = ObjectId()
+    conversation_id = new_backend_id()
     assistant = {"_id": ObjectId(), "role": "assistant", "content": "回答", "seq": 2}
     user = {"_id": ObjectId(), "role": "user", "content": "问题", "seq": 1}
     db = SimpleNamespace(
@@ -78,5 +79,5 @@ def test_legacy_request_uses_saved_assistant_and_previous_user() -> None:
 
     assert [message["content"] for message in result["messages"]] == ["问题", "回答"]
     first_query = db.chat_messages.find_one.await_args_list[0].args[0]
-    assert first_query["main_id"] == "tenant-a"
+    assert first_query["tenant_id"] == "tenant-a"
     assert first_query["role"] == "assistant"

@@ -103,7 +103,7 @@ specs/                    # 58 feature specifications (001–053, 055–059; 054
   INDEX.md                # specification index
 ```
 
-All 54 feature directories hold `spec.md` (requirements and acceptance), `plan.md` (technical approach) and `tasks.md` (the executable breakdown); all carry `checklists/requirements.md` (quality checklist) and `quickstart.md`. Eight of them (001, 007, 008, 009, 010, 020, 025, 026) additionally carry a `contracts/` directory.
+All 58 feature directories hold `spec.md` (requirements and acceptance), `plan.md` (technical approach) and `tasks.md` (the executable breakdown); all carry `checklists/requirements.md` (quality checklist) and `quickstart.md`. Eight of them (001, 007, 008, 009, 010, 020, 025, 026) additionally carry a `contracts/` directory.
 
 They fall into seven groups:
 
