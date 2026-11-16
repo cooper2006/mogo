@@ -486,3 +486,23 @@
 - **版本口径**：7 处版本来源 + `MCP_CLIENT_VERSION` + 3 份 OpenAPI `info.version` 全部 **0.2.8**，与 `git tag v0.2.8` 对齐；HEAD `2408c710`。
 - **权威运行环境**：**orbstack**（`docker context show = orbstack`），movo compose 栈 9 业务容器 healthy，业务镜像 tag `2408c710` = HEAD；网关 200/200/200/200/401。11-11 报告的 k3s 口径为彼时环境，本轮以 orbstack 为准。
 - **本轮 P1 修复**：`tenant_purge.py` 补齐 `scheduled_jobs` / `scheduled_job_runs`（chat-api 定时任务，常量名 JOBS/RUNS 逃逸全树扫描守卫）+ 加显式守卫测试；详见审计报告 §8。
+
+---
+
+## 六（补 11）、三流设计复审 P3 收口特性（spec 060，2026-11-16 立项并落地）
+
+> **来源**：`deliverables/DESIGN-REVIEW-2026-11-16-THREEFLOWS.md` 六组未收口缺口（G1–G6）。正向 SDD：spec/plan/tasks 先于代码；OQ1–OQ6 已全部拍板（spec 060 决策表）。
+
+|| 编号 | 特性 | 覆盖复审条目 | 优先级 | spec | plan | tasks | 状态 |
+|---|---|---|---|---|---|---|---|
+| 060 | threeflows-p3-remediation（三流 P3 收口） | G1–G6 | P1/P2 混合 | ✅ | ✅ | ✅（18 项） | ✅ Implemented |
+
+**本轮落地记录（2026-11-16，SDD 实现轮）**：
+- **G1（P1·MVP）**purge 阶段编排反转 vectors→files→mongo；顺带发现并修复复审未点明的实害——原 mongo 先行使向量阶段永远看到空 `knowledge_documents` 清单（Weaviate 静默残留 + 重试不收敛）。次序断言 + 清单可见回归用例；admin-api purge 套件 39 全绿。
+- **G3** 恢复路径复用在线分类器 `classified_turn_events` 透传 `assistant_kind`（parity 测试锁定，OQ5=A 历史缺省 final_answer 注释）。
+- **G4** chat-api ~47 文件裸 `"default"` 租户字面量收敛到 `DEFAULT_TENANT_ID`/`resolve_tenant_id`；新增 CI 守卫 `scripts/check_default_tenant_literals.py`（`# default-tenant-exempt:` 行内豁免）并接线 quality-gate.yml。
+- **G5（OQ4=B）** 审批审计 outbox：sink 失败落业务库 `approval_audit_outbox`（tenant 顶层键 + purge 白名单纳入）+ 60s 后台重放 + parked/replayed Counter 挂服务 registry + dead-letter 语义；6 项行为测试全绿；kernel `issue(risk_level, reason)` 透传补齐（G2 tier 对账前置），5 副本 byte-identical 同步、哈希守卫绿。
+- **G6（OQ6=A）** fail-open 扫描器新增 Pattern 5/6 且限 governance/approval 目录；顺带把发现的真实缺陷 `human_approval.py` deadline 解析改 fail-closed，3 处合理旁路显式豁免；全树扫描 exit 0。
+- **G2（OQ2=B）** 影子对账作业 `scripts/reconcile_approval_kernel_shadow.py`：kernel vs legacy 真实状态机内存双跑、三元组差异报表、非零退出不阻断；自测一致/不一致样例 + 影子开关默认 False 未动断言（切换与 A4 强制**延后**至对账连续零差异后人工决策，spec 060 SC-2 如实留空）。
+- 回归证据：chat-api governance/orchestration/dsh 定向 239 passed + 5 skipped（既有环境跳过）；admin-api purge/scanner/reconcile 42 passed；两扫描器 exit 0。
+- 口径修正：磁盘特性数 58→**59**（新增 060）；spec.md 累计 59 份。
