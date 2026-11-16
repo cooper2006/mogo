@@ -18,6 +18,7 @@ from .skill_build_records import MAX_LOG_CHARS, SkillBuildRecords
 from .task_containers import TaskContainers
 from .offline_routes import router as offline_router
 from .image_archive_routes import router as image_archive_router
+from app.sandbox_env import sandbox_env
 
 
 @asynccontextmanager
@@ -89,8 +90,8 @@ def _authorize(authorization: str | None) -> None:
     # MOVO_ 是 MOGO_ 的历史别名，两个前缀指向同一个密钥（bootstrap 同步写入）。
     # 用 .get 而不是 os.environ[...]：密钥缺失时返回 401 而不是抛 KeyError 变 500。
     token = (
-        os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN")
-        or os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+        sandbox_env("SANDBOX_MANAGER_TOKEN")
+        or sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     )
     supplied = (authorization or "").removeprefix("Bearer ")
     if not token or not hmac.compare_digest(supplied, token):
@@ -118,8 +119,8 @@ def readiness(authorization: str | None = Header(default=None)) -> dict:
 def skill_environment_base(authorization: str | None = Header(default=None)) -> dict:
     _authorize(authorization)
     image = (
-        os.environ.get("MOGO_SANDBOX_SCRIPT_IMAGE")
-        or os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE", "")
+        sandbox_env("SANDBOX_SCRIPT_IMAGE")
+        or sandbox_env("SANDBOX_SCRIPT_IMAGE", "")
     ).strip()
     engine = DockerEngine()
     try:

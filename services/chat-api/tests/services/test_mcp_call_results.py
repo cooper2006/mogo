@@ -101,8 +101,8 @@ def test_saved_tool_records_failed_status_for_mcp_business_error(monkeypatch) ->
     async def fake_call(*args, **kwargs):
         return {"content": [{"type": "text", "text": "Remote business error"}], "isError": True}
 
-    async def fake_record(tool_id, main_id, status, message):
-        recorded.update(tool_id=tool_id, main_id=main_id, status=status, message=message)
+    async def fake_record(tool_id, tenant_id, status, message):
+        recorded.update(tool_id=tool_id, tenant_id=tenant_id, status=status, message=message)
 
     monkeypatch.setattr(service, "_raw_get", fake_get)
     monkeypatch.setattr(service, "_mcp_jsonrpc", fake_call)
@@ -112,7 +112,7 @@ def test_saved_tool_records_failed_status_for_mcp_business_error(monkeypatch) ->
     assert outcome["success"] is False
     assert recorded == {
         "tool_id": "tool-1",
-        "main_id": "tenant-1",
+        "tenant_id": "tenant-1",
         "status": "failed",
         "message": "Remote business error",
     }

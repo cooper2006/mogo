@@ -12,17 +12,17 @@ from app.api.routes import external_search
 class SearchConfigs:
     def __init__(self) -> None:
         self.doc = {
-            "_id": "provider-1", "main_id": "tenant-1", "provider": "tavily",
+            "_id": "provider-1", "tenant_id": "tenant-1", "provider": "tavily",
             "enabled": True, "is_default": True, "config": {"api_key_encrypted": "encrypted", "api_key_masked": "***"},
         }
 
-    async def find_one(self, query):
+    async def find_one(self, query, projection=None):
         if any(self.doc.get(key) != value for key, value in query.items()):
             return None
         return dict(self.doc)
 
     def find(self, query):
-        assert query == {"main_id": "tenant-1"}
+        assert query == {"tenant_id": "tenant-1"}
         return self
 
     async def to_list(self, *, length):
@@ -70,7 +70,7 @@ def test_provider_list_shows_priority_selection_when_no_explicit_default() -> No
 async def _verify_first_enabled_default() -> None:
     db = Database()
     db.external_search_configs.doc.update(provider="deepseek", enabled=True, is_default=False)
-    user = {"main_id": "tenant-1", "username": "admin"}
+    user = {"tenant_id": "tenant-1", "username": "admin"}
     with patch.object(external_search, "get_db", return_value=db):
         saved = await external_search.save_external_search_provider(
             "deepseek", external_search.SearchProviderPayload(enabled=True), user,
@@ -82,7 +82,7 @@ async def _verify_first_enabled_default() -> None:
 
 async def _verify_disabled_default() -> None:
     db = Database()
-    user = {"main_id": "tenant-1", "username": "admin"}
+    user = {"tenant_id": "tenant-1", "username": "admin"}
     with patch.object(external_search, "get_db", return_value=db):
         saved = await external_search.save_external_search_provider(
             "tavily", external_search.SearchProviderPayload(enabled=False), user,

@@ -14,6 +14,10 @@ def test_capabilities_are_restricted_to_the_governed_catalog() -> None:
 
 
 def test_role_document_only_contains_macro_capabilities() -> None:
+    # 2026-11-16 QA audit — merge artifact update. The authoritative
+    # PositionRoleService._document now carries resource access modes
+    # (tool/skill); in "all" mode the id lists are intentionally emptied
+    # (anti privilege-escalation), so the keys exist but are empty.
     document = PositionRoleService._document(
         "tenant-a",
         {
@@ -25,10 +29,10 @@ def test_role_document_only_contains_macro_capabilities() -> None:
         },
     )
 
-    assert "tool_ids" not in document
-    assert "skill_ids" not in document
-    assert "tool_access_mode" not in document
-    assert "skill_access_mode" not in document
+    assert document["tool_access_mode"] == "all"
+    assert document["tool_ids"] == []
+    assert document["skill_access_mode"] == "all"
+    assert document["skill_ids"] == []
 
 
 def test_role_name_is_required_after_trimming() -> None:

@@ -60,18 +60,18 @@ class _Collection:
 
 def _database():
     document = {
-        "_id": "rule-doc", "main_id": "tenant-a", "scope": "organization",
+        "_id": "rule-doc", "tenant_id": "tenant-a", "scope": "organization",
         "deleted_at": None, "parse_status": "succeeded", "name": "审核规则",
         "checksum": "sha256-example",
     }
     chunks = [
         {
-            "_id": "1", "main_id": "tenant-a", "document_id": "rule-doc",
+            "_id": "1", "tenant_id": "tenant-a", "document_id": "rule-doc",
             "chunk_stage": "raw", "ordinal": 0, "chunk_id": "r1", "text": "甲" * 1200,
             "page_no": 1, "title_path": ["付款"],
         },
         {
-            "_id": "2", "main_id": "tenant-a", "document_id": "rule-doc",
+            "_id": "2", "tenant_id": "tenant-a", "document_id": "rule-doc",
             "chunk_stage": "raw", "ordinal": 1, "chunk_id": "r2", "text": "乙" * 20,
             "page_no": 2, "title_path": ["交付"],
         },

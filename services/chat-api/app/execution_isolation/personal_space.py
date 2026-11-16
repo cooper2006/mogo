@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .personal_files import require_personal_parent
 from .script_backend import container_backend_enabled, task_workspace
+from app.core.sandbox_env import sandbox_env
 
 
 def personal_space_key(tenant_id: str, user_id: str) -> str:
@@ -23,7 +24,7 @@ def conversation_space_key(conversation_id: str) -> str:
 
 
 def ensure_personal_capacity(personal_root: Path, additional_bytes: int) -> None:
-    limit = int(os.environ.get("MOVO_PERSONAL_SPACE_MAX_BYTES", str(2 * 1024 * 1024 * 1024)))
+    limit = int(sandbox_env("PERSONAL_SPACE_MAX_BYTES", str(2 * 1024 * 1024 * 1024)))
     used = sum(path.stat().st_size for path in personal_root.rglob("*")
                if not path.is_symlink() and path.is_file()) if personal_root.is_dir() else 0
     if additional_bytes < 0 or used + additional_bytes > limit:
@@ -43,7 +44,7 @@ def bind_script_task(message_id: str, tenant_id: str, user_id: str,
     if marker.exists() and marker.read_text(encoding="ascii") != key:
         raise ValueError("Script task is bound to another personal space")
     marker.write_text(key, encoding="ascii")
-    root = Path(os.environ.get("MOVO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+    root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
     personal_root = root / "personal" / key
     conversation = personal_root / "conversations" / conversation_key
     require_personal_parent(personal_root, conversation.parent)

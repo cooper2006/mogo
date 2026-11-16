@@ -36,7 +36,7 @@ async def require_session_file(session_id: str, object_path: str, tenant_id: str
     except (LookupError, PermissionError) as exc:
         raise HTTPException(status_code=404, detail="Chat file not found") from exc
 
-    rows = await db.chat_messages.find({"main_id": tenant_id, "session_id": ObjectId(session_id)}).to_list(length=None)
+    rows = await db.chat_messages.find({"tenant_id": tenant_id, "session_id": ObjectId(session_id)}).to_list(length=None)
     for row in rows:
         for document in row.get("documents") or []:
             if isinstance(document, dict) and document.get("object_path") == object_path:
@@ -46,7 +46,7 @@ async def require_session_file(session_id: str, object_path: str, tenant_id: str
             if document:
                 return document
     for collection in ("execution_runs_v3", "execution_logs"):
-        cursor = db[collection].find({"main_id": tenant_id, "session_id": session_id})
+        cursor = db[collection].find({"tenant_id": tenant_id, "session_id": session_id})
         async for run in cursor:
             for event in run.get("events") or []:
                 document = _artifact_from_event(event, object_path)

@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from .docker_engine import DockerEngine
 from .sandbox_image_inventory import inventory
+from app.sandbox_env import sandbox_env
 
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024 * 1024
@@ -22,8 +23,8 @@ SKILL_TAG = re.compile(r"^movo-skill-deps:[0-9a-f]{40}$")
 
 
 def _allowed_name(engine: DockerEngine, name: str) -> bool:
-    general = os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE", "")
-    plugin = os.environ.get("MOVO_SANDBOX_RUNTIME_IMAGE", "")
+    general = sandbox_env("SANDBOX_SCRIPT_IMAGE", "")
+    plugin = sandbox_env("SANDBOX_RUNTIME_IMAGE", "")
     return name in (general, plugin) or bool(SKILL_TAG.fullmatch(name))
 
 
@@ -76,7 +77,7 @@ def import_image(engine: DockerEngine, source: Path) -> dict:
         if metadata.get("architecture") != platform.machine():
             raise ValueError("Image architecture does not match this host")
         if SKILL_TAG.fullmatch(name):
-            base_id = engine.image_id(os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE", ""))
+            base_id = engine.image_id(sandbox_env("SANDBOX_SCRIPT_IMAGE", ""))
             digest = str(metadata.get("digest") or "")
             if not base_id or metadata.get("baseImageId") != base_id or not re.fullmatch(r"[0-9a-f]{64}", digest):
                 raise ValueError("Skill image base is incompatible with this deployment")

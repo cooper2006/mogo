@@ -12,6 +12,7 @@ from .docker_engine import DockerEngine
 from .skill_environments import SkillEnvironments
 from .task_lease_store import TaskLeaseStore
 from .storage_paths import manager_state_root
+from app.sandbox_env import sandbox_env
 
 
 IDENTIFIER = re.compile(r"^[0-9a-f]{32}$")
@@ -32,13 +33,13 @@ class TaskLease:
 class TaskContainers:
     def __init__(self, engine: DockerEngine) -> None:
         self.engine = engine
-        self.root = Path(os.environ.get("MOGO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
-        self.volume = os.environ["MOGO_SANDBOX_WORKSPACE_VOLUME"]
-        self.image = os.environ["MOGO_SANDBOX_SCRIPT_IMAGE"]
-        self.project = os.environ.get("MOGO_SANDBOX_COMPOSE_PROJECT", "mogo")
+        self.root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+        self.volume = sandbox_env("SANDBOX_WORKSPACE_VOLUME", required=True)
+        self.image = sandbox_env("SANDBOX_SCRIPT_IMAGE", required=True)
+        self.project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
         self.environments = SkillEnvironments(engine)
-        self.capacity = int(os.environ.get("MOGO_SANDBOX_MAX_TASKS", "10"))
-        self.slots = threading.BoundedSemaphore(int(os.environ.get("MOGO_SANDBOX_MAX_CONCURRENT", "2")))
+        self.capacity = int(sandbox_env("SANDBOX_MAX_TASKS", "10"))
+        self.slots = threading.BoundedSemaphore(int(sandbox_env("SANDBOX_MAX_CONCURRENT", "2")))
         self._leases: dict[str, TaskLease] = {}
         self._lock = threading.RLock()
         self._store = TaskLeaseStore(manager_state_root())

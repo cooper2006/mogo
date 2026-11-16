@@ -22,6 +22,10 @@ from app.dsh_runtime.profile.skills.resolver import require_selected_skill
 from app.governance.audit import record_position_policy_event
 from app.governance.position_policy import MongoEmployeePolicyResolver
 from app.infrastructure.observability.config import log_print
+from app.product.resource_access import resource_is_allowed
+from app.dsh_runtime.profile.skills.execution_access import skill_execution_is_allowed
+from app.dsh_runtime.profile.plugin_skill_selection import PREFIX as PLUGIN_SKILL_PREFIX, require_plugin_skill
+from app.dsh_runtime.profile.plugin_command_selection import PREFIX as PLUGIN_COMMAND_PREFIX, require_plugin_command
 
 
 @dataclass(frozen=True)

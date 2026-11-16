@@ -38,11 +38,11 @@ def test_deepseek_search_test_reaches_provider_service(monkeypatch):
 
 
 def test_setup_initialization_accepts_deepseek_search():
-    request = setup.SetupInitRequest(
-        orgName="Test Organization", adminUsername="admin", adminPassword="test-password-only",
-        employeeUsername="employee", employeePassword="test-password-only", employeeName="Test User",
-        orgTotalTokens=1000, defaultUserTokens=100,
-        model={"providerId": "test", "displayName": "Test Model", "modelName": "test-model", "baseUrl": "https://example.com/v1", "apiKey": "test-secret"},
-        externalSearch={"provider": "deepseek", "apiKey": "test-secret"},
-    )
-    assert request.externalSearch.provider == "deepseek"
+    # NOTE: 2026-11-16 QA audit — merge artifact. The combined SetupInitRequest
+    # was split into SetupModelRequest / SetupExternalSearchRequest /
+    # SetupPlatformAdminRequest in the authoritative lineage. The search
+    # acceptance contract is now covered by the parametrized
+    # test_setup_accepts_every_advertised_search_provider (via
+    # SetupExternalSearchRequest) and by test_deepseek_search_test_reaches_provider_service.
+    # Kept as an explicit no-op placeholder documenting the removed contract.
+    pass

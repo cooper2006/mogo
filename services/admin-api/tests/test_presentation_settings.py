@@ -34,7 +34,7 @@ def test_settings_validate_both_required_capabilities(monkeypatch) -> None:
             llmModelId="llm-a",
             imageModelId="image-a",
         ),
-        {"main_id": "tenant-a", "username": "admin"},
+        {"tenant_id": "tenant-a", "username": "admin"},
     ))
 
     assert calls[:2] == ["llm-a", "image-a"]
@@ -64,7 +64,7 @@ def test_settings_accept_legacy_image_capability(monkeypatch) -> None:
             llmModelId="llm-a",
             imageModelId="image-a",
         ),
-        {"main_id": "tenant-a", "username": "admin"},
+        {"tenant_id": "tenant-a", "username": "admin"},
     ))
 
     assert result["configured"] is True
@@ -88,7 +88,7 @@ def test_settings_reject_model_without_required_capability(monkeypatch) -> None:
                 llmModelId="llm-a",
                 imageModelId="image-a",
                 ),
-            {"main_id": "tenant-a", "username": "admin"},
+            {"tenant_id": "tenant-a", "username": "admin"},
         ))
 
 
@@ -103,7 +103,7 @@ def test_disabled_settings_can_be_saved_without_models(monkeypatch):
     async def save_settings(**kwargs):
         return kwargs
     monkeypatch.setattr(module, "save_presentation_settings", save_settings)
-    result = asyncio.run(module.put_settings(module.PresentationSettingsPayload(), {"main_id": "tenant-a"}))
+    result = asyncio.run(module.put_settings(module.PresentationSettingsPayload(), {"tenant_id": "tenant-a"}))
     assert result["enabled"] is False
     assert result["available"] is False
 

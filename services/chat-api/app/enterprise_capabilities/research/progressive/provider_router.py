@@ -293,7 +293,9 @@ class ProviderRouter:
     def __init__(self, providers: list[SearchProvider] | None = None) -> None:
         self._providers = providers
 
-    async def available_providers(self) -> list[SearchProvider]:
+    async def available_providers(
+        self, *, tenant_id: str | None = None, strict_config_lookup: bool = False,
+    ) -> list[SearchProvider]:
         if self._providers is not None:
             logger.info(
                 "progressive_research_providers_injected providers=%s",
@@ -309,11 +311,15 @@ class ProviderRouter:
         settings = get_settings()
         providers: list[SearchProvider] = []
         request_context = get_request_context()
-        tenant_id = str(request_context.get("tenant_id") or request_context.get("tenantId") or "default").strip() or "default"
+        tenant_id = str(
+            tenant_id or request_context.get("tenant_id") or request_context.get("tenantId") or "default"
+        ).strip() or "default"
         configured: dict[str, Any] | None = None
         try:
             configured = await resolve_default_external_search_provider(tenant_id)
         except Exception as exc:
+            if strict_config_lookup:
+                raise
             logger.warning("progressive_research_provider_config_unavailable error=%s", exc)
 
         provider = str((configured or {}).get("provider") or "").strip()

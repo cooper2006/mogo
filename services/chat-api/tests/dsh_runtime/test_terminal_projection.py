@@ -18,7 +18,7 @@ def test_cancelled_projection_closes_an_unfinished_tool() -> None:
 def test_repository_repairs_terminal_history_idempotently() -> None:
     class Messages:
         def __init__(self) -> None:
-            self.row = {"_id": "row-a", "main_id": "tenant", "message_id": "message-a", "execution_events": [{"type": "run.started", "stream_seq": 1}]}
+            self.row = {"_id": "row-a", "tenant_id": "tenant", "message_id": "message-a", "execution_events": [{"type": "run.started", "stream_seq": 1}]}
 
         async def find_one(self, query):
             return self.row if query.get("message_id") == self.row["message_id"] else None

@@ -39,8 +39,7 @@ from typing import Any
 
 import httpx
 import pytest
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 import app.dsh_runtime.chat_service as chat_service_module
 from app.core.config import get_settings
 from app.core.end_user_auth import build_session_token
@@ -95,16 +94,16 @@ def live_env(real_mongo_db, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _seed_principal(harness, *, main_id: str = TENANT) -> tuple[str, str]:
+def _seed_principal(harness, *, tenant_id: str = TENANT) -> tuple[str, str]:
     """Insert an active end user plus an active session token."""
-    user_oid = ObjectId()
+    user_oid = new_backend_id()
     token_id = f"tok-{uuid.uuid4().hex}"
     now = datetime.utcnow()
     harness.run(
         harness.db.end_users.insert_one(
             {
                 "_id": user_oid,
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "status": "active",
                 "name": f"t02-{user_oid}",
                 "created_at": now,
@@ -118,7 +117,7 @@ def _seed_principal(harness, *, main_id: str = TENANT) -> tuple[str, str]:
                 "token_id": token_id,
                 "status": "active",
                 "user_id": user_oid,
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "expires_at": now + timedelta(hours=1),
                 "created_at": now,
                 "updated_at": now,
@@ -401,7 +400,7 @@ async def _close_stream(state, *, timeout: float = 8.0) -> None:
 
 def _session_doc(harness, session_id: str) -> Any:
     return harness.run(
-        harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)})
+        harness.db.chat_sessions.find_one({"_id": session_id})
     )
 
 
@@ -414,7 +413,9 @@ def _expect_not_found(response: httpx.Response) -> None:
 
 
 def _live_url(session_id: str) -> str:
-    return f"/api/sessions/{session_id}/live"
+    # 025 T045 版本化后业务路由挂在 /api/v1；旧 /api 会被 Legacy 中间件
+    # 301 到新路径。这里直接打当前主前缀。
+    return f"/api/v1/sessions/{session_id}/live"
 
 
 # ---------------------------------------------------------------------------
@@ -636,7 +637,7 @@ def test_missing_and_malformed_bearer_are_401_invalid_token(live_env):
 def test_cross_tenant_authenticated_probe_is_404(live_env):
     harness = live_env
     owner_id, _owner_token = _seed_principal(harness)
-    _stranger_id, stranger_token = _seed_principal(harness, main_id=OTHER_TENANT)
+    _stranger_id, stranger_token = _seed_principal(harness, tenant_id=OTHER_TENANT)
     session_id = _seed_session(harness, owner_id=owner_id)
 
     async def scenario():
@@ -728,8 +729,8 @@ def admission_lane(real_mongo_db, monkeypatch):
     harness.run(SessionParticipantsRepository(harness.db).ensure_indexes())
     harness.run(KernelBindingRepository(harness.db).ensure_indexes())
 
-    owner_id = str(ObjectId())
-    participant_id = str(ObjectId())
+    owner_id = str(new_backend_id())
+    participant_id = str(new_backend_id())
     session_id = str(
         harness.run(
             ConversationRepository(harness.db).create(

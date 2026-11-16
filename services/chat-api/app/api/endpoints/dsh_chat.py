@@ -12,11 +12,20 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.endpoints.auth import _resolve_session_user
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.ids import is_valid_backend_id
 from app.core.quota_policy import QuotaExceededError, assert_quota_available
 from app.core.tenant import resolve_tenant_id
 from app.dsh_runtime.application import dsh_runtime_application
 from app.dsh_runtime.chat_service import ConversationBusyError
+from app.dsh_runtime.conversation import ConversationRepository
+from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.errors import DshRuntimeError
+from app.dsh_runtime.session_live import MESSAGE_ID_RE
+from app.dsh_runtime.turn_cancellation import (
+    CancelNotAllowedError,
+    assert_run_initiator,
+    member_conversation,
+)
 from app.utils.oss_uploader import AliyunOSSUploader
 from app.utils.uploads import read_upload_with_limit
 from app.dsh_runtime.desktop_binding import DesktopSessionIdentity
@@ -175,12 +184,29 @@ async def _identity(authorization: str | None) -> tuple[str, str, dict[str, Any]
     return resolve_tenant_id(resolved["tenant_id"]), str(user.get("_id") or ""), user
 
 
+def _accepted_user_message_id(candidate: str | None) -> str | None:
+    """Parse the optional client turn identity at the request boundary.
+
+    Session-sharing realtime plan todo 4: a missing, overlong, or unsafe
+    ``X-User-Message-Id`` is ignored - never a 4xx by itself - so the turn
+    falls back to the server-minted id and authoritative reconciliation.
+    """
+    if not isinstance(candidate, str) or not MESSAGE_ID_RE.fullmatch(candidate):
+        return None
+    return candidate
+
+
 @router.post("/chat/completions")
 async def chat_completions(
     request: ChatRequest,
     authorization: str | None = Header(default=None),
+    x_user_message_id: str | None = Header(default=None),
 ):
-    return await _start_chat_completions(request, authorization)
+    return await _start_chat_completions(
+        request,
+        authorization,
+        user_message_id=_accepted_user_message_id(x_user_message_id),
+    )
 
 
 async def _start_chat_completions(
@@ -188,6 +214,7 @@ async def _start_chat_completions(
     authorization: str | None,
     *,
     trusted_turn_context: dict[str, Any] | None = None,
+    user_message_id: str | None = None,
 ):
     """Internal start helper; trusted context is never part of ChatRequest."""
     tenant_id, user_id, user = await _identity(authorization)
@@ -269,6 +296,12 @@ async def _start_chat_completions(
     safe_text = text
     if isinstance(redacted_request, dict) and isinstance(redacted_request.get("text"), str):
         safe_text = redacted_request["text"]
+    # F2 再准入（不新增客户端契约）：稳定的 claim token 由「已校验、已回显」的
+    # X-User-Message-Id 派生 —— 同一条客户端消息重试会再准入同一轮
+    # （claim_turn_authorized 的同 token 回退），换一条消息则铸造新 token 并
+    # 照旧快速 409。claim: 前缀把 token 与裸 id 分域。没有 id 则为 None
+    # （照旧现场铸造）。
+    claim_token = f"claim:{user_message_id}" if user_message_id else None
     try:
         turn = await dsh_runtime_application.require_chat().prepare_turn(
             tenant_id=tenant_id,
@@ -282,6 +315,8 @@ async def _start_chat_completions(
             knowledge_qa_enabled=request.knowledge_qa_enabled,
             knowledge_base_ids=effective_kb_ids,
             trusted_turn_context=trusted_turn_context,
+            claim_token=claim_token,
+            user_message_id=user_message_id,
             language_name=str(output_spec.get("language") or output_spec.get("locale") or "") or None,
             selected_writing_skill_id=skill_selection.selected_writing_skill_id,
             selected_skill_id=skill_selection.selected_skill_id,
@@ -537,6 +572,38 @@ async def desktop_turn_cancel(
     return ApiResponse(code=0, message="ok", data=data)
 
 
+async def _member_message(*, tenant_id: str, user_id: str, message_id: str) -> dict[str, Any] | None:
+    """Resolve the polled message when the viewer is a conversation member.
+
+    Membership = the conversation owner OR an active participant row
+    (session-sharing plan todo 7; the owner never gets a participant row).
+    Any other viewer - non-member, removed member, cross-tenant - cannot see
+    the message at all, so every denial is a 404 at the caller (existence
+    disclosure avoidance, pinned by todo 4's status matrix).
+    """
+    db = get_db()
+    message = await ConversationRepository(db).message(
+        message_id, tenant_id=tenant_id, user_id=user_id
+    )
+    if message is None:
+        return None
+    conversation_id = str(message.get("session_id") or "")
+    if not is_valid_backend_id(conversation_id):
+        return None
+    session = await db.chat_sessions.find_one(
+        {"_id": conversation_id, "tenant_id": tenant_id}
+    )
+    if session is None:
+        return None
+    if str(session.get("user_id") or "") == user_id:
+        return message
+    if await SessionParticipantsRepository(db).is_member(
+        conversation_id, tenant_id=tenant_id, user_id=user_id
+    ):
+        return message
+    return None
+
+
 @router.get("/chat/messages/{message_id}/events", response_model=ApiResponse)
 async def chat_message_events(
     message_id: str,
@@ -546,6 +613,8 @@ async def chat_message_events(
 ) -> ApiResponse:
     tenant_id, user_id, _ = await _identity(authorization)
     cursor = max(0, int(after if after_cursor is None else after_cursor))
+    if await _member_message(tenant_id=tenant_id, user_id=user_id, message_id=message_id) is None:
+        raise HTTPException(status_code=404, detail="message_not_found")
     try:
         data = await dsh_runtime_application.require_chat().snapshot(
             message_id,
@@ -558,12 +627,48 @@ async def chat_message_events(
     return ApiResponse(code=0, message="ok", data=data)
 
 
+async def _require_cancel_initiator(*, tenant_id: str, user_id: str, conversation_id: str) -> None:
+    """Session-sharing plan todo 15: cancel is initiator-only, enforced
+    server-side BEFORE the approval-clearing call - require_tools()
+    .cancel_conversation's ActiveCapabilityExecutions bridge cancels every
+    in-flight execution for the conversation regardless of user, so a
+    non-initiator member (the session owner included) must never reach it.
+    Denials: 404 = cannot see (non-member, unknown/malformed id,
+    cross-tenant - the todo-4 status matrix); 403 = can see but is not the
+    run's initiator (a removed member included; a run with no recorded
+    initiator fails closed).
+    """
+    db = get_db()
+    try:
+        conversation = await member_conversation(
+            db,
+            SessionParticipantsRepository(db),
+            conversation_id,
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+        assert_run_initiator(conversation, conversation_id=conversation_id, user_id=user_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="session_not_found") from exc
+    except CancelNotAllowedError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": exc.code, "message": str(exc), "session_id": exc.conversation_id},
+        ) from exc
+
+
 @router.post("/chat/cancel", response_model=ApiResponse)
 async def chat_cancel(
     payload: CancelRequest,
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     tenant_id, user_id, _ = await _identity(authorization)
+    # Session-sharing plan todo 15 (guard-before-try, T17's convention): the
+    # initiator-only gate fires before the approval-clearing call, so a
+    # non-initiator never reaches it.
+    await _require_cancel_initiator(
+        tenant_id=tenant_id, user_id=user_id, conversation_id=payload.session_id
+    )
     try:
         await dsh_runtime_application.require_tools().cancel_conversation(
             tenant_id=tenant_id,

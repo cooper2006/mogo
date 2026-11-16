@@ -15,6 +15,7 @@ from app.execution_isolation.personal_space import (
 from app.execution_isolation.personal_files import atomic_personal_copy, require_personal_parent
 from app.execution_isolation.script_backend import container_backend_enabled, task_key
 from app.utils.oss_uploader import AliyunOSSUploader
+from app.core.sandbox_env import sandbox_env
 
 
 MAX_INPUT_BYTES = 50 * 1024 * 1024
@@ -35,7 +36,7 @@ def _stage(binding: dict[str, Any], message_id: str,
     admitted = require_owned_artifacts(attachments, user_id=owner)
     conversation_key = conversation_space_key(str(binding["conversation_id"]))
     personal_key = personal_space_key(str(binding["tenant_id"]), owner)
-    root = Path(os.environ.get("MOVO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+    root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
     relative = Path("conversations") / conversation_key / "inputs" / task_key(message_id)
     personal_root = root / "personal" / personal_key
     destination = personal_root / relative

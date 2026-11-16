@@ -40,9 +40,28 @@ class TurnCancellationCoordinator:
         self._finalizer = TurnStateFinalizer(bindings, conversations)
 
     async def cancel(self, conversation_id: str, *, tenant_id: str, user_id: str) -> bool:
-        conversation = await self._conversations.owned(
-            conversation_id, tenant_id=tenant_id, user_id=user_id
-        )
+        try:
+            conversation = await self._conversations.owned(
+                conversation_id, tenant_id=tenant_id, user_id=user_id
+            )
+        except LookupError:
+            # Session-sharing plan todo 15: the owner-only owned() denial is
+            # no longer final - resolve through the membership gate. A member
+            # (active participant) proceeds to the initiator-identity check;
+            # a removed member is denied (CancelNotAllowedError, 403 at the
+            # endpoint); a never-a-member keeps the LookupError (404
+            # cannot-see, todo 4's matrix). The db comes from the
+            # conversations repo's own collection - this module takes no
+            # get_db seam and the runtime callers pass real repos.
+            db = self._conversations._sessions.database
+            conversation = await member_conversation(
+                db,
+                SessionParticipantsRepository(db),
+                conversation_id,
+                tenant_id=tenant_id,
+                user_id=user_id,
+            )
+        assert_run_initiator(conversation, conversation_id=conversation_id, user_id=user_id)
         binding = await self._bindings.current(
             conversation_id, tenant_id=tenant_id, user_id=user_id
         )

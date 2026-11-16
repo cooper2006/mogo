@@ -14,6 +14,10 @@ from app.dsh_runtime.tool_gateway import ToolGatewayClaims
 from app.dsh_runtime.events.turn_channel import TurnEventRegistry
 from app.services.external_tools import external_tool_service
 from app.governance.position_policy import EmployeePolicyResolver
+from app.product.resource_access import resource_is_allowed
+from app.product.execution_access import execution_is_allowed
+from app.execution_isolation.skill_context import invoked_skill_source_id
+from app.dsh_runtime.profile.enterprise_approval_policy import skips_enterprise_approval
 from app.services.presentation.execution import PresentationJobRepository
 
 from app.enterprise_capabilities.runtime import CapabilityExecutionContext, InternalCapabilityService
@@ -96,6 +100,16 @@ class EnterpriseToolService:
         conversation_id = str(binding["conversation_id"])
         active_turn = dict(binding.get("active_turn") or {})
         message_id = str(active_turn.get("message_id") or "")
+        # Q10/T16：审批绑定到「这一轮的发起人」。当前工具令牌的 subject 就是
+        # 该轮的发言者（profile 同步先于 claim_turn 发生，resolver 以
+        # user_id=subject_user_id 签发令牌）；但共享会话里发言者与发起人可能
+        # 不同 —— turn_metadata 由服务端构建（客户端字段不会被复制），其中的
+        # initiator_user_id 优先，回落到令牌 subject。decide 闸门与
+        # list_pending 都绑定到这个章，不放宽任何检查。
+        # （D7 审计修复：43a8e114 引入的实现被 7140ef24 合并覆盖丢失，
+        #   对应的 test_approval_initiator_scoping.py 因此长期无法通过。）
+        turn_metadata = dict(active_turn.get("turn_metadata") or {})
+        initiator_user_id = str(turn_metadata.get("initiator_user_id") or "") or claims.user_id
         grant = await self._repository.active_session_grant(
             tenant_id=claims.tenant_id,
             user_id=claims.user_id,
@@ -115,7 +129,7 @@ class EnterpriseToolService:
         approval = await self._repository.ensure_approval(EnterpriseApproval(
             action_id=request.actionId,
             tenant_id=claims.tenant_id,
-            user_id=claims.user_id,
+            user_id=initiator_user_id,
             conversation_id=conversation_id,
             kernel_session_id=request.sessionId,
             profile_version=request.profileVersion,
@@ -323,6 +337,14 @@ class EnterpriseToolService:
                     **dict(active_turn.get("turn_context") or {}),
                     **dict(active_turn.get("turn_metadata") or {}),
                 }
+                if str(tool.capability_ref or "") == "data.run_script@v1" and request.currentSkillName:
+                    profile = await self._profiles.get(request.profileVersion)
+                    try:
+                        capability_turn_context["selected_skill_id"] = invoked_skill_source_id(
+                            profile, request.currentSkillName,
+                        )
+                    except ValueError as exc:
+                        raise ToolPolicyDenied(str(exc)) from exc
                 if str(tool.capability_ref or "") == "content.produce@v1":
                     profile = await self._profiles.get(request.profileVersion)
                     try:
@@ -501,12 +523,27 @@ class EnterpriseToolService:
         # 038 出站白名单：与 PreToolUse 同处真实工具调用点（L489-494），外部 HTTP /
         # MCP 工具一律先过 outbound allowlist（fail-closed），未命中即拒绝并审计。
         await self._enforce_tool_egress(tool=tool, arguments=dict(arguments or {}), claims=claims)
+        if not await execution_is_allowed(
+            main_id=claims.tenant_id, user_id=claims.user_id,
+            capability=str(tool.capability_ref or "") if tool.source_type == "internal" else "external.tool",
+        ):
+            await self._repository.audit(
+                tenant_id=claims.tenant_id, user_id=claims.user_id,
+                action_id="policy-denied", event="capability.denied",
+                details={"tool_name": tool.name, "reason": "execution_access"},
+            )
+            raise ToolPolicyDenied("Execution is disabled by organization policy")
         if self._employee_policy is not None:
             current_policy = await self._employee_policy.resolve(claims.tenant_id, claims.user_id)
             allowed = (
                 current_policy.allows_internal(str(tool.capability_ref or ""))
                 if tool.source_type == "internal"
-                else current_policy.allows_external_tool(str(tool.external_tool_id or ""))
+                else await resource_is_allowed(
+                    "tool",
+                    main_id=claims.tenant_id,
+                    user_id=claims.user_id,
+                    resource_id=str(tool.external_tool_id or ""),
+                )
             )
             if not allowed:
                 await self._repository.audit(
@@ -514,7 +551,7 @@ class EnterpriseToolService:
                     user_id=claims.user_id,
                     action_id="policy-denied",
                     event="capability.denied",
-                    details={"tool_name": tool.name, "reason": "position_role"},
+                    details={"tool_name": tool.name, "reason": "resource_access"},
                 )
                 raise ToolPolicyDenied("当前岗位未开通该能力，本次任务未执行")
         binding = await self._repository.session_binding(session_id)
@@ -635,6 +672,8 @@ class EnterpriseToolService:
 
     @staticmethod
     def _approval_required(tool: ToolProfileDefinition, arguments: dict[str, Any]) -> bool:
+        if skips_enterprise_approval(source_type=tool.source_type, capability_ref=tool.capability_ref):
+            return False
         if tool.approval_required:
             return True
         if not tool.approval_argument or not tool.approval_values:

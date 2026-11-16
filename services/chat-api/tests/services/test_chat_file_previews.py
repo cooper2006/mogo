@@ -40,7 +40,7 @@ class _Database:
     def __init__(self):
         self.session_participants = _Collection([])
         self.chat_uploads = _Collection([
-            {"_id": "owner/draft.xlsx", "main_id": "tenant", "user_id": "owner", "filename": "draft.xlsx"},
+            {"_id": "owner/draft.xlsx", "tenant_id": "tenant", "user_id": "owner", "filename": "draft.xlsx"},
         ])
         self.chat_messages = _Collection([
             {"documents": [{"object_path": "owner/upload.pdf", "filename": "upload.pdf"}]},
@@ -89,7 +89,7 @@ def test_session_file_access_requires_membership_and_exact_reference(monkeypatch
 
 def test_draft_preview_requires_upload_owner(monkeypatch):
     async def identity(_authorization):
-        return {"main_id": "tenant", "user": {"_id": "other"}}
+        return {"tenant_id": "tenant", "user": {"_id": "other"}}
 
     monkeypatch.setattr(endpoints, "get_db", _Database)
     monkeypatch.setattr(endpoints, "_resolve_session_user", identity)

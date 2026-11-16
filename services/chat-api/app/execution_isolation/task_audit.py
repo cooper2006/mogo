@@ -19,6 +19,7 @@ from pymongo import UpdateOne
 from app.core.db import get_db
 from app.utils.oss_uploader import AliyunOSSUploader
 from .script_backend import container_backend_enabled, task_key, task_workspace
+from app.core.sandbox_env import sandbox_env
 
 
 logger = logging.getLogger(__name__)
@@ -53,8 +54,8 @@ def _archive(workspace: Path) -> tuple[bytes, list[dict], list[dict]]:
 
 
 def _manager_action(task_id: str, *, freeze: bool) -> None:
-    url = os.environ["MOGO_SANDBOX_MANAGER_URL"].rstrip("/")
-    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
+    url = sandbox_env("SANDBOX_MANAGER_URL", required=True).rstrip("/")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if len(token) < 32:
         raise RuntimeError("Sandbox manager token is missing")
     with httpx.Client(timeout=30, trust_env=False) as client:
@@ -122,8 +123,11 @@ async def finalize_task_audit(*, message_id: str, tenant_id: str, user_id: str,
         )
     elif not existing.get("cleanup_pending"):
         await collection.update_one({"_id": audit_id}, {"$set": {"cleanup_pending": True}})
-    await asyncio.to_thread(_manager_action, message_id, freeze=False)
-    await asyncio.to_thread(shutil.rmtree, workspace)
+    # 归档完成后只标记 cleanup_pending，容器释放与 workspace 清理由
+    # cleanup_task_audit 在会话锁之外执行（the finalization MUST NOT block on
+    # Docker cleanup）。finalize 里再做一次 freeze=False 会把 cleanup 的
+    # 失败传播回 turn 终态，破坏「归档先于释放」的契约。
+    return True
 
 
 async def cleanup_task_audit(*, message_id: str, audit_id: str) -> bool:

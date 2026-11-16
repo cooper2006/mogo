@@ -26,6 +26,7 @@ from app.api.time_utils import utc_iso
 from app.core.config import settings
 from app.product.extensions import get_admin_product_extension
 from app.repositories.model_repository import (
+    add_vision_capability,
     create_instance,
     delete_instance,
     decrypt_secret,
@@ -37,7 +38,11 @@ from app.repositories.model_repository import (
     update_instance_health,
     update_instance,
 )
-from app.services.model_connectivity import backend_model_test_events, next_event
+from app.services.model_connectivity import (
+    backend_model_test_events,
+    backend_vision_probe,
+    next_event,
+)
 from app.services.image_model_configuration import (
     infer_image_runtime_kind,
     normalize_capabilities,
@@ -540,6 +545,51 @@ async def test_image_model_instance(
         "runtimeKind": str(result.get("runtime_kind") or ""),
         "modelSource": str(result.get("model_source") or ""),
     }
+
+
+@router.post("/instances/{instance_id}/test-vision")
+async def test_vision_capability(
+    instance_id: str,
+    current_user: dict = Depends(get_current_admin_user),
+) -> dict[str, bool]:
+    """Probe whether the model really accepts image input.
+
+    Restored by the D7 audit: admin-web calls this endpoint to drive the
+    "vision" toggle, but 7140ef24 dropped it from the merge — the console
+    button 404s.
+    """
+    tenant_id = str(current_user.get("tenant_id", "default"))
+    try:
+        instance = await find_instance_by_id(instance_id, tenant_id)
+    except InvalidId as exc:
+        raise HTTPException(status_code=400, detail="模型配置ID无效") from exc
+    if instance is None:
+        raise HTTPException(status_code=404, detail="模型配置不存在")
+    if not set(normalize_capabilities(instance.get("capabilities"))).intersection({"chat", "text"}):
+        return {"supported": False}
+    try:
+        return {"supported": await asyncio.to_thread(backend_vision_probe, instance_id, tenant_id)}
+    except Exception:
+        return {"supported": False}
+
+
+@router.post("/instances/{instance_id}/enable-vision")
+async def enable_vision_capability(
+    instance_id: str,
+    current_user: dict = Depends(get_current_admin_user),
+) -> dict[str, bool]:
+    """Add the ``vision`` capability to a chat model without touching credentials."""
+    tenant_id = str(current_user.get("tenant_id", "default"))
+    try:
+        instance = await find_instance_by_id(instance_id, tenant_id)
+        if instance is None:
+            raise HTTPException(status_code=404, detail="模型配置不存在")
+        if not set(normalize_capabilities(instance.get("capabilities"))).intersection({"chat", "text"}):
+            raise HTTPException(status_code=400, detail="只有对话模型可以启用视觉输入")
+        await add_vision_capability(instance_id, tenant_id)
+    except InvalidId as exc:
+        raise HTTPException(status_code=400, detail="模型配置ID无效") from exc
+    return {"success": True}
 
 
 @router.post("/instances/{instance_id}/test/stream")

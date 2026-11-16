@@ -12,11 +12,11 @@ def single_invite_role_ids(primary_role_id: str, role_ids: list[str]) -> list[st
 
 async def validate_invite_placement(db, main_id: str, department_id: str | None, role_id: str, role_ids: list[str], role_service) -> None:
     departments_exist = await db[DEPARTMENT_COLLECTION].count_documents(
-        {"main_id": main_id, "status": "active", "code": {"$ne": "root"}}
+        {"tenant_id": main_id, "status": "active", "code": {"$ne": "root"}}
     )
     if departments_exist and not department_id:
         raise HTTPException(status_code=400, detail="企业已有部门，请选择邀请员工所属部门")
-    roles_exist = await db[POSITION_ROLE_COLLECTION].count_documents({"main_id": main_id, "status": "active"})
+    roles_exist = await db[POSITION_ROLE_COLLECTION].count_documents({"tenant_id": main_id, "status": "active"})
     if roles_exist and not role_id:
         raise HTTPException(status_code=400, detail="企业已有岗位角色，请选择主要岗位角色")
     if role_id or role_ids:

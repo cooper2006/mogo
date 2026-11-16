@@ -27,6 +27,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
+from app.core.sandbox_env import sandbox_env
 
 logger = logging.getLogger(__name__)
 
@@ -236,9 +237,9 @@ def _get_provider() -> KMSProvider:
     provider_name = get_provider_name()
     if provider_name == KMS_PROVIDER_VAULT:
         return VaultKmsProvider(
-            address=os.environ.get("MOGO_KMS_VAULT_ADDRESS", ""),
-            secret_path=os.environ.get("MOGO_KMS_VAULT_SECRET_PATH", "secret/data/mogo/kms/master"),
-            token=os.environ.get("MOGO_KMS_VAULT_TOKEN", ""),
+            address=sandbox_env("KMS_VAULT_ADDRESS", ""),
+            secret_path=sandbox_env("KMS_VAULT_SECRET_PATH", "secret/data/mogo/kms/master"),
+            token=sandbox_env("KMS_VAULT_TOKEN", ""),
         )
     if provider_name not in SUPPORTED_PROVIDERS:
         raise KmsConfigError(

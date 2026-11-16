@@ -9,6 +9,7 @@ from app.llm.configured_models import get_default_model_config_by_capability, ge
 from app.product.extensions import get_product_extension
 from app.dsh_runtime.profile.search_availability import search_available
 from app.services.presentation.availability import presentation_available
+from app.core.sandbox_env import sandbox_env
 
 
 async def browser(tenant_id: str, user_id: str) -> bool:
@@ -54,7 +55,7 @@ async def search(tenant_id: str, user_id: str) -> bool:
 
 async def profile_search(tenant_id: str, user_id: str) -> bool:
     from app.enterprise_capabilities.research.progressive.provider_router import ProviderRouter
-    return bool(await ProviderRouter().available_providers(main_id=tenant_id, strict_config_lookup=True))
+    return bool(await ProviderRouter().available_providers(tenant_id=tenant_id, strict_config_lookup=True))
 
 
 async def presentation(tenant_id: str, user_id: str) -> bool:
@@ -67,11 +68,11 @@ async def profile_presentation(tenant_id: str, user_id: str) -> bool:
 
 
 async def scripts(tenant_id: str, user_id: str) -> bool:
-    endpoint = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    endpoint = sandbox_env("SANDBOX_MANAGER_URL", "").strip().rstrip("/")
     if not endpoint:
         # Local development retains the existing restricted subprocess backend.
         return True
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if len(token) < 32:
         return False
     async with httpx.AsyncClient(timeout=0.7) as client:
@@ -80,8 +81,8 @@ async def scripts(tenant_id: str, user_id: str) -> bool:
 
 
 async def profile_scripts(tenant_id: str, user_id: str) -> bool:
-    endpoint = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip()
-    return not endpoint or len(os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")) >= 32
+    endpoint = sandbox_env("SANDBOX_MANAGER_URL", "").strip()
+    return not endpoint or len(sandbox_env("SANDBOX_MANAGER_TOKEN", "")) >= 32
 
 
 async def skillhub(tenant_id: str, user_id: str) -> bool:

@@ -41,7 +41,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from bson import ObjectId
+from app.core.ids import new_backend_id
 
 import app.api.endpoints.sessions as sessions_module
 import app.core.quota_policy as quota_module
@@ -104,19 +104,19 @@ def frozen(real_mongo_db, monkeypatch):
 
 def _message_doc(
     *,
-    session_id: ObjectId,
+    session_id: str,
     user_id: str,
-    main_id: str,
+    tenant_id: str,
     content: str,
     seq: int,
     role: str = "user",
     message_type: str = "normal",
 ) -> dict:
     return {
-        "_id": ObjectId(),
+        "_id": new_backend_id(),
         "session_id": session_id,
         "user_id": str(user_id),
-        "main_id": main_id,
+        "tenant_id": tenant_id,
         "role": role,
         "content": content,
         "seq": int(seq),
@@ -127,11 +127,11 @@ def _message_doc(
     }
 
 
-def _seed_session(harness, *, user_id: str, main_id: str, title: str, **extra) -> ObjectId:
+def _seed_session(harness, *, user_id: str, tenant_id: str, title: str, **extra) -> str:
     doc: dict[str, Any] = {
-        "_id": ObjectId(),
+        "_id": new_backend_id(),
         "user_id": str(user_id),
-        "main_id": main_id,
+        "tenant_id": tenant_id,
         "title": title,
         "created_at": _FIXED_NOW,
         "updated_at": _FIXED_NOW,
@@ -141,16 +141,16 @@ def _seed_session(harness, *, user_id: str, main_id: str, title: str, **extra) -
     return doc["_id"]
 
 
-def _seed_message(harness, **kwargs) -> ObjectId:
+def _seed_message(harness, **kwargs) -> str:
     doc = _message_doc(**kwargs)
     harness.run(harness.db.chat_messages.insert_one(doc))
     return doc["_id"]
 
 
-def _seed_participant(harness, *, conversation_id: ObjectId, user_id: str, main_id: str) -> None:
+def _seed_participant(harness, *, conversation_id: str, user_id: str, tenant_id: str) -> None:
     harness.run(harness.db.session_participants.insert_one({
-        "_id": ObjectId(),
-        "main_id": main_id,
+        "_id": new_backend_id(),
+        "tenant_id": tenant_id,
         "conversation_id": conversation_id,
         "user_id": str(user_id),
         "role": "participant",
@@ -160,10 +160,10 @@ def _seed_participant(harness, *, conversation_id: ObjectId, user_id: str, main_
     }))
 
 
-def _seed_pending_approval(harness, *, conversation_id: ObjectId, user_id: str, main_id: str) -> ObjectId:
+def _seed_pending_approval(harness, *, conversation_id: str, user_id: str, tenant_id: str) -> str:
     doc = {
-        "_id": ObjectId(),
-        "tenant_id": main_id,
+        "_id": new_backend_id(),
+        "tenant_id": tenant_id,
         "user_id": str(user_id),
         # The aggregate matches conversation_id as the STRING form of the
         # session _id ({"$in": list(by_id)} over str(_id) keys).
@@ -175,23 +175,22 @@ def _seed_pending_approval(harness, *, conversation_id: ObjectId, user_id: str, 
     return doc["_id"]
 
 
-def _scope_as(user_id: str, main_id: str):
-    async def _fake(authorization, *, claimed_user_id, claimed_main_id):
+def _scope_as(user_id: str, tenant_id: str):
+    async def _fake(authorization, *, claimed_user_id, claimed_tenant_id):
         # Mirrors the real _authorized_scope's return shape: the RESOLVED
         # viewer ids (T11's lesson — the caller claims its own ids).
-        return str(user_id), str(main_id)
+        return str(user_id), str(tenant_id)
 
     return _fake
 
 
-def _search(harness, monkeypatch, *, user_id: str, main_id: str, q: str):
-    monkeypatch.setattr(sessions_module, "_authorized_scope", _scope_as(user_id, main_id))
+def _search(harness, monkeypatch, *, user_id: str, tenant_id: str, q: str):
+    monkeypatch.setattr(sessions_module, "_authorized_scope", _scope_as(user_id, tenant_id))
     # ALL Query-defaulted params passed explicitly (T8's gotcha — a raw
-    # Query(None) default object is truthy and hijacks main_id).
+    # Query(None) default object is truthy and hijacks tenant_id).
     return harness.run(search_sessions(
         user_id=user_id,
-        main_id=main_id,
-        main_id_snake=None,
+        tenant_id=tenant_id,
         q=q,
         limit=20,
         offset=0,
@@ -207,19 +206,19 @@ def _search(harness, monkeypatch, *, user_id: str, main_id: str, q: str):
 def test_search_stays_scoped_to_the_callers_own_rows(frozen, monkeypatch):
     harness = frozen
     shared_id = _seed_session(
-        harness, user_id=OWNER_ID, main_id=TENANT,
+        harness, user_id=OWNER_ID, tenant_id=TENANT,
         title="quantum alignment notes",
         last_message_preview="quantum alignment owner preview",
     )
     own_id = _seed_session(
-        harness, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness, user_id=PARTICIPANT_ID, tenant_id=TENANT,
         title="quantum participant notebook",
     )
     # The participant is an ACTIVE member of the owner's shared session —
     # membership must not gain owner-row results through search.
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
 
-    response = _search(harness, monkeypatch, user_id=PARTICIPANT_ID, main_id=TENANT, q="quantum")
+    response = _search(harness, monkeypatch, user_id=PARTICIPANT_ID, tenant_id=TENANT, q="quantum")
 
     items = response.data["items"]
     assert [item.id for item in items] == [str(own_id)]
@@ -234,20 +233,20 @@ def test_owner_search_scoping_excludes_participant_authored_rows(frozen, monkeyp
     control), the participant's contributes zero."""
     harness = frozen
     shared_id = _seed_session(
-        harness, user_id=OWNER_ID, main_id=TENANT,
+        harness, user_id=OWNER_ID, tenant_id=TENANT,
         title="quantum alignment notes",
     )
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     _seed_message(
-        harness, session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
         content="quantum entanglement budget owner analysis", seq=1,
     )
     _seed_message(
-        harness, session_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
         content="quantum participant observation from the shared thread", seq=2,
     )
 
-    response = _search(harness, monkeypatch, user_id=OWNER_ID, main_id=TENANT, q="quantum")
+    response = _search(harness, monkeypatch, user_id=OWNER_ID, tenant_id=TENANT, q="quantum")
 
     items = response.data["items"]
     assert [item.id for item in items] == [str(shared_id)]
@@ -262,19 +261,19 @@ def test_owner_search_scoping_excludes_participant_authored_rows(frozen, monkeyp
 
 def test_message_match_scoping_does_not_surface_the_owners_session(frozen, monkeypatch):
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quarterly report")
-    own_id = _seed_session(harness, user_id=PARTICIPANT_ID, main_id=TENANT, title="my workspace")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quarterly report")
+    own_id = _seed_session(harness, user_id=PARTICIPANT_ID, tenant_id=TENANT, title="my workspace")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     _seed_message(
-        harness, session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
         content="the xyzzy plugh analysis of the quarter", seq=1,
     )
     _seed_message(
-        harness, session_id=own_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness, session_id=own_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
         content="my own xyzzy plugh notes", seq=1,
     )
 
-    response = _search(harness, monkeypatch, user_id=PARTICIPANT_ID, main_id=TENANT, q="xyzzy plugh")
+    response = _search(harness, monkeypatch, user_id=PARTICIPANT_ID, tenant_id=TENANT, q="xyzzy plugh")
 
     items = response.data["items"]
     assert [item.id for item in items] == [str(own_id)]
@@ -285,12 +284,12 @@ def test_message_match_scoping_does_not_surface_the_owners_session(frozen, monke
 
 def test_search_tenant_scoping_bounds_the_share_blast_radius(frozen, monkeypatch):
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
     other_id = _seed_session(
-        harness, user_id=OWNER_ID, main_id=OTHER_TENANT, title="quantum alignment notes",
+        harness, user_id=OWNER_ID, tenant_id=OTHER_TENANT, title="quantum alignment notes",
     )
 
-    response = _search(harness, monkeypatch, user_id=OWNER_ID, main_id=OTHER_TENANT, q="quantum")
+    response = _search(harness, monkeypatch, user_id=OWNER_ID, tenant_id=OTHER_TENANT, q="quantum")
 
     items = response.data["items"]
     assert [item.id for item in items] == [str(other_id)]
@@ -325,11 +324,11 @@ def compaction_thread(frozen):
     sabotage (the cursor's user_id dropped) pulls the other user's rows into
     to_compact for either caller."""
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     owner_docs = [
         _message_doc(
-            session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+            session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
             content=f"owner prior turn {offset}",
             seq=COMPACTION_OWNER_SEQ_START + offset,
         )
@@ -337,7 +336,7 @@ def compaction_thread(frozen):
     ]
     participant_docs = [
         _message_doc(
-            session_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+            session_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
             content=f"participant prior turn {offset}", seq=offset + 1,
         )
         for offset in range(COMPACTION_TRIGGER)
@@ -353,7 +352,7 @@ def test_compaction_stays_scoped_to_the_callers_rows(compaction_thread, monkeypa
     monkeypatch.setattr(sessions_module, "context_compactor", fake)
 
     harness.run(_maybe_compact_session_messages(
-        harness.db, session_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness.db, session_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
     ))
 
     # The participant's own rows compacted: 21 of 41 (the last 20 stay recent).
@@ -373,7 +372,7 @@ def test_compaction_stays_scoped_to_the_callers_rows(compaction_thread, monkeypa
     assert summary["covers"] == {"start_seq": 1, "end_seq": COMPACTION_TRIGGER - COMPACTION_KEEP_RECENT}
     assert int(summary["seq"]) == COMPACTION_TRIGGER + 1
     assert fake.calls == [{"rows": COMPACTION_TRIGGER - COMPACTION_KEEP_RECENT,
-                           "output_spec": {"user_id": PARTICIPANT_ID, "main_id": TENANT,
+                           "output_spec": {"user_id": PARTICIPANT_ID, "tenant_id": TENANT,
                                            "session_id": str(shared_id)}}]
 
 
@@ -383,7 +382,7 @@ def test_owner_compaction_stays_scoped_to_the_owners_rows(compaction_thread, mon
     monkeypatch.setattr(sessions_module, "context_compactor", fake)
 
     harness.run(_maybe_compact_session_messages(
-        harness.db, session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+        harness.db, session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
     ))
 
     assert harness.run(harness.db.chat_messages.count_documents({
@@ -410,25 +409,25 @@ def test_owner_compaction_stays_scoped_to_the_owners_rows(compaction_thread, mon
 # ---------------------------------------------------------------------------
 
 
-def _seed_evidence_thread(harness, shared_id: ObjectId) -> list[ObjectId]:
+def _seed_evidence_thread(harness, shared_id: str) -> list[str]:
     """Owner + participant rows with the SAME seqs — the legacy per-(session,
     user) seq mint shape (the plan's migration section). Both users' rows are
     candidates only for their own loader call; the duplicate-seq shape makes
     the loader guard bite even at the shared seq slots."""
     owner_a = _seed_message(
-        harness, session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
         content="owner prior turn about the quarterly forecast", seq=1,
     )
     owner_b = _seed_message(
-        harness, session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
         content="owner second prior turn", seq=2,
     )
     participant_a = _seed_message(
-        harness, session_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
         content="participant prior turn notes", seq=1,
     )
     participant_b = _seed_message(
-        harness, session_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
         content="participant second prior turn", seq=2,
     )
     return [owner_a, owner_b, participant_a, participant_b]
@@ -438,12 +437,12 @@ def test_evidence_loader_scoping_returns_only_the_callers_rows(frozen):
     """THE SABOTAGE TARGET (the plan's failure QA): dropping the ``user_id``
     filter from ``_load_rows`` makes this guard fail."""
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     _seed_evidence_thread(harness, shared_id)
 
     rows = harness.run(conversation_evidence_service._load_rows(
-        session_id=str(shared_id), user_id=PARTICIPANT_ID, main_id=TENANT,
+        session_id=str(shared_id), user_id=PARTICIPANT_ID, tenant_id=TENANT,
     ))
 
     assert [row["seq"] for row in rows] == [1, 2]
@@ -475,15 +474,15 @@ class _FakeEvidenceLLM:
 
 def test_evidence_collect_scoping_builds_artifacts_from_the_callers_rows_only(frozen, monkeypatch):
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     _seed_evidence_thread(harness, shared_id)
     monkeypatch.setattr(
         conversation_evidence_module, "get_llm_client", lambda **kwargs: _FakeEvidenceLLM([2]),
     )
 
     artifacts = harness.run(conversation_evidence_service.collect(
-        session_id=str(shared_id), user_id=PARTICIPANT_ID, main_id=TENANT,
+        session_id=str(shared_id), user_id=PARTICIPANT_ID, tenant_id=TENANT,
         current_request="a fresh request",
     ))
 
@@ -503,19 +502,19 @@ def test_evidence_collect_scoping_builds_artifacts_from_the_callers_rows_only(fr
 
 def test_rag_search_scoping_returns_only_the_callers_chat_rows(frozen):
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     owner_msg = _seed_message(
-        harness, session_id=shared_id, user_id=OWNER_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT,
         content="the quantum roadmap secret owner notes", seq=1,
     )
     participant_msg = _seed_message(
-        harness, session_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT,
+        harness, session_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT,
         content="quantum roadmap participant summary", seq=2,
     )
 
     result = harness.run(local_knowledge_rag_service.search(
-        query="quantum roadmap", user_id=PARTICIPANT_ID, main_id=TENANT,
+        query="quantum roadmap", user_id=PARTICIPANT_ID, tenant_id=TENANT,
         session_id=str(shared_id), fetch_artifacts=False,
     ))
 
@@ -531,10 +530,10 @@ def test_rag_search_scoping_returns_only_the_callers_chat_rows(frozen):
 def test_rag_session_artifact_scoping_stays_user_scoped(frozen, monkeypatch):
     harness = frozen
     _seed_session(
-        harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes",
+        harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes",
         latest_artifact_ref={"object_path": "artifacts/owner-brief.md", "title": "owner brief", "type": "md"},
     )
-    _seed_session(harness, user_id=PARTICIPANT_ID, main_id=TENANT, title="my workspace")
+    _seed_session(harness, user_id=PARTICIPANT_ID, tenant_id=TENANT, title="my workspace")
 
     class _FakeStorage:
         def __init__(self) -> None:
@@ -548,7 +547,7 @@ def test_rag_session_artifact_scoping_stays_user_scoped(frozen, monkeypatch):
     monkeypatch.setattr(rag_module, "storage_utils", fake_storage)
 
     result = harness.run(local_knowledge_rag_service.search(
-        query="quantum roadmap", user_id=PARTICIPANT_ID, main_id=TENANT,
+        query="quantum roadmap", user_id=PARTICIPANT_ID, tenant_id=TENANT,
         session_id="", fetch_artifacts=True,
     ))
 
@@ -567,49 +566,49 @@ def test_rag_session_artifact_scoping_stays_user_scoped(frozen, monkeypatch):
 
 def test_pending_approval_aggregate_is_viewer_scoped(frozen):
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     # The approval is stamped with the turn's initiator (T16) — the OWNER's.
-    _seed_pending_approval(harness, conversation_id=shared_id, user_id=OWNER_ID, main_id=TENANT)
+    _seed_pending_approval(harness, conversation_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT)
     session_doc = {"_id": shared_id, "title": "quantum alignment notes"}
 
     # THE PINNED LIMITATION: B's payload gains NO badge for A's pending
     # approval — the aggregate remains viewer-scoped.
     harness.run(_attach_pending_approval_counts(
-        harness.db, [session_doc], main_id=TENANT, user_id=PARTICIPANT_ID,
+        harness.db, [session_doc], tenant_id=TENANT, user_id=PARTICIPANT_ID,
     ))
     assert "pending_approval_count" not in session_doc
 
     # The aggregate itself works and is keyed to the VIEWER: the participant
     # sees their OWN badge...
-    _seed_pending_approval(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
+    _seed_pending_approval(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
     harness.run(_attach_pending_approval_counts(
-        harness.db, [session_doc], main_id=TENANT, user_id=PARTICIPANT_ID,
+        harness.db, [session_doc], tenant_id=TENANT, user_id=PARTICIPANT_ID,
     ))
     assert session_doc.get("pending_approval_count") == 1
 
     # ...and the owner sees THEIR badge (their own row only — the
     # participant's row is excluded from the owner's payload too).
     harness.run(_attach_pending_approval_counts(
-        harness.db, [session_doc], main_id=TENANT, user_id=OWNER_ID,
+        harness.db, [session_doc], tenant_id=TENANT, user_id=OWNER_ID,
     ))
     assert session_doc.get("pending_approval_count") == 1
 
 
 def test_search_badge_scoping_excludes_another_members_approval(frozen, monkeypatch):
     harness = frozen
-    shared_id = _seed_session(harness, user_id=OWNER_ID, main_id=TENANT, title="quantum alignment notes")
-    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, main_id=TENANT)
-    _seed_pending_approval(harness, conversation_id=shared_id, user_id=OWNER_ID, main_id=TENANT)
+    shared_id = _seed_session(harness, user_id=OWNER_ID, tenant_id=TENANT, title="quantum alignment notes")
+    _seed_participant(harness, conversation_id=shared_id, user_id=PARTICIPANT_ID, tenant_id=TENANT)
+    _seed_pending_approval(harness, conversation_id=shared_id, user_id=OWNER_ID, tenant_id=TENANT)
 
     # The participant's search: the shared session is not among their results
     # (boundary (a)) — no badge either way.
-    participant_response = _search(harness, monkeypatch, user_id=PARTICIPANT_ID, main_id=TENANT, q="quantum")
+    participant_response = _search(harness, monkeypatch, user_id=PARTICIPANT_ID, tenant_id=TENANT, q="quantum")
     assert participant_response.data["items"] == []
 
     # The owner's search: their own session carries THEIR badge through the
     # search surface.
-    owner_response = _search(harness, monkeypatch, user_id=OWNER_ID, main_id=TENANT, q="quantum")
+    owner_response = _search(harness, monkeypatch, user_id=OWNER_ID, tenant_id=TENANT, q="quantum")
     items = owner_response.data["items"]
     assert [item.id for item in items] == [str(shared_id)]
     assert items[0].pending_approval_count == 1
@@ -633,18 +632,18 @@ def quota_thread(frozen, monkeypatch):
         lambda *args, **kwargs: (_FIXED_WINDOW_START, _FIXED_WINDOW_END),
     )
     harness.run(harness.db.organizations.insert_one({
-        "_id": ObjectId(),
-        "main_id": TENANT,
+        "_id": new_backend_id(),
+        "tenant_id": TENANT,
         "total_points": 1000,
         "used_points": 0,
         "org_name": "Acme",
     }))
     harness.run(harness.db.token_usage_logs.insert_many([
-        {"main_id": TENANT, "user_id": OWNER_ID, "total_tokens": 300,
+        {"tenant_id": TENANT, "user_id": OWNER_ID, "total_tokens": 300,
          "status": "success", "created_at": _FIXED_SEEDED_AT},
-        {"main_id": TENANT, "user_id": OWNER_ID, "total_tokens": 300,
+        {"tenant_id": TENANT, "user_id": OWNER_ID, "total_tokens": 300,
          "status": "success", "created_at": _FIXED_SEEDED_AT},
-        {"main_id": TENANT, "user_id": PARTICIPANT_ID, "total_tokens": 120,
+        {"tenant_id": TENANT, "user_id": PARTICIPANT_ID, "total_tokens": 120,
          "status": "success", "created_at": _FIXED_SEEDED_AT},
     ]))
     return harness

@@ -16,9 +16,9 @@ class Transport:
 class Repository:
     def __init__(self):
         self.rows = [
-            {"_id": "a" * 24, "main_id": "tenant", "owner_user_id": "", "name": "plugin-a",
+            {"_id": "a" * 32, "tenant_id": "tenant", "owner_user_id": "", "name": "plugin-a",
              "version": "1.0.0", "spec": "plugin-a@1.0.0", "availability": {"dsh_version": "0.2.1"}},
-            {"_id": "b" * 24, "main_id": "tenant", "owner_user_id": "", "name": "plugin-b",
+            {"_id": "b" * 32, "tenant_id": "tenant", "owner_user_id": "", "name": "plugin-b",
              "version": "1.0.0", "spec": "plugin-b@1.0.0", "availability": {"dsh_version": "0.2.2"}},
         ]
         self.pending = []
@@ -58,7 +58,7 @@ def test_version_change_rechecks_only_stale_enabled_plugin():
     ))
     assert repository.pending == [("plugin-a@1.0.0", "0.2.2")]
     assert len(repository.assessments) == 1
-    assert repository.assessments[0]["plugin_id"] == "a" * 24
+    assert repository.assessments[0]["plugin_id"] == "a" * 32
     assert repository.assessments[0]["availability"]["dsh_version"] == "0.2.2"
 
 
@@ -83,7 +83,7 @@ def test_existing_client_module_without_surface_metadata_is_revalidated():
 def test_surface_metadata_refresh_preserves_existing_plugin_availability():
     repository = Repository()
     repository.rows = [{
-        "_id": "a" * 24, "main_id": "tenant", "owner_user_id": "", "name": "plugin-a",
+        "_id": "a" * 32, "tenant_id": "tenant", "owner_user_id": "", "name": "plugin-a",
         "version": "1.0.0", "spec": "plugin-a@1.0.0",
         "availability": {
             "status": "verified", "reason": "invocation_verified", "dsh_version": "0.2.2",
@@ -188,7 +188,7 @@ def test_background_result_only_updates_its_pending_claim(monkeypatch):
 
     class Collection:
         async def find_one(self, query):
-            return {"_id": "a" * 24, "availability": {"status": "unverified"}}
+            return {"_id": "a" * 32, "availability": {"status": "unverified"}}
 
         async def find_one_and_update(self, query, update, **kwargs):
             captured.update(query)
@@ -199,7 +199,7 @@ def test_background_result_only_updates_its_pending_claim(monkeypatch):
 
     monkeypatch.setattr(repository_module, "get_db", lambda: Database())
     asyncio.run(repository_module.PluginInstallationRepository().update_assessment(
-        main_id="tenant", user_id="", plugin_id="a" * 24,
+        tenant_id="tenant", user_id="", plugin_id="a" * 32,
         availability={"status": "runtime_active", "dsh_version": "0.2.2"},
         tool_names=[], expected_version="1.0.0", expected_spec="plugin@1.0.0",
         expected_pending_target="0.2.2",

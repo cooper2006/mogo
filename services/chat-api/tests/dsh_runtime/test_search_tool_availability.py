@@ -33,4 +33,4 @@ def test_availability_uses_same_provider_router_and_explicit_tenant() -> None:
         new=AsyncMock(return_value=[object()]),
     ) as available:
         assert asyncio.run(search_available("tenant-a")) is True
-        available.assert_awaited_once_with(main_id="tenant-a")
+        available.assert_awaited_once_with(tenant_id="tenant-a")

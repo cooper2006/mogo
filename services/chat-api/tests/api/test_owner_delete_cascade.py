@@ -25,9 +25,9 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 from app.api.endpoints import sessions as sessions_module
 from app.api.endpoints.sessions import MessageAppend, MessageIn, delete_session
 from app.dsh_runtime.application import dsh_runtime_application
@@ -65,6 +65,7 @@ TOKENS = {
 class _FakeRuntime:
     runtime_id = "runtime-test"
     kernel_version = "test-kernel"
+    isolation_key = "test-isolation"
 
 
 class _FakeGateway:
@@ -143,14 +144,14 @@ def owned_thread(real_mongo_db, monkeypatch):
     monkeypatch.setattr(sessions_module, "get_db", lambda: harness.db)
 
     ids = {
-        OWNER: ObjectId(),
-        PARTICIPANT: ObjectId(),
-        REMOVED: ObjectId(),
+        OWNER: new_backend_id(),
+        PARTICIPANT: new_backend_id(),
+        REMOVED: new_backend_id(),
     }
     directory = {
-        TOKENS[OWNER]: {"user": {"_id": ids[OWNER]}, "main_id": TENANT},
-        TOKENS[PARTICIPANT]: {"user": {"_id": ids[PARTICIPANT]}, "main_id": TENANT},
-        TOKENS[REMOVED]: {"user": {"_id": ids[REMOVED]}, "main_id": TENANT},
+        TOKENS[OWNER]: {"user": {"_id": ids[OWNER]}, "tenant_id": TENANT},
+        TOKENS[PARTICIPANT]: {"user": {"_id": ids[PARTICIPANT]}, "tenant_id": TENANT},
+        TOKENS[REMOVED]: {"user": {"_id": ids[REMOVED]}, "tenant_id": TENANT},
     }
 
     async def _resolve_session_user(authorization):
@@ -162,14 +163,14 @@ def owned_thread(real_mongo_db, monkeypatch):
 
     monkeypatch.setattr(sessions_module, "_resolve_session_user", _resolve_session_user)
 
-    session_oid = ObjectId()
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": str(ids[OWNER]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Shared chat",
                 "created_at": now,
                 "updated_at": now,
@@ -180,7 +181,7 @@ def owned_thread(real_mongo_db, monkeypatch):
         harness.db.chat_messages.insert_many(
             [
                 {
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "session_id": session_oid,
                     "user_id": str(ids[OWNER]),
                     "role": "user",
@@ -190,7 +191,7 @@ def owned_thread(real_mongo_db, monkeypatch):
                     "created_at": now,
                 },
                 {
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "session_id": session_oid,
                     "user_id": str(ids[PARTICIPANT]),
                     "role": "user",
@@ -206,13 +207,13 @@ def owned_thread(real_mongo_db, monkeypatch):
         harness.db.execution_logs.insert_many(
             [
                 {
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "session_id": str(session_oid),
                     "user_id": str(ids[OWNER]),
                     "message_id": "log-owner",
                 },
                 {
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "session_id": str(session_oid),
                     "user_id": str(ids[PARTICIPANT]),
                     "message_id": "log-participant",
@@ -288,8 +289,7 @@ def _owner_delete(harness, session_oid: ObjectId, *, user_id: str):
         delete_session(
             str(session_oid),
             user_id=user_id,
-            main_id=TENANT,
-            main_id_snake=None,
+            tenant_id=TENANT,
             authorization=f"Bearer {TOKENS[OWNER]}",
         )
     )
@@ -314,7 +314,7 @@ def test_owner_delete_removes_every_message_regardless_of_author(owned_thread):
 
 def test_owner_delete_removes_execution_logs_by_session_regardless_of_author(owned_thread):
     # QA happy (plan todo 12): execution_logs are removed by session_id
-    # (keeping main_id) regardless of author.
+    # (keeping tenant_id) regardless of author.
     harness, ids, session_oid, _ = owned_thread
     response = _owner_delete(harness, session_oid, user_id=str(ids["owner"]))
 
@@ -375,8 +375,7 @@ def test_participant_delete_attempt_leaves_every_artifact_intact(owned_thread):
             delete_session(
                 str(session_oid),
                 user_id=str(ids["participant"]),
-                main_id=TENANT,
-                main_id_snake=None,
+                tenant_id=TENANT,
                 authorization=f"Bearer {TOKENS[PARTICIPANT]}",
             )
         )
@@ -416,7 +415,7 @@ def test_append_messages_404_stays_coherent_after_owner_delete(owned_thread):
                 str(session_oid),
                 MessageAppend(
                     user_id=str(ids["owner"]),
-                    main_id=TENANT,
+                    tenant_id=TENANT,
                     messages=[MessageIn(role="user", content="after delete")],
                 ),
                 authorization=f"Bearer {TOKENS[OWNER]}",

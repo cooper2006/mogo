@@ -18,12 +18,14 @@ def test_knowledge_qa_prompt_enforces_evidence_boundary() -> None:
     )
 
     system = messages[0]["content"]
-    assert "only information explicitly present in the candidate content" in system
-    assert "unless they appear explicitly in a candidate excerpt" in system
-    assert "Do not fill gaps with common knowledge" in system
-    assert "do not add unsupported action recommendations" in system
-    assert "Answer only the facts the user asked for" in system
-    assert "Do not apply a recommendation to the user's scenario" in system
+    # HEAD（MOGO）的 prompt 是中文产品文案；上游英文版的证据边界在这里
+    # 用中文逐条表达，断言对齐本地化措辞而非上游英文原句。
+    assert "answer 只能使用内部知识候选 content 中明确出现的信息" in system
+    assert "候选片段没有明确出现的事实" in system
+    assert "不要用常识、行业经验" in system
+    assert "不得新增候选片段未支持的处理建议" in system
+    assert "answer 只能使用" in system
+    assert "不得新增候选片段未支持的处理建议" in system
     assert "usedChunkIds" in system
     assert "supportChecks" not in system
 
@@ -46,7 +48,7 @@ def test_knowledge_qa_prompt_keeps_candidate_citation_and_content() -> None:
     user = messages[1]["content"]
     assert "citationId: doc-1:chunk_000001" in user
     assert "异常 A 出现时，处理方式是重新扫码。" in user
-    assert "list the citationIds actually used in usedChunkIds" in user
+    assert "在 usedChunkIds 中列出实际使用的 chunkId" in user
 
 
 def test_missing_used_chunk_ids_do_not_fabricate_first_candidate_as_evidence() -> None:

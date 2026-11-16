@@ -391,7 +391,7 @@ def test_resolve_source_ref_no_ref(monkeypatch):
     import app.api.endpoints.knowledge_graph as kg_ep
 
     async def _fake_resolve(authorization=None):
-        return {"main_id": "main-t", "user": {"_id": "u1"}, "user_id": "u1"}
+        return {"tenant_id": "main-t", "user": {"_id": "u1"}, "user_id": "u1"}
 
     monkeypatch.setattr("app.api.endpoints.auth._resolve_session_user", _fake_resolve)
 
@@ -425,7 +425,7 @@ def test_resolve_source_ref_with_ref_no_target(monkeypatch):
     from app.core.db import get_db
 
     async def _fake_resolve(authorization=None):
-        return {"main_id": "main-t", "user": {"_id": "u1"}, "user_id": "u1"}
+        return {"tenant_id": "main-t", "user": {"_id": "u1"}, "user_id": "u1"}
 
     monkeypatch.setattr("app.api.endpoints.auth._resolve_session_user", _fake_resolve)
 

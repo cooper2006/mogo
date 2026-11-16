@@ -15,6 +15,7 @@ from uuid import uuid4
 from .docker_engine import DockerEngine, merged_docker_logs, split_docker_logs
 from .dependency_sources import build_attempts, retryable_failure
 from .skill_build_records import SkillBuildRecords, _safe_log, MAX_LOG_CHARS
+from app.sandbox_env import sandbox_env
 
 
 LOG = logging.getLogger(__name__)
@@ -27,10 +28,10 @@ class DependencyPreparationError(RuntimeError):
 class SkillEnvironments:
     def __init__(self, engine: DockerEngine) -> None:
         self.engine = engine
-        self.root = Path(os.environ.get("MOGO_SANDBOX_WORKSPACE_ROOT", "/workspaces")) / "skill-cache"
-        self.volume = os.environ["MOGO_SANDBOX_WORKSPACE_VOLUME"]
-        self.base_image = os.environ["MOGO_SANDBOX_SCRIPT_IMAGE"]
-        self.project = os.environ.get("MOGO_SANDBOX_COMPOSE_PROJECT", "mogo")
+        self.root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces")) / "skill-cache"
+        self.volume = sandbox_env("SANDBOX_WORKSPACE_VOLUME", required=True)
+        self.base_image = sandbox_env("SANDBOX_SCRIPT_IMAGE", required=True)
+        self.project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mogo-skill-deps")
         self.lock = threading.Lock()
         self.pending: dict[str, Future[str]] = {}

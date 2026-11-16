@@ -15,7 +15,7 @@ async def list_references(
     cursor: int = Query(0, ge=0, le=1_000_000),
 ):
     try:
-        return await search_references(main_id=principal.main_id, user_id=principal.user_id,
+        return await search_references(tenant_id=principal.tenant_id, user_id=principal.user_id,
             scope=scope, keyword=keyword, directory_id=directory_id, cursor=cursor)
     except (PermissionError, LookupError) as exc:
         raise HTTPException(status_code=403, detail='knowledge_reference_unavailable') from exc

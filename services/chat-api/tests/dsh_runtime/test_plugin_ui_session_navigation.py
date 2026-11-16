@@ -3,9 +3,9 @@
 import asyncio
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 from app.dsh_runtime.plugin_ui.session_navigation import resolve_conversation, resolve_owned_kernel_session
 
 
@@ -32,11 +32,11 @@ class Database:
 
 
 def test_resolves_owner_and_active_shared_member():
-    session_id = ObjectId()
+    session_id = new_backend_id()
     db = Database(
         [{"kernel_session_id": "dsh-123", "tenant_id": "tenant-a", "conversation_id": str(session_id)}],
-        [{"_id": session_id, "main_id": "tenant-a", "user_id": "owner"}],
-        [{"conversation_id": str(session_id), "main_id": "tenant-a", "user_id": "member", "removed_at": None}],
+        [{"_id": session_id, "tenant_id": "tenant-a", "user_id": "owner"}],
+        [{"conversation_id": str(session_id), "tenant_id": "tenant-a", "user_id": "member", "removed_at": None}],
     )
     for user_id in ("owner", "member"):
         assert asyncio.run(resolve_conversation(db, tenant_id="tenant-a", user_id=user_id,
@@ -45,10 +45,10 @@ def test_resolves_owner_and_active_shared_member():
 
 @pytest.mark.parametrize("tenant_id,user_id", [("tenant-b", "owner"), ("tenant-a", "stranger")])
 def test_does_not_reveal_inaccessible_conversation(tenant_id, user_id):
-    session_id = ObjectId()
+    session_id = new_backend_id()
     db = Database(
         [{"kernel_session_id": "dsh-123", "tenant_id": "tenant-a", "conversation_id": str(session_id)}],
-        [{"_id": session_id, "main_id": "tenant-a", "user_id": "owner"}],
+        [{"_id": session_id, "tenant_id": "tenant-a", "user_id": "owner"}],
     )
     with pytest.raises(HTTPException) as error:
         asyncio.run(resolve_conversation(db, tenant_id=tenant_id, user_id=user_id,
@@ -57,14 +57,14 @@ def test_does_not_reveal_inaccessible_conversation(tenant_id, user_id):
 
 
 def test_conversation_launch_resolves_only_owner_server_binding():
-    session_id = ObjectId()
+    session_id = new_backend_id()
     binding = {"kernel_session_id": "dsh-123", "tenant_id": "tenant-a",
                "conversation_id": str(session_id), "current": True,
                "execution_location": "server"}
     db = Database(
         [binding],
-        [{"_id": session_id, "main_id": "tenant-a", "user_id": "owner"}],
-        [{"conversation_id": str(session_id), "main_id": "tenant-a",
+        [{"_id": session_id, "tenant_id": "tenant-a", "user_id": "owner"}],
+        [{"conversation_id": str(session_id), "tenant_id": "tenant-a",
           "user_id": "member", "removed_at": None}],
     )
     assert asyncio.run(resolve_owned_kernel_session(

@@ -20,6 +20,10 @@ from app.knowledge.retrieval.retrieval_client import KnowledgeRetrievalError
 from app.knowledge.research_focus_builder import ResearchFocusBuilder
 from app.services.feature_audit_bridge import emit_feature_event
 from app.enterprise_capabilities.knowledge_result import unavailable_result
+from app.enterprise_capabilities.knowledge_source.result_messages import knowledge_result_message
+from app.enterprise_capabilities.knowledge_source.config import get_knowledge_source
+from app.enterprise_capabilities.knowledge_source.execution import search_external_knowledge
+from app.enterprise_capabilities.knowledge_source.evidence import build_external_knowledge_evidence
 from app.services.runtime_parse_service import runtime_parse_service
 from app.services.rag_service.internal_knowledge_qa_service import internal_knowledge_qa_service
 from app.enterprise_capabilities.research.progressive.provider_router import ProviderRouter
@@ -53,6 +57,8 @@ from app.enterprise_capabilities.evidence import (
     build_knowledge_evidence_bundle,
     public_capability_evidence,
 )
+from app.enterprise_capabilities.knowledge.document_reader import read_knowledge_document
+from app.enterprise_capabilities.knowledge.document_evidence import build_knowledge_document_evidence
 
 from .contracts import CapabilityExecutionContext
 from .registry import CapabilityHandlerRegistry
@@ -77,8 +83,23 @@ def _artifact_output_spec(arguments: dict[str, Any], key: str) -> dict[str, Any]
 
 
 async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecutionContext) -> dict[str, Any]:
+    language = str(context.turn_context.get("language") or "zh")
     selected = [str(item) for item in list(context.turn_context.get("knowledge_base_ids") or []) if str(item)]
     query = str(arguments.get("query") or "")
+    source = await get_knowledge_source(context.tenant_id)
+    if source.get("mode") == "external":
+        try:
+            result = await search_external_knowledge(
+                query=query, tenant_id=context.tenant_id, user_id=context.user_id,
+                config=source, language=language,
+            )
+            bundle = build_external_knowledge_evidence(query=query, mapped=result)
+            bundle["language"] = language
+            result["evidence_bundle"] = public_capability_evidence(bundle)
+            result["_execution_evidence_bundle"] = bundle
+            return result
+        except (ValueError, PermissionError) as exc:
+            return {"success": False, "retrieval_status": "failed", "message": str(exc), "answer": ""}
     # 017 FR-14/FR-17: scope-filtered memories as progressive RAG candidates,
     # surfaced at L0/L1 by default with a replayable retrieval trace.
     try:
@@ -129,9 +150,10 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
             session_id=context.conversation_id,
             knowledge_ids=selected,
             top_k=int(arguments.get("top_n") or 8),
+            language=language,
         )
     except KnowledgeRetrievalError as exc:
-        return unavailable_result(query=query, error=exc)
+        return unavailable_result(query=query, error=exc, language=language)
     used_chunks = list(payload.get("usedChunks") or [])
     evidence_items = []
     for chunk in used_chunks:
@@ -149,14 +171,15 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
             "metadata": dict(chunk.get("metadata") or {}),
         }
         evidence_items.append(row)
-    bundle = build_knowledge_evidence_bundle(query=query, items=evidence_items)
+    bundle = build_knowledge_evidence_bundle(query=query, items=evidence_items, language=language)
     payload["success"] = bool(payload.get("ok", True))
     payload["retrieval_status"] = "completed" if payload.get("retrievedCount") else "empty"
     payload["retrieval_mode"] = "qa"
+    payload["language"] = language
     payload["total"] = payload.get("retrievedCount", 0)
     payload["items"] = used_chunks
     payload["evidence_available"] = bool(used_chunks)
-    payload["message"] = "内部知识问答完成。" if used_chunks else "内部知识检索已完成，但没有找到可支持答案的依据。"
+    payload["message"] = knowledge_result_message("answer_completed" if used_chunks else "answer_empty", language)
     # 015: inject KG entity context (when any candidate was produced).
     if kg_candidates:
         payload["kg_context"] = kg_candidates
@@ -171,6 +194,30 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
         # grounding; surfacing them here makes the path verifiable meanwhile.
         payload["memory_candidates"] = memory_candidates
     return payload
+
+
+async def knowledge_read_document(arguments: dict[str, Any], context: CapabilityExecutionContext) -> dict[str, Any]:
+    reference = next((item for item in context.turn_context.get('knowledge_references', [])
+        if item.get('kind') == 'document' and item.get('scope') == arguments.get('scope')
+        and item.get('source_id') == arguments.get('source_id')), {})
+    result = await read_knowledge_document(
+        tenant_id=context.tenant_id,
+        user_id=context.user_id,
+        scope=str(arguments.get("scope") or ""),
+        source_id=str(arguments.get("source_id") or ""),
+        offset=int(arguments.get("offset") or 0),
+        char_offset=int(arguments.get("char_offset") or 0),
+        max_chars=int(arguments.get("max_chars") or 5000),
+        expected_document_id=str(reference.get("document_id") or ""),
+        expected_checksum=str(reference.get("checksum") or ""),
+    )
+    bundle = build_knowledge_document_evidence(
+        result, language=str(context.turn_context.get("language") or "zh"),
+    )
+    if bundle:
+        result["evidence_bundle"] = public_capability_evidence(bundle)
+        result["_execution_evidence_bundle"] = bundle
+    return result
 
 
 async def document_parse(arguments: dict[str, Any], context: CapabilityExecutionContext) -> dict[str, Any]:
@@ -360,7 +407,10 @@ async def compute_metrics(arguments: dict[str, Any], context: CapabilityExecutio
 
 def build_default_registry() -> CapabilityHandlerRegistry:
     registry = CapabilityHandlerRegistry()
+    from app.knowledge_references.tools import knowledge_browse
+    registry.register("knowledge.browse@v1", knowledge_browse)
     registry.register("knowledge.search@v1", knowledge_search)
+    registry.register("knowledge.read_document@v1", knowledge_read_document)
     registry.register("skills.install_skillhub@v1", skillhub_install)
     registry.register("document.parse@v1", document_parse)
     registry.register("document.review_source@v1", document_review_source)

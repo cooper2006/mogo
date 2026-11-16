@@ -36,8 +36,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.api.endpoints import sessions
 from app.dsh_runtime import chat_service as chat_service_module
 from app.dsh_runtime.bindings.repository import KernelBindingRepository
@@ -67,6 +66,7 @@ class _FakeRuntime:
     def __init__(self, runtime_id: str) -> None:
         self.runtime_id = runtime_id
         self.kernel_version = "test-kernel"
+        self.isolation_key = "test-isolation"
 
 
 class _FakeGateway:
@@ -86,7 +86,7 @@ class _FakeGateway:
         self._runtimes[request.isolation_key] = runtime
         return runtime
 
-    async def create_session(self, request: CreateSessionRequest):
+    async def create_session(self, request: CreateSessionRequest, *, sealed_seed=None):
         self._session_count += 1
         return SimpleNamespace(session_id=f"ks-{self._session_count}")
 
@@ -184,15 +184,15 @@ def initiator_thread(real_mongo_db, monkeypatch):
     harness.run(KernelBindingRepository(harness.db).ensure_indexes())
     monkeypatch.setattr(chat_service_module, "get_db", lambda: harness.db, raising=False)
 
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
-    session_oid = ObjectId()
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": str(ids[OWNER]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Shared chat",
                 "created_at": now,
                 "updated_at": now,
@@ -269,7 +269,7 @@ def _payload_seams(monkeypatch, harness, viewer_id: str) -> None:
     """get_db + _resolve_session_user patched at the sessions module seam
     (T8/T9's pattern); the viewer resolves from the fake identity."""
     async def _identity(_authorization: str | None) -> dict[str, Any]:
-        return {"user": {"_id": viewer_id}, "main_id": TENANT}
+        return {"user": {"_id": viewer_id}, "tenant_id": TENANT}
 
     monkeypatch.setattr(sessions, "get_db", lambda: harness.db)
     monkeypatch.setattr(sessions, "_resolve_session_user", _identity)
@@ -282,8 +282,7 @@ def _get_session(harness, session_oid, *, viewer_id: str) -> dict[str, Any]:
         sessions.get_session(
             str(session_oid),
             user_id=viewer_id,
-            main_id=TENANT,
-            main_id_snake=None,
+            tenant_id=TENANT,
             include_context_summary=False,
             authorization=None,
         )
@@ -329,7 +328,7 @@ def test_claim_turn_stores_unknown_metadata_verbatim_without_fabrication(real_mo
     created = harness.run(bindings.create(
         tenant_id=TENANT,
         user_id="user-desktop",
-        conversation_id=str(ObjectId()),
+        conversation_id=str(new_backend_id()),
         kernel_session_id="ks-claim-test",
         runtime_id="rt-claim-test",
         profile_version="rp-desktop",
@@ -352,14 +351,14 @@ def test_payload_does_not_fabricate_an_initiator_for_a_legacy_run(real_mongo_db,
     # fabricates one, so "unknown" stays unknown for todo 15/16's fail-closed
     # consumption. Passes on both the unchanged and the todo-14 code.
     harness = real_mongo_db
-    session_oid = ObjectId()
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": "user-owner",
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Legacy chat",
                 "created_at": now,
                 "updated_at": now,
@@ -384,14 +383,14 @@ def test_a_run_without_a_recorded_initiator_denies_a_non_owner_cancel_attempt(re
     # with the membership + initiator-identity check; this scenario must stay
     # denied there too (an unknown initiator fails closed).
     harness = real_mongo_db
-    session_oid = ObjectId()
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": "user-owner",
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Legacy chat",
                 "created_at": now,
                 "updated_at": now,

@@ -19,8 +19,11 @@ from app.llm.configured_models import (
 )
 from app.llm.types import Message, Role
 
+from .message_compat import normalize_tool_history
 from .project_id import ProjectIdResolver
+from .stream_guard import EmptyModelStreamError, nonempty_model_stream
 from .token import ModelGatewayClaims
+from .tool_diagnostics import log_tool_error, log_tool_offer, log_tool_result
 from .tool_schema import to_openai_chat_tools
 from .tool_visibility import visible_tools
 
@@ -88,12 +91,17 @@ class ModelGatewayService:
             kwargs: dict[str, Any] = {}
             if request.maxTokens:
                 kwargs["max_tokens"] = request.maxTokens
+            knowledge_only = bool(request.knowledgeQaEnabled)
             tools = await visible_tools(
-                request.tools, session_id=request.sessionId or "", tenant_id=claims.tenant_id
+                request.tools, session_id=request.sessionId or "", tenant_id=claims.tenant_id,
+                messages=request.messages, knowledge_only=knowledge_only,
             )
             if tools:
                 kwargs["tools"] = to_openai_chat_tools(tools)
                 kwargs["tool_choice"] = "auto"
+            log_tool_offer(session_id=request.sessionId or "", profile_version=request.profileVersion,
+                           model_id=request.modelInstanceId, model_name=request.model,
+                           incoming=request.tools, visible=tools, knowledge_only=knowledge_only)
             response = await client.ainvoke(messages, **kwargs)
         except ModelConfigError as exc:
             raise ModelGatewayFailure(
@@ -137,25 +145,34 @@ class ModelGatewayService:
         kwargs: dict[str, Any] = {}
         if request.maxTokens:
             kwargs["max_tokens"] = request.maxTokens
+        knowledge_only = bool(request.knowledgeQaEnabled)
         tools = await visible_tools(
-            request.tools, session_id=request.sessionId or "", tenant_id=claims.tenant_id
+            request.tools, session_id=request.sessionId or "", tenant_id=claims.tenant_id,
+            messages=request.messages, knowledge_only=knowledge_only,
         )
         if tools:
             kwargs["tools"] = to_openai_chat_tools(tools)
             kwargs["tool_choice"] = "auto"
+        log_tool_offer(session_id=request.sessionId or "", profile_version=request.profileVersion,
+                       model_id=request.modelInstanceId, model_name=request.model,
+                       incoming=request.tools, visible=tools, knowledge_only=knowledge_only)
 
         async def iterator() -> AsyncIterator[dict[str, Any]]:
             usage: dict[str, int] = {}
             tool_calls: dict[int, dict[str, str]] = {}
+            raw_count = 0
             try:
-                async for chunk in client.astream(messages, **kwargs):
+                saw_text = False
+                async for chunk in nonempty_model_stream(client, messages, kwargs, model=request.model):
                     content = chunk.content
                     text = content if isinstance(content, str) else str(content or "")
                     if text:
+                        saw_text = True
                         yield {"type": "text-delta", "text": text}
                     for raw_call in list(chunk.tool_calls or []):
                         if not isinstance(raw_call, dict):
                             continue
+                        raw_count += 1
                         index = int(raw_call.get("index") or 0)
                         current = tool_calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
                         current["id"] = str(raw_call.get("id") or current["id"])
@@ -166,16 +183,28 @@ class ModelGatewayService:
                             current["arguments"] += str(raw_call.get("arguments_delta") or "")
                     if chunk.usage:
                         usage = self._usage(chunk.usage)
-                for index in sorted(tool_calls):
-                    call = tool_calls[index]
-                    if call["id"] and call["name"]:
-                        yield {"type": "tool-call", **call}
+                valid_calls = [tool_calls[index] for index in sorted(tool_calls)
+                               if tool_calls[index]["id"] and tool_calls[index]["name"]]
+                incomplete_calls = [tool_calls[index] for index in sorted(tool_calls)
+                                    if not tool_calls[index]["id"] or not tool_calls[index]["name"]]
+                log_tool_result(session_id=request.sessionId or "", model_id=request.modelInstanceId,
+                                saw_text=saw_text, raw_count=raw_count, calls=valid_calls,
+                                incomplete_calls=incomplete_calls)
+                if not saw_text and not valid_calls:
+                    raise EmptyModelStreamError("Model returned no usable text or tool calls")
+                for call in valid_calls:
+                    yield {"type": "tool-call", **call}
                 if usage:
                     yield {"type": "usage", "usage": usage}
-                yield {"type": "finish", "reason": {"kind": "tool-calls" if tool_calls else "stop"}}
+                yield {"type": "finish", "reason": {"kind": "tool-calls" if valid_calls else "stop"}}
             except Exception as exc:
                 log_print(f"[dsh_runtime.model_gateway.service.iterator] suppressed {type(exc).__name__}: {exc}", flush=True)
-                code, retryable = self._classify_provider_failure(exc)
+                code, retryable = (
+                    ("empty_model_response", True)
+                    if isinstance(exc, EmptyModelStreamError)
+                    else self._classify_provider_failure(exc)
+                )
+                log_tool_error(session_id=request.sessionId or "", model_id=request.modelInstanceId, code=code)
                 yield {
                     "type": "error",
                     "error": {
@@ -254,18 +283,85 @@ class ModelGatewayService:
         return ""
 
     @staticmethod
+    def _lift_tool_call_ids(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Hoist block-level tool-call identities onto their tool message.
+
+        ``normalize_tool_history`` correlates a tool result with its call using
+        the id carried on the message. Some producers put that identity inside
+        the ``tool-result`` block instead, so lift it before normalizing to
+        keep the correlation intact.
+        """
+        lifted: list[dict[str, Any]] = []
+        for raw in messages:
+            if not isinstance(raw, dict) or str(raw.get("role") or "user") != "tool":
+                lifted.append(raw)
+                continue
+            if ModelGatewayService._call_id(raw):
+                lifted.append(raw)
+                continue
+            content = raw.get("content")
+            blocks = [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+            identifier = ""
+            for block in blocks:
+                if block.get("type") != "tool-result":
+                    continue
+                identifier = ModelGatewayService._call_id(block)
+                if identifier:
+                    break
+            lifted.append({**raw, "toolCallId": identifier} if identifier else raw)
+        return lifted
+
+    @staticmethod
+    def _tool_message_text(content: Any) -> str:
+        """Collect the human-readable payload of a tool-role message."""
+        if not isinstance(content, list):
+            return str(content or "")
+        parts: list[str] = []
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text":
+                parts.append(str(block.get("text") or ""))
+            elif block.get("type") == "tool-result":
+                parts.extend(
+                    str(item.get("text") or "")
+                    for item in list(block.get("content") or [])
+                    if isinstance(item, dict) and item.get("type") == "text"
+                )
+        return "\n".join(part for part in parts if part)
+
+    @staticmethod
     def _messages(request: ModelGatewayRequest) -> list[Message]:
         result: list[Message] = []
         if request.system:
             result.append(Message(role=Role.SYSTEM, content=request.system))
-        for raw in request.messages:
+        history = normalize_tool_history(ModelGatewayService._lift_tool_call_ids(request.messages))
+        for raw in history:
             role_value = str(raw.get("role") or "user")
             try:
                 role = Role(role_value)
             except ValueError:
                 role = Role.USER
             content = raw.get("content")
-            message_call_id = ModelGatewayService._call_id(raw)
+            if role is Role.TOOL:
+                # DSH v4 sends a first-class tool message; older sessions put
+                # the same call id inside a user-role tool-result block below.
+                source = raw.get("source") if isinstance(raw.get("source"), dict) else {}
+                call_id = ModelGatewayService._call_id(raw) or str(source.get("callId") or "")
+                if not call_id:
+                    # OpenAI-compatible providers reject a tool-role message
+                    # without tool_call_id. Log the raw shape instead of
+                    # turning an unknown producer format into an opaque 400.
+                    logger.warning(
+                        "model_gateway_tool_message_without_call_id keys=%s",
+                        sorted(str(key) for key in raw.keys()),
+                    )
+                result.append(Message(
+                    role=Role.TOOL,
+                    content=ModelGatewayService._tool_message_text(content),
+                    tool_call_id=call_id or None,
+                ))
+                continue
             if isinstance(content, list):
                 blocks = [block for block in content if isinstance(block, dict)]
                 tool_results = [block for block in blocks if block.get("type") == "tool-result"]
@@ -279,10 +375,11 @@ class ModelGatewayService:
                         result.append(Message(
                             role=Role.TOOL,
                             content=result_text,
-                            tool_call_id=ModelGatewayService._call_id(raw, block),
+                            tool_call_id=ModelGatewayService._call_id(raw, block) or None,
                         ))
                     continue
                 text = "\n".join(str(block.get("text") or "") for block in blocks if block.get("type") == "text")
+                image_blocks = [block for block in blocks if block.get("type") == "image_url"]
                 calls = [
                     {
                         "id": str(block.get("id") or ""),
@@ -297,20 +394,13 @@ class ModelGatewayService:
             else:
                 text = str(content or "")
                 calls = []
-            if role is Role.TOOL and not message_call_id:
-                # OpenAI-compatible providers reject a tool-role message without
-                # tool_call_id. Log the raw shape instead of turning an unknown
-                # producer format into an opaque 400 on the next request.
-                logger.warning(
-                    "model_gateway_tool_message_without_call_id keys=%s",
-                    sorted(str(key) for key in raw.keys()),
-                )
-            result.append(Message(
-                role=role,
-                content=text,
-                tool_calls=calls or None,
-                tool_call_id=message_call_id if role is Role.TOOL else None,
-            ))
+                image_blocks = []
+            message_content: Any = (
+                [{"type": "text", "text": text}, *image_blocks]
+                if image_blocks and role is Role.USER
+                else text
+            )
+            result.append(Message(role=role, content=message_content, tool_calls=calls or None))
         return result
 
     @staticmethod

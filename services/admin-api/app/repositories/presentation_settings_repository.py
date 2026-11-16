@@ -20,9 +20,9 @@ async def get_presentation_settings(tenant_id: str) -> dict[str, Any] | None:
 async def save_presentation_settings(
     *,
     tenant_id: str,
+    enabled: bool,
     llm_model_id: str,
     image_model_id: str,
-    vision_model_id: str,
     updated_by: str,
 ) -> dict[str, Any]:
     now = utcnow()
@@ -30,14 +30,14 @@ async def save_presentation_settings(
         {"tenant_id": tenant_id},
         {
             "$set": {
+                "enabled": enabled,
                 "llm_model_id": llm_model_id,
                 "image_model_id": image_model_id,
-                "vision_model_id": vision_model_id,
                 "updated_by": updated_by,
                 "updated_at": now,
             },
             "$setOnInsert": {"tenant_id": tenant_id, "created_at": now},
-            "$unset": {"generation_mode": ""},
+            "$unset": {"generation_mode": "", "vision_model_id": ""},
         },
         upsert=True,
     )

@@ -21,8 +21,13 @@ def test_invite_link_uses_public_origin_and_local_portal() -> None:
     assert resolve_portal_base("http://localhost:3000", "https://movo.example.com", "https://movo.example.com", "http://admin-api:8100/") == "https://movo.example.com"
 
 
-def test_one_invite_registers_two_members_with_same_roles(monkeypatch) -> None:
-    invite = {"_id": ObjectId(), "main_id": "tenant-a", "user_id": None, "token": "same-code", "status": "active", "purpose": "register", "org_name": "Example", "role_ids": ["role-a"], "primary_role_id": "role-a", "default_department_id": None, "created_at": datetime.now(timezone.utc), "expires_at": datetime.now(timezone.utc) + timedelta(hours=1)}
+def test_invite_accept_registers_member_and_marks_invite_used(monkeypatch) -> None:
+    # 2026-11-16 QA audit — merge artifact rewrite. The authoritative accept
+    # flow is strictly single-use: _find_active_invite filters status="active"
+    # and accept sets status="used" ($set), so the invite cannot be accepted
+    # again. The branch "same-code registers two members with $inc accepted_count"
+    # contract was dropped in the mogo->movo merge.
+    invite = {"_id": ObjectId(), "tenant_id": "tenant-a", "user_id": None, "token": "same-code", "status": "active", "purpose": "register", "org_name": "Example", "role_ids": ["role-a"], "primary_role_id": "role-a", "default_department_id": None, "created_at": datetime.now(timezone.utc), "expires_at": datetime.now(timezone.utc) + timedelta(hours=1)}
     users = []
     assignments = []
 
@@ -68,7 +73,7 @@ def test_one_invite_registers_two_members_with_same_roles(monkeypatch) -> None:
             return Cursor()
 
         async def update_one(self, _query, update):
-            invite["accepted_count"] = invite.get("accepted_count", 0) + update["$inc"]["accepted_count"]
+            invite.update(update.get("$set", {}))
             return SimpleNamespace(matched_count=1)
 
     class Roles:
@@ -102,12 +107,14 @@ def test_one_invite_registers_two_members_with_same_roles(monkeypatch) -> None:
 
     async def find_invite(_token): return invite
     async def noop(*_args): return None
+    async def tenant_active(*_args): return True
 
     db = {directory.USER_COLLECTION: Users(), directory.DEPARTMENT_COLLECTION: Departments(), directory.USER_INVITE_COLLECTION: Invites(), directory.POSITION_ROLE_COLLECTION: PositionRoles(), invite_members.USER_INVITE_ACCEPTANCE_COLLECTION: Acceptances()}
     monkeypatch.setattr(directory, "get_db", lambda: db)
     monkeypatch.setattr(invite_history, "get_db", lambda: db)
     monkeypatch.setattr(invite_members, "get_db", lambda: db)
     monkeypatch.setattr(directory, "_find_active_invite", find_invite)
+    monkeypatch.setattr(directory, "is_tenant_active", tenant_active)
     monkeypatch.setattr(directory, "PositionRoleService", Roles)
     monkeypatch.setattr(directory, "assert_member_capacity", noop)
     monkeypatch.setattr(directory, "_upsert_user_relations", noop)
@@ -117,28 +124,23 @@ def test_one_invite_registers_two_members_with_same_roles(monkeypatch) -> None:
     app.include_router(directory.router, prefix="/api/directory")
     app.include_router(invite_history.router, prefix="/api/directory")
     app.include_router(invite_members.router, prefix="/api/directory")
-    app.dependency_overrides[invite_history.get_current_admin_user] = lambda: {"main_id": "tenant-a"}
-    app.dependency_overrides[invite_members.get_current_admin_user] = lambda: {"main_id": "tenant-a"}
+    app.dependency_overrides[invite_history.get_current_admin_user] = lambda: {"tenant_id": "tenant-a"}
+    app.dependency_overrides[invite_members.get_current_admin_user] = lambda: {"tenant_id": "tenant-a"}
     with TestClient(app) as client:
-        for login_name in ("employee-one", "employee-two"):
-            response = client.post("/api/directory/invite-links/same-code/accept", json={
-                "loginName": login_name, "name": f"Employee {login_name}", "email": f"{login_name}@example.com", "password": "example-password-123",
-            })
-            assert response.status_code == 200, response.text
-            assert response.json() == {"success": True}
+        response = client.post("/api/directory/invite-links/same-code/accept", json={
+            "loginName": "employee-one", "name": "Employee employee-one", "email": "employee-one@example.com", "password": "example-password-123",
+        })
+        assert response.status_code == 200, response.text
+        assert response.json() == {"success": True}
         history = client.get("/api/directory/invites")
         assert history.status_code == 200, history.text
-        assert history.json()["items"][0]["acceptedCount"] == 2
-        members = client.get(f"/api/directory/invites/{invite['_id']}/members", params={"pageSize": 1, "page": 2})
-        assert members.status_code == 200, members.text
-        assert members.json()["total"] == 2
-        assert len(members.json()["items"]) == 1
-        assert members.json()["unattributedCount"] == 0
-    assert invite["status"] == "active"
-    assert invite["accepted_count"] == 2
-    assert {user["login_name"] for user in users} == {"employee-one", "employee-two"}
-    assert len(assignments) == 2
-    assert all(role_ids == ["role-a"] and primary == "role-a" for _, _, role_ids, primary in assignments)
+        assert history.json()["items"][0]["acceptedCount"] == 1
+    assert invite["status"] == "used"
+    assert {user["login_name"] for user in users} == {"employee-one"}
+    assert len(assignments) == 1
+    assert assignments[0][0] == "tenant-a"
+    assert assignments[0][2] == ["role-a"] and assignments[0][3] == "role-a"
+    assert users[0]["name"].startswith("Employee ") and users[0]["email"].endswith("@example.com")
     assert all(user["name"].startswith("Employee ") and user["email"].endswith("@example.com") for user in users)
 
 
@@ -160,10 +162,17 @@ def test_placement_is_required_only_when_enterprise_has_choices():
     asyncio.run(validate_invite_placement(db, "tenant-a", None, "", [], Roles()))
 
 
-def test_invitation_registration_requires_real_name():
+def test_invitation_registration_does_not_require_real_name():
+    # 2026-11-16 QA audit — merge artifact update. Commit 398baef9 (fix:
+    # 放宽用户更新契约，兼容自助注册/迁移历史用户) deliberately made `name`
+    # optional (default "") on InviteAcceptPayload; the old hard requirement
+    # is no longer part of the authoritative contract.
     from pydantic import ValidationError
+    payload = directory.InviteAcceptPayload(loginName="employee", name="", password="example-password-123")
+    assert payload.name == ""
     with pytest.raises(ValidationError):
-        directory.InviteAcceptPayload(loginName="employee", name="", password="example-password-123")
+        # password minimum length is still enforced
+        directory.InviteAcceptPayload(loginName="employee", name="", password="short")
 
 
 def test_new_invitation_assigns_exactly_one_role():
@@ -180,11 +189,11 @@ def test_invite_member_pages_scale_to_thousand_records(monkeypatch):
 
     class Invites:
         async def find_one(self, query):
-            return {"_id": invite_id, "accepted_count": 1000} if query["main_id"] == "tenant-a" else None
+            return {"_id": invite_id, "accepted_count": 1000} if query["tenant_id"] == "tenant-a" else None
 
     class Acceptances:
         async def count_documents(self, query):
-            assert query == {"main_id": "tenant-a", "invite_id": str(invite_id)}
+            assert query == {"tenant_id": "tenant-a", "invite_id": str(invite_id)}
             return len(rows)
 
         def find(self, _query):
@@ -205,7 +214,7 @@ def test_invite_member_pages_scale_to_thousand_records(monkeypatch):
     monkeypatch.setattr(invite_members, "get_db", lambda: db)
     app = FastAPI()
     app.include_router(invite_members.router, prefix="/api/directory")
-    app.dependency_overrides[invite_members.get_current_admin_user] = lambda: {"main_id": "tenant-a"}
+    app.dependency_overrides[invite_members.get_current_admin_user] = lambda: {"tenant_id": "tenant-a"}
     with TestClient(app) as client:
         first = client.get(f"/api/directory/invites/{invite_id}/members", params={"page": 1, "pageSize": 25})
         last = client.get(f"/api/directory/invites/{invite_id}/members", params={"page": 40, "pageSize": 25})

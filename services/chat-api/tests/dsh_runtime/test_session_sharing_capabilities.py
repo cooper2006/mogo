@@ -26,9 +26,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 import app.dsh_runtime.chat_service as chat_service_module
 import app.dsh_runtime.profile.catalog as profile_catalog_module
 import app.dsh_runtime.profile.store as profile_store_module
@@ -82,6 +82,7 @@ class _FakeRuntime:
     def __init__(self, runtime_id: str) -> None:
         self.runtime_id = runtime_id
         self.kernel_version = "test-kernel"
+        self.isolation_key = "test-isolation"
 
 
 class _FakeGateway:
@@ -104,7 +105,7 @@ class _FakeGateway:
         self._runtimes[request.isolation_key] = runtime
         return runtime
 
-    async def create_session(self, request: CreateSessionRequest):
+    async def create_session(self, request: CreateSessionRequest, *, sealed_seed=None):
         session_id = f"ks-{len(self.created_sessions) + 1}"
         self.created_sessions.append((request, session_id))
         return SimpleNamespace(session_id=session_id)
@@ -158,16 +159,16 @@ def capabilities_thread(real_mongo_db, monkeypatch):
     monkeypatch.setattr(tools_repository_module, "get_db", lambda: harness.db)
     monkeypatch.setattr(chat_service_module, "get_db", lambda: harness.db, raising=False)
 
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     now = datetime.utcnow()
 
-    provider_oid = ObjectId()
-    model_a_oid = ObjectId()  # the tenant default (priority 1)
+    provider_oid = new_backend_id()
+    model_a_oid = new_backend_id()  # the tenant default (priority 1)
     harness.run(
         harness.db.admin_model_providers.insert_one(
             {
                 "_id": provider_oid,
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "status": "active",
                 "provider_type": "openai_compatible",
                 "name": "Provider",
@@ -178,7 +179,7 @@ def capabilities_thread(real_mongo_db, monkeypatch):
         harness.db.admin_model_instances.insert_one(
             {
                 "_id": model_a_oid,
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "status": "active",
                 "capabilities": ["chat"],
                 "model_name": "model-a",
@@ -205,7 +206,7 @@ def capabilities_thread(real_mongo_db, monkeypatch):
                 {
                     "_id": skill_id,
                     "user_id": user_id,
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "name": f"Skill {skill_id}",
                     "description": f"Skill granted only to {name}",
                     "skill_markdown": f"# {skill_id}\nInstructions for {name}.",
@@ -219,7 +220,7 @@ def capabilities_thread(real_mongo_db, monkeypatch):
                     "_id": tool_id,
                     "scope": "user",
                     "owner_user_id": user_id,
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "name": f"Tool {tool_id}",
                     "type": "http",
                     "description": f"Tool granted only to {name}",
@@ -237,7 +238,7 @@ def capabilities_thread(real_mongo_db, monkeypatch):
                 "_id": "tool-b-gate",
                 "scope": "user",
                 "owner_user_id": str(ids[PARTICIPANT]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "name": "Tool B gate",
                 "type": "http",
                 "description": "Approval-gated tool for the participant",
@@ -256,7 +257,7 @@ def capabilities_thread(real_mongo_db, monkeypatch):
             {
                 "_id": "tool-shared",
                 "scope": "organization",
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "name": "Tool shared",
                 "type": "http",
                 "description": "Organization-wide tool",
@@ -269,25 +270,25 @@ def capabilities_thread(real_mongo_db, monkeypatch):
     # The guard pair: two users with NO personal grants. Their compiled
     # profiles are byte-identical except subject_user_id — the state where the
     # subject is the only thing preventing the forbidden-rotation leak.
-    guard_ids = {"guard-owner": ObjectId(), "guard-participant": ObjectId()}
+    guard_ids = {"guard-owner": new_backend_id(), "guard-participant": new_backend_id()}
     for name, oid in guard_ids.items():
         harness.run(
             harness.db.end_users.insert_one(
                 {
                     "_id": oid,
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "name": f"User {name}",
                     "status": "active",
                 }
             )
         )
-    guard_oid = ObjectId()
+    guard_oid = new_backend_id()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": guard_oid,
                 "user_id": str(guard_ids["guard-owner"]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Guard chat",
                 "created_at": now,
                 "updated_at": now,
@@ -306,20 +307,20 @@ def capabilities_thread(real_mongo_db, monkeypatch):
             harness.db.end_users.insert_one(
                 {
                     "_id": ids[name],
-                    "main_id": TENANT,
+                    "tenant_id": TENANT,
                     "name": f"User {name}",
                     "status": "active",
                 }
             )
         )
 
-    session_oid = ObjectId()
+    session_oid = new_backend_id()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": str(ids[OWNER]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Shared chat",
                 "created_at": now,
                 "updated_at": now,
@@ -701,7 +702,7 @@ def test_binding_reads_for_capability_resolution_stay_scoped(capabilities_thread
 def _endpoint_seams(monkeypatch, harness, ids: dict[str, ObjectId], chat) -> None:
     """The endpoint seams (T15/T8/T9's pattern): the bearer-token-dispatching
     identity, the get_db seam, and the chat singleton swapped for the REAL
-    DshChatService. Every non-owner claims their OWN user_id/main_id (what the
+    DshChatService. Every non-owner claims their OWN user_id/tenant_id (what the
     real client sends) so denials provably come from the right gate."""
     tokens = {f"bearer-{name}": oid for name, oid in ids.items()}
 
@@ -710,7 +711,7 @@ def _endpoint_seams(monkeypatch, harness, ids: dict[str, ObjectId], chat) -> Non
         oid = tokens.get(token)
         if oid is None:
             raise LookupError(f"no seeded end-user for bearer token {token!r}")
-        return {"user": {"_id": oid, "status": "active"}, "main_id": TENANT}
+        return {"user": {"_id": oid, "status": "active"}, "tenant_id": TENANT}
 
     monkeypatch.setattr(sessions, "_resolve_session_user", resolve)
     monkeypatch.setattr(sessions, "get_db", lambda: harness.db)
@@ -724,8 +725,7 @@ def _get_session(harness, session_oid, *, token: str, claimed_user_id: str):
     return sessions.get_session(
         str(session_oid),
         user_id=claimed_user_id,
-        main_id=TENANT,
-        main_id_snake=None,
+        tenant_id=TENANT,
         include_context_summary=False,
         authorization=token,
     )
@@ -799,7 +799,7 @@ def test_removed_participant_reads_are_denied(capabilities_thread):
         with pytest.raises(HTTPException) as excinfo:
             harness.run(session_shares.list_participants(
                 str(session_oid),
-                principal=ApiPrincipal(kind="end_user", main_id=TENANT, user_id=str(ids[PARTICIPANT])),
+                principal=ApiPrincipal(kind="end_user", tenant_id=TENANT, user_id=str(ids[PARTICIPANT])),
             ))
         assert _http_status(excinfo.value) == 404
 
@@ -814,7 +814,7 @@ def test_removed_participant_reads_are_denied(capabilities_thread):
         assert owner_response.code == 0
         owner_members = harness.run(session_shares.list_participants(
             str(session_oid),
-            principal=ApiPrincipal(kind="end_user", main_id=TENANT, user_id=str(ids[OWNER])),
+            principal=ApiPrincipal(kind="end_user", tenant_id=TENANT, user_id=str(ids[OWNER])),
         ))
         assert owner_members["code"] == 0
     finally:
@@ -1003,12 +1003,12 @@ def test_unapproved_tool_turn_creates_no_deadline_after_removal(capabilities_thr
 
 def _seed_model_instance(harness, *, name: str, priority: int, provider_oid):
     now = datetime.utcnow()
-    oid = ObjectId()
+    oid = new_backend_id()
     harness.run(
         harness.db.admin_model_instances.insert_one(
             {
                 "_id": oid,
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "status": "active",
                 "capabilities": ["chat"],
                 "model_name": name,
@@ -1034,7 +1034,7 @@ def test_turn_model_and_preset_equal_the_speakers_own_resolution(capabilities_th
     harness, ids, session_oid, gateway, chat, _release, _gated_speakers, _guard_ids, _guard_oid = capabilities_thread
     owner_id = str(ids[OWNER])
     participant_id = str(ids[PARTICIPANT])
-    provider = harness.run(harness.db.admin_model_providers.find_one({"main_id": TENANT}))
+    provider = harness.run(harness.db.admin_model_providers.find_one({"tenant_id": TENANT}))
     model_b = _seed_model_instance(harness, name="model-b", priority=2, provider_oid=provider["_id"])
 
     # Shared case: A pins model-b explicitly; B sends no model — B's own
@@ -1066,14 +1066,14 @@ def test_turn_model_and_preset_equal_the_speakers_own_resolution(capabilities_th
 
     # Solo case: the fallback is PRESERVED — a solo owner's no-model turn
     # inherits their previous model (model-b), NOT the tenant default.
-    solo_oid = ObjectId()
+    solo_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": solo_oid,
                 "user_id": owner_id,
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Solo chat",
                 "created_at": now,
                 "updated_at": now,

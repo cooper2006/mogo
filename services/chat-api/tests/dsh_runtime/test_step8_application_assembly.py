@@ -4,8 +4,7 @@ import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.dsh_runtime.chat_service import DshChatService, PreparedTurn
 from app.dsh_runtime.turn_admission import TurnSkillSelection
 from app.scheduled_tasks.dsh_execution import ScheduledDshExecution
@@ -107,7 +106,7 @@ def test_scheduled_turn_reuses_dsh_chat_profile_skill_and_projection(monkeypatch
         from app.scheduled_tasks import dsh_execution as module
 
         database = _Database()
-        conversation_id = str(ObjectId())
+        conversation_id = str(new_backend_id())
         chat = _ScheduledChat(conversation_id)
 
         async def admit(**kwargs):
@@ -135,7 +134,7 @@ def test_scheduled_turn_reuses_dsh_chat_profile_skill_and_projection(monkeypatch
         monkeypatch.setattr(module, "admit_skill_selection", admit)
         executor = ScheduledDshExecution(lambda: chat)  # type: ignore[arg-type]
         job = {
-            "_id": ObjectId(),
+            "_id": new_backend_id(),
             "timezone": "Asia/Shanghai",
             "prompt": "生成日报",
             "output_spec": {

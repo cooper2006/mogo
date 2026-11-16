@@ -12,6 +12,7 @@ from app.execution_isolation.personal_space import conversation_space_key, perso
 from app.core.db import get_db
 from app.dsh_runtime.presented_output_selection import selected_paths
 from app.utils.oss_uploader import AliyunOSSUploader
+from app.core.sandbox_env import sandbox_env
 
 
 MAX_DELIVERED_FILES = 50
@@ -22,7 +23,7 @@ MAX_TOTAL_BYTES = 256 * 1024 * 1024
 def _conversation_root(binding: dict[str, Any]) -> Path | None:
     if binding.get("execution_location") != "server":
         return None
-    root = Path(os.environ.get("MOVO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+    root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
     personal_root = (root / "personal" /
                      personal_space_key(str(binding["tenant_id"]), str(binding["user_id"])))
     conversation = personal_root / "conversations" / conversation_space_key(str(binding["conversation_id"]))

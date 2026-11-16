@@ -14,8 +14,8 @@ async def current_knowledge_source(
     accept_language: str | None = Header(default=None),
 ) -> dict[str, str]:
     resolved = await _resolve_session_user(authorization)
-    main_id = str(resolved.get("main_id") or resolved["user"].get("main_id") or "default")
-    source = await get_knowledge_source(main_id)
+    tenant_id = str(resolved.get("tenant_id") or resolved.get("user", {}).get("tenant_id") or "default")
+    source = await get_knowledge_source(tenant_id)
     mode = str(source.get("mode") or "movo")
     language = (accept_language or "zh").split(",", 1)[0].split(";", 1)[0].strip().lower()
     default_name = "MOVO Knowledge Base" if language.startswith("en") else "MOVO 知识库"

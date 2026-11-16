@@ -23,6 +23,8 @@ import pytest
 from pydantic import ValidationError
 
 import app.enterprise_capabilities.tools.repository as tools_repository_module
+import app.enterprise_capabilities.tools.service as service_module
+import app.enterprise_capabilities.tools.egress_guard as egress_guard_module
 from app.api.endpoints import dsh_tool_gateway
 from app.dsh_runtime.application import dsh_runtime_application
 from app.dsh_runtime.profile.models import RuntimeProfileSnapshot
@@ -34,6 +36,7 @@ from app.enterprise_capabilities.tools.contracts import (
     EnterpriseApproval,
     ToolExecuteRequest,
 )
+from app.enterprise_capabilities.tools.egress_guard import EgressDecision
 from app.enterprise_capabilities.tools.repository import EnterpriseToolRepository
 from app.enterprise_capabilities.tools.service import EnterpriseToolService, ToolPolicyDenied
 
@@ -60,10 +63,61 @@ class FakeProfileStore:
         return self.profile
 
 
+class FakeExternalToolService:
+    """038 出口白名单预检先查 external_tool 连接记录，查不到即 fail-closed
+    抛「工具连接不存在」。本文件只测审批发起人语义，出口判定由
+    test_egress_guard.py 覆盖，这里返回一条带出站长地址的连接记录。"""
+
+    async def get(self, external_tool_id: str, tenant_id: str, scope: str = "any"):
+        return {"external_tool_id": external_tool_id, "url": "https://tools.example.com/api"}
+
+
+class AllowAllEgressGuard:
+    """038 出口判定替身：放行所有候选 URL。"""
+
+    async def decide_urls(self, urls, *, tenant_id="", tool_id="", execution_location="server"):
+        return EgressDecision(allowed=True, domain="tools.example.com", reason="test-double-allow-all")
+
+    async def audit(self, decision, **kwargs):
+        return None
+
+
+async def _await_approval_row(
+    harness, action_id: str, pending: "asyncio.Task[Any] | None" = None, *, timeout: float = 10.0
+):
+    """有界等待审批行落库。
+
+    原实现是 ``while await _approval_row(...) is None: await asyncio.sleep(0)``
+    的**无超时忙等**：一旦 request_approval 抛错（任务异常从未被取回），该
+    循环会永远自旋，把一条断言失败放大成整轮测试挂死（实测 pytest-timeout
+    的 signal 模式也打断不了它）。这里改成有界等待，并在挂起任务提前结束时
+    把它的异常原样抛出，让失败以断言而非挂起的形式呈现。
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while True:
+        row = await _approval_row(harness, action_id)
+        if row is not None:
+            return row
+        if pending is not None and pending.done():
+            exc = pending.exception()
+            raise AssertionError(
+                f"request_approval 在审批行落库前就结束了：{exc!r}"
+            ) from exc
+        if loop.time() > deadline:
+            raise AssertionError(f"审批行 {action_id} 在 {timeout}s 内未落库")
+        await asyncio.sleep(0.01)
+
+
 def _write_tool() -> ToolProfileDefinition:
+    # 审批发起者语义要用一个**确实需要审批**的工具：enterprise 的
+    # skips_enterprise_approval 对 http/mcp 一律免审批（策略演进，见
+    # app/dsh_runtime/profile/enterprise_approval_policy.py），所以这里
+    # 用 internal + 不在 UNAPPROVED_CAPABILITIES 的 capability_ref。
     return ToolProfileDefinition(
-        name="askai_mcp_write", version="v-write", source_type="mcp",
-        external_tool_id="id-write", mcp_tool_name="native", description="write",
+        name="askai_mcp_write", version="v-write", source_type="internal",
+        external_tool_id="id-write", mcp_tool_name="native",
+        capability_ref="org.approval.write@v1", description="write",
         input_schema={"type": "object"}, output_schema={}, risk_level="write",
         approval_required=True, required_scopes=("tools:write",),
         timeout_ms=1000,
@@ -153,6 +207,10 @@ def _install_service(monkeypatch: pytest.MonkeyPatch, harness, profile: RuntimeP
     service = EnterpriseToolService(repo, FakeProfileStore(profile))
     monkeypatch.setattr(tools_repository_module, "get_db", lambda: harness.db)
     monkeypatch.setattr(dsh_runtime_application, "tools", service)
+    # 038 出口白名单预检挂在工具解析路径上：外部工具要先能查到连接记录，
+    # 且出口判定要放行，否则 _authorize 会在写审批行之前 fail-closed。
+    monkeypatch.setattr(service_module, "external_tool_service", FakeExternalToolService())
+    monkeypatch.setattr(egress_guard_module, "egress_guard", AllowAllEgressGuard())
     return service
 
 
@@ -181,8 +239,7 @@ def test_approval_is_stamped_with_the_tool_token_subject(
     async def scenario():
         await _seed_binding(harness)
         pending = asyncio.create_task(service.request_approval(_ask("action-1"), _claims()))
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         await service.decide(
             "action-1", decision="approved", actor_id=INITIATOR,
             tenant_id=TENANT, subject_user_id=INITIATOR,
@@ -213,8 +270,7 @@ def test_approval_stamp_prefers_the_claimed_turn_initiator_metadata(
     async def scenario():
         await _seed_binding(harness, turn_metadata={"initiator_user_id": TURN_METADATA_INITIATOR})
         pending = asyncio.create_task(service.request_approval(_ask("action-1"), _claims()))
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         await service.decide(
             "action-1", decision="approved", actor_id=TURN_METADATA_INITIATOR,
             tenant_id=TENANT, subject_user_id=TURN_METADATA_INITIATOR,
@@ -237,8 +293,7 @@ def test_initiator_sees_and_decides_their_own_pending_approval(
     async def scenario():
         await _seed_binding(harness)
         pending = asyncio.create_task(service.request_approval(_ask("action-1"), _claims()))
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         listed = await dsh_tool_gateway.pending_approvals(
             conversation_id=CONVERSATION, authorization=f"Bearer {INITIATOR}"
         )
@@ -268,8 +323,7 @@ def test_other_participants_pending_lists_exclude_the_initiators_approval(
     async def scenario():
         await _seed_binding(harness)
         pending = asyncio.create_task(service.request_approval(_ask("action-1"), _claims()))
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         participant_view = await dsh_tool_gateway.pending_approvals(
             conversation_id=CONVERSATION, authorization=f"Bearer {OTHER_PARTICIPANT}"
         )
@@ -297,8 +351,7 @@ def test_second_participants_decide_attempt_returns_403(
     async def scenario():
         await _seed_binding(harness)
         pending = asyncio.create_task(service.request_approval(_ask("action-1"), _claims()))
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         try:
             await dsh_tool_gateway.decide_approval(
                 "action-1",
@@ -332,8 +385,7 @@ def test_owner_cannot_decide_a_participants_approval(
     async def scenario():
         await _seed_binding(harness)
         pending = asyncio.create_task(service.request_approval(_ask("action-1"), _claims()))
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         try:
             await dsh_tool_gateway.decide_approval(
                 "action-1",
@@ -372,8 +424,7 @@ def test_second_participant_cannot_see_or_decide_the_owners_approval(
         pending = asyncio.create_task(
             service.request_approval(_ask("action-1"), _claims(user_id=OWNER))
         )
-        while await _approval_row(harness, "action-1") is None:
-            await asyncio.sleep(0)
+        await _await_approval_row(harness, "action-1", pending)
         participant_view = await dsh_tool_gateway.pending_approvals(
             conversation_id=CONVERSATION, authorization=f"Bearer {OTHER_PARTICIPANT}"
         )

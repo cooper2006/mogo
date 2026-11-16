@@ -219,11 +219,11 @@ async def list_plugins(scope: str, principal: ApiPrincipal = Depends(require_api
     return _result(plugins)
 
 
-async def _initialize_organization_access(main_id: str, plugin: dict) -> None:
+async def _initialize_organization_access(tenant_id: str, plugin: dict) -> None:
     policy = get_product_extension().resource_access_policy
     initialize = getattr(policy, "initialize_plugin", None)
     if callable(initialize):
-        await initialize(main_id=main_id, plugin_id=plugin["id"])
+        await initialize(main_id=tenant_id, plugin_id=plugin["id"])
 
 
 async def _existing_organization_plugin(tenant_id: str, name: str) -> bool:
@@ -292,7 +292,7 @@ async def upload_plugin(
     content = await read_upload_with_limit(file, max_bytes=MAX_ARCHIVE_BYTES, label="Plugin archive")
     if not content.startswith(b"\x1f\x8b"):
         raise HTTPException(status_code=400, detail="plugin_archive_must_be_gzip")
-    archive_id, digest = await save_archive(get_db(), content, main_id=principal.tenant_id)
+    archive_id, digest = await save_archive(get_db(), content, tenant_id=principal.tenant_id)
     try:
         package = await DshPluginInstaller().inspect_and_install(
             "uploaded-plugin", archive_id=archive_id, archive_digest=digest,

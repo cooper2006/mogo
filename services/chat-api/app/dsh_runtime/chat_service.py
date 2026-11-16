@@ -9,10 +9,12 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
+from app.core.db import get_db
 from app.dsh_runtime.bindings import BindingReplacementConflict, KernelBindingRepository
 from app.infrastructure.observability.config import log_print
 from app.dsh_runtime.contracts import CancelSessionRequest
 from app.dsh_runtime.conversation import ConversationRepository
+from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.events import KernelEventRepository
 from app.dsh_runtime.events.live_stream import LiveTurnStream
 from app.dsh_runtime.events.projection_writer import ProjectionScope
@@ -22,6 +24,11 @@ from app.dsh_runtime.locale import resolve_turn_locale
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.profile.synchronizer import ConversationProfileSynchronizer
 from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
+from app.dsh_runtime.session_access import (
+    AccessLease,
+    SessionReadAuthorizer,
+    SessionReadDeniedError,
+)
 from app.dsh_runtime.temporal_context import build_temporal_context
 from app.dsh_runtime.turn_cancellation import TurnCancellationCoordinator
 from app.dsh_runtime.turn_runner import DshTurnRunner
@@ -36,10 +43,35 @@ class PreparedTurn:
     conversation_id: str
     message_id: str
     binding_id: str
+    user_message_id: str = ""
 
 
 class ConversationBusyError(RuntimeError):
     pass
+
+
+# The POST stream's producer wait reauthorizes at least this often even while
+# the live queue is idle (one-second monotonic authorization timer, plan L48).
+_STREAM_AUTH_RECHECK_SECONDS = 1.0
+STREAM_HEARTBEAT_SECONDS = 10.0
+
+
+def _access_revoked_ndjson_line(session_id: str) -> str:
+    """The POST stream's terminal NDJSON line (one line, then EOF).
+
+    The durable soft-removal is identical for leave and removal (a single
+    ``update_one`` setting ``removed_at``), so the reason reports the removal
+    member exactly like the session SSE endpoint's terminal frame.
+    """
+    return json.dumps(
+        {
+            "type": "session.access.revoked",
+            "session_id": session_id,
+            "reason": "participant_removed",
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ) + "\n"
 
 
 class DshChatService:
@@ -119,6 +151,8 @@ class DshChatService:
         selected_writing_skill_id: str | None = None,
         selected_skill_id: str | None = None,
         project_id: str = "default",
+        claim_token: str | None = None,
+        user_message_id: str | None = None,
     ) -> PreparedTurn:
         gate = self._topic_admission
         if gate is None:
@@ -144,9 +178,13 @@ class DshChatService:
             turn_context["selected_writing_skill_id"] = str(selected_writing_skill_id)
         if selected_skill_id:
             turn_context["selected_skill_id"] = str(selected_skill_id)
+        # The initiator is stamped into the durable claimed turn's metadata
+        # (claim_turn) for the approval stamp and the initiator-only cancel.
+        # Absent means "unknown" and fails closed.
         turn_metadata = {
             "language": "zh" if locale.startswith("zh") else "en",
             "locale": locale,
+            "initiator_user_id": user_id,
         }
         turn_context["language"] = turn_metadata["language"]
         # This argument is only supplied by internal authenticated endpoints
@@ -157,8 +195,23 @@ class DshChatService:
                 turn_context["browser_resume"] = dict(browser_resume)
         binding: dict[str, Any] | None = None
         binding_is_new = False
+        other_member = False
+        authorizer: SessionReadAuthorizer | None = None
         if conversation_id:
-            await self._conversations.owned(conversation_id, tenant_id=tenant_id, user_id=user_id)
+            # Turn admission (session-sharing plan todos 13/2): the shared
+            # owner-or-ACTIVE-participant predicate is the initial access
+            # gate -- the session doc's user_id (owner) OR an active
+            # session_participants row through is_member()'s removed_at
+            # filter. Everyone else is invisible (SessionReadDeniedError is
+            # a LookupError -> 404), never 403.
+            authorizer = SessionReadAuthorizer(get_db())
+            initial_lease = await authorizer.authorize_read(
+                conversation_id, tenant_id=tenant_id, user_id=user_id
+            )
+            is_owner = initial_lease.role == "owner"
+            if not is_owner:
+                # A participant speaker always has another member: the owner.
+                other_member = True
             binding = await self._bindings.current(conversation_id, tenant_id=tenant_id, user_id=user_id)
             if binding is None:
                 binding_is_new = True
@@ -182,6 +235,16 @@ class DshChatService:
                 )
             if str(binding.get("execution_location") or "server") != "server":
                 raise ValueError("this Code task must continue on its bound desktop Runtime")
+            if is_owner and model_instance_id is None:
+                # Q11 [review-3] (session-sharing plan todo 13): the
+                # predecessor's-model restriction applies only when the
+                # conversation has another active member -- only the
+                # no-explicit-model turn consumes it. An admitted participant
+                # speaker always has the owner as that other member
+                # (other_member is already True above).
+                other_member = bool(await SessionParticipantsRepository(get_db()).list(
+                    conversation_id, tenant_id=tenant_id,
+                ))
             active_status = str((binding.get("active_turn") or {}).get("status") or "")
             if active_status and active_status not in {"completed", "failed", "cancelled"}:
                 binding = await self._terminal_recovery.recover(binding)
@@ -195,13 +258,41 @@ class DshChatService:
                         status=active_status,
                     )
             if active_status and active_status not in {"completed", "failed", "cancelled"}:
-                raise ConversationBusyError("another DSH turn is already running for this Conversation")
-            try:
-                binding = (await self._profile_sync.synchronize(
-                    binding,
+                # F2 再准入：同一个 claim token 的重试（客户端超时后重发同一
+                # X-User-Message-Id）必须能回到既有那一轮，而不是被当成
+                # 「另一轮在跑」直接 409。token 不同则照旧快速 409。
+                # （D7 审计修复：a52da72d 引入的 claim token 语义被 7140ef24
+                #   合并覆盖丢失，对应的 test_claim_token_readmission.py 长期为红。）
+                live_claim_token = str((binding.get("active_turn") or {}).get("claim_token") or "")
+                if not (claim_token and live_claim_token and claim_token == live_claim_token):
+                    raise ConversationBusyError("another DSH turn is already running for this Conversation")
+            sync_model_id = model_instance_id
+            if other_member and model_instance_id is None:
+                # Q11 [review-3] (session-sharing plan todo 13): with another
+                # active member, a no-explicit-model turn resolves to the
+                # speaker's own effective default (the tenant catalog default
+                # -- no user-level default model exists), never the
+                # predecessor's previous_model_id fallback in the synchronizer.
+                speaker_default = await self._profiles.compile_model_profile(
                     tenant_id=tenant_id,
                     user_id=user_id,
-                    model_instance_id=model_instance_id,
+                    model_instance_id=None,
+                )
+                sync_model_id = speaker_default.model_instance_id
+            try:
+                binding = (await self._profile_sync.synchronize(
+                    # The successor binding must carry the SPEAKER's identity
+                    # (plan todo 13 / R1=A): synchronizer.synchronize takes no
+                    # speaker/preset argument, so the speaker is threaded
+                    # through the existing call path -- injected here, carried
+                    # through restore(), read by rotate_binding. The chat
+                    # path's speaker preset is the server default
+                    # create_binding resolves.
+                    {**binding, "speaker_user_id": user_id, "speaker_preset_id": "askai-enterprise"},
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    model_instance_id=sync_model_id,
+                    selected_skill_id=selected_skill_id,
                 )).binding
             except BindingReplacementConflict as exc:
                 raise ConversationBusyError(
@@ -257,13 +348,49 @@ class DshChatService:
 
         message_id = f"msg-{uuid4()}"
         request_id = f"turn-{uuid4()}"
-        claimed = await self._bindings.claim_turn(
+        # 客户端轮次身份（plan todo 4）：端点已在请求边界校验过这个值，因此
+        # 存在时按原样落为用户消息 id；否则仍用服务端铸造的 id。助手消息 id
+        # 始终由服务端铸造。
+        server_user_message_id = f"user-{request_id}"
+        effective_user_message_id = user_message_id or server_user_message_id
+        stable_claim_token = claim_token or f"claim-{uuid4()}"
+        claimed = await self._bindings.claim_turn_authorized(
             str(binding["binding_id"]), message_id=message_id, request_id=request_id,
+            claim_token=stable_claim_token,
             turn_context=turn_context,
             turn_metadata=turn_metadata,
         )
         if claimed is None:
             raise ConversationBusyError("another DSH turn is already running for this Conversation")
+        if authorizer is not None and conversation_id is not None:
+            try:
+                # Rechecked immediately after the admission: a removal
+                # committed before this read rolls the freshly taken claim
+                # back and denies (404), while a removal committing afterwards
+                # leaves the claim to the post-claim stream timer.
+                await authorizer.authorize_read(
+                    conversation_id, tenant_id=tenant_id, user_id=user_id
+                )
+            except SessionReadDeniedError:
+                await self._bindings.finish_turn(
+                    str(binding["binding_id"]), message_id=message_id, status="failed"
+                )
+                raise
+        existing_message_id = str((claimed.get("active_turn") or {}).get("message_id") or "")
+        if existing_message_id and existing_message_id != message_id:
+            # 同 token 再准入（客户端超时后重试）：持久化的 claim 与消息行
+            # 已经存在，直接原样返回，不再追加重复的用户消息 / 占位消息 /
+            # active_run。回报既有那一轮的持久化用户 id。
+            claimed_request_id = str((claimed.get("active_turn") or {}).get("request_id") or "")
+            recovered_user_message_id = (
+                f"user-{claimed_request_id}" if claimed_request_id else server_user_message_id
+            )
+            return PreparedTurn(
+                conversation_id=str(claimed.get("conversation_id") or conversation_id or ""),
+                message_id=existing_message_id,
+                binding_id=str(binding["binding_id"]),
+                user_message_id=user_message_id or recovered_user_message_id,
+            )
         try:
             await self._conversations.append_message(
                 conversation_id=conversation_id,
@@ -271,9 +398,10 @@ class DshChatService:
                 user_id=user_id,
                 role="user",
                 content=text,
-                message_id=f"user-{request_id}",
+                message_id=effective_user_message_id,
                 images=images,
                 documents=documents,
+                client_supplied_id=user_message_id is not None,
             )
             await self._conversations.append_message(
                 conversation_id=conversation_id,
@@ -326,6 +454,7 @@ class DshChatService:
             conversation_id=conversation_id,
             message_id=message_id,
             binding_id=str(binding["binding_id"]),
+            user_message_id=effective_user_message_id,
         )
 
     async def wait_turn(self, message_id: str) -> str:
@@ -351,17 +480,76 @@ class DshChatService:
             if isinstance(item, dict) and str(item.get("object_path") or "").strip()
         ]
 
+    @staticmethod
+    async def _stream_lease(
+        authorizer: SessionReadAuthorizer,
+        conversation_id: str,
+        *,
+        tenant_id: str,
+        user_id: str,
+    ) -> AccessLease | None:
+        """The stream's lease check; None means authorization was lost."""
+        try:
+            return await authorizer.authorize_read(
+                conversation_id, tenant_id=tenant_id, user_id=user_id
+            )
+        except SessionReadDeniedError:
+            return None
+
     async def stream(self, turn: PreparedTurn, *, tenant_id: str, user_id: str) -> AsyncIterator[str]:
         live_stream = self._live_streams.get(turn.message_id)
         if live_stream is None:
             raise LookupError("live_turn_stream_not_found")
+        # Per-request lock: every lease check is serialized with the response
+        # write it guards, so a removal committed before the locked check
+        # suppresses the frame, while a write already begun is the single
+        # defined in-flight frame followed by terminal revocation.
+        authorizer = SessionReadAuthorizer(get_db())
+        send_lock = asyncio.Lock()
+        pending_event: asyncio.Task[dict[str, Any]] | None = None
+        last_write = asyncio.get_running_loop().time()
         try:
-            async for projected in live_stream.events():
-                row = dict(projected)
-                row.setdefault("session_id", turn.conversation_id)
-                row.setdefault("task_id", turn.conversation_id)
-                yield json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n"
+            events = live_stream.events().__aiter__()
+            while True:
+                if pending_event is None:
+                    pending_event = asyncio.ensure_future(events.__anext__())
+                # Producer wait: the next queued event races a one-second
+                # monotonic authorization timer; either wake reauthorizes.
+                timer = asyncio.ensure_future(asyncio.sleep(_STREAM_AUTH_RECHECK_SECONDS))
+                try:
+                    done, _ = await asyncio.wait(
+                        {pending_event, timer}, return_when=asyncio.FIRST_COMPLETED
+                    )
+                finally:
+                    timer.cancel()
+                async with send_lock:
+                    lease = await self._stream_lease(
+                        authorizer, turn.conversation_id, tenant_id=tenant_id, user_id=user_id
+                    )
+                    if lease is None:
+                        # On loss: exactly one typed terminal NDJSON line and
+                        # EOF, never cancel, and the server run's terminal
+                        # outcome is untouched.
+                        yield _access_revoked_ndjson_line(turn.conversation_id)
+                        return
+                    if pending_event in done:
+                        try:
+                            projected = pending_event.result()
+                        except StopAsyncIteration:
+                            pending_event = None
+                            break
+                        pending_event = None
+                        row = dict(projected)
+                        row.setdefault("session_id", turn.conversation_id)
+                        row.setdefault("task_id", turn.conversation_id)
+                        yield json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n"
+                        last_write = asyncio.get_running_loop().time()
+                    elif asyncio.get_running_loop().time() - last_write >= STREAM_HEARTBEAT_SECONDS:
+                        yield "\n"
+                        last_write = asyncio.get_running_loop().time()
         finally:
+            if pending_event is not None:
+                pending_event.cancel()
             live_stream.detach()
             if self._live_streams.get(turn.message_id) is live_stream:
                 self._live_streams.pop(turn.message_id, None)
@@ -425,23 +613,26 @@ class DshChatService:
 
     async def dispose_conversation(self, conversation_id: str, *, tenant_id: str, user_id: str) -> None:
         await self._conversations.owned(conversation_id, tenant_id=tenant_id, user_id=user_id)
-        binding = await self._bindings.current(conversation_id, tenant_id=tenant_id, user_id=user_id)
-        if binding is None:
-            return
-        try:
-            binding = await self._coordinator.restore(binding)
-            if str((binding.get("active_turn") or {}).get("status")) == "running":
-                await self._gateway.cancel(
-                    CancelSessionRequest(
-                        session_id=str(binding["kernel_session_id"]), cause="conversation_deleted"
+        # Conversation-scoped dispose (session-sharing plan todo 12): every
+        # binding row for the conversation is disposed, not just the
+        # owner-scoped current() one -- belt-and-suspenders, since rotation
+        # predecessors are already disposed by profile/synchronizer.py.
+        bindings = await self._bindings.list_for_conversation(conversation_id, tenant_id=tenant_id)
+        for binding in bindings:
+            try:
+                binding = await self._coordinator.restore(binding)
+                if str((binding.get("active_turn") or {}).get("status")) == "running":
+                    await self._gateway.cancel(
+                        CancelSessionRequest(
+                            session_id=str(binding["kernel_session_id"]), cause="conversation_deleted"
+                        )
                     )
-                )
-            await self._gateway.dispose_session(str(binding["kernel_session_id"]))
-        except Exception as exc:
-            log_print(f"[dsh_runtime.chat_service.dispose_conversation] suppressed {type(exc).__name__}: {exc}", flush=True)
-            await self._bindings.mark_disposed(str(binding["binding_id"]), pending=True)
-            return
-        await self._bindings.mark_disposed(str(binding["binding_id"]))
+                await self._gateway.dispose_session(str(binding["kernel_session_id"]))
+            except Exception as exc:
+                log_print(f"[dsh_runtime.chat_service.dispose_conversation] suppressed {type(exc).__name__}: {exc}", flush=True)
+                await self._bindings.mark_disposed(str(binding["binding_id"]), pending=True)
+                continue
+            await self._bindings.mark_disposed(str(binding["binding_id"]))
 
     async def shutdown(self) -> None:
         tasks = list(self._tasks.values())

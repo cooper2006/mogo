@@ -35,7 +35,7 @@ class DraftPreviewRequest(BaseModel):
 
 async def _authorized_file(session_id: str, object_path: str, authorization: str | None):
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("main_id") or "default")
+    tenant_id = str(resolved.get("tenant_id") or "default")
     user_id = str(resolved["user"].get("_id") or "")
     document = await require_session_file(session_id, object_path, tenant_id, user_id)
     return document, tenant_id
@@ -43,9 +43,9 @@ async def _authorized_file(session_id: str, object_path: str, authorization: str
 
 async def _authorized_draft(object_path: str, authorization: str | None):
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("main_id") or "default")
+    tenant_id = str(resolved.get("tenant_id") or "default")
     user_id = str(resolved["user"].get("_id") or "")
-    document = await get_db().chat_uploads.find_one({"_id": object_path, "main_id": tenant_id, "user_id": user_id})
+    document = await get_db().chat_uploads.find_one({"_id": object_path, "tenant_id": tenant_id, "user_id": user_id})
     if not document:
         raise HTTPException(status_code=404, detail="Chat file not found")
     return document, tenant_id

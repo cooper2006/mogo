@@ -12,7 +12,7 @@ def test_resume_endpoint_passes_a_scoped_browser_context_to_dsh(monkeypatch):
     observed = []
 
     async def resolve_user(_authorization=None):
-        return {"user": {"_id": "user-1"}, "main_id": "main-1"}
+        return {"user": {"_id": "user-1"}, "tenant_id": "main-1"}
 
     async def claim_resume(**_kwargs):
         return SimpleNamespace(
@@ -70,7 +70,7 @@ def test_resume_endpoint_passes_a_scoped_browser_context_to_dsh(monkeypatch):
 
 def test_manual_browser_intervention_marks_only_browser_user_input_ready(monkeypatch):
     async def resolve_user(_authorization=None):
-        return {"user": {"_id": "user-1"}, "main_id": "main-1"}
+        return {"user": {"_id": "user-1"}, "tenant_id": "main-1"}
 
     suspended = SuspensionRecord(
         suspension_id="suspension-1",
@@ -108,7 +108,7 @@ def test_manual_browser_intervention_marks_only_browser_user_input_ready(monkeyp
 
 def test_manual_browser_intervention_cannot_approve_other_suspension_types(monkeypatch):
     async def resolve_user(_authorization=None):
-        return {"user": {"_id": "user-1"}, "main_id": "main-1"}
+        return {"user": {"_id": "user-1"}, "tenant_id": "main-1"}
 
     approval = SuspensionRecord(
         suspension_id="approval-1",

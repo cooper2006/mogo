@@ -71,6 +71,7 @@ def test_finalization_archives_before_releasing_container(tmp_path: Path, monkey
 
     class Database:
         sandbox_task_audits = Collection()
+        sandbox_execution_records = Collection()
 
     def manager_action(task_id, *, freeze):
         order.append("frozen" if freeze else "released")
@@ -111,6 +112,7 @@ def test_cleanup_failure_does_not_block_archived_turn(tmp_path: Path, monkeypatc
 
     class Database:
         sandbox_task_audits = Collection()
+        sandbox_execution_records = Collection()
 
     def manager_action(task_id, *, freeze):
         if not freeze:
@@ -149,6 +151,7 @@ def test_archive_failure_keeps_workspace_for_retry(tmp_path: Path, monkeypatch) 
 
     class Database:
         sandbox_task_audits = Collection()
+        sandbox_execution_records = Collection()
 
     monkeypatch.setattr(task_audit, "AliyunOSSUploader", Storage)
     monkeypatch.setattr(task_audit, "get_db", Database)

@@ -31,8 +31,8 @@ def test_image_extract_facts_uses_tenant_vision_model(monkeypatch: pytest.Monkey
         "status": "active",
     }
 
-    async def resolve_model(main_id: str, user_id: str):
-        assert main_id == "tenant-vision"
+    async def resolve_model(tenant_id: str, user_id: str):
+        assert tenant_id == "tenant-vision"
         assert user_id == "user-vision"
         return vision_model
 
@@ -57,7 +57,7 @@ def test_image_extract_facts_uses_tenant_vision_model(monkeypatch: pytest.Monkey
 
 
 def test_image_extract_facts_reports_missing_vision_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def resolve_model(main_id: str, user_id: str):
+    async def resolve_model(tenant_id: str, user_id: str):
         return None
 
     monkeypatch.setattr(checks, "vision_model", resolve_model)

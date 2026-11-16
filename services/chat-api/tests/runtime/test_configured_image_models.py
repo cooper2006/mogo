@@ -12,12 +12,12 @@ def test_image_service_resolves_explicit_model_id(monkeypatch):
     service = ConfiguredImageGenerationService()
     calls = {}
 
-    async def _fake_get_image_model_config(model_id: str, main_id: str):
+    async def _fake_get_image_model_config(model_id: str, tenant_id: str):
         calls["model_id"] = model_id
-        calls["tenant_id"] = main_id
+        calls["tenant_id"] = tenant_id
         return {"id": model_id, "model_name": "gpt-image-2"}
 
-    async def _fake_get_default_image_model_config(main_id: str):
+    async def _fake_get_default_image_model_config(tenant_id: str):
         raise AssertionError("default image model should not be used when image_model_id is set")
 
     monkeypatch.setattr("app.services.image_generation.get_image_model_config", _fake_get_image_model_config)
@@ -38,12 +38,12 @@ def test_image_service_resolves_explicit_model_id(monkeypatch):
 
 
 def test_available_models_supports_capability_filter(monkeypatch):
-    async def _fake_list_model_options(main_id: str, *, capability: str = "chat"):
-        assert main_id == "tenant_a"
+    async def _fake_list_model_options(tenant_id: str, *, capability: str = "chat"):
+        assert tenant_id == "tenant_a"
         assert capability == "image_generation"
         return [{"id": "img_a"}]
 
-    async def _fake_list_chat_model_options(main_id: str):
+    async def _fake_list_chat_model_options(tenant_id: str):
         raise AssertionError("chat model options should not be called for image_generation capability")
 
     monkeypatch.setattr(model_endpoints, "list_model_options", _fake_list_model_options)
@@ -57,7 +57,7 @@ def test_available_models_supports_capability_filter(monkeypatch):
 def test_image_service_has_no_environment_model_fallback(monkeypatch):
     service = ConfiguredImageGenerationService()
 
-    async def _no_default(main_id: str):
+    async def _no_default(tenant_id: str):
         return None
 
     monkeypatch.setattr("app.services.image_generation.get_default_image_model_config", _no_default)
@@ -83,10 +83,10 @@ def test_image_model_test_uses_configured_image_model(monkeypatch):
             "runtime_kind": "azure_openai_images",
         }
 
-    async def _fake_update_model_health(model_id: str, main_id: str, health_status: str, last_error: str = ""):
+    async def _fake_update_model_health(model_id: str, tenant_id: str, health_status: str, last_error: str = ""):
         calls["health"] = {
             "model_id": model_id,
-            "tenant_id": main_id,
+            "tenant_id": tenant_id,
             "health_status": health_status,
             "last_error": last_error,
         }

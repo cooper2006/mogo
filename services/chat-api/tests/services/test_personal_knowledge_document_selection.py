@@ -36,19 +36,19 @@ class Db:
 
 def test_shared_selection_pages_without_a_grant_count_cap(monkeypatch):
     resource = {
-        "_id": "document-1001", "main_id": "tenant", "owner_user_id": "owner",
+        "_id": "document-1001", "tenant_id": "tenant", "owner_user_id": "owner",
         "name": "审核规则", "status": "indexed", "active_document_id": "parsed-1001",
         "deleted_at": None,
     }
     db = Db([{"items": [{"resource": resource, "status": "active"}], "count": [{"total": 1501}]}])
     monkeypatch.setattr(selection, "get_db", lambda: db)
 
-    async def attach_people(self, main_id, items):
-        assert main_id == "tenant"
+    async def attach_people(self, tenant_id, items):
+        assert tenant_id == "tenant"
 
     monkeypatch.setattr(selection.PersonalKnowledgeService, "_attach_people", attach_people)
     result = asyncio.run(selection.search_selectable_documents(
-        main_id="tenant", user_id="recipient", view="shared", directory_id="all",
+        tenant_id="tenant", user_id="recipient", view="shared", directory_id="all",
         keyword="合同.*", page=51, page_size=20,
     ))
 
@@ -56,7 +56,7 @@ def test_shared_selection_pages_without_a_grant_count_cap(monkeypatch):
     assert result["items"][0]["id"] == "document-1001"
     assert result["items"][0]["activeDocumentId"] == "parsed-1001"
     assert db.resource_grants.pipeline[0]["$match"]["recipient_user_id"] == "recipient"
-    assert db.resource_grants.pipeline[0]["$match"]["main_id"] == "tenant"
+    assert db.resource_grants.pipeline[0]["$match"]["tenant_id"] == "tenant"
     keyword_match = db.resource_grants.pipeline[3]["$match"]["$or"]
     assert keyword_match[0]["resource.name"]["$regex"] == r"合同\.\*"
     assert db.resource_grants.pipeline[-1]["$facet"]["items"] == [{"$skip": 1000}, {"$limit": 20}]
@@ -73,7 +73,7 @@ def test_selection_rejects_unparsed_document(monkeypatch):
     monkeypatch.setattr(selection.PersonalKnowledgeAccessService, "require_view", require_view)
     with pytest.raises(LookupError, match="knowledge_document_not_ready"):
         asyncio.run(selection.selectable_document(
-            main_id="tenant", user_id="user", resource_id="document",
+            tenant_id="tenant", user_id="user", resource_id="document",
         ))
 
 
@@ -91,8 +91,8 @@ def test_workflow_binding_requires_current_document_access(monkeypatch):
     }}
     with pytest.raises(PermissionError, match="knowledge_forbidden"):
         asyncio.run(selection.validate_personal_workflow_documents(
-            main_id="tenant", user_id="editor", nodes=[node],
+            tenant_id="tenant", user_id="editor", nodes=[node],
         ))
     assert checked == [{
-        "main_id": "tenant", "user_id": "editor", "resource_id": "revoked-document",
+        "tenant_id": "tenant", "user_id": "editor", "resource_id": "revoked-document",
     }]

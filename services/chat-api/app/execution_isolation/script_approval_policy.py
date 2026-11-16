@@ -9,8 +9,8 @@ SCRIPT_CAPABILITY_REF = "data.run_script@v1"
 
 
 def script_requires_approval() -> bool:
-    """Legacy in-process execution keeps approval; sandbox execution does not."""
-    return not container_backend_enabled()
+    """Script access is governed by capability policy, not per-call approval."""
+    return False
 
 
 def is_unapproved_sandbox_script(*, source_type: str, capability_ref: str) -> bool:

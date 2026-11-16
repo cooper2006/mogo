@@ -5,13 +5,14 @@ from __future__ import annotations
 import os
 
 import httpx
+from app.core.sandbox_env import sandbox_env
 
 
 async def dependency_status(digest: str) -> str:
-    url = os.environ.get("MOGO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    url = sandbox_env("SANDBOX_MANAGER_URL", "").strip().rstrip("/")
     if not url:
         return "disabled"
-    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if len(token) < 32:
         return "unavailable"
     try:

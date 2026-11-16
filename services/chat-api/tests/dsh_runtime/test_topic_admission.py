@@ -56,6 +56,8 @@ def test_allowlist_denylist_disabled_rule_and_audience_filter() -> None:
     asyncio.run(gate.require(tenant_id="tenant-a", user_id="user-a", text="查询机密"))
 
     class Audience:
+        # 产品扩展协议层：``filter_rules`` 的 ``main_id`` 形参由私有发行版注入
+        # 对象决定，属于对外契约，**有意保留** main_id 命名。
         async def filter_rules(self, *, main_id, user_id, rules):
             assert (main_id, user_id) == ("tenant-a", "user-b")
             return []

@@ -18,9 +18,9 @@ import uuid
 from typing import Any
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 from app.api.endpoints import session_shares
 from app.api.principal import ApiPrincipal
 from app.dsh_runtime.bindings.repository import KernelBindingRepository
@@ -33,8 +33,8 @@ TENANT = "tenant-a"
 OTHER_TENANT = "tenant-b"
 
 
-def _principal(main_id: str, user_id: str) -> ApiPrincipal:
-    return ApiPrincipal(kind="end_user", main_id=main_id, user_id=user_id)
+def _principal(tenant_id: str, user_id: str) -> ApiPrincipal:
+    return ApiPrincipal(kind="end_user", tenant_id=tenant_id, user_id=user_id)
 
 
 def _now() -> datetime.datetime:
@@ -42,8 +42,8 @@ def _now() -> datetime.datetime:
 
 
 async def _seed_user(db: Any, *, tenant_id: str, name: str) -> str:
-    user_id = ObjectId()
-    await db.end_users.insert_one({"_id": user_id, "main_id": tenant_id, "name": name, "status": "active"})
+    user_id = new_backend_id()
+    await db.end_users.insert_one({"_id": user_id, "tenant_id": tenant_id, "name": name, "status": "active"})
     return str(user_id)
 
 
@@ -51,7 +51,7 @@ async def _seed_session(db: Any, *, tenant_id: str, owner_id: str) -> str:
     now = _now()
     result = await db.chat_sessions.insert_one({
         "user_id": owner_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "title": "Shared session",
         "created_at": now,
         "updated_at": now,
@@ -78,7 +78,7 @@ async def _seed_server_binding(
 async def _seed_live_share(db: Any, *, session_id: str, expires_at: datetime.datetime) -> str:
     issued = issue_share({}, now=_now())
     await db.chat_sessions.update_one(
-        {"_id": ObjectId(session_id)},
+        {"_id": session_id},
         {"$set": {
             "share_token_hash": issued["fields"]["share_token_hash"],
             "share_expires_at": expires_at,
@@ -120,7 +120,7 @@ def test_owner_creates_share_returns_token_once_with_expiry_and_count(api_db) ->
     assert isinstance(data["token"], str) and data["token"]
     assert data["expires_at"] > _now()
     assert data["participant_count"] == 0
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc["share_token_hash"] == hash_token(data["token"])
     assert "token" not in doc
 
@@ -193,7 +193,7 @@ def test_share_create_rotates_token_and_invalidates_previous(api_db) -> None:
     joined = harness.run(session_shares.join_session_share(
         second["data"]["token"], principal=_principal(TENANT, member_id)))
     assert joined["data"]["session_id"] == session_id
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc["share_revoked_at"] is None
 
 
@@ -294,7 +294,7 @@ def test_revoked_token_join_rejected_410(api_db) -> None:
     token = harness.run(_seed_live_share(
         harness.db, session_id=session_id, expires_at=_now() + datetime.timedelta(days=1)))
     harness.run(harness.db.chat_sessions.update_one(
-        {"_id": ObjectId(session_id)}, {"$set": {"share_revoked_at": _now()}}))
+        {"_id": session_id}, {"$set": {"share_revoked_at": _now()}}))
 
     with pytest.raises(HTTPException) as exc_info:
         harness.run(session_shares.join_session_share(
@@ -350,7 +350,7 @@ def test_share_without_binding_rejected_409(api_db) -> None:
 
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail["code"] == "session_share_no_binding"
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc.get("share_token_hash") is None
 
 
@@ -404,7 +404,7 @@ def test_revoke_clears_hash_and_keeps_participants(api_db) -> None:
         session_id, principal=_principal(TENANT, owner_id)))
 
     assert revoked["data"]["session_id"] == session_id
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc["share_revoked_at"] is not None
     assert doc["share_token_hash"] is None
     rows = harness.run(SessionParticipantsRepository(harness.db).list(
@@ -504,7 +504,7 @@ def test_full_share_token_lifecycle_end_to_end(api_db) -> None:
     stale_token = harness.run(_seed_live_share(
         harness.db, session_id=stale_id, expires_at=_now() + datetime.timedelta(days=1)))
     harness.run(harness.db.chat_sessions.update_one(
-        {"_id": ObjectId(stale_id)}, {"$set": {"share_revoked_at": _now()}}))
+        {"_id": stale_id}, {"$set": {"share_revoked_at": _now()}}))
     with pytest.raises(HTTPException) as exc_info:
         harness.run(session_shares.join_session_share(
             stale_token, principal=_principal(TENANT, member_id)))
@@ -514,7 +514,7 @@ def test_full_share_token_lifecycle_end_to_end(api_db) -> None:
     regenerated = _create(harness, session_id, _principal(TENANT, owner_id))
     new_token = regenerated["data"]["token"]
     assert new_token != token
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc["share_revoked_at"] is None
     assert doc["share_token_hash"] == hash_token(new_token)
 
@@ -556,9 +556,9 @@ async def _seed_user_profile(
     avatar: str | None = None,
     avatar_object_path: str | None = None,
 ) -> str:
-    user_id = ObjectId()
+    user_id = new_backend_id()
     document: dict[str, Any] = {
-        "_id": user_id, "main_id": tenant_id, "name": name, "status": "active",
+        "_id": user_id, "tenant_id": tenant_id, "name": name, "status": "active",
     }
     if avatar is not None:
         document["avatar"] = avatar
@@ -636,7 +636,7 @@ def test_participant_listing_avatar_grammar_rejects_unsafe_values(api_db) -> Non
     ))
     harness.run(SessionParticipantsRepository(harness.db).add(
         tenant_id=TENANT, conversation_id=session_id, user_id=safe_id))
-    ghost_id = str(ObjectId())
+    ghost_id = str(new_backend_id())
     harness.run(SessionParticipantsRepository(harness.db).add(
         tenant_id=TENANT, conversation_id=session_id, user_id=ghost_id))
 

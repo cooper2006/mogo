@@ -17,7 +17,7 @@ from app.services.session_sharing.service import (
 
 
 NOW = datetime.datetime(2026, 9, 17, 12, 0, tzinfo=datetime.timezone.utc)
-SESSION = {"_id": "sess-1", "main_id": "tenant-1", "user_id": "owner-1"}
+SESSION = {"_id": "sess-1", "tenant_id": "tenant-1", "user_id": "owner-1"}
 URLSAFE_ALPHABET = set(string.ascii_letters + string.digits + "-_")
 
 

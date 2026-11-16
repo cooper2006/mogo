@@ -209,7 +209,7 @@ def _patch_auth(monkeypatch):
     from app.api.endpoints import auth as auth_mod
 
     async def _fake(authorization=None):
-        return {"user": {"_id": "u-test"}, "main_id": "default"}
+        return {"user": {"_id": "u-test"}, "tenant_id": "default"}
 
     monkeypatch.setattr(auth_mod, "_resolve_session_user", _fake)
 

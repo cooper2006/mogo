@@ -31,7 +31,7 @@ def test_ensure_indexes_creates_membership_indexes(real_mongo_db):
     assert unique["unique"] is True
 
     by_user = info["participant_memberships_by_user"]
-    assert by_user["key"] == [("main_id", 1), ("user_id", 1), ("joined_at", -1)]
+    assert by_user["key"] == [("tenant_id", 1), ("user_id", 1), ("joined_at", -1)]
 
 
 def test_add_twice_yields_exactly_one_row(real_mongo_db):
@@ -47,7 +47,7 @@ def test_add_twice_yields_exactly_one_row(real_mongo_db):
     rows = harness.run(scenario())
     assert len(rows) == 1
     row = rows[0]
-    assert row["main_id"] == TENANT
+    assert row["tenant_id"] == TENANT
     assert row["conversation_id"] == "conv-1"
     assert row["user_id"] == "user-1"
     assert row["role"] == "participant"

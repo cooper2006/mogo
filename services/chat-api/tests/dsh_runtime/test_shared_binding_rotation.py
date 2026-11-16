@@ -37,8 +37,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.dsh_runtime import chat_service as chat_service_module
 from app.dsh_runtime.bindings.repository import (
     BindingReplacementConflict,
@@ -73,6 +72,7 @@ class _FakeRuntime:
     def __init__(self, runtime_id: str) -> None:
         self.runtime_id = runtime_id
         self.kernel_version = "test-kernel"
+        self.isolation_key = "test-isolation"
 
 
 class _FakeGateway:
@@ -102,7 +102,7 @@ class _FakeGateway:
         self._runtimes[request.isolation_key] = runtime
         return runtime
 
-    async def create_session(self, request: CreateSessionRequest):
+    async def create_session(self, request: CreateSessionRequest, *, sealed_seed=None):
         session_id = f"ks-{len(self.created_sessions) + 1}"
         self.created_sessions.append((request, session_id))
         return SimpleNamespace(session_id=session_id)
@@ -212,15 +212,15 @@ def shared_thread(real_mongo_db, monkeypatch):
     harness.run(KernelBindingRepository(harness.db).ensure_indexes())
     monkeypatch.setattr(chat_service_module, "get_db", lambda: harness.db, raising=False)
 
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
-    session_oid = ObjectId()
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": str(ids[OWNER]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Shared chat",
                 "created_at": now,
                 "updated_at": now,
@@ -342,14 +342,14 @@ def test_solo_owner_turn_with_no_model_still_inherits_previous_model(shared_thre
     # fallback branch.
     harness, ids, _session_oid, gateway, chat, _profiles = shared_thread
     owner_id = str(ids[OWNER])
-    solo_oid = ObjectId()
+    solo_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": solo_oid,
                 "user_id": owner_id,
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Solo chat",
                 "created_at": now,
                 "updated_at": now,
@@ -383,7 +383,7 @@ def test_binding_replacement_conflict_is_surfaced_as_a_retry_not_a_500(monkeypat
     # rotation loses the claim. Characterization: the conversion exists in
     # prepare_turn on the unchanged code too.
     async def run() -> None:
-        conversation_id = str(ObjectId())
+        conversation_id = str(new_backend_id())
         current = {
             "binding_id": "binding-old",
             "tenant_id": "tenant-a",
@@ -431,9 +431,9 @@ def test_binding_replacement_conflict_is_surfaced_as_a_retry_not_a_500(monkeypat
         async def _session_doc(query, *_args, **_kwargs):
             # The mandatory admission authorizer's tenant-scoped session read:
             # the caller is the seeded owner of tenant-a's session.
-            if query.get("_id") != ObjectId(conversation_id) or query.get("main_id") != "tenant-a":
+            if query.get("_id") != conversation_id or query.get("tenant_id") != "tenant-a":
                 return None
-            return {"_id": ObjectId(conversation_id), "user_id": "user-a", "main_id": "tenant-a"}
+            return {"_id": conversation_id, "user_id": "user-a", "tenant_id": "tenant-a"}
 
         async def _no_participant(*_args, **_kwargs):
             return None

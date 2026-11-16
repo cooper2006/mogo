@@ -22,7 +22,7 @@ class Collection:
         self.rows = list(rows or [])
 
     def find(self, query):
-        return Cursor([row for row in self.rows if row.get("main_id") == query.get("main_id")])
+        return Cursor([row for row in self.rows if row.get("tenant_id") == query.get("tenant_id")])
 
     async def find_one(self, query):
         return next((row for row in self.rows if all(row.get(key) == value for key, value in query.items())), None)
@@ -46,12 +46,12 @@ def upload_bytes():
 
 
 def test_preview_and_commit_preserve_hierarchy(monkeypatch):
-    departments = Collection([{"_id": ObjectId(), "main_id": "tenant-a", "name": "Headquarters", "code": "root", "path_ids": [], "path_names": []}])
+    departments = Collection([{"_id": ObjectId(), "tenant_id": "tenant-a", "name": "Headquarters", "code": "root", "path_ids": [], "path_names": []}])
     audits = Collection()
     monkeypatch.setattr(directory_import, "get_db", lambda: {DEPARTMENT_COLLECTION: departments, AUDIT_LOG_COLLECTION: audits})
     app = FastAPI()
     app.include_router(directory_import.router, prefix="/api/directory")
-    app.dependency_overrides[directory_import.get_current_admin_user] = lambda: {"main_id": "tenant-a", "username": "admin"}
+    app.dependency_overrides[directory_import.get_current_admin_user] = lambda: {"tenant_id": "tenant-a", "username": "admin"}
     content = upload_bytes()
     with TestClient(app) as client:
         preview = client.post("/api/directory/departments/import-preview", files={"file": ("departments.xlsx", content)})

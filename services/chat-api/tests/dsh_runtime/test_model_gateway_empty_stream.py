@@ -34,7 +34,7 @@ async def _events(client: SequenceClient) -> list[dict]:
         messages=[{"role": "user", "content": "test"}],
     )
     claims = ModelGatewayClaims(
-        tenant_id="tenant-a", profile_version="profile-a", model_instance_id="model-a",
+        tenant_id="tenant-a", user_id="user-a", profile_version="profile-a", model_instance_id="model-a",
         issued_at=1, expires_at=2,
     )
     stream = await ModelGatewayService(factory).stream(request, claims)

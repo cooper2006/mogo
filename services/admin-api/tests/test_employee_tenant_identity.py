@@ -6,19 +6,48 @@ from app.system_audit.repository import SystemAuditRepository
 from app.system_audit.query import SystemAuditQuery
 
 
+class _EmptyCursor:
+    """Async-iterable cursor returning no rows (matches `async for` usage)."""
+
+    def __aiter__(self):
+        async def _iterate():
+            return
+            yield  # pragma: no cover
+        return _iterate()
+
+
+class _Collection:
+    def find(self, *_args, **_kwargs):
+        return _EmptyCursor()
+
+    async def update_many(self, *_args, **_kwargs):
+        return type("Result", (), {"modified_count": 0})()
+
+
 class DatabaseWithoutTruthValue:
+    """Mock that raises on bool() and supports both subscript and attribute access.
+
+    The authoritative repair_employee_tenant_identities reads `database["tenants"]`
+    (subscript) and `database.organizations` / `database.admin_accounts` /
+    `database.end_users` (attributes), iterating cursors with `async for`.
+    """
+
     def __bool__(self):
         raise NotImplementedError("Database objects do not support boolean evaluation")
 
     def __init__(self):
-        self.organizations = self
-        self.admin_accounts = self
+        self._collections = {
+            "tenants": _Collection(),
+            "organizations": _Collection(),
+            "admin_accounts": _Collection(),
+            "end_users": _Collection(),
+        }
 
-    def find(self, *_args):
-        return self
+    def __getitem__(self, key):
+        return self._collections[key]
 
-    async def to_list(self, *, length):
-        return []
+    def __getattr__(self, name):
+        return self._collections.get(name, _Collection())
 
 
 def test_enterprise_employee_identity_uses_display_name() -> None:

@@ -170,7 +170,7 @@ async def list_selectable_resources(
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ):
     result = await search_selectable_documents(
-        main_id=principal.main_id, user_id=principal.user_id, view=view,
+        tenant_id=principal.tenant_id, user_id=principal.user_id, view=view,
         directory_id=directoryId, keyword=keyword, page=page, page_size=pageSize,
     )
     return _response(result)
@@ -182,7 +182,7 @@ async def get_selectable_resource(
 ):
     try:
         result = await selectable_document(
-            main_id=principal.main_id, user_id=principal.user_id, resource_id=resource_id,
+            tenant_id=principal.tenant_id, user_id=principal.user_id, resource_id=resource_id,
         )
     except Exception as exc:
         _raise(exc)

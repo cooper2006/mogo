@@ -1,17 +1,16 @@
 from __future__ import annotations
 
 import asyncio
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.api.endpoints import desktop_question_answers as endpoint
 
 
 def test_desktop_answer_is_bound_to_active_owner_and_device(monkeypatch):
-    user_id = str(ObjectId())
+    user_id = str(new_backend_id())
     calls = []
 
     async def identity(_authorization):
-        return {"main_id": "tenant", "user": {"_id": ObjectId(user_id)}}
+        return {"tenant_id": "tenant", "user": {"_id": user_id}}
 
     class Bindings:
         def __init__(self, _db):

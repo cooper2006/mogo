@@ -48,6 +48,12 @@ class AsyncCursor:
 
 class PackageCollection:
     def find(self, query):
+        if "files.path" in query:
+            assert query == {
+                "_id": {"$in": ["package-1"]}, "tenant_id": "tenant-a",
+                "files.path": {"$regex": catalog_module.EXECUTABLE_PATH_PATTERN},
+            }
+            return AsyncCursor([])
         assert query == {"_id": {"$in": ["package-1"]}, "tenant_id": "tenant-a"}
         return AsyncCursor([{
             "_id": "package-1", "archive_base64": "YXJjaGl2ZQ==", "root_prefix": "foshan/",

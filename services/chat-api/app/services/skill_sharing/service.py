@@ -81,7 +81,7 @@ class SkillShareService:
             "owner": {"userId": str(owner_user_id)},
             "token_hash": self._token_hash(token),
             "status": "active",
-            **await archive_fields(db, snapshot.package.archive_bytes, main_id=tenant_id, digest=snapshot.package.archive_digest),
+            **await archive_fields(db, snapshot.package.archive_bytes, tenant_id=tenant_id, digest=snapshot.package.archive_digest),
             "digest": snapshot.package.archive_digest,
             "package": snapshot.package.package_summary(),
             "profile": snapshot.profile,

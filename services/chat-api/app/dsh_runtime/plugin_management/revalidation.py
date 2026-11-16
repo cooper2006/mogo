@@ -133,7 +133,7 @@ async def revalidate_installed_plugins(
                 registry = ""
             try:
                 await repository.update_assessment(
-                    main_id=str(row["main_id"]),
+                    tenant_id=str(row.get("tenant_id") or ""),
                     user_id=str(row.get("owner_user_id") or ""),
                     plugin_id=str(row["_id"]),
                     availability=availability, tool_names=tool_names,

@@ -83,7 +83,7 @@ class KnowledgeModelRouteTests(IsolatedAsyncioTestCase):
             result = await run_knowledge_model_test_route(
                 "507f1f77bcf86cd799439012",
                 KnowledgeModelTestPayload(capability="embedding"),
-                {"main_id": "tenant"},
+                {"tenant_id": "tenant"},
             )
         self.assertTrue(result["success"])
         self.assertEqual(result["dimension"], 1024)
@@ -110,7 +110,7 @@ class KnowledgeModelRouteTests(IsolatedAsyncioTestCase):
             result = await run_knowledge_model_test_route(
                 "507f1f77bcf86cd799439012",
                 KnowledgeModelTestPayload(capability="rerank"),
-                {"main_id": "tenant"},
+                {"tenant_id": "tenant"},
             )
         self.assertFalse(result["success"])
         self.assertEqual(result["message"], "upstream failed")

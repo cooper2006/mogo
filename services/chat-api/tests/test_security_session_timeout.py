@@ -34,8 +34,6 @@ from app.security.session_timeout import (
     rejection_detail,
 )
 from app.core.ids import to_backend_id
-from bson import ObjectId
-
 from app.services import end_user_session
 
 SECRET = "test-end-user-secret"

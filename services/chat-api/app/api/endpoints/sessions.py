@@ -8,20 +8,29 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
-from app.core.ids import is_valid_backend_id, to_backend_id
+from app.core.ids import is_valid_backend_id, to_backend_id, to_backend_id_strict
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import AliasChoices, BaseModel, Field
 
 from app.core.db import get_db
 from app.api.endpoints.auth import _resolve_session_user
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.dsh_runtime.conversation import ConversationRepository
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
+from app.dsh_runtime.events import KernelEventRepository
+from app.dsh_runtime.session_live import (
+    CURSOR_VERSION,
+    TERMINAL_TURN_STATUSES,
+    build_live_cursor,
+    revision_digest,
+)
 from app.utils.oss_uploader import AliyunOSSUploader
 from app.llm.factory import get_llm_client
 from app.llm.types import Message, Role
 from app.context_engine.compactor import context_compactor
 from app.context_engine.project_memory import project_memory_service
 from app.services.session_persistence_service import session_persistence_service
+from app.services.session_identity_projection import message_identity, resolve_author_projections
 from app.services.session_runtime_context import attach_session_runtime_contexts
 from app.infrastructure.execution_events.history import normalize_execution_history
 
@@ -50,6 +59,7 @@ async def _authorized_scope(
 class MessageIn(BaseModel):
     role: str = Field(..., description="Message role: user/assistant/system")
     content: str = Field(..., description="Message content")
+    user_id: Optional[str] = Field(None, description="Message author (server-side addition on session GET)")
     plan: Optional[dict] = Field(None, description="Optional plan payload")
     progress: Optional[list] = Field(None, description="Optional progress logs")
     documents: Optional[list] = Field(None, description="Optional generated documents")
@@ -61,6 +71,9 @@ class MessageIn(BaseModel):
     scheduled_job_id: Optional[str] = None
     scheduled_run_id: Optional[str] = None
     created_at: Optional[datetime] = None
+    seq: int = Field(0, description="Server-side per-session ordinal; 0 marks a degraded unsequenced row")
+    legacy_key: str = Field("", description="Server-side stable per-row fallback identity")
+    author: Optional[dict] = Field(None, description="Server-side author projection for user messages")
 
 
 class SessionCreate(BaseModel):
@@ -95,6 +108,11 @@ class SessionSummary(BaseModel):
     runtime_preset_id: str = "askai-enterprise"
     model_instance_id: Optional[str] = None
     code_project: Optional[dict] = None
+    # Pinned by todo 9: the detail response captures the viewer's access and
+    # the active-participant count (owners never hold a participant row).
+    access: str = "owner"
+    owner_user_id: str = ""
+    participant_count: int = 0
     # 046 FR-011: 项目维度分组键。必须在 SessionSummary 上显式声明，否则
     # list_sessions/search_sessions 的 `SessionSummary(**_serialize_session_summary(doc))`
     # 会因模型缺字段把 project_id 剥离，前端收不到归属 → 会话被误归「默认工作区」。
@@ -107,6 +125,7 @@ class SessionSummary(BaseModel):
 
 class SessionDetail(SessionSummary):
     messages: List[MessageIn] = Field(default_factory=list)
+    live_cursor: str = ""
 
 
 class SessionSearchResult(SessionSummary):
@@ -791,6 +810,7 @@ async def list_sessions(
         base_cursor = (
             db.chat_sessions.find(add_tenant_scope({"user_id": str(user_id)}, tenant_id), projection)
             .sort([("updated_at", -1), ("_id", -1)])
+            .hint([("user_id", 1), ("updated_at", -1), ("_id", -1)])
         )
 
     if not paged:
@@ -1036,7 +1056,7 @@ async def get_session(
 ) -> ApiResponse:
     db = get_db()
     try:
-        oid = to_backend_id(session_id)
+        oid = to_backend_id_strict(session_id)
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid session id") from exc
 
@@ -1045,8 +1065,19 @@ async def get_session(
         claimed_user_id=user_id,
         claimed_tenant_id=tenant_id,
     )
-    session_doc = await db.chat_sessions.find_one(add_tenant_scope({"_id": oid, "user_id": str(user_id)}, tenant_id))
-    if not session_doc:
+    # Membership authorization. Every caller who cannot see the session — a
+    # non-member, a removed participant, a cross-tenant id — receives 404,
+    # never 403: the session's existence is not disclosed (todo 4's pinned
+    # status mapping).
+    session_doc = await db.chat_sessions.find_one(add_tenant_scope({"_id": oid}, tenant_id))
+    if session_doc is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    participants = SessionParticipantsRepository(db)
+    if str(session_doc.get("user_id") or "") == user_id:
+        role = "owner"
+    elif await participants.is_member(str(oid), tenant_id=tenant_id, user_id=user_id):
+        role = "participant"
+    else:
         raise HTTPException(status_code=404, detail="Session not found")
     await _attach_pending_approval_counts(
         db, [session_doc], tenant_id=tenant_id, user_id=user_id
@@ -1056,15 +1087,22 @@ async def get_session(
     )
 
     messages = []
+    # Session-scoped read (todo 6): deliberately no viewer filter — the
+    # (tenant_id, session_id) query is served by the unique_main_session_seq
+    # index and every member reads the full thread.
     query: Dict[str, Any] = {
         "session_id": oid,
-        "user_id": str(user_id),
     }
     query = add_tenant_scope(query, tenant_id)
     if not include_context_summary:
         # Frontend should display original dialogue turns only.
         # Context summaries are runtime-only compression artifacts.
         query["message_type"] = {"$ne": "context_summary"}
+
+    # Todo 5: durably backfill seq ordinals onto wholly-legacy sessions before
+    # reading (a MIXED session is left untouched and degrades below).
+    conversations = ConversationRepository(db)
+    await conversations.backfill_message_sequences(tenant_id, str(oid))
 
     uploader: Optional[AliyunOSSUploader] = None
 
@@ -1101,7 +1139,18 @@ async def get_session(
     except Exception as exc:
         log_print(f"[sessions] execution_events fetch failed: {exc}", flush=True)
 
-    async for msg in db.chat_messages.find(query).sort("seq", 1):
+    messages_rows: list[dict[str, Any]] = [row async for row in db.chat_messages.find(query).sort("seq", 1)]
+    authors = await resolve_author_projections(
+        db,
+        tenant_id=tenant_id,
+        user_ids=[
+            str(row.get("user_id") or "")
+            for row in messages_rows
+            if str(row.get("role") or "") == "user"
+        ],
+    )
+    messages: list[MessageIn] = []
+    for msg in messages_rows:
         msg_images = msg.get("images") or []
         content = msg.get("content") or ""
 
@@ -1140,10 +1189,16 @@ async def get_session(
             if uploader is not None:
                 _sign_oss_paths_in_events(events_for_msg, uploader)
 
+        seq_value, row_legacy_key = message_identity(msg)
+        row_role = str(msg.get("role") or "")
+        row_author = (
+            authors.get(str(msg.get("user_id") or "")) if row_role == "user" else None
+        )
         messages.append(
             MessageIn(
                 role=msg.get("role"),
                 content=content,
+                user_id=msg.get("user_id"),
                 plan=msg.get("plan"),
                 progress=msg.get("progress"),
                 documents=msg.get("documents"),
@@ -1155,9 +1210,68 @@ async def get_session(
                 scheduled_job_id=msg.get("scheduled_job_id"),
                 scheduled_run_id=msg.get("scheduled_run_id"),
                 created_at=msg.get("created_at"),
+                seq=seq_value,
+                legacy_key=row_legacy_key,
+                author=row_author,
             )
         )
-    data = _serialize_session(session_doc)
+    # Pinned by todo 9: the detail response carries the viewer's access
+    # ("owner" | "shared") and the active-participant count (todo 4's
+    # convention: active non-owner rows; owners never hold a row) -- uniform
+    # with the scope=shared list (todo 8).
+    participant_rows = await participants.list(str(oid), tenant_id=tenant_id)
+    data = _serialize_session(
+        session_doc,
+        access="owner" if role == "owner" else "shared",
+        participant_count=len(participant_rows),
+    )
+    # Todo 19: an active participant's read advances their read cursor to the
+    # session's max seq (set_read_cursor). Owners hold no participant row, and
+    # a removed participant 404s above, so the advance is participant-scoped.
+    # The max seq comes from the UNFILTERED rows -- the participant has read
+    # the full thread, so the context_summary filter below must not stall the
+    # cursor. A session with no messages has max seq 0: nothing to advance,
+    # and the cursor is never moved backward.
+    if role == "participant":
+        max_seq = max((int(row.get("seq") or 0) for row in messages_rows), default=0)
+        if max_seq > 0:
+            await participants.set_read_cursor(
+                str(oid), tenant_id=tenant_id, user_id=user_id, last_read_seq=max_seq
+            )
+    # Todo 5: the authoritative live position, minted with the canonical
+    # serializer from durable state only, so a client can always reopen with
+    # after=<live_cursor> after a control invalidation.
+    active_run = session_doc.get("active_run")
+    if not isinstance(active_run, dict):
+        active_run = {}
+    active_message_id: Optional[str] = None
+    active_stream_seq: Optional[int] = None
+    active_candidate = str(active_run.get("message_id") or "")
+    # MESSAGE_ID_RE imported from session_live via the shared module below.
+    from app.dsh_runtime.session_live import MESSAGE_ID_RE
+
+    if (
+        active_candidate
+        and MESSAGE_ID_RE.match(active_candidate)
+        and str(active_run.get("status") or "") not in TERMINAL_TURN_STATUSES
+    ):
+        active_message_id = active_candidate
+        latest_projection = await db[KernelEventRepository.PROJECTIONS].find_one(
+            {"tenant_id": tenant_id, "message_id": active_message_id},
+            {"stream_seq": 1},
+            sort=[("stream_seq", -1)],
+        )
+        active_stream_seq = int((latest_projection or {}).get("stream_seq") or 0)
+    live_cursor = build_live_cursor({
+        "v": CURSOR_VERSION,
+        "session_id": str(oid),
+        "revision": revision_digest(
+            session=session_doc, messages=messages_rows, participants=participant_rows
+        ),
+        "last_message_seq": int(session_doc.get("next_message_seq") or 0),
+        "active_message_id": active_message_id,
+        "active_stream_seq": active_stream_seq,
+    })
     # 022 FR-15（T032 / QF-637）：GET 必须无副作用。原先读取会话详情时会顺手
     # 把 ``scheduled_unread`` 置为 False，属于惰性写语义 —— GET 重放（代理缓存、
     # 浏览器重试）确实会产生数据变更。标记已读拆到显式的
@@ -1165,7 +1279,7 @@ async def get_session(
     return ApiResponse(
         code=0,
         message="success",
-        data=SessionDetail(**data, messages=messages).model_dump(),
+        data=SessionDetail(**data, messages=messages, live_cursor=live_cursor).model_dump(),
     )
 
 
@@ -1462,11 +1576,16 @@ async def delete_session(
     except Exception as exc:  # noqa: BLE001 — conversation may have never existed
         log_print(f"[sessions] delete-path dispose_conversation skipped: {exc}", flush=True)
     await db.chat_sessions.delete_one(add_tenant_scope({"_id": oid, "user_id": str(user_id)}, tenant_id))
-    await db.chat_messages.delete_many(add_tenant_scope({"session_id": oid, "user_id": str(user_id)}, tenant_id))
+    # Cascade (plan todo 12): chat_messages and execution_logs are removed
+    # by session_id (keeping tenant_id) regardless of author -- the user_id
+    # filter here orphaned participant-authored rows; every
+    # session_participants row for the conversation is hard-deleted too.
+    await db.chat_messages.delete_many(add_tenant_scope({"session_id": oid}, tenant_id))
     try:
-        await db.execution_logs.delete_many(add_tenant_scope({"session_id": str(oid), "user_id": str(user_id)}, tenant_id))
+        await db.execution_logs.delete_many(add_tenant_scope({"session_id": str(oid)}, tenant_id))
     except Exception as exc:
         log_print(f"[sessions] delete execution_logs failed: {exc}", flush=True)
+    await SessionParticipantsRepository(db).delete_for_conversation(str(oid), tenant_id=tenant_id)
 
     return ApiResponse(
         code=0,

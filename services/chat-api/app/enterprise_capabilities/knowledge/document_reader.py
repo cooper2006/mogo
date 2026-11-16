@@ -13,7 +13,7 @@ from app.services.personal_knowledge.access import PersonalKnowledgeAccessServic
 async def _resolve_document(*, tenant_id: str, user_id: str, scope: str, source_id: str, require_parsed: bool = True) -> dict[str, Any]:
     if scope == "personal":
         access = await PersonalKnowledgeAccessService().require_view(
-            main_id=tenant_id, user_id=user_id, resource_id=source_id,
+            tenant_id=tenant_id, user_id=user_id, resource_id=source_id,
         )
         document_id = str(access.resource.get("processing_document_id") or access.resource.get("active_document_id") or "")
         if not document_id:
@@ -22,14 +22,14 @@ async def _resolve_document(*, tenant_id: str, user_id: str, scope: str, source_
         # work, this keeps revoked-resource checks independent of DB availability.
         db = get_db()
         document = await db.knowledge_documents.find_one({
-            "_id": document_id, "main_id": tenant_id, "resource_id": source_id,
+            "_id": document_id, "tenant_id": tenant_id, "resource_id": source_id,
             "scope": "personal", "deleted_at": None,
         })
     elif scope == "organization":
         db = get_db()
         document_id = source_id
         document = await db.knowledge_documents.find_one({
-            "_id": document_id, "main_id": tenant_id, "deleted_at": None,
+            "_id": document_id, "tenant_id": tenant_id, "deleted_at": None,
             "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
         })
         if document is not None:
@@ -68,7 +68,7 @@ async def read_knowledge_document(
         from app.knowledge_references.original_reader import read_original
         return await read_original(document, scope=scope, source_id=source_id, offset=offset, char_offset=char_offset, max_chars=max_chars)
     db = get_db()
-    base = {"main_id": tenant_id, "document_id": document_id}
+    base = {"tenant_id": tenant_id, "document_id": document_id}
     stage = "raw" if await db.knowledge_document_chunks.count_documents({**base, "chunk_stage": "raw"}) else "rag"
     query = {**base, "chunk_stage": "raw"} if stage == "raw" else {
         **base, "$or": [{"chunk_stage": "rag"}, {"chunk_stage": {"$exists": False}}],

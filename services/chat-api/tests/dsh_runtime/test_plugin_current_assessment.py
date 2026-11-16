@@ -22,7 +22,7 @@ def test_reassessment_rejects_package_that_changed_behind_fixed_record(monkeypat
     repository = Repository()
     monkeypatch.setattr(current_assessment, "DshPluginInstaller", lambda: Installer())
     asyncio.run(current_assessment.assess_existing_installation(
-        {"_id": "a" * 24, "main_id": "tenant", "owner_user_id": "",
+        {"_id": "a" * 32, "tenant_id": "tenant", "owner_user_id": "",
          "name": "plugin", "version": "1.0.0", "spec": "plugin@1.0.0"},
         repository=repository, dsh_version="0.2.2",
     ))

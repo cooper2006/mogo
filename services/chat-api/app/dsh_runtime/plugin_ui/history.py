@@ -18,7 +18,7 @@ async def hydrate_owned_history(*, http, host_url: str, headers: dict[str, str],
     db = get_db()
     ids: list[str] = []
     async for conversation in db.chat_sessions.find(
-        {"main_id": tenant_id, "user_id": user_id}, {"_id": 1},
+        {"tenant_id": tenant_id, "user_id": user_id}, {"_id": 1},
     ):
         ids.append(str(conversation["_id"]))
         if len(ids) == _BATCH_SIZE:

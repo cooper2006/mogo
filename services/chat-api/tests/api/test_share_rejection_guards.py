@@ -37,9 +37,9 @@ import uuid
 from typing import Any
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 from app.api.endpoints import dsh_chat, session_shares
 from app.api.principal import ApiPrincipal
 from app.core import quota_policy
@@ -64,8 +64,8 @@ PARTICIPANT = "participant"
 REBIND_BLOCKED = "session_shared_rebind_blocked"
 
 
-def _principal(main_id: str, user_id: str) -> ApiPrincipal:
-    return ApiPrincipal(kind="end_user", main_id=main_id, user_id=user_id)
+def _principal(tenant_id: str, user_id: str) -> ApiPrincipal:
+    return ApiPrincipal(kind="end_user", tenant_id=tenant_id, user_id=user_id)
 
 
 def _now() -> datetime.datetime:
@@ -76,7 +76,7 @@ async def _seed_session(db: Any, *, tenant_id: str, owner_id: str, title: str = 
     now = _now()
     result = await db.chat_sessions.insert_one({
         "user_id": owner_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "title": title,
         "created_at": now,
         "updated_at": now,
@@ -162,7 +162,7 @@ def test_unbound_legacy_session_share_returns_409_no_binding_and_no_token(api_db
 
     assert excinfo.value.status_code == 409
     assert excinfo.value.detail["code"] == "session_share_no_binding"
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc.get("share_token_hash") is None
 
 
@@ -182,7 +182,7 @@ def test_desktop_bound_session_share_returns_409_not_server(api_db) -> None:
 
     assert excinfo.value.status_code == 409
     assert excinfo.value.detail["code"] == "session_share_not_server"
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc.get("share_token_hash") is None
 
 
@@ -201,7 +201,7 @@ def test_server_bound_session_shares_successfully(api_db) -> None:
     data = response["data"]
     assert isinstance(data["token"], str) and data["token"]
     assert data["expires_at"] > _now()
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc["share_token_hash"] == hash_token(data["token"])
 
 
@@ -231,7 +231,7 @@ def test_share_gate_resolves_the_conversations_binding_after_rotation_to_a_parti
 
     data = response["data"]
     assert isinstance(data["token"], str) and data["token"]
-    doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert doc["share_token_hash"] == hash_token(data["token"])
 
 
@@ -253,7 +253,7 @@ class _FakeGateway:
     async def create_runtime(self, request):
         raise AssertionError("no turn may reach runtime creation in these tests")
 
-    async def create_session(self, request):
+    async def create_session(self, request, *, sealed_seed=None):
         raise AssertionError("no turn may reach kernel-session creation in these tests")
 
     def attach_session(self, **kwargs: Any) -> None:
@@ -296,7 +296,23 @@ def desktop_thread(real_mongo_db, monkeypatch):
     monkeypatch.setattr(chat_service_module, "get_db", lambda: harness.db, raising=False)
     monkeypatch.setattr(quota_policy, "get_db", lambda: harness.db, raising=False)
 
+    async def _admit_skill_selection(**kwargs: Any):
+        # 009 T009 turn 级 PreToolUse 钩子：HEAD 的 _start_chat_completions 每次
+        # turn 都经 admit_skill_selection(tool="dsh_turn")。无 skill 选择时门禁
+        # 必须放行（空 skill 短路），否则真实 gatekeeper 在测试网 fail-closed。
+        from types import SimpleNamespace
+        return SimpleNamespace(
+            selected_writing_skill_id=None, selected_skill_id=None,
+            selected_command_id=None,
+        )
+
+    monkeypatch.setattr(dsh_chat, "admit_skill_selection", _admit_skill_selection)
     gateway = _FakeGateway()
+
+    class _AllowAllTopicAdmission:
+        async def require(self, **_kwargs: Any) -> None:
+            return None
+
     chat = DshChatService(
         gateway=gateway,
         coordinator=RuntimeCoordinator(gateway, KernelBindingRepository(harness.db)),
@@ -305,6 +321,7 @@ def desktop_thread(real_mongo_db, monkeypatch):
         events=KernelEventRepository(harness.db),
         profiles=_NoProfiles(),
         kernel_version="test-kernel",
+        topic_admission=_AllowAllTopicAdmission(),
     )
 
     async def _finish_immediately(*, binding, message_id, **_kwargs):
@@ -336,7 +353,7 @@ def _identity_seam(ids: dict[str, ObjectId]):
             raise LookupError(f"no seeded end-user for bearer token {token!r}")
         # space_type="personal" + a seeded org row keep the completions quota
         # check (assert_quota_available) green in the 400-mapping tests.
-        return {"user": {"_id": oid, "status": "active", "space_type": "personal"}, "main_id": TENANT}
+        return {"user": {"_id": oid, "status": "active", "space_type": "personal"}, "tenant_id": TENANT}
 
     return resolve
 
@@ -370,7 +387,7 @@ def test_rebind_refuses_while_the_conversation_has_an_active_participant(desktop
     # and does NOT move the binding. Failing-first: on the unchanged code the
     # endpoint had no guard and returned 200.
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     session_id = harness.run(_seed_desktop_conversation(harness, ids, with_participant=True))
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", _identity_seam(ids))
 
@@ -387,7 +404,7 @@ def test_rebind_solo_owner_session_behaves_as_today(desktop_thread, monkeypatch)
     # Characterization: a single-owner conversation (no participants) rebinds
     # as today — 200 and the binding's runtime_id is updated in the DB.
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     session_id = harness.run(_seed_desktop_conversation(harness, ids, with_participant=False))
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", _identity_seam(ids))
 
@@ -403,7 +420,7 @@ def test_rebind_ignores_removed_participants(desktop_thread, monkeypatch) -> Non
     # The guard is keyed on ACTIVE participants (removed rows grant nothing):
     # a removed participant does not block the rebind.
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     session_id = harness.run(_seed_desktop_conversation(harness, ids, with_participant=True))
     harness.run(SessionParticipantsRepository(harness.db).remove(
         session_id, tenant_id=TENANT, user_id=str(ids[PARTICIPANT]),
@@ -421,11 +438,11 @@ def test_rebind_unknown_conversation_returns_404(desktop_thread, monkeypatch) ->
     # participants, so the guard does not fire) keeps the LookupError -> 404
     # desktop_code_session_not_found mapping.
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", _identity_seam(ids))
 
     with pytest.raises(HTTPException) as excinfo:
-        _rebind(harness, str(ObjectId()))
+        _rebind(harness, str(new_backend_id()))
 
     assert excinfo.value.status_code == 404
 
@@ -435,7 +452,7 @@ def test_rebind_malformed_conversation_id_returns_404_not_500(desktop_thread, mo
     # reaches an ObjectId conversion — the guard finds no rows and the
     # binding resolution misses, so the clean 404 stands.
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", _identity_seam(ids))
 
     with pytest.raises(HTTPException) as excinfo:
@@ -453,7 +470,7 @@ async def _seed_quota(harness: Any) -> None:
     # The personal-space path: remaining = total_points - used_points > 0, so
     # assert_quota_available passes and the turn reaches prepare_turn.
     await harness.db.organizations.insert_one({
-        "main_id": TENANT, "total_points": 1000, "used_points": 0,
+        "tenant_id": TENANT, "total_points": 1000, "used_points": 0,
     })
 
 
@@ -474,7 +491,7 @@ def test_participant_turn_on_desktop_binding_returns_400_not_500(desktop_thread,
     # except ValueError — never a 500. The REAL prepare_turn raises the
     # non-server rejection against the real desktop binding.
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     session_id = harness.run(_seed_desktop_conversation(harness, ids, with_participant=True))
     harness.run(_seed_quota(harness))
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", _identity_seam(ids))
@@ -490,7 +507,7 @@ def test_owner_turn_on_desktop_binding_maps_to_400_too(desktop_thread, monkeypat
     # Characterization: the same mapping holds for the owner's turn on a
     # desktop-bound conversation (the pre-existing desktop path).
     harness = desktop_thread
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId()}
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id()}
     session_id = harness.run(_seed_desktop_conversation(harness, ids, with_participant=False))
     harness.run(_seed_quota(harness))
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", _identity_seam(ids))

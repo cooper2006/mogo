@@ -82,8 +82,8 @@ def test_denied_enterprise_plugin_cannot_be_restored_by_personal_same_name(monke
         {"_id": "self-only", "name": "personal", "version": "1", "spec": "personal@1", "owner_user_id": "user-b", "engine": "dsh"},
     ]))
 
-    async def restricted(resource_type, *, main_id, user_id, resource_ids):
-        assert (resource_type, main_id, user_id) == ("plugin", "tenant-a", "user-b")
+    async def restricted(resource_type, *, tenant_id, user_id, resource_ids):
+        assert (resource_type, tenant_id, user_id) == ("plugin", "tenant-a", "user-b")
         assert list(resource_ids) == ["org-id"]
         return set()
 

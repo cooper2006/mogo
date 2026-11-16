@@ -23,9 +23,11 @@ from .credential_lease import KeyedAsyncLock
 from .errors import DshNotFoundError, DshProtocolError, DshTransportError
 from .event_mapper import DshEventMapper
 from .profile.plugin_runtime_recovery import profile_without_unavailable_plugins
+from .plugin_management.runtime_health import mark_runtime_unavailable
 from .transport import KernelHostTransport
 from .turn_backpressure import TurnBackpressure
 from .temporal_context import build_temporal_context
+from app.execution_isolation.personal_space import conversation_space_key
 
 
 @dataclass(frozen=True)
@@ -468,6 +470,32 @@ class DshAgentKernelGateway(AgentKernelContract):
             cursor = event.cursor
             mapped.append(event)
         return mapped
+
+    async def head_cursor(self, session_id: str) -> int:
+        """Return the runtime journal's CURRENT head cursor for a session.
+
+        After a resume the host rebuilds the journal via ``resetFromSession``
+        (cursors renumbered from 1), so the durable binding cursor may point
+        inside reimported history. The turn runner probes this head BEFORE
+        ``send`` and subscribes after it, so only the new turn's events flow
+        live. Hosts that predate ``head_only`` ignore the flag and return the
+        full list; the max-cursor fallback keeps them working (at the cost of
+        one history-sized fetch per turn).
+        """
+        binding = self._binding(session_id)
+        response = await self._transport.request(
+            "GET",
+            f"/v1/runtimes/{binding.runtime_id}/sessions/{session_id}/events",
+            params={"after": 0, "head_only": 1},
+        )
+        head = response.get("head")
+        if isinstance(head, bool) or not isinstance(head, int) or head < 0:
+            native_events = response.get("events")
+            if not isinstance(native_events, list):
+                raise DshProtocolError("DSH events-head response must contain a head cursor")
+            head = max((self._event_cursor(item) for item in native_events), default=0)
+            head = max(head, 0)
+        return head
 
     def _binding(self, session_id: str) -> _SessionBinding:
         try:

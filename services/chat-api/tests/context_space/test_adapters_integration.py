@@ -424,7 +424,7 @@ async def test_resolve_skill_asset(fake_db, memory_store) -> None:
 
 async def test_skill_no_tenant_agnostic_fallback(fake_db, memory_store, monkeypatch) -> None:
     """C3 (2026-10-06 R2 遗留建议): skill resolution must not fall back to a
-    tenant-agnostic ``_id`` lookup. A skill stored under another org's ``main_id``
+    tenant-agnostic ``_id`` lookup. A skill stored under another org's ``tenant_id``
     must resolve to 404, not leak across tenants.
 
     The shared ``fake_db`` fixture patches ``add_tenant_scope`` to a no-op so most

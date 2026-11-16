@@ -199,6 +199,16 @@ async def create_instance(payload: dict[str, Any]) -> str:
     return str(result.inserted_id)
 
 
+async def add_vision_capability(instance_id: str, tenant_id: str) -> bool:
+    """Add one capability without rewriting model credentials or group settings."""
+    db = get_db()
+    result = await db[INSTANCE_COLLECTION].update_one(
+        {"_id": to_backend_id(instance_id), "tenant_id": tenant_id},
+        {"$addToSet": {"capabilities": "vision"}, "$set": {"updated_at": utcnow()}},
+    )
+    return result.matched_count > 0
+
+
 async def update_instance(instance_id: str, payload: dict[str, Any]) -> bool:
     db = get_db()
     set_doc: dict[str, Any] = {

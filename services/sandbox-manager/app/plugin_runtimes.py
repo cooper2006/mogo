@@ -12,14 +12,15 @@ from uuid import uuid4
 from .docker_engine import DockerEngine
 from .lease_store import LeaseStore
 from .storage_paths import legacy_runtime_root, manager_state_root, workspace_root
+from app.sandbox_env import sandbox_env
 
 
 class PluginRuntimes:
     def __init__(self, engine: DockerEngine) -> None:
         self.engine = engine
-        self.project = os.environ.get("MOGO_SANDBOX_COMPOSE_PROJECT", "mogo")
-        self.image = os.environ["MOGO_SANDBOX_RUNTIME_IMAGE"]
-        self.volume = os.environ["MOGO_SANDBOX_WORKSPACE_VOLUME"]
+        self.project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
+        self.image = sandbox_env("SANDBOX_RUNTIME_IMAGE", required=True)
+        self.volume = sandbox_env("SANDBOX_WORKSPACE_VOLUME", required=True)
         self.volume_root = workspace_root()
         self.legacy_root = legacy_runtime_root()
         self._store = LeaseStore(manager_state_root(), legacy_root=self.legacy_root)
@@ -55,7 +56,7 @@ class PluginRuntimes:
         legacy_storage = self.legacy_root / "sandbox-runtimes" / storage_key
         if legacy_storage.is_dir():
             relative_storage = f"sandbox-runtimes/{storage_key}"
-            storage_volume = os.environ["MOGO_SANDBOX_RUNTIME_VOLUME"]
+            storage_volume = sandbox_env("SANDBOX_RUNTIME_VOLUME", required=True)
         else:
             relative_storage = f"plugin-runtimes/{storage_key}"
             storage = self.volume_root / relative_storage
@@ -82,7 +83,7 @@ class PluginRuntimes:
             }]
             if (self.legacy_root / "plugin-archives").is_dir():
                 mounts.append({
-                    "Type": "volume", "Source": os.environ["MOGO_SANDBOX_RUNTIME_VOLUME"],
+                    "Type": "volume", "Source": sandbox_env("SANDBOX_RUNTIME_VOLUME", required=True),
                     "Target": "/data/dsh-runtime/plugin-archives", "ReadOnly": True,
                     "VolumeOptions": {"Subpath": "plugin-archives", "NoCopy": True},
                 })

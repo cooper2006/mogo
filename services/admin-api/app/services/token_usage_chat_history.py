@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from bson import ObjectId
+from app.core.ids import is_valid_backend_id
+
 
 
 def _format_time(value: Any) -> str | None:
@@ -47,12 +48,12 @@ async def load_visible_turn(db: Any, row: dict[str, Any], main_id: str, *, langu
             {"conversation_id": 1},
         )
         conversation_id = str((binding or {}).get("conversation_id") or "")
-        if ObjectId.is_valid(conversation_id):
-            session_oid = ObjectId(conversation_id)
+        if is_valid_backend_id(conversation_id):
+            session_oid = conversation_id
 
     if request_id:
         query: dict[str, Any] = {
-            "main_id": main_id,
+            "tenant_id": main_id,
             "message_id": request_id,
             "role": "assistant",
             "message_type": {"$ne": "context_summary"},
@@ -67,7 +68,7 @@ async def load_visible_turn(db: Any, row: dict[str, Any], main_id: str, *, langu
         return {"sessionId": "", "title": fallback_title, "messages": []}
 
     session = await db.chat_sessions.find_one(
-        {"_id": session_oid, "main_id": main_id}, {"title": 1}
+        {"_id": session_oid, "tenant_id": main_id}, {"title": 1}
     )
     if not session:
         return {"sessionId": "", "title": fallback_title, "messages": []}
@@ -77,7 +78,7 @@ async def load_visible_turn(db: Any, row: dict[str, Any], main_id: str, *, langu
         if isinstance(call_time, datetime):
             user = await db.chat_messages.find_one(
                 {
-                    "main_id": main_id,
+                    "tenant_id": main_id,
                     "session_id": session_oid,
                     "role": "user",
                     "runtime_owner": "dsh",
@@ -88,7 +89,7 @@ async def load_visible_turn(db: Any, row: dict[str, Any], main_id: str, *, langu
             if user:
                 assistant = await db.chat_messages.find_one(
                     {
-                        "main_id": main_id,
+                        "tenant_id": main_id,
                         "session_id": session_oid,
                         "role": "assistant",
                         "runtime_owner": "dsh",
@@ -100,7 +101,7 @@ async def load_visible_turn(db: Any, row: dict[str, Any], main_id: str, *, langu
     if assistant:
         user = await db.chat_messages.find_one(
             {
-                "main_id": main_id,
+                "tenant_id": main_id,
                 "session_id": session_oid,
                 "role": "user",
                 "message_type": {"$ne": "context_summary"},

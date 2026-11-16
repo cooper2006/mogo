@@ -9,6 +9,8 @@ from app.services.skill_packages import SkillPackageError, SkillPackageInstaller
 from app.services.skill_packages.validator import MAX_ARCHIVE_BYTES
 from app.services.skill_packages.upgrade import SkillPackageUpgradeInspector
 from app.services.skill_sharing.distribution import SkillDistributionService
+from app.services.skill_packages.readiness import environment_status, retry_environment
+from app.core.db import get_db
 from app.utils.uploads import read_upload_with_limit
 
 
@@ -77,6 +79,39 @@ async def install_personal_skill_zip(
     return _response({**result, "upgrade": upgrade})
 
 
+@router.get("/skills/{skill_id}/dependency-status")
+async def personal_skill_dependency_status(
+    skill_id: str,
+    principal: ApiPrincipal = Depends(require_end_user_principal),
+) -> dict[str, Any]:
+    """Dependency environment readiness for a personal Skill package.
+
+    Restored by the D7 audit: user-web calls this endpoint, but 7140ef24
+    dropped it from the merge.
+    """
+    row = await get_db().user_skills.find_one(
+        {"_id": skill_id, "tenant_id": principal.tenant_id, "user_id": principal.user_id},
+        {"package_digest": 1, "package_files": 1, "pending_package": 1, "user_id": 1, "tenant_id": 1},
+    )
+    if not row or not row.get("package_digest"):
+        raise HTTPException(status_code=404, detail="Skill package not found")
+    return _response({"status": await environment_status(row) or "not_required"})
+
+
+@router.post("/skills/{skill_id}/dependency-retry")
+async def retry_personal_skill_dependency(
+    skill_id: str,
+    principal: ApiPrincipal = Depends(require_end_user_principal),
+) -> dict[str, Any]:
+    row = await get_db().user_skills.find_one(
+        {"_id": skill_id, "tenant_id": principal.tenant_id, "user_id": principal.user_id},
+        {"package_digest": 1, "package_files": 1, "pending_package": 1, "user_id": 1, "tenant_id": 1},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Skill package not found")
+    return _response({"status": await retry_environment(row) or "not_required"})
+
+
 @router.post("/organization-skills/install-zip")
 async def install_organization_skill_zip(
     file: UploadFile = File(...),
@@ -113,3 +148,36 @@ async def install_organization_skill_zip(
         details={"scope": "organization", "fileName": str(file.filename or ""), "version": str(result.get("version") or "")},
     )
     return _response({**result, "upgrade": upgrade})
+
+
+@router.get("/organization-skills/{skill_id}/dependency-status")
+async def organization_skill_dependency_status(
+    skill_id: str,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> dict[str, Any]:
+    """Dependency environment readiness for an organization Skill package."""
+    if principal.kind != "admin_service":
+        raise HTTPException(status_code=403, detail="organization_install_forbidden")
+    row = await get_db().skills.find_one(
+        {"_id": skill_id, "tenant_id": principal.tenant_id},
+        {"package_digest": 1, "package_files": 1, "pending_package": 1},
+    )
+    if not row or not row.get("package_digest"):
+        raise HTTPException(status_code=404, detail="Skill package not found")
+    return _response({"status": await environment_status(row) or "not_required"})
+
+
+@router.post("/organization-skills/{skill_id}/dependency-retry")
+async def retry_organization_skill_dependency(
+    skill_id: str,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> dict[str, Any]:
+    if principal.kind != "admin_service":
+        raise HTTPException(status_code=403, detail="organization_install_forbidden")
+    row = await get_db().skills.find_one(
+        {"_id": skill_id, "tenant_id": principal.tenant_id},
+        {"package_digest": 1, "package_files": 1, "pending_package": 1},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Skill package not found")
+    return _response({"status": await retry_environment(row) or "not_required"})

@@ -10,20 +10,20 @@ from .external_messages import external_message
 
 
 async def search_external_knowledge(
-    *, query: str, main_id: str, user_id: str, config: dict[str, Any], language: str = "zh",
+    *, query: str, tenant_id: str, user_id: str, config: dict[str, Any], language: str = "zh",
 ) -> dict[str, Any]:
     tool_id = str(config.get("toolId") or "")
-    tool = await external_tool_service.get(tool_id, main_id, scope="organization")
+    tool = await external_tool_service.get(tool_id, tenant_id, scope="organization")
     if not tool or tool.get("status") != "active":
         raise ValueError(external_message("tool_unavailable", language))
-    if not await resource_is_allowed("tool", main_id=main_id, user_id=user_id, resource_id=tool_id):
+    if not await resource_is_allowed("tool", main_id=tenant_id, user_id=user_id, resource_id=tool_id):
         raise PermissionError(external_message("access_denied", language))
     tool_type = str(tool.get("type") or "")
     mcp_name = str(config.get("mcpToolName") or "")
     if tool_type == "mcp" and mcp_name not in set((tool.get("config") or {}).get("enabledToolNames") or []):
         raise ValueError(external_message("mcp_disabled", language))
     outcome = await external_tool_service.execute_runtime(
-        main_id=main_id,
+        tenant_id=tenant_id,
         external_tool_id=tool_id,
         provider_type=tool_type,
         mcp_tool_name=mcp_name,

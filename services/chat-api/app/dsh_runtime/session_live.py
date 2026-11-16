@@ -54,7 +54,10 @@ CURSOR_KEYS = (
 )
 MAX_CURSOR_CHARS = 2048
 SAFE_INT_MAX = 9007199254740991
-SESSION_ID_RE = re.compile(r"^[0-9a-f]{24}$")
+# hex32 终态主键（见 app/core/ids.py）：实体主键由 ObjectId 的 24-hex
+# 统一迁移为 32-hex 字符串。光标里携带的 session_id 同样必须是 32-hex，
+# 否则 build_live_cursor 会把每个正常会话都判成 InvalidLiveCursorError。
+SESSION_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 REVISION_RE = re.compile(r"^[0-9a-f]{64}$")
 MESSAGE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _B64URL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -786,7 +789,6 @@ class SessionLiveService:
         ):
             run_id = binding["active_turn"].get("request_id") or None
         run_status = run_entry.get("status") if run_entry else None
-
         # -- durable execution projections ---------------------------------------
         rows: list[dict[str, Any]] = []
         if tracked is not None:

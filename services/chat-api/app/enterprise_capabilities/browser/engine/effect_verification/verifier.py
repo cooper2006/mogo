@@ -17,6 +17,7 @@ from .resource_identity import collect_resource_identity_evidence
 from .semantic_alignment import assess_outcome_alignment
 from .status_semantics import classify_status_text, is_unambiguous_outcome_text
 from .structural_outcome import collect_structural_outcome_evidence
+from .reason_locale import verification_reason
 
 
 class _ModelVerdict(DecisionOutput):
@@ -39,14 +40,14 @@ async def verify_effect(
         *collect_evidence(contract=contract, before=before, after=after),
         *list(supplemental_evidence or []),
     ]
-    deterministic = _deterministic_verdict(contract=contract, evidence=evidence)
+    deterministic = _deterministic_verdict(contract=contract, evidence=evidence, lang=lang)
     if deterministic is not None:
         receipt = _receipt(contract, evidence, **deterministic)
         return await _apply_semantic_outcome_guard(
             receipt=receipt, contract=contract, after=after, lang=lang, llm=llm,
         )
     if not evidence:
-        return _receipt(contract, evidence, status="unknown", confidence=0.0, reason="没有观测到可验证的状态变化")
+        return _receipt(contract, evidence, status="unknown", confidence=0.0, reason=verification_reason("no_state_change", lang))
     model = await _model_verdict(contract=contract, evidence=evidence, lang=lang, llm=llm)
     allowed = {item.evidence_id for item in evidence}
     selected = [item for item in evidence if item.evidence_id in allowed.intersection(model.evidence_ids)]
@@ -86,8 +87,10 @@ async def _apply_semantic_outcome_guard(
     if not alignment.blocks_action:
         return receipt
     detail = (
-        f"预期业务对象“{alignment.intended.entity}”，实际结果表示“{alignment.observed.entity}”："
-        f"{alignment.reason}"
+        f"预期业务对象“{alignment.intended.entity}”，实际结果表示“{alignment.observed.entity}”：{alignment.reason}"
+        if lang.startswith("zh") else
+        f"Expected business object {alignment.intended.entity!r}, but the result indicates "
+        f"{alignment.observed.entity!r}: {alignment.reason}"
     )
     mismatch = _ev("semantic", "semantic_mismatch", detail, "negative", 1.0)
     return receipt.model_copy(update={
@@ -148,7 +151,7 @@ def collect_evidence(*, contract: EffectContract, before: Observation, after: Ob
     return evidence[:80]
 
 
-def _deterministic_verdict(*, contract: EffectContract, evidence: List[EffectEvidence]) -> Dict[str, Any] | None:
+def _deterministic_verdict(*, contract: EffectContract, evidence: List[EffectEvidence], lang: str) -> Dict[str, Any] | None:
     status_kinds = {"transient_dom", "page_status_delta", "page_message_delta"}
     negatives = [item for item in evidence if item.polarity == "negative" and item.kind in status_kinds]
     if negatives:
@@ -164,33 +167,33 @@ def _deterministic_verdict(*, contract: EffectContract, evidence: List[EffectEvi
         return {
             "status": "confirmed_success",
             "confidence": 0.9,
-            "reason": "提交后页面获得了新的稳定业务对象标识",
+            "reason": verification_reason("object_id", lang),
         }
     if durable_new_result:
         return {
             "status": "confirmed_success",
             "confidence": 0.94,
-            "reason": "提交值已离开编辑字段，并作为新增内容出现在非编辑结果区",
+            "reason": verification_reason("value_added", lang),
         }
     if "collection_count_increased" in kinds and "form_closed" in kinds:
         return {
             "status": "confirmed_success",
             "confidence": 0.86,
-            "reason": "提交后编辑表单关闭，且结果集合中的项目数量增加",
+            "reason": verification_reason("count_increased", lang),
         }
     if transitioned and durable_payload:
         return {
             "status": "confirmed_success",
             "confidence": 0.9,
-            "reason": "提交后页面发生跳转、编辑表单关闭，且结果页面包含本次填写内容",
+            "reason": verification_reason("result_present", lang),
         }
     if transitioned:
-        reason = "提交后页面发生跳转且编辑表单关闭，但尚未核验业务结果中存在本次填写内容"
+        reason = verification_reason("result_unverified", lang)
         if any(item.polarity == "pending" for item in evidence):
-            reason += "，同时捕获到处理中提示"
+            reason += verification_reason("pending_notice", lang)
         return {"status": "pending", "confidence": 0.72, "reason": reason}
     if any(item.polarity == "pending" for item in evidence):
-        return {"status": "pending", "confidence": 0.7, "reason": "捕获到处理中状态，等待最终结果或执行回查"}
+        return {"status": "pending", "confidence": 0.7, "reason": verification_reason("pending_state", lang)}
     return None
 
 
@@ -220,7 +223,7 @@ async def _model_verdict(*, contract: EffectContract, evidence: List[EffectEvide
         )
     except Exception as exc:
         log_print(f"[enterprise_capabilities.browser.engine.effect_verification.verifier._model_verdict] suppressed {type(exc).__name__}: {exc}", flush=True)
-        return _ModelVerdict(status="unknown", confidence=0.0, reason="模型验证不可用")
+        return _ModelVerdict(status="unknown", confidence=0.0, reason=verification_reason("model_unavailable", lang))
 
 
 def _receipt(contract: EffectContract, evidence: List[EffectEvidence], *, status: str, confidence: float, reason: str) -> EffectReceipt:

@@ -20,22 +20,21 @@ router = APIRouter()
 
 
 class PresentationSettingsPayload(BaseModel):
-    llmModelId: str = Field(min_length=1, max_length=120)
-    imageModelId: str = Field(min_length=1, max_length=120)
-    visionModelId: str = Field(min_length=1, max_length=120)
+    enabled: bool = False
+    llmModelId: str = Field(default="", max_length=120)
+    imageModelId: str = Field(default="", max_length=120)
 
 
 def _serialize(doc: dict[str, Any] | None) -> dict[str, Any]:
     source = doc or {}
     return {
+        "enabled": source.get("enabled") is True,
         "configured": all(str(source.get(key) or "").strip() for key in (
             "llm_model_id",
             "image_model_id",
-            "vision_model_id",
         )),
         "llmModelId": str(source.get("llm_model_id") or ""),
         "imageModelId": str(source.get("image_model_id") or ""),
-        "visionModelId": str(source.get("vision_model_id") or ""),
         "updatedAt": utc_iso(source.get("updated_at")),
     }
 
@@ -44,21 +43,30 @@ async def _require_model(tenant_id: str, model_id: str, capability: str, label: 
     if not str(model_id or "").strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"请选择{label}",
+            detail=f"PPT 模型不可用: {capability}",
         )
     try:
         instance = await find_instance_by_id(model_id, tenant_id)
     except InvalidId as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"请选择有效的{label}",
+            detail=f"PPT 模型不可用: {capability}",
         ) from exc
     capabilities = set(normalize_capabilities(instance.get("capabilities") or [])) if instance else set()
     if instance is None or instance.get("status") != "active" or capability not in capabilities:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"{label}不存在、已禁用或不支持 {capability} 能力",
+            detail=f"PPT 模型不可用: {capability}",
         )
+
+
+async def _models_available(tenant_id: str, settings: dict[str, Any]) -> bool:
+    for key, capability in (("llmModelId", "chat"), ("imageModelId", "image_generation")):
+        try:
+            await _require_model(tenant_id, settings[key], capability, capability)
+        except HTTPException:
+            return False
+    return True
 
 
 @router.get("")
@@ -66,7 +74,9 @@ async def get_settings(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     tenant_id = str(current_user.get("tenant_id") or "default")
-    return _serialize(await get_presentation_settings(tenant_id))
+    result = _serialize(await get_presentation_settings(tenant_id))
+    result["available"] = await _models_available(tenant_id, result)
+    return result
 
 
 @router.put("")
@@ -75,17 +85,19 @@ async def put_settings(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     tenant_id = str(current_user.get("tenant_id") or "default")
-    await _require_model(tenant_id, payload.llmModelId, "chat", "PPT 内容与布局模型")
-    await _require_model(tenant_id, payload.imageModelId, "image_generation", "PPT 图片生成模型")
-    await _require_model(tenant_id, payload.visionModelId, "vision", "PPT 视觉重建模型")
+    if payload.enabled:
+        await _require_model(tenant_id, payload.llmModelId, "chat", "PPT 内容与布局模型")
+        await _require_model(tenant_id, payload.imageModelId, "image_generation", "PPT 图片生成模型")
     saved = await save_presentation_settings(
         tenant_id=tenant_id,
+        enabled=payload.enabled,
         llm_model_id=payload.llmModelId,
         image_model_id=payload.imageModelId,
-        vision_model_id=payload.visionModelId,
         updated_by=str(current_user.get("username") or ""),
     )
-    return _serialize(saved)
+    result = _serialize(saved)
+    result["available"] = await _models_available(tenant_id, result)
+    return result
 
 
 __all__ = ["PresentationSettingsPayload", "router"]

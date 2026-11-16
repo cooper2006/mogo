@@ -14,6 +14,7 @@ from app.dsh_runtime.transport import HttpKernelHostTransport
 from app.dsh_runtime.plugin_management.installer import PluginInstallError
 from app.dsh_runtime.plugin_management.offline_package_capture import initialize_package_source, imported_plugin_record
 from app.dsh_runtime.plugin_management.source_policy import is_fixed_npm_source
+from app.core.sandbox_env import sandbox_env
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ async def inspect_plugin_spec(spec: str) -> dict:
     if not spec or len(spec) > 500 or any(ord(ch) < 32 for ch in spec):
         raise PluginInstallError("Invalid DSH plugin spec")
     await initialize_package_source()
-    offline_only = (Path(os.environ.get("MOVO_OFFLINE_PACKAGE_ROOT", "/offline-packages")) / "offline-only").is_file()
+    offline_only = (Path(sandbox_env("OFFLINE_PACKAGE_ROOT", "/offline-packages")) / "offline-only").is_file()
     inspect_spec = spec
     offline_source_dsh_version = ""
     if offline_only and is_fixed_npm_source(spec):

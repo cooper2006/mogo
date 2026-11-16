@@ -41,9 +41,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 from app.api.endpoints import dsh_chat
 from app.api.endpoints.dsh_chat import CancelRequest
 from app.dsh_runtime import chat_service as chat_service_module
@@ -78,6 +78,7 @@ class _FakeRuntime:
     def __init__(self, runtime_id: str) -> None:
         self.runtime_id = runtime_id
         self.kernel_version = "test-kernel"
+        self.isolation_key = "test-isolation"
 
 
 class _FakeGateway:
@@ -101,7 +102,7 @@ class _FakeGateway:
         self._runtimes[request.isolation_key] = runtime
         return runtime
 
-    async def create_session(self, request: CreateSessionRequest):
+    async def create_session(self, request: CreateSessionRequest, *, sealed_seed=None):
         self._session_count += 1
         return SimpleNamespace(session_id=f"ks-{self._session_count}")
 
@@ -230,15 +231,15 @@ def cancellable_thread(real_mongo_db, monkeypatch):
     harness.run(KernelBindingRepository(harness.db).ensure_indexes())
     monkeypatch.setattr(chat_service_module, "get_db", lambda: harness.db, raising=False)
 
-    ids = {OWNER: ObjectId(), PARTICIPANT: ObjectId(), SECOND: ObjectId()}
-    session_oid = ObjectId()
+    ids = {OWNER: new_backend_id(), PARTICIPANT: new_backend_id(), SECOND: new_backend_id()}
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": str(ids[OWNER]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": "Shared chat",
                 "created_at": now,
                 "updated_at": now,
@@ -355,7 +356,7 @@ def _endpoint_seams(monkeypatch, harness, ids: dict[str, str], chat, tools) -> N
         oid = tokens.get(token)
         if oid is None:
             raise LookupError(f"no seeded end-user for bearer token {token!r}")
-        return {"user": {"_id": oid, "status": "active"}, "main_id": TENANT}
+        return {"user": {"_id": oid, "status": "active"}, "tenant_id": TENANT}
 
     monkeypatch.setattr(dsh_chat, "_resolve_session_user", resolve)
     monkeypatch.setattr(dsh_chat, "get_db", lambda: harness.db)

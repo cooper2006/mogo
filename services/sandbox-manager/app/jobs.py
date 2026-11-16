@@ -11,6 +11,7 @@ from .docker_engine import DockerEngine, split_docker_logs
 from .settings_store import SettingsStore
 from .skill_environments import SkillEnvironments
 from .storage_paths import legacy_runtime_root, manager_state_root
+from app.sandbox_env import sandbox_env
 
 
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -20,16 +21,16 @@ SKILL_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 class ScriptJobs:
     def __init__(self, engine: DockerEngine) -> None:
         self.engine = engine
-        self.root = Path(os.environ.get("MOGO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
-        self.volume = os.environ["MOGO_SANDBOX_WORKSPACE_VOLUME"]
-        self.image = os.environ["MOGO_SANDBOX_SCRIPT_IMAGE"]
-        self.slots = threading.BoundedSemaphore(int(os.environ.get("MOGO_SANDBOX_MAX_CONCURRENT", "2")))
-        self.project = os.environ.get("MOGO_SANDBOX_COMPOSE_PROJECT", "mogo")
+        self.root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+        self.volume = sandbox_env("SANDBOX_WORKSPACE_VOLUME", required=True)
+        self.image = sandbox_env("SANDBOX_SCRIPT_IMAGE", required=True)
+        self.slots = threading.BoundedSemaphore(int(sandbox_env("SANDBOX_MAX_CONCURRENT", "2")))
+        self.project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
         self._state_lock = threading.Lock()
         self._running = 0
         self._pending = 0
         self._settings = SettingsStore(manager_state_root(), legacy_root=legacy_runtime_root())
-        self._max_pending = self._settings.max_pending(int(os.environ.get("MOGO_SANDBOX_MAX_PENDING", "8")))
+        self._max_pending = self._settings.max_pending(int(sandbox_env("SANDBOX_MAX_PENDING", "8")))
         self.environments = SkillEnvironments(engine)
 
     def set_max_pending(self, value: int) -> dict:
@@ -45,7 +46,7 @@ class ScriptJobs:
             return {
                 "running": self._running,
                 "pending": self._pending,
-                "capacity": int(os.environ.get("MOGO_SANDBOX_MAX_CONCURRENT", "2")),
+                "capacity": int(sandbox_env("SANDBOX_MAX_CONCURRENT", "2")),
                 "max_pending": self._max_pending,
             }
 

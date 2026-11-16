@@ -116,7 +116,7 @@ def test_build_viewer_context_rejects_legacy_fabricated_auth_dict():
     """DEP-1: the old endpoint-test fixture must NOT be accepted."""
     legacy = {
         "user_id": "u1",
-        "main_id": TENANT,
+        "tenant_id": TENANT,
         "role": FULL_ACCESS_ROLE_KEY,
         "is_workspace_member": True,
     }
@@ -308,7 +308,7 @@ async def test_load_primary_org_id_failure_is_fail_closed():
 @pytest.mark.asyncio
 async def test_resolve_viewer_context_rejects_fabricated_auth(monkeypatch):
     async def _legacy(authorization):
-        return {"user_id": "u1", "main_id": TENANT, "role": FULL_ACCESS_ROLE_KEY}
+        return {"user_id": "u1", "tenant_id": TENANT, "role": FULL_ACCESS_ROLE_KEY}
 
     monkeypatch.setattr("app.api.endpoints.auth._resolve_session_user", _legacy)
     with pytest.raises(HTTPException) as exc:

@@ -21,9 +21,9 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 import app.api.endpoints.dsh_chat as dsh_chat
 from app.api.endpoints.dsh_chat import chat_message_events
 from app.dsh_runtime.application import dsh_runtime_application
@@ -58,6 +58,7 @@ class _FakeRuntime:
     def __init__(self, *, runtime_id: str, kernel_version: str) -> None:
         self.runtime_id = runtime_id
         self.kernel_version = kernel_version
+        self.isolation_key = "test-isolation"
 
 
 class _FakeGateway:
@@ -126,10 +127,10 @@ def _users() -> tuple[dict[str, str], dict[str, str]]:
     exactly what ``_identity`` returns for the bearer.
     """
     users = {
-        OWNER: str(ObjectId()),
-        PARTICIPANT: str(ObjectId()),
-        NON_MEMBER: str(ObjectId()),
-        "user-othertenant": str(ObjectId()),
+        OWNER: str(new_backend_id()),
+        PARTICIPANT: str(new_backend_id()),
+        NON_MEMBER: str(new_backend_id()),
+        "user-othertenant": str(new_backend_id()),
     }
     tenant_by_token = {
         OWNER: TENANT,
@@ -146,7 +147,7 @@ def _identity_seam(users: dict[str, str], tenant_by_token: dict[str, str]):
         oid = users.get(token)
         if oid is None:
             raise LookupError(f"no seeded end-user for bearer token {token!r}")
-        return {"user": {"_id": oid, "status": "active"}, "main_id": tenant_by_token[token]}
+        return {"user": {"_id": oid, "status": "active"}, "tenant_id": tenant_by_token[token]}
 
     return resolve
 
@@ -155,7 +156,7 @@ def _seed_session(harness, *, owner: str, tenant: str = TENANT) -> str:
     async def seed():
         row = {
             "user_id": owner,
-            "main_id": tenant,
+            "tenant_id": tenant,
             "title": "Shared chat",
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow(),
@@ -170,9 +171,9 @@ def _seed_message(harness, session_id: str, *, user_id: str, message_id: str, te
     async def seed():
         await harness.db.chat_messages.insert_one(
             {
-                "session_id": ObjectId(session_id),
+                "session_id": session_id,
                 "user_id": user_id,
-                "main_id": tenant,
+                "tenant_id": tenant,
                 "seq": 1,
                 "role": "assistant",
                 "content": "",

@@ -8,6 +8,8 @@ from app.services.skill_packages.execution_requirements import package_uses_exec
 
 
 class Policy:
+    # 产品扩展协议层：``policy.allows`` 的 ``main_id`` 形参由私有发行版注入对象
+    # 决定，属于对外契约，**有意保留** main_id 命名。
     async def allows(self, *, main_id: str, user_id: str, capability: str) -> bool:
         return capability != "data.run_script@v1"
 
@@ -59,7 +61,6 @@ def test_authorized_skill_remains_visible_with_execution_reason(monkeypatch):
     monkeypatch.setattr(skill_api, "attach_environment_status", no_status)
     monkeypatch.setattr(skill_api, "filter_allowed_resource_ids", allowed)
     response = asyncio.run(skill_api.list_selectable_skills(
-        user_id="member", main_id="tenant", main_id_snake=None,
         scope="all", keyword="", cursor=None, limit=20,
     ))
     item = response.data["items"][0]
@@ -88,7 +89,6 @@ def test_preparing_skill_remains_visible_but_cannot_be_selected(monkeypatch):
     monkeypatch.setattr(skill_api, "attach_environment_status", no_status)
     monkeypatch.setattr(skill_api, "filter_allowed_resource_ids", allowed)
     response = asyncio.run(skill_api.list_selectable_skills(
-        user_id="member", main_id="tenant", main_id_snake=None,
         scope="all", keyword="", cursor=None, limit=20,
     ))
     item = response.data["items"][0]

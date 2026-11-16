@@ -35,8 +35,7 @@ import datetime
 from typing import Any
 
 import pytest
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.api.endpoints import sessions
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.conversation.repository import ConversationRepository
@@ -54,8 +53,8 @@ def _at(seconds_offset: int) -> datetime.datetime:
 
 
 async def _seed_user(db: Any, *, tenant_id: str, name: str) -> str:
-    user_id = ObjectId()
-    await db.end_users.insert_one({"_id": user_id, "main_id": tenant_id, "name": name, "status": "active"})
+    user_id = new_backend_id()
+    await db.end_users.insert_one({"_id": user_id, "tenant_id": tenant_id, "name": name, "status": "active"})
     return str(user_id)
 
 
@@ -74,7 +73,7 @@ async def _seed_session(
     now = updated_at or _now()
     result = await db.chat_sessions.insert_one({
         "user_id": owner_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "title": title,
         "created_at": now,
         "updated_at": now,
@@ -95,9 +94,9 @@ async def _seed_message(
     message_type: str = "normal",
 ) -> None:
     await db.chat_messages.insert_one({
-        "session_id": ObjectId(session_id),
+        "session_id": session_id,
         "user_id": user_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "role": role,
         "content": content,
         "created_at": _at(-100),
@@ -123,7 +122,7 @@ def api_db(real_mongo_db, monkeypatch):
     # ConversationRepository.ensure_indexes() in production) — the fixture
     # mirrors the production requirement without executing that module.
     harness.run(harness.db.chat_messages.create_index(
-        [("main_id", 1), ("session_id", 1), ("seq", 1)],
+        [("tenant_id", 1), ("session_id", 1), ("seq", 1)],
         unique=True,
         name="unique_main_session_seq",
     ))
@@ -156,13 +155,12 @@ def _list(
     # explicitly given so the characterization tests exercise the scope-less
     # request path (as the frontend does).
     async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
-        return {"user": {"_id": ObjectId(user_id)}, "main_id": tenant_id}
+        return {"user": {"_id": user_id}, "tenant_id": tenant_id}
 
     monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
     request: dict[str, Any] = {
         "user_id": user_id,
-        "main_id": tenant_id,
-        "main_id_snake": None,
+        "tenant_id": tenant_id,
         "paged": paged,
         "limit": limit,
         "offset": offset,
@@ -187,14 +185,13 @@ def _get(
     # directly as a specific seeded viewer, passing every Query-defaulted
     # parameter explicitly.
     async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
-        return {"user": {"_id": ObjectId(user_id)}, "main_id": tenant_id}
+        return {"user": {"_id": user_id}, "tenant_id": tenant_id}
 
     monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
     return harness.run(sessions.get_session(
         session_id=session_id,
         user_id=user_id,
-        main_id=tenant_id,
-        main_id_snake=None,
+        tenant_id=tenant_id,
         include_context_summary=include_context_summary,
         authorization=None,
     ))
@@ -202,7 +199,7 @@ def _get(
 
 async def _participant_row(db: Any, *, session_id: str, user_id: str, tenant_id: str = TENANT) -> Any:
     return await db.session_participants.find_one(
-        {"main_id": tenant_id, "conversation_id": session_id, "user_id": user_id}
+        {"tenant_id": tenant_id, "conversation_id": session_id, "user_id": user_id}
     )
 
 
@@ -247,17 +244,33 @@ def test_owner_scheduled_unread_lifecycle_stays_owner_scoped(api_db, monkeypatch
         harness.db, tenant_id=TENANT, owner_id=owner_id, title="Joined", scheduled_unread=True))
     harness.run(_join(harness.db, tenant_id=TENANT, session_id=session_id, user_id=viewer_id))
 
-    # The participant's GET never clears the owner's flag; only the owner's
-    # own GET does (T9's pinned owner-scoped clear).
+    # 022 FR-15 / T032: GET is read-only; the clear is an explicit POST
+    # /sessions/{id}/read whose user_id filter keeps it owner-scoped. Both
+    # viewers' GETs must leave the owner's flag untouched.
     participant_view = _get(harness, monkeypatch, session_id=session_id, user_id=viewer_id)
     assert participant_view.data["scheduled_unread"] is True
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    owner_view = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
+    assert owner_view.data["scheduled_unread"] is True  # GET stays read-only
+    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
+    assert row.get("scheduled_unread") is True  # neither GET cleared it
+
+    async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
+        return {"user": {"_id": owner_id}, "tenant_id": TENANT}
+    monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
+
+    # A participant's explicit read cannot clear the owner's flag (user_id filter).
+    harness.run(sessions.mark_scheduled_read(
+        session_id=session_id, user_id=viewer_id, tenant_id=TENANT,
+    ))
+    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert row.get("scheduled_unread") is True
 
-    owner_view = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
-    assert owner_view.data["scheduled_unread"] is True  # serialized before the clear
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
-    assert row.get("scheduled_unread") is False  # cleared by the owner's GET
+    # The owner's explicit read clears it.
+    harness.run(sessions.mark_scheduled_read(
+        session_id=session_id, user_id=owner_id, tenant_id=TENANT,
+    ))
+    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
+    assert row.get("scheduled_unread") is False
 
 
 def test_removed_participant_accrues_no_unread_state(api_db, monkeypatch) -> None:
@@ -341,7 +354,7 @@ def test_participant_get_advances_last_read_seq_to_the_sessions_max_seq(api_db, 
     # The cursor equals the session's max seq — for a DSH session that is
     # exactly next_message_seq (every append mints seq AS the new counter).
     row = harness.run(_participant_row(harness.db, session_id=session_id, user_id=viewer_id))
-    session_doc = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    session_doc = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert int(row.get("last_read_seq") or 0) == int(session_doc.get("next_message_seq") or 0) == 1
 
 

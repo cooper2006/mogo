@@ -14,7 +14,7 @@ async def backfill_browser_capabilities(
     repository = PluginInstallationRepository()
     owner = user_id if plugin.get("source_scope") == "personal" else ""
     row = await repository.get(
-        main_id=tenant_id, user_id=owner,
+        tenant_id=tenant_id, user_id=owner,
         plugin_id=plugin["installation_id"],
     )
     if row is None:

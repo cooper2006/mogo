@@ -18,7 +18,7 @@ class Catalog:
         return (
             {
                 "_id": model_instance_id,
-                "main_id": tenant_id,
+                "tenant_id": tenant_id,
                 "provider_id": "provider-a",
                 "model_name": "allowed-model",
                 "display_name": "Allowed Model",
@@ -49,7 +49,7 @@ def test_profile_compiler_resolves_an_authorized_default_for_the_user() -> None:
         assert catalog.selected == "model-allowed"
         assert snapshot.model_instance_id == "model-allowed"
         assert policy.calls == [{
-            "main_id": "tenant-a",
+            "tenant_id": "tenant-a",
             "user_id": "user-a",
             "model_id": None,
             "capability": "chat",
@@ -75,12 +75,12 @@ def test_profile_compiler_propagates_model_permission_denial() -> None:
 def test_available_models_are_filtered_with_the_authenticated_principal(monkeypatch) -> None:
     class FilterPolicy:
         async def filter_options(self, **kwargs):
-            assert kwargs["main_id"] == "tenant-a"
+            assert kwargs["tenant_id"] == "tenant-a"
             assert kwargs["user_id"] == "user-a"
             return [kwargs["options"][1]]
 
-    async def list_options(main_id: str):
-        assert main_id == "tenant-a"
+    async def list_options(tenant_id: str):
+        assert tenant_id == "tenant-a"
         return [{"id": "finance"}, {"id": "hr"}]
 
     monkeypatch.setattr(model_endpoints, "list_chat_model_options", list_options)
@@ -91,8 +91,8 @@ def test_available_models_are_filtered_with_the_authenticated_principal(monkeypa
     )
 
     result = asyncio.run(model_endpoints.available_models(
-        main_id="ignored-client-tenant",
+        tenant_id="ignored-client-tenant",
         capability="chat",
-        principal=ApiPrincipal(kind="end_user", main_id="tenant-a", user_id="user-a"),
+        principal=ApiPrincipal(kind="end_user", tenant_id="tenant-a", user_id="user-a"),
     ))
     assert result["data"] == [{"id": "hr"}]

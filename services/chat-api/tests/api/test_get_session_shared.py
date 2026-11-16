@@ -8,7 +8,7 @@ Pinned contract:
   and a cross-tenant caller all receive 404 — never 403 — to avoid existence
   disclosure.
 - The message read is session-scoped (T6's ``list_messages``: by
-  ``(main_id, session_id)`` served by the unique ``unique_main_session_seq``
+  ``(tenant_id, session_id)`` served by the unique ``unique_main_session_seq``
   index, ``seq`` ascending) — the old viewer-scoped ``user_id`` filter is gone
   from the read path, so every member reads the full thread.
 - Each returned message carries its author in ``user_id`` (a server-side
@@ -43,10 +43,10 @@ import json
 from typing import Any
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 
+from app.core.ids import new_backend_id
 from app.api.endpoints import sessions
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.conversation.repository import ConversationRepository
@@ -66,8 +66,8 @@ def _at(seconds_offset: int) -> datetime.datetime:
 
 
 async def _seed_user(db: Any, *, tenant_id: str, name: str) -> str:
-    user_id = ObjectId()
-    await db.end_users.insert_one({"_id": user_id, "main_id": tenant_id, "name": name, "status": "active"})
+    user_id = new_backend_id()
+    await db.end_users.insert_one({"_id": user_id, "tenant_id": tenant_id, "name": name, "status": "active"})
     return str(user_id)
 
 
@@ -85,7 +85,7 @@ async def _seed_session(
     now = updated_at or _now()
     document: dict[str, Any] = {
         "user_id": owner_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "title": title,
         "created_at": now,
         "updated_at": now,
@@ -113,9 +113,9 @@ async def _seed_message(
     created_at: datetime.datetime | None = None,
 ) -> str:
     result = await db.chat_messages.insert_one({
-        "session_id": ObjectId(session_id),
+        "session_id": session_id,
         "user_id": user_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "role": role,
         "content": content,
         "created_at": created_at or _at(-100),
@@ -138,9 +138,9 @@ async def _seed_unsequenced_message(
     created_at: datetime.datetime | None = None,
 ) -> str:
     document: dict[str, Any] = {
-        "session_id": ObjectId(session_id),
+        "session_id": session_id,
         "user_id": user_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "role": role,
         "content": content,
         "created_at": created_at or _at(-100),
@@ -170,9 +170,9 @@ async def _seed_user_profile(
     avatar: str | None = None,
     avatar_object_path: str | None = None,
 ) -> str:
-    user_id = ObjectId()
+    user_id = new_backend_id()
     document: dict[str, Any] = {
-        "_id": user_id, "main_id": tenant_id, "name": name, "status": "active",
+        "_id": user_id, "tenant_id": tenant_id, "name": name, "status": "active",
     }
     if avatar is not None:
         document["avatar"] = avatar
@@ -198,7 +198,7 @@ def api_db(real_mongo_db, monkeypatch):
     # production, app/dsh_runtime/conversation/repository.py) — the fixture
     # mirrors the production requirement without executing that module.
     harness.run(harness.db.chat_messages.create_index(
-        [("main_id", 1), ("session_id", 1), ("seq", 1)],
+        [("tenant_id", 1), ("session_id", 1), ("seq", 1)],
         unique=True,
         name="unique_main_session_seq",
     ))
@@ -249,14 +249,13 @@ def _get(
     # explicitly — a handler called outside FastAPI keeps the raw Query(...)
     # default objects, which are truthy.
     async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
-        return {"user": {"_id": ObjectId(user_id)}, "main_id": tenant_id}
+        return {"user": {"_id": user_id}, "tenant_id": tenant_id}
 
     monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
     return harness.run(sessions.get_session(
         session_id=session_id,
         user_id=user_id,
-        main_id=tenant_id,
-        main_id_snake=None,
+        tenant_id=tenant_id,
         include_context_summary=include_context_summary,
         authorization=None,
     ))
@@ -299,7 +298,7 @@ def test_participant_get_returns_full_thread_in_seq_order_with_authors(api_db, m
     assert response.data["user_id"] == owner_id  # session doc's user_id remains the owner
     assert response.data["participant_count"] == 1  # the viewer's active non-owner row
     assert response.data["id"] == session_id
-    assert response.data["main_id"] == TENANT
+    assert response.data["tenant_id"] == TENANT
 
 
 def test_participant_get_message_query_is_session_scoped(api_db, monkeypatch) -> None:
@@ -319,14 +318,14 @@ def test_participant_get_message_query_is_session_scoped(api_db, monkeypatch) ->
 
     # Session lookup: membership authorization — no user_id filter.
     session_filter = proxy_db.captured["chat_sessions"]["find_one"]
-    assert session_filter["_id"] == ObjectId(session_id)
-    assert session_filter["main_id"] == TENANT
+    assert session_filter["_id"] == session_id
+    assert session_filter["tenant_id"] == TENANT
     assert "user_id" not in session_filter
-    # Message read: session-scoped (main_id, session_id) — the viewer's
+    # Message read: session-scoped (tenant_id, session_id) — the viewer's
     # user_id filter is gone from the read path.
     message_filter = proxy_db.captured["chat_messages"]["find"]
-    assert message_filter["main_id"] == TENANT
-    assert message_filter["session_id"] == ObjectId(session_id)
+    assert message_filter["tenant_id"] == TENANT
+    assert message_filter["session_id"] == session_id
     assert "user_id" not in message_filter
     assert [m["content"] for m in response.data["messages"]] == ["owner first"]
 
@@ -470,18 +469,24 @@ def test_owner_get_clears_scheduled_unread_but_a_participant_get_does_not(api_db
         harness.db, tenant_id=TENANT, owner_id=owner_id, title="Joined", scheduled_unread=True))
     harness.run(_join(harness.db, tenant_id=TENANT, session_id=session_id, user_id=viewer_id))
 
-    # The participant's GET succeeds without clearing the owner's unread
-    # signal (scheduled_unread is the owner's; todo 19 owns a participant
-    # cursor). The clear's user_id filter scopes it to the owner.
+    # 022 FR-15 / T032: GET is read-only; scheduled_unread is cleared by an
+    # explicit POST /sessions/{id}/read whose user_id filter keeps it
+    # owner-scoped. Neither viewer's GET may clear the owner's signal.
     participant_view = _get(harness, monkeypatch, session_id=session_id, user_id=viewer_id)
     assert participant_view.data["scheduled_unread"] is True
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    owner_view = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
+    assert owner_view.data["scheduled_unread"] is True
+    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert row.get("scheduled_unread") is True
 
-    owner_view = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
-    assert owner_view.data["scheduled_unread"] is True  # serialized before the clear
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
-    assert row.get("scheduled_unread") is False  # cleared by the owner's GET
+    async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
+        return {"user": {"_id": owner_id}, "tenant_id": TENANT}
+    monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
+    harness.run(sessions.mark_scheduled_read(
+        session_id=session_id, user_id=owner_id, tenant_id=TENANT,
+    ))
+    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
+    assert row.get("scheduled_unread") is False  # cleared by the owner's explicit read
 
 
 # --- todo 5: seq / legacy_key / author / live_cursor projection ---------------
@@ -572,7 +577,7 @@ def test_backfill_persists_seq_and_survives_an_intervening_append(api_db, monkey
     assert [(m["seq"], m["legacy_key"]) for m in first.data["messages"]] == [
         (1, "legacy:user:1"),
     ]
-    stored = harness.run(harness.db.chat_messages.find_one({"_id": ObjectId(row_id)}))
+    stored = harness.run(harness.db.chat_messages.find_one({"_id": row_id}))
     assert stored["seq"] == 1  # persisted durably, never numbered at read time
 
     again = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
@@ -639,7 +644,7 @@ def test_mixed_session_degrades_without_backfill_and_pins_server_order(api_db, m
     # The backfill gate left the session untouched.
     legacy_row = harness.run(harness.db.chat_messages.find_one({"content": "legacy first"}))
     assert legacy_row.get("seq") is None
-    session_row = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    session_row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert session_row["next_message_seq"] == 7
     fields = parse_live_cursor(response.data["live_cursor"], session_id=session_id)
     assert fields["last_message_seq"] == 7
@@ -663,17 +668,17 @@ def test_concurrent_backfill_assigns_one_ordinal_without_duplicates(api_db) -> N
 
     results = harness.run(_race())
     assert sum(results) == 1  # exactly one writer won the single ordinal
-    stored = harness.run(harness.db.chat_messages.find_one({"_id": ObjectId(row_id)}))
+    stored = harness.run(harness.db.chat_messages.find_one({"_id": row_id}))
     assert type(stored["seq"]) is int and stored["seq"] >= 1
     assert harness.run(harness.db.chat_messages.count_documents(
-        {"session_id": ObjectId(session_id), "seq": stored["seq"]},
+        {"session_id": session_id, "seq": stored["seq"]},
     )) == 1
 
 
 def test_message_author_null_for_missing_user_and_missing_avatar(api_db, monkeypatch) -> None:
     harness = api_db
     owner_id = harness.run(_seed_user(harness.db, tenant_id=TENANT, name="Owner"))
-    ghost_id = str(ObjectId())
+    ghost_id = str(new_backend_id())
     named_id = harness.run(_seed_user(harness.db, tenant_id=TENANT, name="No Avatar"))
     session_id = harness.run(_seed_session(
         harness.db, tenant_id=TENANT, owner_id=owner_id, next_message_seq=3,
@@ -761,21 +766,21 @@ def test_backfill_forward_fix_round_trip_restores_row_to_pool(api_db, monkeypatc
 
     # Forward fix: clearing the backfilled seq returns the row to the pool.
     harness.run(harness.db.chat_messages.update_one(
-        {"_id": ObjectId(row_id)}, {"$unset": {"seq": ""}},
+        {"_id": row_id}, {"$unset": {"seq": ""}},
     ))
-    cleared = harness.run(harness.db.chat_messages.find_one({"_id": ObjectId(row_id)}))
+    cleared = harness.run(harness.db.chat_messages.find_one({"_id": row_id}))
     assert cleared.get("seq") is None
     assert cleared["content"] == "historical body"
-    counter_before = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    counter_before = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert counter_before["next_message_seq"] == 1  # clearing never rewinds the counter
 
     second = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
 
-    stored = harness.run(harness.db.chat_messages.find_one({"_id": ObjectId(row_id)}))
+    stored = harness.run(harness.db.chat_messages.find_one({"_id": row_id}))
     assert stored["content"] == "historical body"  # content is never rewritten
     assert type(stored["seq"]) is int and stored["seq"] >= 2
     assert second.data["messages"][0]["seq"] == stored["seq"]
-    counter_after = harness.run(harness.db.chat_sessions.find_one({"_id": ObjectId(session_id)}))
+    counter_after = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert counter_after["next_message_seq"] == stored["seq"]  # counter moved forward only
 
 
@@ -807,7 +812,7 @@ def test_live_cursor_tracks_durable_active_stream_high_water(api_db, monkeypatch
 
     # A terminal run closes the active pair in the authoritative cursor.
     harness.run(harness.db.chat_sessions.update_one(
-        {"_id": ObjectId(session_id)}, {"$set": {"active_run.status": "completed"}},
+        {"_id": session_id}, {"$set": {"active_run.status": "completed"}},
     ))
     terminal = _get(harness, monkeypatch, session_id=session_id, user_id=owner_id)
     terminal_fields = parse_live_cursor(terminal.data["live_cursor"], session_id=session_id)

@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 
 from app.services.external_tools import external_tool_registry, external_tool_service
 from app.governance.position_policy import MongoEmployeePolicyResolver
-from app.api.principal import require_api_principal
+from app.api.principal import ApiPrincipal, require_api_principal
+from app.product.resource_access import filter_allowed_resource_ids, resource_is_allowed
 
 router = APIRouter(dependencies=[Depends(require_api_principal)])
 
@@ -154,13 +155,38 @@ async def delete_user_external_tool(
 
 
 @router.get("/external-tools/registry", response_model=ApiResponse)
-async def list_external_tool_registry(tenant_id: str = Query("default", alias="tenantId")) -> ApiResponse:
+async def list_external_tool_registry(
+    tenant_id: str = Query("default", alias="tenantId"),
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> ApiResponse:
     data = await external_tool_registry.list_enabled_descriptors(tenant_id)
+    # 组织级工具授权：终端用户只能看到发行版策略允许的工具（9b65e501 引入，
+    # 7140ef24 合并时被丢弃，导致越权可见）。
+    if principal.kind == "end_user":
+        allowed = await filter_allowed_resource_ids(
+            "tool",
+            main_id=principal.tenant_id,
+            user_id=principal.user_id,
+            resource_ids=(str(item.get("id") or item.get("_id") or "") for item in data),
+        )
+        data = [item for item in data if str(item.get("id") or item.get("_id") or "") in allowed]
     return ApiResponse(data=data)
 
 
 @router.post("/external-tools/{tool_id}/test", response_model=ApiResponse)
-async def test_external_tool(tool_id: str, payload: ToolTestPayload, tenant_id: str = Query("default", alias="tenantId")) -> ApiResponse:
+async def test_external_tool(
+    tool_id: str,
+    payload: ToolTestPayload,
+    tenant_id: str = Query("default", alias="tenantId"),
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> ApiResponse:
+    if principal.kind == "end_user" and not await resource_is_allowed(
+        "tool",
+        main_id=principal.tenant_id,
+        user_id=principal.user_id,
+        resource_id=tool_id,
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="当前用户无权使用该工具")
     try:
         data = await external_tool_service.test(tool_id, payload.input, tenant_id)
     except ValueError as exc:
@@ -188,7 +214,18 @@ async def test_draft_external_tool(payload: ToolDraftTestPayload, tenant_id: str
 
 
 @router.post("/external-tools/{tool_id}/discover", response_model=ApiResponse)
-async def discover_mcp_tools(tool_id: str, tenant_id: str = Query("default", alias="tenantId")) -> ApiResponse:
+async def discover_mcp_tools(
+    tool_id: str,
+    tenant_id: str = Query("default", alias="tenantId"),
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> ApiResponse:
+    if principal.kind == "end_user" and not await resource_is_allowed(
+        "tool",
+        main_id=principal.tenant_id,
+        user_id=principal.user_id,
+        resource_id=tool_id,
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="当前用户无权使用该 MCP 服务")
     try:
         data = await external_tool_service.discover_mcp_tools(tool_id, tenant_id)
     except ValueError as exc:

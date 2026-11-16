@@ -27,6 +27,7 @@ from app.dsh_runtime.gateway import DshAgentKernelGateway
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.turn_backpressure import TurnBackpressure
 from app.dsh_runtime.turn_finalization import TurnStateFinalizer
+from app.dsh_runtime.turn_reply_buffer import classified_turn_events
 from app.enterprise_capabilities.evidence import ExecutionEvidenceRepository
 
 
@@ -125,6 +126,14 @@ class DshTurnRunner:
                 user_id=str(binding["user_id"]),
                 message_id=message_id,
             )
+            # Re-baseline BEFORE send: after a resume the host journal is
+            # rebuilt with cursors renumbered from 1, so the durable cursor
+            # may point inside reimported history. Only post-head events flow.
+            # （D7 审计修复：a52da72d 的 stale-attach 修复被 7140ef24 合并
+            #   覆盖丢失；对应的 test_stale_attach_cursor.py 长期为红。）
+            attach_after = await self._attach_cursor(binding, message_id)
+            last_native_cursor = max(last_native_cursor, attach_after)
+            skipped_stale = 0
             await self._gateway.send(
                 SendRequest(
                     session_id=str(binding["kernel_session_id"]),
@@ -136,9 +145,16 @@ class DshTurnRunner:
                 )
             )
             credential_lease.start()
-            async for event in self._gateway.subscribe(
-                str(binding["kernel_session_id"]), int(binding.get("event_cursor") or 0)
+            async for event, assistant_kind in classified_turn_events(
+                self._gateway.subscribe(str(binding["kernel_session_id"]), attach_after),
+                attach_after,
             ):
+                if event.cursor <= attach_after:
+                    # Pre-attach history: never project/persist/deliver it
+                    # and never let its terminal close this turn's stream.
+                    last_native_cursor = max(last_native_cursor, event.cursor)
+                    skipped_stale += 1
+                    continue
                 native_event_count += 1
                 if event.type == "tool.approval.requested":
                     await credential_lease.refresh_now()
@@ -146,6 +162,7 @@ class DshTurnRunner:
                     event,
                     message_id=message_id,
                     tool_presentations=tool_ui,
+                    assistant_kind=assistant_kind,
                 )
                 projected = await delivery_guard.apply(event, projected)
                 is_terminal = event.type in {"turn.completed", "runtime.failed"}
@@ -234,6 +251,8 @@ class DshTurnRunner:
         try:
             if not writer_aborted:
                 await writer.close()
+            if skipped_stale:
+                await self._advance_consumed_cursor(binding, message_id, last_native_cursor)
             evidence_bundles: list[dict[str, Any]] = []
             if self._execution_evidence is not None:
                 evidence_bundle = await self._execution_evidence.load(
@@ -317,6 +336,27 @@ class DshTurnRunner:
                 delta_count=delta_count,
             )
         return status
+
+    async def _attach_cursor(self, binding: dict[str, Any], message_id: str) -> int:
+        """Re-baseline the attach cursor at the host journal's current head.
+
+        After a resume the host rebuilds the journal via ``resetFromSession``
+        (cursors renumbered from 1), so the durable binding cursor may point
+        inside reimported history. Gateways without ``head_cursor`` (unit
+        doubles, older hosts) attach at the durable cursor unchanged.
+        """
+        durable = int(binding.get("event_cursor") or 0)
+        probe = getattr(self._gateway, "head_cursor", None)
+        if probe is None:
+            return durable
+        try:
+            return max(int(await probe(str(binding["kernel_session_id"]))), 0)
+        except Exception:
+            logger.warning(
+                "DSH head probe failed; attaching at the durable cursor",
+                extra={"event": "dsh.turn.head_probe_fallback", "message_id": message_id},
+            )
+            return durable
 
     async def _publish_kernel(
         self,

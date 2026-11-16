@@ -16,14 +16,6 @@ from app.enterprise_capabilities.artifacts.references import require_owned_artif
 from app.enterprise_capabilities.browser.service import browser_task
 
 
-@pytest.fixture(autouse=True)
-def internal_knowledge_source(monkeypatch):
-    async def source(_tenant_id):
-        return {"mode": "movo"}
-
-    monkeypatch.setattr("app.enterprise_capabilities.runtime.adapters.get_knowledge_source", source)
-
-
 class _EmptyExternalCatalog:
     async def list_enabled(self, tenant_id: str, user_id: str):
         return []

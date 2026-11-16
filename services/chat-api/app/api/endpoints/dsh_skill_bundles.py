@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.dsh_runtime.model_gateway.token import ModelGatewayTokenService
 from app.dsh_runtime.profile.store import PROFILE_COLLECTION
-from app.services.skill_packages.archive_store import BUCKET_NAME, MAX_ARCHIVE_BYTES
+from app.services.skill_packages.archive_store import BUCKET_NAME, MAX_ARCHIVE_BYTES, archive_tenant
 
 
 router = APIRouter(prefix="/internal/dsh/skill-bundles", tags=["dsh-internal"])
@@ -46,7 +46,7 @@ async def download(file_id: str, request: Request, digest: str, authorization: s
         raise HTTPException(status_code=404, detail="Skill archive not found")
     if (record.get("metadata") or {}).get("digest") != digest:
         raise HTTPException(status_code=404, detail="Skill archive not found")
-    if model_claims and (record.get("metadata") or {}).get("main_id") != model_claims.tenant_id:
+    if model_claims and archive_tenant(record.get("metadata") or {}) != model_claims.tenant_id:
         raise HTTPException(status_code=404, detail="Skill archive not found")
     if model_claims:
         profile = await db[PROFILE_COLLECTION].find_one({

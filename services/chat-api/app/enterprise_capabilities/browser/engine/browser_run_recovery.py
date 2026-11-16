@@ -84,7 +84,7 @@ async def prepare_recovery(s):
         )
         api.browser_workflow_cache.schedule_success_capture(
             user_id=s.executor.user_id,
-            main_id=str(s.runtime_output_spec.get("main_id") or "default"),
+            tenant_id=str(s.runtime_output_spec.get("tenant_id") or s.runtime_output_spec.get("tenantId") or "default"),
             node=s.node,
             input_context=s.input_context,
             history=learned_history,

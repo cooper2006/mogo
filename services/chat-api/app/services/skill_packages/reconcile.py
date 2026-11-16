@@ -14,6 +14,7 @@ from app.execution_isolation.skill_bundle import SkillBundle, cache_skill_bundle
 
 from .archive_store import read_archive
 from .prewarm import DEPENDENCY_FILES
+from app.core.sandbox_env import sandbox_env
 
 
 LOG = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ async def _prepare_package(package: dict, client: httpx.AsyncClient, base: str, 
         return
     digest = str(package.get("digest") or "")
     prefix = str(package.get("root_prefix") or "")
-    root = Path(os.environ.get("MOVO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+    root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
     if not (root / "skill-cache" / digest / prefix / "SKILL.md").is_file():
         archive = await read_archive(get_db(), package)
         bundle = SkillBundle(name=str(package.get("slug") or ""), root_prefix=prefix, archive=archive, digest=digest)
@@ -80,8 +81,8 @@ async def reconcile_installed(client: httpx.AsyncClient, base: str, headers: dic
 
 
 async def monitor_installed_environments() -> None:
-    base = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    base = sandbox_env("SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if not base or len(token) < 32:
         return
     headers = {"Authorization": f"Bearer {token}"}

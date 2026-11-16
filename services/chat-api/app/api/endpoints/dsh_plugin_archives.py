@@ -12,7 +12,9 @@ from starlette.responses import StreamingResponse
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.dsh_runtime.model_gateway.token import ModelGatewayTokenService
-from app.dsh_runtime.plugin_management.archive_store import BUCKET_NAME, MAX_ARCHIVE_BYTES
+from app.dsh_runtime.plugin_management.archive_store import (
+    BUCKET_NAME, MAX_ARCHIVE_BYTES, archive_tenant,
+)
 from app.dsh_runtime.profile.store import PROFILE_COLLECTION
 
 router = APIRouter(prefix="/internal/dsh/plugin-archives", tags=["dsh-internal"])
@@ -42,7 +44,7 @@ async def download(archive_id: str, digest: str, request: Request, authorization
     if not record or int(record.get("length") or 0) > MAX_ARCHIVE_BYTES or (record.get("metadata") or {}).get("digest") != digest:
         raise HTTPException(status_code=404, detail="Plugin archive not found")
     if claims:
-        if (record.get("metadata") or {}).get("main_id") != claims.tenant_id:
+        if archive_tenant(record.get("metadata") or {}) != claims.tenant_id:
             raise HTTPException(status_code=404, detail="Plugin archive not found")
         profile = await db[PROFILE_COLLECTION].find_one({
             "profile_version": claims.profile_version,

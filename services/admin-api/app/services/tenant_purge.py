@@ -77,6 +77,10 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     "knowledge_documents",
     "knowledge_document_settings",
     "knowledge_resources",
+    # 外部知识检索源配置（knowledge_source_settings.py:18）：tenant-scoped
+    # （路由按 ``tenant_id`` 读写），漏掉会让被删租户的检索源配置残留并被
+    # 同 ID 重建的租户读到。2026-11-16 test_tenant_purge 全树扫描发现。
+    "knowledge_retrieval_sources",
     "organization_skill_releases",
     # 055 菜单管理：租户级默认方案覆盖层，漏掉会让被删租户的菜单配置
     # 残留并被同 ID 重建的租户读到（与 shortcut_schemes 同理）。
@@ -107,6 +111,11 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     "resource_feedback_notifications",
     "resource_grants",
     "resource_reactions",
+    # ③ 沙箱执行记录（sandbox_executions.py:18）：tenant-scoped，每条文档带
+    # 标量 ``tenant_id``（task_audit.finalize_task_audit 落盘）。漏掉会让被删
+    # 租户的执行审计记录残留，被同 ID 重建的租户读到。2026-11-16 全树扫描发现。
+    "sandbox_execution_records",
+    "session_history_snapshots",
     "session_snapshots",
     # 002 FR-8: reversible secret placeholders for session snapshots. Persisted in
     # chat-api (services/session_versioning/snapshot.py) and the most sensitive data
@@ -160,6 +169,9 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     "user_field_values",
     "user_identities",
     "user_invites",
+    # 邀请接受记录（directory_repository.py:16）：tenant-scoped，与 ``user_invites``
+    # 同级。漏掉会让被删租户的接受记录残留。2026-11-16 全树扫描发现。
+    "user_invite_acceptances",
     "user_quota_overrides",
     "user_quota_policies",
     "user_shortcut_preferences",

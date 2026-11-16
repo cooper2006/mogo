@@ -14,6 +14,7 @@ from .prewarm import DEPENDENCY_FILES
 from app.core.db import get_db
 from .pending_upgrade import promote_if_ready
 from .retry_cache import ensure_retry_bundle_cached
+from app.core.sandbox_env import sandbox_env
 
 
 LOG = logging.getLogger(__name__)
@@ -71,8 +72,8 @@ async def attach_environment_status(skills: list[dict[str, Any]]) -> None:
 async def retry_environment(skill: dict[str, Any]) -> str | None:
     if not needs_environment(skill):
         return None
-    url = os.environ.get("MOGO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
+    url = sandbox_env("SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if not url or len(token) < 32:
         LOG.warning("Skill dependency retry unavailable: sandbox manager configuration is missing")
         return "unavailable"

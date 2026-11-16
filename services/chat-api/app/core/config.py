@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings
 from functools import lru_cache
 import os
 from pathlib import Path
+from app.core.sandbox_env import sandbox_env
 
 
 def _read_secret_file() -> dict[str, str]:
@@ -74,7 +75,7 @@ def _feature_flag_value(name: str, default: bool = False) -> bool:
         _FEATURE_FLAG_RESOLVER = _feature_flag_entrypoint()
     if _FEATURE_FLAG_RESOLVER is not None:
         return bool(_FEATURE_FLAG_RESOLVER(name, default))
-    raw = os.environ.get("MOGO_FLAG_" + name.upper().replace("-", "_"))
+    raw = sandbox_env("FLAG_" + name.upper().replace("-", "_"))
     if raw is None:
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}

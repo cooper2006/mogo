@@ -11,6 +11,7 @@ from app.execution_isolation.skill_bundle import SHA256, SkillBundle, cache_skil
 
 from .archive_store import read_archive
 from .validator import _safe_zip_path
+from app.core.sandbox_env import sandbox_env
 
 
 async def ensure_retry_bundle_cached(db: Any, package: dict[str, Any]) -> str:
@@ -18,7 +19,7 @@ async def ensure_retry_bundle_cached(db: Any, package: dict[str, Any]) -> str:
     prefix = str(package.get("root_prefix") or "")
     if not SHA256.fullmatch(digest) or (prefix and (_safe_zip_path(prefix) + "/") != prefix):
         raise ValueError("Invalid Skill package cache path")
-    root = Path(os.environ.get("MOGO_SANDBOX_WORKSPACE_ROOT", "/workspaces"))
+    root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
     cached_skill = root / "skill-cache" / digest / prefix / "SKILL.md"
     archive = None if cached_skill.is_file() else await read_archive(db, package)
     bundle = SkillBundle(

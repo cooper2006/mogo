@@ -65,7 +65,7 @@ def test_plugin_history_uses_owned_conversations_only(monkeypatch):
         user_id="user-a", target_profile_version="rp-current", runtime_id="runtime-a",
     ))
 
-    assert db.chat_sessions.queries == [{"main_id": "tenant-a", "user_id": "user-a"}]
+    assert db.chat_sessions.queries == [{"tenant_id": "tenant-a", "user_id": "user-a"}]
     assert db.agent_kernel_bindings.queries == [{
         "tenant_id": "tenant-a", "conversation_id": {"$in": ["owned-conversation"]},
         "current": True, "execution_location": "server",

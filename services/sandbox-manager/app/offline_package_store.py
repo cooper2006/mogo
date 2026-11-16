@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 from .storage_paths import manager_state_root
+from app.sandbox_env import sandbox_env
 
 
 KINDS = ("pip", "npm", "pnpm", "pnpm-cache", "apt-archives", "apt-lists", "plugin-archives", "collections")
@@ -28,7 +29,7 @@ def _sha256_file(path: Path) -> str:
 
 class OfflinePackageStore:
     def __init__(self, root: Path | None = None) -> None:
-        self.root = root or Path(os.environ.get("MOVO_OFFLINE_PACKAGE_ROOT", str(manager_state_root() / "offline-packages")))
+        self.root = root or Path(sandbox_env("OFFLINE_PACKAGE_ROOT", str(manager_state_root() / "offline-packages")))
         for kind in KINDS:
             (self.root / kind).mkdir(parents=True, exist_ok=True)
             (self.root / kind).chmod(0o777)
@@ -86,8 +87,8 @@ class OfflinePackageStore:
             missing = [relative for relative in selected_files if not (self.root / relative).is_file()]
             if missing:
                 raise ValueError(f"Preparation record package files are missing: {len(missing)}")
-        image_name = os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE", "")
-        runtime_name = os.environ.get("MOVO_SANDBOX_RUNTIME_IMAGE", "")
+        image_name = sandbox_env("SANDBOX_SCRIPT_IMAGE", "")
+        runtime_name = sandbox_env("SANDBOX_RUNTIME_IMAGE", "")
         if image_name or runtime_name:
             from .docker_engine import DockerEngine
             engine = DockerEngine()
@@ -134,16 +135,16 @@ class OfflinePackageStore:
             kinds = {str(path).split("/", 1)[0] for path in declared}
             skill_packages = bool(kinds.intersection(("pip", "npm", "apt-archives", "apt-lists")))
             plugin_packages = bool(kinds.intersection(("pnpm", "pnpm-cache", "plugin-archives")))
-            if skill_packages and os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE") and not manifest.get("baseImageId"):
+            if skill_packages and sandbox_env("SANDBOX_SCRIPT_IMAGE") and not manifest.get("baseImageId"):
                 raise ValueError("Sandbox base image identity is missing from the archive")
-            if plugin_packages and os.environ.get("MOVO_SANDBOX_RUNTIME_IMAGE") and not manifest.get("runtimeImageId"):
+            if plugin_packages and sandbox_env("SANDBOX_RUNTIME_IMAGE") and not manifest.get("runtimeImageId"):
                 raise ValueError("Plugin runtime identity is missing from the archive")
             if (manifest.get("baseImageId") and skill_packages) or (manifest.get("runtimeImageId") and plugin_packages):
                 from .docker_engine import DockerEngine
                 engine = DockerEngine()
-                if manifest.get("baseImageId") and skill_packages and manifest["baseImageId"] != engine.image_id(os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE", "")):
+                if manifest.get("baseImageId") and skill_packages and manifest["baseImageId"] != engine.image_id(sandbox_env("SANDBOX_SCRIPT_IMAGE", "")):
                     raise ValueError("Skill packages require the same sandbox base image")
-                if manifest.get("runtimeImageId") and plugin_packages and manifest["runtimeImageId"] != engine.image_id(os.environ.get("MOVO_SANDBOX_RUNTIME_IMAGE", "")):
+                if manifest.get("runtimeImageId") and plugin_packages and manifest["runtimeImageId"] != engine.image_id(sandbox_env("SANDBOX_RUNTIME_IMAGE", "")):
                     raise ValueError("Plugin packages require the same runtime image")
             if sum(int(item.get("size", 0)) for item in entries) > MAX_ARCHIVE_BYTES * 2:
                 raise ValueError("Offline package archive expands beyond the size limit")

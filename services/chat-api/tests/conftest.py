@@ -220,7 +220,15 @@ def real_mongo_db():
     asyncio.set_event_loop(loop)
 
     client = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=3000)
-    database = client[f"mogo_test_{uuid4().hex[:12]}"]
+    # 必须与生产同源：生产 ``app.core.db`` 用 ``Hex32Database`` 包一层，
+    # 由它统一给缺失 ``_id`` 的文档注入 32-hex 终态主键。若夹具直接用裸
+    # motor client，Mongo 会自动补 24-hex ObjectId，于是所有以
+    # ``str(result.inserted_id)`` 构造会话/消息 id 的用例都会拿到
+    # ``is_valid_backend_id`` 拒绝的 24-hex —— 生产侧表现为 404
+    # session_not_found / LookupError conversation_not_found。
+    from app.core.hex32_db import AsyncHex32Collection, Hex32Database
+
+    database = Hex32Database(client[f"mogo_test_{uuid4().hex[:12]}"], AsyncHex32Collection)
 
     def run(coroutine):
         return loop.run_until_complete(coroutine)

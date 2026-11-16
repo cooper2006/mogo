@@ -25,9 +25,18 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "deploy/production/deploy-remote-push.sh"
 DOC = REPO_ROOT / "deploy/production/REMOTE-PUSH-DEPLOY.md"
+# deploy/production/remote.env 是 gitignored 的机器级部署凭据，仅在实际部署机上存在；
+# 缺失时「真跑脚本」的用例无法有依据地执行，按标准模式 skip 而非硬失败。
+REMOTE_ENV = REPO_ROOT / "deploy/production/remote.env"
+needs_remote_env = pytest.mark.skipif(
+    not REMOTE_ENV.exists(),
+    reason="deploy/production/remote.env 未配置（gitignored 部署凭据），跳过远端推送守卫",
+)
 
 LOCAL_ID = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 REMOTE_ID = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
@@ -179,6 +188,7 @@ def _run_scenario(
 
 # ── 静态契约 ────────────────────────────────────────────────────────────────
 
+@needs_remote_env
 def test_bash_syntax_and_help() -> None:
     syntax = subprocess.run(
         ["bash", "-n", str(SCRIPT)], capture_output=True, text=True, cwd=str(REPO_ROOT)
@@ -359,6 +369,7 @@ def test_tar_post_load_falls_back_to_image_id() -> None:
 
 # ── 端到端预演与文档同步 ────────────────────────────────────────────────────
 
+@needs_remote_env
 def test_dry_run_has_no_side_effects_and_hides_password() -> None:
     proc = subprocess.run(
         ["bash", str(SCRIPT), "--dry-run", "--force-push"],

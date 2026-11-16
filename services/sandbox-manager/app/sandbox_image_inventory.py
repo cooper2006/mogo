@@ -6,6 +6,7 @@ import hashlib
 import os
 
 from .docker_engine import DockerEngine
+from app.sandbox_env import sandbox_env
 
 
 def _inspect(engine: DockerEngine, name: str) -> dict:
@@ -18,8 +19,8 @@ def _inspect(engine: DockerEngine, name: str) -> dict:
 
 
 def inventory(engine: DockerEngine, services: list[dict]) -> list[dict]:
-    base_name = os.environ.get("MOVO_SANDBOX_SCRIPT_IMAGE", "").strip()
-    plugin_name = os.environ.get("MOVO_SANDBOX_RUNTIME_IMAGE", "").strip()
+    base_name = sandbox_env("SANDBOX_SCRIPT_IMAGE", "").strip()
+    plugin_name = sandbox_env("SANDBOX_RUNTIME_IMAGE", "").strip()
     base = _inspect(engine, base_name) if base_name else {"image": "", "imageId": "", "createdAt": "", "available": False}
     plugin = _inspect(engine, plugin_name) if plugin_name else {"image": "", "imageId": "", "createdAt": "", "available": False}
     images = [
@@ -28,7 +29,7 @@ def inventory(engine: DockerEngine, services: list[dict]) -> list[dict]:
     ]
     if not base["imageId"]:
         return images
-    root = os.environ.get("MOVO_SANDBOX_WORKSPACE_ROOT", "/workspaces")
+    root = sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces")
     from pathlib import Path
     cache = Path(root) / "skill-cache"
     for directory in sorted(cache.iterdir()) if cache.is_dir() else []:

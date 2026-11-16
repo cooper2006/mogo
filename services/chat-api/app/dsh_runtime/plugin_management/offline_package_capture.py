@@ -9,14 +9,15 @@ import re
 from pathlib import Path
 
 import httpx
+from app.core.sandbox_env import sandbox_env
 
 
 LOG = logging.getLogger(__name__)
 
 
 async def initialize_package_source() -> None:
-    base = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    base = sandbox_env("SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if not base or not token:
         return
     try:
@@ -32,7 +33,7 @@ def imported_plugin_record(spec: str) -> tuple[str, str]:
     if not re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", spec):
         return "", ""
     name, version = spec.rsplit("@", 1)
-    root = Path(os.environ.get("MOVO_OFFLINE_PACKAGE_ROOT", "/offline-packages"))
+    root = Path(sandbox_env("OFFLINE_PACKAGE_ROOT", "/offline-packages"))
     for path in (root / "collections").glob("plugin-*.json"):
         try:
             row = json.loads(path.read_text(encoding="utf-8"))
@@ -50,8 +51,8 @@ def imported_archive(spec: str) -> str:
 
 
 async def record_plugin(name: str, version: str, archive_digest: str = "", dsh_version: str = "") -> None:
-    base = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    base = sandbox_env("SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if not base or not token or not name or not version:
         return
     try:

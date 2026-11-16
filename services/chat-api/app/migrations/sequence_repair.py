@@ -14,6 +14,7 @@ from typing import Any
 from pymongo import MongoClient
 
 from app.migrations.sequence_index import MESSAGE_SEQ_INDEX_FILTER
+from app.core.sandbox_env import sandbox_env
 
 
 def _affected_sessions(db: Any) -> list[dict[str, Any]]:
@@ -129,7 +130,7 @@ def _repair_session(db: Any, *, tenant_id: str, session_id: Any) -> int:
 
 
 def main() -> int:
-    if os.environ.get("MOGO_SESSION_FIX_WRITES_STOPPED") != "1":
+    if sandbox_env("SESSION_FIX_WRITES_STOPPED") != "1":
         print("Refusing sequence repair without the maintenance write-stop flag.", file=sys.stderr)
         return 2
     client = MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=5000)

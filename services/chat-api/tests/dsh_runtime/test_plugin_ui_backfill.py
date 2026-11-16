@@ -26,7 +26,7 @@ def test_legacy_plugin_page_capabilities_are_refreshed_once(monkeypatch):
     asyncio.run(backfill.backfill_browser_capabilities(
         tenant_id="tenant", user_id="user", plugin=plugin,
     ))
-    assert captured[0] == {"main_id": "tenant", "user_id": "user", "plugin_id": "plugin-id"}
+    assert captured[0] == {"tenant_id": "tenant", "user_id": "user", "plugin_id": "plugin-id"}
     assert captured[1] == (row, "0.2.1-alpha.1")
     row["availability"]["capabilities"].update({"webRoutes": [], "remoteEndpoints": []})
     captured.clear()

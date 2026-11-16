@@ -26,6 +26,9 @@ from app.llm.types import Message, Role
 from app.utils.oss_uploader import AliyunOSSUploader
 from app.utils.uploads import read_upload_with_limit
 from app.governance.position_policy import MongoEmployeePolicyResolver
+from app.services.skill_packages.readiness import attach_environment_status, environment_status
+from app.services.personal_knowledge.document_selection import validate_personal_workflow_documents
+from app.product.resource_access import filter_allowed_resource_ids
 from app.api.principal import require_api_principal
 
 import yaml as _yaml

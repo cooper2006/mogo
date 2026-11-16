@@ -27,7 +27,7 @@ def test_only_omitted_plugin_is_marked_unavailable(monkeypatch):
     ))
     assert len(database.dsh_plugin_installations.calls) == 1
     query, update = database.dsh_plugin_installations.calls[0]
-    assert query["main_id"] == "tenant"
+    assert query["tenant_id"] == "tenant"
     assert query["version"] == "1.0.0"
     assert update["$set"]["availability.status"] == "failed"
     assert update["$set"]["availability.error_code"] == "runtime_activation_failed"

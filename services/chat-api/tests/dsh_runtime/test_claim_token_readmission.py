@@ -22,8 +22,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.api.endpoints import dsh_chat
 from app.api.endpoints.dsh_chat import ChatRequest, Message
 from app.dsh_runtime import chat_service as chat_service_module
@@ -48,7 +47,7 @@ def readmit_env(real_mongo_db, monkeypatch):
     harness.run(SessionParticipantsRepository(harness.db).ensure_indexes())
     harness.run(KernelBindingRepository(harness.db).ensure_indexes())
 
-    owner_id = str(ObjectId())
+    owner_id = str(new_backend_id())
     session_id = str(
         harness.run(
             ConversationRepository(harness.db).create(
@@ -205,9 +204,9 @@ class _CapturingChat:
 
 def _drive_header(monkeypatch, harness, *, header_value, chat):
     async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
-        return {"user": {"_id": ObjectId()}, "main_id": TENANT}
+        return {"user": {"_id": new_backend_id()}, "tenant_id": TENANT}
 
-    async def _allow_quota(main_id: str, user: dict[str, Any]) -> dict[str, Any]:
+    async def _allow_quota(tenant_id: str, user: dict[str, Any]) -> dict[str, Any]:
         return {}
 
     async def _admit(**kwargs: Any):

@@ -19,11 +19,10 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
 from app.api.endpoints import auth as auth_module
-from app.core.ids import to_backend_id
+from app.core.ids import new_backend_id, to_backend_id
 
 PORTAL_SECRET = "portal-sso-secret-0123456789abcdef"
 USER_ID = "665f1c0c0b1e2a3f4a5b6c7d0e0f1011"
@@ -44,7 +43,7 @@ class FakeCollection:
 
     async def insert_one(self, doc: dict) -> SimpleNamespace:
         stored = dict(doc)
-        stored.setdefault("_id", ObjectId())
+        stored.setdefault("_id", new_backend_id())
         self.docs.append(stored)
         return SimpleNamespace(inserted_id=stored["_id"])
 
@@ -78,7 +77,7 @@ class FakeCollection:
         if upsert:
             new_doc = dict(set_doc)
             new_doc.update({k: v for k, v in filt.items() if not isinstance(v, dict)})
-            new_doc.setdefault("_id", ObjectId())
+            new_doc.setdefault("_id", new_backend_id())
             self.docs.append(new_doc)
             return SimpleNamespace(modified_count=0, matched_count=0, upserted_id=new_doc["_id"])
         return SimpleNamespace(modified_count=0, matched_count=0, upserted_id=None)

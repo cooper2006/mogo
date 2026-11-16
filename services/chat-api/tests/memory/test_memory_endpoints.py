@@ -376,7 +376,7 @@ async def test_legacy_auth_fixture_is_rejected(fake_store, monkeypatch):
     async def _legacy_resolve(authorization):
         return {
             "user_id": "u1",
-            "main_id": "t1",
+            "tenant_id": "t1",
             "role": FULL_ACCESS_ROLE_KEY,
             "is_workspace_member": True,
         }

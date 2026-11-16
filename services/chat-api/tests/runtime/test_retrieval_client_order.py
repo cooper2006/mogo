@@ -34,7 +34,7 @@ def test_cross_knowledge_base_merge_uses_relevance_not_match_type(monkeypatch):
     client.base_url = "http://test"
     client.service_token = "token"
     client.timeout = 1
-    result = asyncio.run(client.search(query="PX2024001", main_id="tenant", knowledge_base_ids=["first", "second"], top_n=1))
+    result = asyncio.run(client.search(query="PX2024001", tenant_id="tenant", knowledge_base_ids=["first", "second"], top_n=1))
     assert [item.chunkId for item in result.items] == ["a"]
 
 
@@ -64,6 +64,6 @@ def test_retrieval_mode_is_controlled_by_processing_service_config(monkeypatch):
     client.base_url = "http://test"
     client.service_token = "token"
     client.timeout = 1
-    result = asyncio.run(client.search(query="考勤职责", main_id="tenant", knowledge_base_ids=["kb"]))
+    result = asyncio.run(client.search(query="考勤职责", tenant_id="tenant", knowledge_base_ids=["kb"]))
     assert seen[0]["retrievalMode"] is None
     assert result.retrievalMode == "hybrid"

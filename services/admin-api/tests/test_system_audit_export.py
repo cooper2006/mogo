@@ -35,14 +35,14 @@ def test_export_uses_authenticated_tenant_and_filters(monkeypatch):
     monkeypatch.setattr(export, 'SystemAuditQuery', Query)
     app = FastAPI()
     app.include_router(system_audit.router)
-    app.dependency_overrides[get_current_admin_user] = lambda: {'main_id': 'tenant-a'}
+    app.dependency_overrides[get_current_admin_user] = lambda: {'tenant_id': 'tenant-a'}
     with TestClient(app) as client:
         response = client.get('/export?category=management&module=settings&keyword=admin&result=failed&mainId=other')
     assert response.status_code == 200
     assert response.headers['content-type'] == export.MIME_TYPE
     assert '.xlsx' in response.headers['content-disposition']
     assert response.headers['cache-control'] == 'no-store'
-    assert seen == [dict(main_id='tenant-a', category='management', page=1, page_size=10001, module='settings', keyword='admin', result='failed')]
+    assert seen == [dict(tenant_id='tenant-a', category='management', page=1, page_size=10001, module='settings', keyword='admin', result='failed')]
     with ZipFile(BytesIO(response.content)) as archive:
         assert len(ET.fromstring(archive.read('xl/worksheets/sheet1.xml')).findall(f'.//{{{export.NS}}}row')) == 22
 
@@ -52,7 +52,7 @@ def test_export_rejects_excess_instead_of_truncating(monkeypatch):
         async def list_logs(self, **kwargs): return {'total': 10001, 'items': []}
     monkeypatch.setattr(export, 'SystemAuditQuery', Query)
     with pytest.raises(HTTPException) as error:
-        asyncio.run(export.export_audit(main_id='a', category='agent', keyword='', result='', module='', language='en'))
+        asyncio.run(export.export_audit(tenant_id='a', category='agent', keyword='', result='', module='', language='en'))
     assert error.value.status_code == 413
 
 

@@ -5,7 +5,7 @@ from .access import document_reference
 from .search import prepare_lookup, search_documents
 
 
-async def admit_references(references, *, main_id, user_id):
+async def admit_references(references, *, tenant_id, user_id):
     result, seen = [], set()
     for raw in references or []:
         ref = KnowledgeReference.model_validate(raw)
@@ -14,16 +14,16 @@ async def admit_references(references, *, main_id, user_id):
             continue
         seen.add(key)
         if ref.kind == 'document':
-            result.append(await document_reference(main_id=main_id, user_id=user_id, scope=ref.scope, source_id=ref.source_id))
+            result.append(await document_reference(tenant_id=tenant_id, user_id=user_id, scope=ref.scope, source_id=ref.source_id))
             continue
-        lookup = await prepare_lookup(main_id=main_id, user_id=user_id, scope=ref.scope)
+        lookup = await prepare_lookup(tenant_id=tenant_id, user_id=user_id, scope=ref.scope)
         tree = lookup["tree"]
         row = next((item for item in tree if str(item['_id']) == ref.source_id), None)
         if row is None:
             raise PermissionError('knowledge_reference_unavailable')
         cursor = 0
         while True:
-            page = await search_documents(main_id=main_id, user_id=user_id, scope=ref.scope, directory_id=ref.source_id, cursor=cursor, lookup=lookup)
+            page = await search_documents(tenant_id=tenant_id, user_id=user_id, scope=ref.scope, directory_id=ref.source_id, cursor=cursor, lookup=lookup)
             if page['items']:
                 break
             if page['next_cursor'] is None:

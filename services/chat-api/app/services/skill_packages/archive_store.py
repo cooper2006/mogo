@@ -10,6 +10,8 @@ from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorGridFSBucket
 
+from app.core.archive_tenant import archive_tenant
+
 from .validator import MAX_ARCHIVE_BYTES
 
 
@@ -20,7 +22,7 @@ def _bucket(db: Any) -> AsyncIOMotorGridFSBucket:
     return AsyncIOMotorGridFSBucket(db, bucket_name=BUCKET_NAME)
 
 
-async def archive_fields(db: Any, content: bytes, *, main_id: str, digest: str) -> dict[str, str]:
+async def archive_fields(db: Any, content: bytes, *, tenant_id: str, digest: str) -> dict[str, str]:
     """Write every new package to GridFS; legacy inline rows remain readable."""
     if not content or len(content) > MAX_ARCHIVE_BYTES:
         raise ValueError("Skill archive exceeds the size limit")
@@ -29,9 +31,14 @@ async def archive_fields(db: Any, content: bytes, *, main_id: str, digest: str) 
     file_id = uuid.uuid4().hex
     await _bucket(db).upload_from_stream_with_id(
         file_id, f"{digest}.zip", io.BytesIO(content),
-        metadata={"main_id": main_id, "digest": digest},
+        metadata={"tenant_id": tenant_id, "digest": digest},
     )
     return {"archive_gridfs_id": file_id}
+
+
+def _archive_tenant(metadata: dict[str, Any], row: dict[str, Any]) -> str:
+    """Resolve the owning tenant of a stored archive."""
+    return archive_tenant(metadata, row)
 
 
 async def read_archive(db: Any, row: dict[str, Any]) -> bytes:
@@ -40,7 +47,9 @@ async def read_archive(db: Any, row: dict[str, Any]) -> bytes:
     if file_id:
         stream = await _bucket(db).open_download_stream(file_id)
         metadata = stream.metadata or {}
-        if metadata.get("main_id") != row.get("main_id"):
+        stored_tenant = _archive_tenant(metadata, {})
+        row_tenant = _archive_tenant({}, row)
+        if stored_tenant != row_tenant:
             raise ValueError("Skill archive tenant mismatch")
         chunks: list[bytes] = []
         total = 0

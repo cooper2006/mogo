@@ -1,7 +1,7 @@
 """007 production wiring: provider failover on the configured-model path.
 
 ``get_llm_client_by_model_id`` now gathers the other active instances of the
-same main_id + capability (priority order) as failover backups and wraps the
+same tenant_id + capability (priority order) as failover backups and wraps the
 primary client in a ``ResilientLLMClient`` (007 FR-1 / FR-4 / FR-9 / FR-13).
 With no backup configured the wrapper is a strict no-op, preserving existing
 single-provider behavior.
@@ -178,8 +178,6 @@ def _match(doc: dict, query: dict) -> bool:
 
 
 def test_fallback_configs_ordered_and_primary_excluded(monkeypatch) -> None:
-    from bson import ObjectId
-
     primary_id = _new_id()
     backup_ids = [_new_id(), _new_id()]
     instances = [
@@ -208,8 +206,6 @@ def test_fallback_configs_ordered_and_primary_excluded(monkeypatch) -> None:
 
 
 def test_fallback_configs_empty_when_only_primary(monkeypatch) -> None:
-    from bson import ObjectId
-
     primary_id = _new_id()
     instances = [
         _instance("p-high", instance_id=primary_id, priority=0, model_name="gpt-high",
@@ -230,8 +226,6 @@ def test_fallback_configs_empty_when_only_primary(monkeypatch) -> None:
 
 
 def test_get_llm_client_by_model_id_fails_over_to_backup(monkeypatch) -> None:
-    from bson import ObjectId
-
     primary_id = _new_id()
     backup_id = _new_id()
     instances = [
@@ -275,8 +269,6 @@ def test_get_llm_client_by_model_id_fails_over_to_backup(monkeypatch) -> None:
 
 
 def test_get_llm_client_by_model_id_single_provider_is_noop(monkeypatch) -> None:
-    from bson import ObjectId
-
     primary_id = _new_id()
     instances = [
         _instance("p-high", instance_id=primary_id, priority=0, model_name="gpt-high",

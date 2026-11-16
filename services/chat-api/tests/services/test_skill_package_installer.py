@@ -80,7 +80,7 @@ def test_personal_skill_with_dependencies_starts_disabled(monkeypatch):
     monkeypatch.setattr(installer_module, "get_db", lambda: db)
     result = asyncio.run(SkillPackageInstaller().install(
         package(requirements="humanize==4.13.0\n"),
-        scope="personal", main_id="tenant", user_id="user",
+        scope="personal", tenant_id="tenant", user_id="user",
     ))
     row = next(iter(db.user_skills.rows.values()))
     assert result["enabled"] is False
@@ -92,9 +92,9 @@ def test_dependency_upgrade_preserves_active_version_until_ready(monkeypatch):
     db = Database()
     monkeypatch.setattr(installer_module, "get_db", lambda: db)
     service = SkillPackageInstaller()
-    first = asyncio.run(service.install(package("1.0.0"), scope="personal", main_id="tenant", user_id="user"))
+    first = asyncio.run(service.install(package("1.0.0"), scope="personal", tenant_id="tenant", user_id="user"))
     next_package = package("2.0.0", requirements="humanize==4.13.0\n")
-    asyncio.run(service.install(next_package, scope="personal", main_id="tenant", user_id="user"))
+    asyncio.run(service.install(next_package, scope="personal", tenant_id="tenant", user_id="user"))
     row = db.user_skills.rows[first["id"]]
     assert row["enabled"] is True
     assert row["package_version"] == "1.0.0"

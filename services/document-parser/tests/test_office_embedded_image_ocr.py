@@ -15,10 +15,12 @@ MARKER = "OFFICEPIC74219"
 @pytest.fixture
 def text_image(tmp_path: Path) -> Path:
     image = Image.new("RGB", (1800, 380), "white")
-    font_path = next(path for path in (
+    font_path = next((path for path in (
         Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-    ) if path.exists())
+    ) if path.exists()), None)
+    if font_path is None:
+        pytest.skip("TrueType 字体不可用：跳过 Office 嵌入图片 OCR 用例")
     font = ImageFont.truetype(str(font_path), 130)
     ImageDraw.Draw(image).text((60, 90), MARKER, font=font, fill="black")
     path = tmp_path / "text.png"

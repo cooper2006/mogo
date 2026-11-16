@@ -11,7 +11,7 @@ def test_invitation_history_paginates_and_filters_departments(monkeypatch):
     now = datetime.now(timezone.utc)
     invites = [
         {
-            "_id": ObjectId(), "main_id": "tenant-a", "purpose": "register", "user_id": None,
+            "_id": ObjectId(), "tenant_id": "tenant-a", "purpose": "register", "user_id": None,
             "default_department_id": "engineering" if index % 2 else "finance",
             "status": "active", "token": f"code-{index}", "accepted_count": index,
             "created_at": now - timedelta(minutes=index), "expires_at": now + timedelta(days=1),
@@ -41,7 +41,7 @@ def test_invitation_history_paginates_and_filters_departments(monkeypatch):
     monkeypatch.setattr(invite_history, "get_db", lambda: {invite_history.USER_INVITE_COLLECTION: Invites()})
     app = FastAPI()
     app.include_router(invite_history.router, prefix="/api/directory")
-    app.dependency_overrides[invite_history.get_current_admin_user] = lambda: {"main_id": "tenant-a"}
+    app.dependency_overrides[invite_history.get_current_admin_user] = lambda: {"tenant_id": "tenant-a"}
     with TestClient(app) as client:
         final = client.get("/api/directory/invites", params={"page": 11, "pageSize": 20}, headers={"referer": "http://localhost:3100/organizations/users"})
         assert final.status_code == 200

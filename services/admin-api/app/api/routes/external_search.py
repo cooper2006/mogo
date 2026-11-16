@@ -70,11 +70,26 @@ def _api_key_from_config(config: dict[str, Any]) -> str:
 
 
 def _effective_default_provider(docs: list[dict[str, Any]]) -> str:
-    doc_map = {str(doc.get("provider") or ""): doc for doc in docs if doc.get("is_default") and doc.get("enabled")}
-    for provider in PROVIDERS:
-        if provider in doc_map:
-            return provider
-    return ""
+    # Mirror chat-api resolve_default_external_search_provider so the admin UI
+    # shows the same provider the runtime will actually select: explicit
+    # is_default wins, otherwise the lowest priority (highest precedence),
+    # then provider name as a stable tiebreak. 2026-11-16 QA audit fix — the
+    # prior explicit-only implementation left the admin UI inconsistent with
+    # runtime selection whenever no explicit default was configured.
+    enabled = [doc for doc in docs if doc.get("enabled")]
+    if not enabled:
+        return ""
+
+    def _key(doc: dict[str, Any]) -> tuple[bool, int, str]:
+        provider = str(doc.get("provider") or "")
+        meta_priority = int(PROVIDERS.get(provider, {}).get("priority") or 999)
+        return (
+            not bool(doc.get("is_default")),
+            int(doc.get("priority") or meta_priority),
+            provider,
+        )
+
+    return str(min(enabled, key=_key).get("provider") or "")
 
 
 def _serialize(provider: str, doc: dict[str, Any] | None, *, default_provider: str | None = None) -> dict[str, Any]:
@@ -134,6 +149,16 @@ async def save_external_search_provider(
                 config[key] = existing_config[key]
     now = _now()
     doc_id = str((existing or {}).get("_id") or uuid.uuid4().hex)
+    # 2026-11-16 QA audit fix: promote the first enabled provider to default
+    # when no enabled default exists yet, so the persisted is_default stays
+    # consistent with what the runtime selects by priority.
+    promote_default = bool(payload.enabled)
+    if promote_default:
+        promote_default = (
+            await get_db()[COLLECTION].find_one(
+                {"tenant_id": tenant_id, "is_default": True, "enabled": True}, {"_id": 1}
+            )
+        ) is None
     await get_db()[COLLECTION].update_one(
         {"tenant_id": tenant_id, "provider": provider},
         {
@@ -141,7 +166,11 @@ async def save_external_search_provider(
                 "enabled": bool(payload.enabled),
                 "config": config,
                 "priority": int(PROVIDERS[provider]["priority"]),
-                **({"is_default": False} if not payload.enabled else {}),
+                **(
+                    {"is_default": True}
+                    if promote_default
+                    else ({"is_default": False} if not payload.enabled else {})
+                ),
                 "updated_by": str(current_user.get("username") or ""),
                 "updated_at": now,
             },
@@ -149,7 +178,8 @@ async def save_external_search_provider(
                 "_id": doc_id,
                 "tenant_id": tenant_id,
                 "provider": provider,
-                "is_default": False,
+                # is_default lives only in $set so Mongo never sees a
+                # conflicting path between $set and $setOnInsert.
                 "health_status": "untested",
                 "last_error": "",
                 "created_at": now,
@@ -171,6 +201,10 @@ async def set_default_external_search_provider(
     doc = await _load_provider_doc(tenant_id, provider)
     if not doc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="请先保存搜索源配置")
+    # 2026-11-16 QA audit fix: a disabled provider must not be promoted to
+    # default (doing so previously silently re-enabled it).
+    if not bool(doc.get("enabled")):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="请先启用该搜索源，再设为默认")
     await get_db()[COLLECTION].update_many({"tenant_id": tenant_id}, {"$set": {"is_default": False, "updated_at": _now()}})
     await get_db()[COLLECTION].update_one(
         {"tenant_id": tenant_id, "provider": provider},

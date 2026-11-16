@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from app.sandbox_env import sandbox_env
 
 
 @dataclass(frozen=True)
@@ -29,11 +30,11 @@ CHINA = DependencySource("cn", "https://mirrors.aliyun.com/pypi/simple", "https:
 
 
 def source_attempts() -> list[DependencySource]:
-    preferred = os.environ.get("MOGO_DEPENDENCY_MIRROR", "global").strip().lower()
+    preferred = sandbox_env("DEPENDENCY_MIRROR", "global").strip().lower()
     ordered = [CHINA, GLOBAL] if preferred == "cn" else [GLOBAL, CHINA]
-    custom_pip = os.environ.get("MOGO_PIP_INDEX_URL", "").strip()
-    custom_npm = os.environ.get("MOGO_NPM_REGISTRY", "").strip()
-    custom_apt = os.environ.get("MOGO_APT_MIRROR", "").strip()
+    custom_pip = sandbox_env("PIP_INDEX_URL", "").strip()
+    custom_npm = sandbox_env("NPM_REGISTRY", "").strip()
+    custom_apt = sandbox_env("APT_MIRROR", "").strip()
     if any((custom_pip, custom_npm, custom_apt)):
         first = ordered[0]
         ordered[0] = DependencySource(
@@ -47,7 +48,7 @@ def build_attempts() -> list[DependencySource]:
     """Try the alternate registry before repeating transient failures."""
     sources = source_attempts()
     try:
-        extra = int(os.environ.get("MOGO_SKILL_DEPENDENCY_RETRIES", "1"))
+        extra = int(sandbox_env("SKILL_DEPENDENCY_RETRIES", "1"))
     except ValueError:
         extra = 1
     extra = max(0, min(extra, 2))

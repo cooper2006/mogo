@@ -32,7 +32,7 @@ async def promote_if_ready(skill: dict[str, Any]) -> None:
             try:
                 from app.services.skill_sharing.distribution import SkillDistributionService
                 await SkillDistributionService().publish_from_skill(
-                    main_id=str(skill.get("main_id") or "default"),
+                    tenant_id=str(skill.get("tenant_id") or "default"),
                     owner_user_id=str(skill["user_id"]),
                     source_skill_id=str(skill.get("_id") or skill.get("id")),
                     version=str(fields.get("package_version") or ""),

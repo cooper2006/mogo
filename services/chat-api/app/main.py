@@ -466,6 +466,11 @@ async def startup_event() -> None:
     await db.chat_sessions.create_index([("tenant_id", 1), ("user_id", 1), ("updated_at", -1)])
     await db.chat_sessions.create_index([("tenant_id", 1), ("user_id", 1), ("updated_at", -1), ("_id", -1)])
     await db.chat_messages.create_index([("tenant_id", 1), ("user_id", 1), ("session_id", 1), ("seq", 1)])
+    # D7 审计修复：会话范围消息读取（tenant_id + session_id，按 seq 升序）需要
+    # 与之匹配的索引；四字段索引因 user_id 夹在中间无法提供有序扫描。
+    await db.chat_messages.create_index(
+        [("tenant_id", 1), ("session_id", 1), ("seq", 1)], name="tenant_session_seq"
+    )
     await db.execution_logs.create_index([("tenant_id", 1), ("session_id", 1), ("message_id", 1)])
     # ③ Sandbox 执行记录：按租户 + 结束时间 / 状态 / 代理做列表过滤。
     await db.sandbox_execution_records.create_index([("tenant_id", 1), ("finished_at", -1)])

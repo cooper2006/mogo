@@ -24,7 +24,7 @@ def test_pipeline_preserves_model_answer_with_valid_citation(monkeypatch):
             })
 
     monkeypatch.setattr(qa_module, "LLMService", FakeLLM)
-    request = KnowledgeQARequest(query="低液位阈值是多少？", main_id="tenant")
+    request = KnowledgeQARequest(query="低液位阈值是多少？", tenant_id="tenant")
     result = asyncio.run(qa_module.KnowledgeQAAgent().answer_from_chunks(
         request, [_chunk("デフォルトは25％、最小は10％、最大は30％。")],
     ))
@@ -44,7 +44,7 @@ def test_pipeline_preserves_generated_text_when_citation_resolves(monkeypatch):
             })
 
     monkeypatch.setattr(qa_module, "LLMService", FakeLLM)
-    request = KnowledgeQARequest(query="工装每年何时集中申请？", main_id="tenant")
+    request = KnowledgeQARequest(query="工装每年何时集中申请？", tenant_id="tenant")
     result = asyncio.run(qa_module.KnowledgeQAAgent().answer_from_chunks(
         request, [_chunk("公司每年 3 月、9 月集中申请工装，由人事部汇总。")],
     ))
@@ -63,7 +63,7 @@ def test_pipeline_rejects_answer_without_resolvable_citation(monkeypatch):
             })
 
     monkeypatch.setattr(qa_module, "LLMService", FakeLLM)
-    request = KnowledgeQARequest(query="期限多久？", main_id="tenant")
+    request = KnowledgeQARequest(query="期限多久？", tenant_id="tenant")
     result = asyncio.run(qa_module.KnowledgeQAAgent().answer_from_chunks(
         request, [_chunk("期限是 3 天。")],
     ))

@@ -17,6 +17,30 @@ from app.security.service_token import service_token_headers
 from app.core.config import settings
 
 
+def backend_vision_probe(instance_id: str, tenant_id: str) -> bool:
+    """Probe the backend runtime for real multimodal (image input) support.
+
+    The admin console's "enable vision" toggle calls this: a model that
+    advertises ``vision`` but cannot actually accept an image must not be
+    marked as supported.
+    """
+    base_url = str(settings.backend_base_url or "http://127.0.0.1:8000").rstrip("/")
+    path_id = urllib.parse.quote(instance_id, safe="")
+    request = urllib.request.Request(
+        # 025 T045：chat-api 路由主版本已迁到 /api/v1/...，旧路径会被 308 重定向。
+        f"{base_url}/api/v1/models/{path_id}/test-vision",
+        data=json.dumps({"tenant_id": tenant_id}).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **service_token_headers(settings.backend_service_token),
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=90, context=_build_ssl_context()) as response:
+        payload = json.load(response)
+    return payload.get("data", {}).get("supported") is True
+
+
 def backend_model_test_events(instance_id: str, tenant_id: str, prompt: str) -> Iterator[dict[str, object]]:
     base_url = str(settings.backend_base_url or "http://127.0.0.1:8000").rstrip("/")
     path_id = urllib.parse.quote(instance_id, safe="")

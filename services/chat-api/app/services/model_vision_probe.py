@@ -26,11 +26,11 @@ def _blue_square_data_url() -> str:
     return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
 
 
-async def probe_model_vision(model_id: str, main_id: str) -> tuple[bool, str]:
+async def probe_model_vision(model_id: str, tenant_id: str) -> tuple[bool, str]:
     """Require a correct visual answer, not merely an accepted HTTP request."""
     client = await get_llm_client_by_model_id(
-        model_id, main_id=main_id, streaming=False, intent="vision",
-        stage="model_vision_probe", output_spec={"main_id": main_id, "model_id": model_id},
+        model_id, tenant_id=tenant_id, streaming=False, intent="vision",
+        stage="model_vision_probe", output_spec={"tenant_id": tenant_id, "model_id": model_id},
     )
     response = await client.ainvoke([
         Message(role=Role.SYSTEM, content="Answer the image question using the image only. Reply with one English color word."),

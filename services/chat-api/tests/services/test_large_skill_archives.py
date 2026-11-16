@@ -59,11 +59,11 @@ def test_large_skill_uses_gridfs_and_old_inline_archive_is_unchanged(monkeypatch
     assert len(content) > 20 * 1024 * 1024
     assert package.name == 'large-skill'
     assert any(item['path'] == 'references/info.txt' for item in package.files)
-    fields = asyncio.run(archive_store.archive_fields(object(), content, main_id='tenant-a', digest=package.archive_digest))
+    fields = asyncio.run(archive_store.archive_fields(object(), content, tenant_id='tenant-a', digest=package.archive_digest))
     assert 'archive_base64' not in fields
-    assert asyncio.run(archive_store.read_archive(object(), {**fields, 'main_id': 'tenant-a', 'digest': package.archive_digest})) == content
+    assert asyncio.run(archive_store.read_archive(object(), {**fields, 'tenant_id': 'tenant-a', 'digest': package.archive_digest})) == content
     with pytest.raises(ValueError, match='tenant mismatch'):
-        asyncio.run(archive_store.read_archive(object(), {**fields, 'main_id': 'tenant-b', 'digest': package.archive_digest}))
+        asyncio.run(archive_store.read_archive(object(), {**fields, 'tenant_id': 'tenant-b', 'digest': package.archive_digest}))
     legacy = b'legacy archive'
     assert asyncio.run(archive_store.read_archive(object(), {
         'archive_base64': base64.b64encode(legacy).decode(),
@@ -97,7 +97,7 @@ def test_internal_bundle_delivery_checks_host_token_and_digest(monkeypatch):
     class Files:
         async def find_one(self, query):
             assert query == {'_id': file_id}
-            return {'length': len(content), 'metadata': {'digest': digest, 'main_id': 'tenant-a'}}
+            return {'length': len(content), 'metadata': {'digest': digest, 'tenant_id': 'tenant-a'}}
 
     class Database:
         def __getitem__(self, collection):
@@ -105,7 +105,7 @@ def test_internal_bundle_delivery_checks_host_token_and_digest(monkeypatch):
             return Files()
 
     class Bucket(GridBucket):
-        files = {file_id: GridFile(content, {'digest': digest, 'main_id': 'tenant-a'})}
+        files = {file_id: GridFile(content, {'digest': digest, 'tenant_id': 'tenant-a'})}
 
     monkeypatch.setattr(dsh_skill_bundles, 'get_db', Database)
     monkeypatch.setattr(dsh_skill_bundles, 'AsyncIOMotorGridFSBucket', Bucket)

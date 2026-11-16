@@ -15,6 +15,7 @@ from pathlib import Path
 
 import fcntl
 
+from app.core.sandbox_env import sandbox_env
 from app.services.skill_packages.validator import (
     MAX_FILES, MAX_FILE_BYTES, MAX_UNCOMPRESSED_BYTES, SkillPackageError, _safe_zip_path,
 )
@@ -45,7 +46,7 @@ async def selected_skill_bundle(*, skill_id: str, tenant_id: str, user_id: str) 
     if kind != "skill" or not skill.get("package_id"):
         return None
     package = await get_db().skill_packages.find_one({
-        "_id": str(skill["package_id"]), "main_id": tenant_id,
+        "_id": str(skill["package_id"]), "tenant_id": tenant_id,
     })
     if package is None:
         raise ValueError("Selected Skill package is missing")
@@ -55,9 +56,9 @@ async def selected_skill_bundle(*, skill_id: str, tenant_id: str, user_id: str) 
         raise ValueError("Selected Skill package has an invalid root prefix")
     if not SHA256.fullmatch(digest):
         raise ValueError("Selected Skill package has an invalid digest")
-    cache_root = Path(os.environ.get("MOGO_SANDBOX_WORKSPACE_ROOT", "/workspaces")) / "skill-cache"
+    cache_root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces")) / "skill-cache"
     cached_root = cache_root / digest / prefix
-    archive = None if os.environ.get("MOGO_SANDBOX_MANAGER_URL") and (cached_root / "SKILL.md").is_file() else (
+    archive = None if sandbox_env("SANDBOX_MANAGER_URL") and (cached_root / "SKILL.md").is_file() else (
         await read_archive(get_db(), package)
     )
     return SkillBundle(

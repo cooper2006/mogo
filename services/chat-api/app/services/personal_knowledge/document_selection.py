@@ -25,15 +25,15 @@ def _keyword_match(keyword: str, prefix: str = "") -> dict[str, Any]:
 
 
 async def search_selectable_documents(
-    *, main_id: str, user_id: str, view: str, directory_id: str,
+    *, tenant_id: str, user_id: str, view: str, directory_id: str,
     keyword: str, page: int, page_size: int,
 ) -> dict[str, Any]:
     db = get_db()
-    tenant_id = resolve_tenant_id(main_id)
+    tenant_id = resolve_tenant_id(tenant_id)
     offset = (page - 1) * page_size
     service = PersonalKnowledgeService()
     ready = {
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "deleted_at": None,
         "status": {"$in": ["parsed", "indexed"]},
         "active_document_id": {"$exists": True, "$nin": ["", None]},
@@ -48,7 +48,7 @@ async def search_selectable_documents(
         items = [service.resource_view(row) for row in rows]
     else:
         grant_query = {
-            "main_id": tenant_id,
+            "tenant_id": tenant_id,
             "resource_type": "personal_knowledge",
             "recipient_user_id": str(user_id),
             "status": "active",
@@ -83,10 +83,10 @@ async def search_selectable_documents(
 
 
 async def selectable_document(
-    *, main_id: str, user_id: str, resource_id: str,
+    *, tenant_id: str, user_id: str, resource_id: str,
 ) -> dict[str, Any]:
     access = await PersonalKnowledgeAccessService().require_view(
-        main_id=main_id, user_id=user_id, resource_id=resource_id,
+        tenant_id=tenant_id, user_id=user_id, resource_id=resource_id,
     )
     row = access.resource
     if (
@@ -99,7 +99,7 @@ async def selectable_document(
 
 
 async def validate_personal_workflow_documents(
-    *, main_id: str, user_id: str, nodes: list[dict[str, Any]],
+    *, tenant_id: str, user_id: str, nodes: list[dict[str, Any]],
 ) -> None:
     """Check bound personal documents when a workflow draft is saved."""
     checked: set[str] = set()
@@ -113,5 +113,5 @@ async def validate_personal_workflow_documents(
         if not resource_id:
             raise ValueError("knowledge_source_id_required")
         if resource_id not in checked:
-            await selectable_document(main_id=main_id, user_id=user_id, resource_id=resource_id)
+            await selectable_document(tenant_id=tenant_id, user_id=user_id, resource_id=resource_id)
             checked.add(resource_id)

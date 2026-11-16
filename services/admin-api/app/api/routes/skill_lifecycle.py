@@ -26,7 +26,7 @@ class PublishSkillPayload(BaseModel):
 async def publish_skill(skill_id: str, payload: PublishSkillPayload, current_user: dict = Depends(get_current_admin_user)) -> dict[str, Any]:
     tenant_id = str(current_user.get("tenant_id") or "default")
     try:
-        row = await get_db().skills.find_one({"_id": str(skill_id), "main_id": main_id})
+        row = await get_db().skills.find_one({"_id": str(skill_id), "tenant_id": tenant_id})
         if row is None:
             raise LookupError("技能不存在")
         draft = row.get("draft") or row

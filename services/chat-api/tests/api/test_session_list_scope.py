@@ -25,8 +25,7 @@ import datetime
 from typing import Any
 
 import pytest
-from bson import ObjectId
-
+from app.core.ids import new_backend_id
 from app.api.endpoints import sessions
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 
@@ -44,8 +43,8 @@ def _at(seconds_offset: int) -> datetime.datetime:
 
 
 async def _seed_user(db: Any, *, tenant_id: str, name: str) -> str:
-    user_id = ObjectId()
-    await db.end_users.insert_one({"_id": user_id, "main_id": tenant_id, "name": name, "status": "active"})
+    user_id = new_backend_id()
+    await db.end_users.insert_one({"_id": user_id, "tenant_id": tenant_id, "name": name, "status": "active"})
     return str(user_id)
 
 
@@ -60,7 +59,7 @@ async def _seed_session(
     now = updated_at or _now()
     result = await db.chat_sessions.insert_one({
         "user_id": owner_id,
-        "main_id": tenant_id,
+        "tenant_id": tenant_id,
         "title": title,
         "created_at": now,
         "updated_at": now,
@@ -107,13 +106,12 @@ def _list(
     # only when explicitly given so the characterization tests exercise the
     # scope-less request path (as the frontend does).
     async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
-        return {"user": {"_id": ObjectId(user_id)}, "main_id": tenant_id}
+        return {"user": {"_id": user_id}, "tenant_id": tenant_id}
 
     monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
     request: dict[str, Any] = {
         "user_id": user_id,
-        "main_id": tenant_id,
-        "main_id_snake": None,
+        "tenant_id": tenant_id,
         "paged": paged,
         "limit": limit,
         "offset": offset,
@@ -197,7 +195,7 @@ def test_owner_scope_characterization_query_and_response_pinned(api_db, monkeypa
     mine = items[0]
     mine_wire = mine.model_dump()
     assert mine.user_id == viewer_id
-    assert mine.main_id == TENANT
+    assert mine.tenant_id == TENANT
     assert mine.title == "Mine"
     assert mine.message_count == 0
     assert mine.scheduled_unread is False
@@ -253,7 +251,7 @@ def test_shared_scope_returns_joined_session_with_access_and_count(api_db, monke
     assert shared["owner_user_id"] == owner_id
     assert shared["user_id"] == owner_id  # session doc's user_id remains the owner
     assert shared["participant_count"] == 1  # the viewer's active non-owner row
-    assert shared["main_id"] == TENANT
+    assert shared["tenant_id"] == TENANT
     assert shared["title"] == "Joined"
     assert response.data["has_more"] is False
 
@@ -285,7 +283,7 @@ def test_shared_scope_newer_message_sorts_above_earlier_join(api_db, monkeypatch
         harness.db, tenant_id=TENANT, owner_id=owner_id, updated_at=_at(-400), title="Active"))
     # A newer message on the older-joined session bumps its activity above.
     bump = harness.db.chat_sessions.update_one(
-        {"_id": ObjectId(quiet_id)},
+        {"_id": quiet_id},
         {"$set": {"updated_at": _at(-5), "last_message_at": _at(-5)}},
     )
     harness.run(bump)
@@ -327,7 +325,7 @@ def test_shared_scope_excludes_left_and_removed_sessions(api_db, monkeypatch) ->
         left_id, tenant_id=TENANT, user_id=viewer_id))
     # Raw soft-remove on the third row (same removed_at: None escape-hatch state).
     harness.run(harness.db.session_participants.update_one(
-        {"main_id": TENANT, "conversation_id": removed_id, "user_id": viewer_id},
+        {"tenant_id": TENANT, "conversation_id": removed_id, "user_id": viewer_id},
         {"$set": {"removed_at": datetime.datetime.now(datetime.timezone.utc)}},
     ))
 

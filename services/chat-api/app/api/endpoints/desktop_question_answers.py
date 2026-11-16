@@ -30,7 +30,7 @@ async def record_desktop_question_answer(
     authorization: str | None = Header(default=None),
 ) -> dict[str, bool]:
     resolved = await _resolve_session_user(authorization)
-    tenant_id = resolve_tenant_id(resolved["main_id"])
+    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
     user_id = str(resolved["user"]["_id"])
     db = get_db()
     binding = await KernelBindingRepository(db).by_kernel_session(

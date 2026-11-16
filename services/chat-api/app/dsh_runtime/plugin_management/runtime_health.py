@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from bson import ObjectId
 
 from app.core.db import get_db
+from app.core.ids import is_valid_backend_id
 
 
 logger = logging.getLogger(__name__)
@@ -19,13 +19,13 @@ async def mark_runtime_unavailable(
     active_ids = {str(plugin.get("installation_id") or "") for plugin in activated}
     for plugin in requested:
         installation_id = str(plugin.get("installation_id") or "")
-        if installation_id in active_ids or not ObjectId.is_valid(installation_id):
+        if installation_id in active_ids or not is_valid_backend_id(installation_id):
             continue
         try:
             await get_db().dsh_plugin_installations.update_one(
                 {
-                    "_id": ObjectId(installation_id),
-                    "main_id": tenant_id,
+                    "_id": installation_id,
+                    "tenant_id": tenant_id,
                     "engine": "dsh",
                     "version": str(plugin.get("version") or ""),
                     "enabled": True,

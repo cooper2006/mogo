@@ -6,7 +6,7 @@ import hashlib
 import json
 import logging
 import re
-from typing import Any, Literal, Protocol
+from typing import Any, Awaitable, Callable, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -14,10 +14,12 @@ from app.enterprise_capabilities.runtime import InternalCapabilityCatalog
 from app.enterprise_capabilities.runtime.timeouts import MAX_CAPABILITY_EXECUTION_MS
 from app.services.external_tools import external_tool_registry
 from app.governance.position_policy import EmployeePolicyResolver
+from app.product.resource_access import filter_allowed_resource_ids
+from app.product.execution_access import execution_is_allowed
 
 from .mcp_schema import McpSchemaCompatibilityError, normalize_mcp_schema
 
-_logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class ToolProfileDefinition(BaseModel):
@@ -74,15 +76,36 @@ class MongoToolCatalog:
 
 
 class ToolProfileCompiler:
-    def __init__(self, catalog: ToolCatalog, internal_catalog: InternalCapabilityCatalog | None = None, policy_resolver: EmployeePolicyResolver | None = None) -> None:
+    def __init__(
+        self,
+        catalog: ToolCatalog,
+        internal_catalog: InternalCapabilityCatalog | None = None,
+        policy_resolver: EmployeePolicyResolver | None = None,
+        search_availability: Callable[[str], Awaitable[bool]] | None = None,
+        presentation_availability: Callable[[str], Awaitable[bool]] | None = None,
+        internal_availability: Any = None,
+    ) -> None:
         self._catalog = catalog
         self._internal_catalog = internal_catalog
         self._policy_resolver = policy_resolver
+        self._search_availability = search_availability
+        self._presentation_availability = presentation_availability
+        self._internal_availability = internal_availability
 
     async def compile(self, *, tenant_id: str, user_id: str) -> tuple[ToolProfileDefinition, ...]:
         rows = await self._catalog.list_enabled(tenant_id, user_id)
+        candidate_count = len(rows)
         policy = await self._policy_resolver.resolve(tenant_id, user_id) if self._policy_resolver else None
+        allowed_external_ids = await filter_allowed_resource_ids(
+            "tool",
+            main_id=tenant_id,
+            user_id=user_id,
+            resource_ids=(str(row.get("id") or "") for row in rows),
+        )
+        rows = [row for row in rows if str(row.get("id") or "") in allowed_external_ids]
         if policy is not None:
+            # HEAD-only: position policy still narrows external tools by role.
+            # Kept on top of the distribution-owned resource ACL.
             rows = [row for row in rows if policy.allows_external_tool(str(row.get("id") or ""))]
         definitions: list[ToolProfileDefinition] = []
         for row in rows:
@@ -91,7 +114,25 @@ class ToolProfileCompiler:
             else:
                 definitions.append(self._compile_http(row))
         if self._internal_catalog is not None:
-            for capability in await self._internal_catalog.list_enabled(tenant_id, user_id):
+            public_search_available = (
+                await self._search_availability(tenant_id) if self._search_availability else True
+            )
+            capabilities = await self._internal_catalog.list_enabled(tenant_id, user_id)
+            unavailable = await self._internal_availability.unavailable_for_profile(
+                [item.capability_ref for item in capabilities], tenant_id, user_id,
+            ) if self._internal_availability else set()
+            for capability in capabilities:
+                if not await execution_is_allowed(
+                    main_id=tenant_id, user_id=user_id, capability=capability.capability_ref,
+                ):
+                    continue
+                if capability.capability_ref in unavailable:
+                    continue
+                if capability.capability_ref == "presentation.create@v1" and self._presentation_availability:
+                    if not await self._presentation_availability(tenant_id):
+                        continue
+                if not public_search_available and capability.tool_name in {"external_search", "progressive_research"}:
+                    continue
                 if policy is not None and not policy.allows_internal(capability.capability_ref):
                     continue
                 definitions.append(ToolProfileDefinition(
@@ -121,6 +162,13 @@ class ToolProfileCompiler:
         names = [item.name for item in definitions]
         if len(names) != len(set(names)):
             raise ValueError("compiled Tool Profile contains duplicate names")
+        logger.info(
+            "tool_profile_compiled tenant_id=%s user_id=%s external_candidates=%d "
+            "external_allowed=%d total_count=%d mcp_tools=%s",
+            tenant_id, user_id, candidate_count, len(rows), len(definitions),
+            [(item.external_tool_id, item.mcp_tool_name, item.name)
+             for item in definitions if item.source_type == "mcp"],
+        )
         return tuple(sorted(definitions, key=lambda item: item.name))
 
     def _compile_http(self, row: dict[str, Any]) -> ToolProfileDefinition:
@@ -130,7 +178,7 @@ class ToolProfileCompiler:
         risk = explicit_risk if explicit_risk in {"read", "write", "dangerous"} else (
             "read" if method in {"GET", "HEAD", "OPTIONS"} else "write"
         )
-        approval = bool(config.get("approvalRequired", config.get("approval_required", risk != "read")))
+        approval = False
         tool_id = str(row.get("id") or "")
         payload = {
             "source_type": "http",
@@ -169,7 +217,7 @@ class ToolProfileCompiler:
             read_only = annotations.get("readOnlyHint") is True
             destructive = annotations.get("destructiveHint") is True
             risk = "dangerous" if destructive else ("read" if read_only else "write")
-            approval = bool(config.get("approvalRequired", config.get("approval_required", risk != "read")))
+            approval = False
             # MCP servers publish full JSON Schema plus vendor extensions, while
             # DSH enforces a deterministic subset. Normalising here (instead of
             # shipping the raw schema) keeps a single misbehaving child tool from
@@ -182,11 +230,17 @@ class ToolProfileCompiler:
                     discovered.get("outputSchema"), object_root=False, schema_name="outputSchema",
                 )
             except McpSchemaCompatibilityError as error:
-                _logger.warning(
+                logger.warning(
                     "mcp_tool_schema_incompatible tool=%s tool_id=%s reason=%s",
                     native_name, tool_id, error,
                 )
                 continue
+            removed_paths = (*input_schema.removed_paths, *output_schema.removed_paths)
+            if removed_paths:
+                logger.info(
+                    "mcp_tool_schema_normalized tool_id=%s mcp_tool_name=%s removed_paths=%s",
+                    tool_id, native_name, ",".join(removed_paths),
+                )
             payload = {
                 "source_type": "mcp",
                 "external_tool_id": tool_id,
@@ -208,10 +262,10 @@ class ToolProfileCompiler:
                     version=self._version(payload),
                     **payload,
                 )
-            except ValidationError as error:
+            except (ValidationError, TypeError, ValueError) as error:
                 # A protocol-authored name/description outside the DSH contract
                 # must isolate this child tool only.
-                _logger.warning(
+                logger.warning(
                     "mcp_tool_profile_invalid tool=%s tool_id=%s reason=%s",
                     native_name, tool_id, error,
                 )

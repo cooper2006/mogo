@@ -3,12 +3,12 @@
 """Plan todo 11 — PATCH /sessions/{id} and DELETE /sessions/{id} are OWNER-only.
 
 Both handlers scope their lookups by the authenticated ``user_id``
-(``add_main_scope({"_id", "user_id"}, main_id)`` — the ``owned()``-equivalent
+(``add_main_scope({"_id", "user_id"}, tenant_id)`` — the ``owned()``-equivalent
 filter family), so a participant — active or removed — receives 404 (the
 existence-disclosure rule: 404 cannot-see, never 403) and the session and every
 artifact survive their attempt. These tests pin that contract on the REAL
 handler code against a real mongod; every non-owner caller claims their OWN
-user_id/main_id so the 404 comes from the ownership filter, not the
+user_id/tenant_id so the 404 comes from the ownership filter, not the
 claimed-mismatch guard in ``_authorized_scope``.
 """
 
@@ -17,9 +17,9 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 
+from app.core.ids import new_backend_id
 from app.api.endpoints import sessions as sessions_module
 from app.api.endpoints.sessions import SessionUpdate, delete_session, update_session
 from app.dsh_runtime.application import dsh_runtime_application
@@ -56,18 +56,18 @@ def owned_thread(real_mongo_db, monkeypatch):
     monkeypatch.setattr(sessions_module, "get_db", lambda: harness.db)
 
     ids = {
-        "owner": ObjectId(),
-        "participant": ObjectId(),
-        "removed": ObjectId(),
-        "nonmember": ObjectId(),
-        "cross": ObjectId(),
+        "owner": new_backend_id(),
+        "participant": new_backend_id(),
+        "removed": new_backend_id(),
+        "nonmember": new_backend_id(),
+        "cross": new_backend_id(),
     }
     directory = {
-        "token-owner": {"user": {"_id": ids["owner"]}, "main_id": TENANT},
-        "token-participant": {"user": {"_id": ids["participant"]}, "main_id": TENANT},
-        "token-removed": {"user": {"_id": ids["removed"]}, "main_id": TENANT},
-        "token-nonmember": {"user": {"_id": ids["nonmember"]}, "main_id": TENANT},
-        "token-cross": {"user": {"_id": ids["cross"]}, "main_id": OTHER_TENANT},
+        "token-owner": {"user": {"_id": ids["owner"]}, "tenant_id": TENANT},
+        "token-participant": {"user": {"_id": ids["participant"]}, "tenant_id": TENANT},
+        "token-removed": {"user": {"_id": ids["removed"]}, "tenant_id": TENANT},
+        "token-nonmember": {"user": {"_id": ids["nonmember"]}, "tenant_id": TENANT},
+        "token-cross": {"user": {"_id": ids["cross"]}, "tenant_id": OTHER_TENANT},
     }
 
     async def _resolve_session_user(authorization):
@@ -79,14 +79,14 @@ def owned_thread(real_mongo_db, monkeypatch):
 
     monkeypatch.setattr(sessions_module, "_resolve_session_user", _resolve_session_user)
 
-    session_oid = ObjectId()
+    session_oid = new_backend_id()
     now = datetime.utcnow()
     harness.run(
         harness.db.chat_sessions.insert_one(
             {
                 "_id": session_oid,
                 "user_id": str(ids["owner"]),
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "title": ORIGINAL_TITLE,
                 "created_at": now,
                 "updated_at": now,
@@ -96,7 +96,7 @@ def owned_thread(real_mongo_db, monkeypatch):
     harness.run(
         harness.db.chat_messages.insert_one(
             {
-                "main_id": TENANT,
+                "tenant_id": TENANT,
                 "session_id": session_oid,
                 "user_id": str(ids["owner"]),
                 "role": "user",
@@ -141,7 +141,7 @@ def test_owner_patch_succeeds(owned_thread):
     response = harness.run(
         update_session(
             str(session_oid),
-            SessionUpdate(user_id=str(ids["owner"]), main_id=TENANT, title="Renamed by owner"),
+            SessionUpdate(user_id=str(ids["owner"]), tenant_id=TENANT, title="Renamed by owner"),
             authorization="Bearer token-owner",
         )
     )
@@ -158,8 +158,7 @@ def test_owner_delete_succeeds(owned_thread):
         delete_session(
             str(session_oid),
             user_id=str(ids["owner"]),
-            main_id=TENANT,
-            main_id_snake=None,
+            tenant_id=TENANT,
             authorization="Bearer token-owner",
         )
     )
@@ -176,7 +175,7 @@ def test_participant_patch_receives_404(owned_thread):
         harness.run(
             update_session(
                 str(session_oid),
-                SessionUpdate(user_id=str(ids["participant"]), main_id=TENANT, title="Renamed by participant"),
+                SessionUpdate(user_id=str(ids["participant"]), tenant_id=TENANT, title="Renamed by participant"),
                 authorization="Bearer token-participant",
             )
         )
@@ -193,8 +192,7 @@ def test_participant_delete_receives_404_and_leaves_every_artifact_intact(owned_
             delete_session(
                 str(session_oid),
                 user_id=str(ids["participant"]),
-                main_id=TENANT,
-                main_id_snake=None,
+                tenant_id=TENANT,
                 authorization="Bearer token-participant",
             )
         )
@@ -224,7 +222,7 @@ def test_removed_participant_patch_receives_404(owned_thread):
         harness.run(
             update_session(
                 str(session_oid),
-                SessionUpdate(user_id=str(ids["removed"]), main_id=TENANT, title="Renamed by removed participant"),
+                SessionUpdate(user_id=str(ids["removed"]), tenant_id=TENANT, title="Renamed by removed participant"),
                 authorization="Bearer token-removed",
             )
         )
@@ -241,8 +239,7 @@ def test_removed_participant_delete_receives_404_and_session_survives(owned_thre
             delete_session(
                 str(session_oid),
                 user_id=str(ids["removed"]),
-                main_id=TENANT,
-                main_id_snake=None,
+                tenant_id=TENANT,
                 authorization="Bearer token-removed",
             )
         )
@@ -256,7 +253,7 @@ def test_non_member_patch_receives_404(owned_thread):
         harness.run(
             update_session(
                 str(session_oid),
-                SessionUpdate(user_id=str(ids["nonmember"]), main_id=TENANT, title="Renamed by non-member"),
+                SessionUpdate(user_id=str(ids["nonmember"]), tenant_id=TENANT, title="Renamed by non-member"),
                 authorization="Bearer token-nonmember",
             )
         )
@@ -268,13 +265,13 @@ def test_non_member_patch_receives_404(owned_thread):
 
 def test_cross_tenant_patch_receives_404(owned_thread):
     harness, ids, session_oid = owned_thread
-    # The cross-tenant caller claims their OWN main_id: the 404 must come from
+    # The cross-tenant caller claims their OWN tenant_id: the 404 must come from
     # the tenant-scoped ownership filter, not the claimed-mismatch guard.
     with pytest.raises(HTTPException) as excinfo:
         harness.run(
             update_session(
                 str(session_oid),
-                SessionUpdate(user_id=str(ids["cross"]), main_id=OTHER_TENANT, title="Renamed cross-tenant"),
+                SessionUpdate(user_id=str(ids["cross"]), tenant_id=OTHER_TENANT, title="Renamed cross-tenant"),
                 authorization="Bearer token-cross",
             )
         )
