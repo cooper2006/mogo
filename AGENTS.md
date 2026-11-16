@@ -33,4 +33,4 @@
 - **提交范围有歧义时**：优先拆成多个提交（本轮改动一个、其他会话在途工作留待其自行提交），而不是合成一个说不清边界的大提交。
 
 ## 远端仓库边界
-- 只推送到 `github.com/himovo/movo`（`origin` remote）。对 origin 的写操作必须显式征得用户同意。
+- 只推送到 `cnb.cool/boncmogo/mogo`（`origin` remote；2026-11-16 由 `github.com/himovo/movo` 切换而来）。对 origin 的写操作必须显式征得用户同意。

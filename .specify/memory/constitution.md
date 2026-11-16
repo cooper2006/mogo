@@ -44,13 +44,14 @@ MOVO 的定位是将 DSH Agent 带入企业生产环境。任何变更不得引�
 - 已明确的低风险任务一次完成，减少重复确认与拆轮次。
 - 测试只做本轮必要范围，未受影响模块不重复全量测试。
 - 出错先定位原因，再做最小修改，不盲目重写。
-- 远端仓库写入边界：只推送到 github.com/himovo/movo（origin remote）；对 origin 的写操作必须显式征得用户同意。
+- 远端仓库写入边界：只推送到 https://cnb.cool/boncmogo/mogo.git（origin remote；2026-11-16 起由 github.com/himovo/movo 切换）；对 origin 的写操作必须显式征得用户同意。
 
 ## Governance
 本宪法优先于其他开发实践。修订宪法需要：记录理由、更新版本号、在 PR 中审批。每次修订更新 Last Amended 日期。规格质量由 /speckit-checklist 与 /speckit-analyze 守护。
 
 ### Amendment Log
 
+- **1.2.1 (2026-11-16)** — 远端写入边界切换：origin 由 github.com/himovo/movo 改为 https://cnb.cool/boncmogo/mogo.git（仓库所有者指令，git remote set-url 同日执行）；"对 origin 写操作须显式征得同意"约束不变。批准：仓库所有者指令。
 - **1.2.0 (2026-11-14)** — 自 mogo 移植 SDD 工具链（Spec Kit v1.0.8）至 movo：补全 .specify/（templates/scripts/workflows/integrations）与 AGENTS.md，使 movo 具备 spec→plan→tasks→implement→checklist 的规范驱动开发能力。项目身份由 MOGO 适配为 MOVO（github.com/himovo/movo）；记忆机制泛化为"项目记忆库"（不绑定特定外部工具）。批准：仓库所有者指令。
 
-**Version**: 1.2.0 | **Ratified**: 2026-07-08 | **Last Amended**: 2026-11-14
+**Version**: 1.2.1 | **Ratified**: 2026-07-08 | **Last Amended**: 2026-11-16
