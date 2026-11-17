@@ -38,6 +38,8 @@ class RuntimeParseService:
         "md",
         "markdown",
         "txt",
+        "html",
+        "htm",
     }
 
     @staticmethod

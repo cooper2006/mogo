@@ -206,6 +206,7 @@ function detectDocumentType(file: File): ChatDocumentKind | null {
   if (name.endsWith('.pptx') || name.endsWith('.ppt')) return 'pptx'
   if (name.endsWith('.md')) return 'md'
   if (name.endsWith('.txt')) return 'txt'
+  if (name.endsWith('.html') || name.endsWith('.htm')) return 'html'
   if (name.endsWith('.xlsx') || name.endsWith('.xlsm') || name.endsWith('.xls')) return 'xlsx'
   if (name.endsWith('.csv') || name.endsWith('.tsv')) return 'xlsx'
   return null
