@@ -232,6 +232,9 @@ class DshChatService:
                     conversation_id=conversation_id,
                     profile_version=profile.profile_version,
                     model_instance_id=profile.model_instance_id,
+                    # 续用历史会话时以其自身 project_id 为权威（046 FR-004）；
+                    # 客户端上报值不可信，不作为绑定归属来源。
+                    source_workspace_id=project_id or None,
                 )
             if str(binding.get("execution_location") or "server") != "server":
                 raise ValueError("this Code task must continue on its bound desktop Runtime")
@@ -323,6 +326,10 @@ class DshChatService:
                     conversation_id=conversation_id,
                     profile_version=profile.profile_version,
                     model_instance_id=profile.model_instance_id,
+                    # 绑定行自带会话的项目归属：FR-006 的网关反查优先读
+                    # source_workspace_id，web 路径此前不写它，用量行的项目
+                    # 维度因此塌成 "default"。
+                    source_workspace_id=project_id or None,
                 )
             except Exception:
                 await self._conversations.delete_if_empty(

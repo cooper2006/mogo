@@ -261,6 +261,9 @@ async def _start_chat_completions(
     # 与调用方显式参数取并集（知识库）或优先员工模型配置（模型）。未声明员工路径不变。
     employee_kb_ids: list[str] = []
     employee_model_id: str | None = None
+    # 会话权威项目归属（046 FR-004）：已有会话以其 chat_sessions.project_id
+    # 为准。客户端上报的 output_spec.project_id 只是提示，不得覆盖服务端事实。
+    session_project_id = ""
     if conversation_id:
         try:
             from app.employees.injection import employee_profile_from_session
@@ -268,8 +271,9 @@ async def _start_chat_completions(
 
             session_row = await get_db().chat_sessions.find_one(
                 {"_id": to_backend_id(conversation_id), "user_id": str(user_id)},
-                {"employee_profile": 1},
+                {"employee_profile": 1, "project_id": 1},
             )
+            session_project_id = str((session_row or {}).get("project_id") or "").strip()
             emp_profile = employee_profile_from_session(session_row or {})
             if emp_profile is not None:
                 employee_kb_ids = list(dict.fromkeys(str(x) for x in (emp_profile.knowledge_base_ids or []) if str(x)))
@@ -287,9 +291,14 @@ async def _start_chat_completions(
         [str(x) for x in (request.knowledge_base_ids or []) if str(x)] + employee_kb_ids
     ))
     effective_model_id = employee_model_id or str(request.model_id or output_spec.get("model_id") or "").strip() or None
-    # 会话归属项目（工作区）：新建会话时写入 session.project_id；未指定保持
-    # 'default'（repository.create 默认值）。桌面端 Code 会话不走此字段。
-    project_id = str(output_spec.get("project_id") or "").strip() or "default"
+    # 会话归属项目（工作区）：已有会话以服务端 chat_sessions.project_id 为权威；
+    # 新建会话时按客户端声明写入（repository.create 默认值为 'default'）。
+    # 桌面端 Code 会话不走此字段。
+    project_id = (
+        session_project_id
+        or str(output_spec.get("project_id") or "").strip()
+        or "default"
+    )
     # 001 FR-7：001 脱敏层已对 turn 级请求做 PII 脱敏，必须用脱敏后的原文替换明文，
     # 否则脱敏产物无消费方、明文 PII 进入对话后端（2026-10-03 修复）。
     redacted_request = getattr(skill_selection, "redacted_request", None)

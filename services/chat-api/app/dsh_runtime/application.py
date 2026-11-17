@@ -138,9 +138,13 @@ class DshRuntimeApplication:
             conversations, bindings, publisher, kernel_version=self.KERNEL_VERSION
         )
         # FR-006：模型网关按 sessionId 反查权威绑定得到 project_id。
+        # 绑定行只在 desktop/Code 路径带 source_workspace_id；web 会话回退到
+        # 会话自身的 chat_sessions.project_id（046 FR-004），否则用量行的项目
+        # 维度会塌成 "default"。
         self.model_gateway = ModelGatewayService(
             project_resolver=ProjectIdResolver(
                 bindings,
+                conversations=conversations,
                 redis_url=settings.DSH_KERNEL_REDIS_URL or None,
             )
         )

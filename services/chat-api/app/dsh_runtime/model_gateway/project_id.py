@@ -8,7 +8,9 @@ a session belongs to.
 
 The client is NOT the authority on its own binding: the request body's
 workspace id is never used, only the binding's ``source_workspace_id`` (the
-DSH-side project id after 046). A miss falls back to ``"default"`` and is
+DSH-side project id after 046). When that field is empty -- the web path
+creates bindings without it -- the session's own ``chat_sessions.project_id``
+(046 FR-004) answers instead. A miss falls back to ``"default"`` and is
 counted so the migration gap stays observable.
 
 Results are cached with a short TTL (a whole turn reuses one session id).
@@ -36,11 +38,17 @@ class ProjectIdResolver:
         self,
         bindings: Any,
         *,
+        conversations: Any = None,
         redis_url: str | None = None,
         ttl_seconds: float = 300.0,
         key_prefix: str = _KEY_PREFIX,
     ) -> None:
         self._bindings = bindings
+        # Session repository used as the authoritative project fallback.
+        # ``chat_sessions.project_id`` is the session's real project binding
+        # (046 FR-004); the binding row's ``source_workspace_id`` only carries
+        # it for the desktop/Code path. See ``_conversation_project_id``.
+        self._conversations = conversations
         self._ttl = float(ttl_seconds)
         self._prefix = key_prefix
         self._misses = 0
@@ -106,6 +114,37 @@ class ProjectIdResolver:
                 logger.warning("project id resolver write failed; using in-process memory")
         self._fallback[session_id] = (project_id, time.monotonic())
 
+    async def _conversation_project_id(
+        self, binding: dict[str, Any], *, tenant_id: str, user_id: str
+    ) -> str:
+        """Read the session's authoritative ``project_id`` (046 FR-004).
+
+        ``agent_kernel_bindings.source_workspace_id`` is only populated on the
+        desktop/Code path -- the desktop binding carries the Code workspace id
+        there. Web sessions create their binding through
+        ``RuntimeCoordinator.create_binding`` without ``source_workspace_id``,
+        so the field is ``null`` and the project used to collapse to
+        ``"default"`` even though ``chat_sessions.project_id`` held the real
+        project (e.g. ``web-project-...``).
+
+        The session row is the authority for the session's project, so it is
+        the fallback whenever the binding cannot answer.
+        """
+        if self._conversations is None:
+            return ""
+        conversation_id = str(binding.get("conversation_id") or "").strip()
+        if not conversation_id:
+            return ""
+        try:
+            row = await self._conversations.owned(
+                conversation_id, tenant_id=tenant_id, user_id=user_id
+            )
+        except Exception:
+            # A missing session is a miss, not an error: the caller falls back
+            # to "default" and counts it.
+            return ""
+        return str(row.get("project_id") or "").strip()
+
     async def resolve(self, session_id: str, *, tenant_id: str, user_id: str) -> str:
         """Return the project this session belongs to, or "default" when unbound."""
         if not session_id:
@@ -117,6 +156,10 @@ class ProjectIdResolver:
             session_id, tenant_id=tenant_id, user_id=user_id
         )
         project_id = str(binding.get("source_workspace_id") or "").strip() if binding else ""
+        if not project_id and binding:
+            project_id = await self._conversation_project_id(
+                binding, tenant_id=tenant_id, user_id=user_id
+            )
         if not project_id:
             self._misses += 1
             project_id = _DEFAULT_PROJECT

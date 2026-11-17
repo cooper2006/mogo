@@ -100,3 +100,45 @@ async def test_unassigned_dimension_stays_unassigned() -> None:
     assert section["userAttribution"]["items"][0]["key"] == dashboard.UNASSIGNED
     assert section["userAttribution"]["available"] is False
     assert section["enterpriseAttribution"]["items"][0]["key"] == "bonc-tenant"
+
+
+@pytest.mark.asyncio
+async def test_default_project_bucket_resolves_to_tenant_default_title() -> None:
+    """默认项目桶必须显示租户默认项目标题，而不是裸串 "default"。
+
+    默认项目的对外契约 id 是 ``"default"``，但物理主键按租户分片为
+    ``"default:<tenant_id>"``。不映射就会查不到文档，驾驶舱回显 "default"。
+    """
+    db = _DB({
+        "projects": _Collection([
+            {"_id": "default:bonc-tenant", "tenant_id": "bonc-tenant", "title": "默认项目"},
+        ]),
+    })
+    section = await dashboard._attribution_dimensions(
+        db, "bonc-tenant", [_row(project_id="default")]
+    )
+
+    assert section["projectAttribution"]["items"][0]["key"] == "默认项目"
+    # The lookup uses the sharded physical id while the bucket key stays
+    # the raw contract id.
+    query = db._collections["projects"].queries[0]
+    assert query["_id"] == {"$in": ["default:bonc-tenant"]}
+
+
+@pytest.mark.asyncio
+async def test_default_project_alias_does_not_leak_other_tenants() -> None:
+    """默认项目别名按当前租户分片，不得跨租户命中。"""
+    db = _DB({
+        "projects": _Collection([
+            {"_id": "default:other-tenant", "tenant_id": "other-tenant", "title": "别家默认项目"},
+        ]),
+    })
+    section = await dashboard._attribution_dimensions(
+        db, "bonc-tenant", [_row(project_id="default")]
+    )
+
+    # 查不到 → 保留原始 id（诚实原则），且查询确实带了租户边界。
+    assert section["projectAttribution"]["items"][0]["key"] == "default"
+    query = db._collections["projects"].queries[0]
+    assert query["tenant_id"] == "bonc-tenant"
+    assert query["_id"] == {"$in": ["default:bonc-tenant"]}

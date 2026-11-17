@@ -804,6 +804,7 @@ async def _resolve_display_names(
     tenant_scoped: bool = True,
     tenant_id: str = "",
     id_field: str = "_id",
+    alias_ids: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Resolve raw attribution IDs to human-readable names.
 
@@ -816,15 +817,26 @@ async def _resolve_display_names(
     inventing a label. Project IDs are not necessarily 32-hex (e.g.
     ``web-project-...``), so no ID-shape validation is applied here — the
     collection lookup is the authority.
+
+    ``alias_ids`` maps a raw bucket key onto the physical document id to look
+    up, while the returned mapping stays keyed by the raw id. The default
+    project needs it: the exposed contract id is ``"default"`` but its
+    physical primary key is sharded per tenant (``"default:<tenant_id>"``),
+    so a plain ``_id`` lookup would miss and the bucket would render the
+    bare word "default".
     """
     wanted = sorted(i for i in ids if i and i != UNASSIGNED)
     if not wanted:
         return {}
-    query: dict[str, Any] = {id_field: {"$in": wanted}}
+    lookup_ids: set[str] = set()
+    for raw in wanted:
+        alias = (alias_ids or {}).get(raw)
+        lookup_ids.add(alias or raw)
+    query: dict[str, Any] = {id_field: {"$in": sorted(lookup_ids)}}
     if tenant_scoped and tenant_id:
         query["tenant_id"] = tenant_id
     docs = await db[collection].find(query).to_list(length=DIMENSION_ROW_LIMIT)
-    projection: dict[str, str] = {}
+    by_doc_id: dict[str, str] = {}
     for doc in docs:
         raw = str(doc.get(id_field) or "")
         if not raw:
@@ -832,8 +844,14 @@ async def _resolve_display_names(
         for field in name_fields:
             value = str(doc.get(field) or "").strip()
             if value:
-                projection[raw] = value
+                by_doc_id[raw] = value
                 break
+    projection: dict[str, str] = {}
+    for raw in wanted:
+        alias = (alias_ids or {}).get(raw)
+        resolved = by_doc_id.get(alias or raw)
+        if resolved:
+            projection[raw] = resolved
     return projection
 
 
@@ -862,6 +880,11 @@ async def _attribution_dimensions(
         _resolve_display_names(
             db, collection=PROJECT_COLLECTION, ids=project_ids,
             name_fields=("title", "name"), tenant_id=tenant_id,
+            # 默认项目的对外契约 id 是 "default"，但物理主键按租户分片为
+            # "default:<tenant_id>"；不映射就会查不到而回显裸串 "default"。
+            alias_ids=(
+                {"default": f"default:{tenant_id}"} if tenant_id else None
+            ),
         ),
         _resolve_display_names(
             db, collection=USER_COLLECTION, ids=user_ids,
