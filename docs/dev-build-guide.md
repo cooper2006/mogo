@@ -141,25 +141,31 @@ base-images/
 ├── images/{arm64,amd64}/*.tar       # 基础镜像（干净名）
 ├── apt/<service>/<arch>/            # .deb + Packages 索引 + manifest.txt
 ├── pip-wheels/<service>/<arch>/     # pip wheel 缓存
-├── playwright/<arch>/               # playwright 浏览器
-└── docling-models/                  # docling 模型（刻意不分架构）
+├── playwright/browsers/<arch>/      # playwright 浏览器（另有 playwright/manifest.txt）
+├── docling-models/                  # docling 模型（刻意不分架构）
+├── pnpm-store/                      # pnpm v11 store + 各架构原生 CLI + manifest.txt
+└── ca/proxy-root.crt                # 代理根 CA（proxy_ca_bundle.sh）
 ```
 
 - **`base-images/` 是宿主机文件，两个 context 天然共享，不需要迁移。** 只有镜像需要 `load` 到对应 daemon 的 image store。各服务 build context 里的 `*-bundle.tar.gz` 同理，是工作区文件，直接被 Dockerfile 以 `--mount=type=bind` 挂载。
-- 当前 7 个服务层 bundle 已就绪：
+- 当前 11 个服务层 bundle 已就绪（含体量的完整清单见 offline-bundle-system.md §数据盘点）：
 
 ```
 services/admin-api/pip-wheels-bundle.tar.gz
 services/chat-api/apt-packages-bundle.tar.gz
 services/chat-api/pip-wheels-bundle.tar.gz
 services/chat-api/playwright-browsers-bundle.tar.gz
+services/chat-api/dsh/runtime-host/apt-packages-bundle.tar.gz
+services/chat-api/dsh/runtime-host/pnpm-store-bundle.tar.gz
 services/document-parser/apt-packages-bundle.tar.gz
 services/document-parser/pip-wheels-bundle.tar.gz
 services/document-parser/docling-models-bundle.tar.gz
+apps/admin-web/pnpm-store-bundle.tar.gz
+apps/user-web/pnpm-store-bundle.tar.gz
 ```
 
-  缺失时用 `scripts/{apt_packages,pip_wheels,playwright_browsers,docling_models}_bundle.sh save|pack` 重新生成（见 offline-bundle-system.md §Bundle 脚本）。
-- `base-images/images/{arm64,amd64}/manifest.txt` 只列了 3 个构建基础镜像，**实际目录有 7 个 tar**（另有 alpine / redis / weaviate / panweidb）。manifest 管的是**构建期**基础镜像（`mogo_base_images()` 从各 Dockerfile 的 `FROM` / `ARG` 解析），运行时镜像（alpine / redis / weaviate / panweidb）不在其中——`deploy-offline.sh` 走 `*.tar` 全量加载，不依赖 manifest。以 `*.tar` 实际文件为准。
+  缺失时用 `scripts/{apt_packages,pip_wheels,playwright_browsers,docling_models,pnpm_store}_bundle.sh save|pack` 重新生成（见 offline-bundle-system.md §Bundle 脚本）。
+- `base-images/images/{arm64,amd64}/manifest.txt` 只列了 3 个构建基础镜像，**实际目录 arm64 有 7 个 tar、amd64 有 6 个**（另有 alpine / redis / weaviate；panweidb 仅 arm64）。manifest 管的是**构建期**基础镜像（`mogo_base_images()` 从各 Dockerfile 的 `FROM` / `ARG` 解析），运行时镜像（alpine / redis / weaviate / panweidb）不在其中——`deploy-offline.sh` 走 `*.tar` 全量加载，不依赖 manifest。以 `*.tar` 实际文件为准。
 - 实测 arm64 目录 7 个 tar 的 `RepoTags` 全是规范干净名（`python:3.13-slim-bookworm`、`nginx:1.31.5-alpine3.24-slim`、`semitechnologies/weaviate:1.25.7` 等），**不需要** Kiri 版 §5.4 那套从 `docker.1panel.live` 镜像源补 tag 的操作。
 
 ---

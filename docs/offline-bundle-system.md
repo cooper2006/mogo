@@ -4,29 +4,52 @@
 >
 > 环境说明（2026-11-08 09:45）：本地开发栈当日曾迁到 `dory`，随后**切回 `kiri` 运行**；**全局默认 docker context 已改回 `kiri`**，**dory 引擎已下线**（`dorydctl engine stop` / `dory mode manual` / socket 消失，卷与镜像保留）。本文的 bundle 路径是宿主机共享文件，**两端通用、不需要迁移**；当前裸 `docker load` / `docker compose build` 走 kiri，无需 context 参数；若要用 dory，须先 `~/.dory/bin/dorydctl engine start` 再显式 `--context dory`。完整流程见 **`docs/dev-build-guide.md`**，其中 §7.1 / §10.8 专讲 kiri 构建必须固定 `BUILDX_BUILDER=kiri-bk2` 的坑（2026-11-10 起；旧文档写的 `kiri` builder 已停用）。
 
+## 两套离线体系：构建期 bundle（本文）vs 运行期「离线包源」
+
+仓库里有两套名称相近、但数据与消费方完全不同的离线机制，勿混淆：
+
+| | 构建期 bundle（本文） | 运行期「离线包源」（admin 页面） |
+|---|---|---|
+| 数据位置 | 宿主机 `base-images/`（整目录 gitignore） | sandbox-manager 状态卷 `offline-packages/`（`OFFLINE_PACKAGE_ROOT` 可覆盖） |
+| 数据种类 | 基础镜像 tar、apt `.deb`、pip wheel、pnpm store+CLI、playwright 浏览器、docling 模型、代理根 CA | pip / npm / pnpm / pnpm-cache / apt-archives / apt-lists / plugin-archives / collections（环境准备记录） |
+| 生产方式 | `scripts/*_bundle.sh` 在目标架构容器内在线抓取后 `pack` | Skill/插件环境准备时自动捕获（chat-api `app/dsh_runtime/plugin_management/offline_package_capture.py`）+ 插件归档上传 |
+| 消费方 | Dockerfile `--mount=type=bind` 挂载 `*-bundle.tar.gz`，镜像构建离线安装 | sandbox-manager `/v1/offline-packages`（清单/仅离线开关/导出/导入）→ admin-api `/api/offline-packages` 代理 → admin-web「系统运维 → 离线包源」页 |
+| 跨网迁移 | tar / tar.gz 拷贝 + `docker load` | 页面导出 zip（`manifest.json` + sha256 + 平台/镜像身份校验）→ 内网页面导入 |
+
+**admin「离线包源」页不读 `base-images/`**：base-images 里的 wheel/deb/pnpm store 服务于**镜像构建**；运行期包源服务于**沙箱内 Skill/插件安装**，两者同类不同源、布局不同。运行期 store 的导出/导入契约见 `services/sandbox-manager/app/offline_package_store.py`（KINDS 八类、2GiB 归档上限、平台与基镜像/运行时镜像 identity 校验、路径逃逸与符号链接防护）。
+
 ## 目录结构
 
 ```
-base-images/
-├── images/<arch>/*.tar           # 基础镜像（python/node/nginx/redis/weaviate/alpine/panweidb …）
-├── apt/<service>/<arch>/         # 各服务 apt 离线包（.deb + Packages 索引 + manifest.txt）
-├── pip-wheels/<service>/<arch>/  # pip 离线 wheel 缓存
-├── playwright/<arch>/            # playwright 浏览器
-├── docling-models/               # docling 模型（刻意不分架构）
-└── pnpm-store/                   # pnpm v11 内容寻址 store + 各架构 pnpm CLI
-    ├── store/v11/files/...
-    ├── pnpm-cli/<arch>/pnpm      # @pnpm/exe.<platform-arch> 原生二进制
-    └── manifest.txt
+base-images/                        # 整目录 gitignore（/base-images/），宿主机本地数据
+├── images/<arch>/*.tar             # 基础镜像；manifest.txt 只列构建基座（python/node/nginx）
+│                                   #   alpine/redis/weaviate tar 属运行时镜像；panweidb 仅 arm64
+├── apt/<service>/<arch>/           # 各服务 apt 离线包（.deb + Packages 索引 + manifest.txt）
+├── pip-wheels/<service>/<arch>/    # pip 离线 wheel 缓存；pip-wheels/manifest.txt 按服务汇总
+├── playwright/
+│   ├── browsers/<arch>/            # chromium-1194 / chromium_headless_shell-1194 / ffmpeg-1011
+│   └── manifest.txt                # playwright_version=1.56.0
+├── docling-models/                 # docling 模型（刻意不分架构）
+│   ├── models/  RapidOcr/  docling-project--docling-models/  docling-project--docling-layout-heron/
+│   └── manifest.txt
+├── pnpm-store/                     # pnpm v11 内容寻址 store + 各架构 pnpm CLI
+│   ├── store/v11/{files,index.db,links,projects}
+│   ├── store-prev/v11/             # 旧 store 备份（现行脚本不引用）
+│   ├── pnpm-cli/<arch>/pnpm        # @pnpm/exe.<platform-arch> 原生二进制（12.14.0）
+│   └── manifest.txt
+└── ca/proxy-root.crt               # 代理根 CA（proxy_ca_bundle.sh，见下文）
 ```
 
 - `docling-models` **不分架构**：模型目录只有 `safetensors`/`onnx`/`json`，没有 `.so`、没有可执行文件，纯数据跨架构通用。
 - 各 `<arch>` 子目录：`amd64` / `arm64`。
+- 脚本工作目录（**不是 bundle 数据**）：`.pack-staging/`（打包 staging）、`.pack-fingerprints/`（可复现打包指纹）、`apt/.fetch-logs/`、`pip-wheels/.fetch-logs/`（fetch 日志）。另有历史探测/备份残留 `.pnpm-fetch-stage/`、`.store-probe/`、`.probe_img/`、`pnpm-cli-probe/`——现行脚本均不引用，清理前需人工确认归属。
 
 ## 基础镜像（`base-images/images`）
 
-- 以 tar 形式保存，`arm64/` 与 `amd64/` 各一份（含 `manifest.txt` 记录平台与镜像清单）。
+- 以 tar 形式保存：`arm64/` **7 个 tar**（含 `panweidb_3.2.0.tar`），`amd64/` **6 个**（无 panweidb）。
+- `manifest.txt` **只列构建期基础镜像**——当前 3 个：`python:3.13-slim-bookworm` / `node:24-bookworm-slim` / `nginx:1.31.5-alpine3.24-slim`（2026-11-17 重新生成）。它由 `deploy/cli/base-images.sh` 的发现清单（`MOGO_BASE_IMAGE_DOCKERFILES` 解析各 Dockerfile 的 `FROM`）驱动；alpine / redis / weaviate / panweidb 等**运行时镜像不在 manifest 内**，离线部署由 `deploy/production/deploy-offline.sh` 按 `*.tar` 全量加载覆盖（口径见 024 spec FR-053/FR-054 与 `docs/dev-build-guide.md` §4）。发现清单 ↔ 构建目标的双向守卫是 `scripts/check_base_image_discovery.sh`（已纳入 CI）。
 - **离线构建前必须先 `docker load`**：Docker daemon 无法从 docker.io 拉取缺失架构的镜像（本机网络只通代理/国内源）。加载后规范名标签（如 `node:24-bookworm-slim`）即变为对应架构，构建/运行原生进行。
-- 生成（save）这些 tar 的脚本是 `scripts/export_base_images.sh`。
+- 导出/加载/校验脚本是 `scripts/export_base_images.sh`（子命令 `save` / `load` / `list` / `verify`，选项 `--platform` / `--mirror` / `--manifest-only` / `--allow-platform-mismatch`），复用构建自身的基础镜像发现逻辑，导出集不会与 Dockerfile 实际引用漂移。
 
 ```bash
 docker load -i base-images/images/arm64/node_24-bookworm-slim.tar
@@ -38,14 +61,18 @@ docker load -i base-images/images/arm64/semitechnologies_weaviate_1.25.7.tar
 
 ## Bundle 脚本（`scripts/`）
 
-| 脚本 | 作用 |
-|---|---|
-| `apt_packages_bundle.sh` | 各服务 apt `.deb` + 索引离线包 |
-| `pip_wheels_bundle.sh` | pip wheel 离线缓存 |
-| `playwright_browsers_bundle.sh` | playwright 浏览器 |
-| `docling_models_bundle.sh` | docling 模型（不分架构） |
-| `pnpm_store_bundle.sh` | pnpm store + 各架构 pnpm 原生 CLI |
-| `export_base_images.sh` | 导出基础镜像 tar |
+| 脚本 | 作用 | 子命令 |
+|---|---|---|
+| `apt_packages_bundle.sh` | 各服务 apt `.deb` + 索引离线包 | `save` `fetch` `fetch-one` `pack` `list` `packages` `verify` `audit` |
+| `pip_wheels_bundle.sh` | pip wheel 离线缓存 | `save` `fetch` `fetch-one` `pack` `list` `verify` |
+| `playwright_browsers_bundle.sh` | playwright 浏览器 | `save` `fetch` `pack` `list` `verify` |
+| `docling_models_bundle.sh` | docling 模型（不分架构） | `save` `fetch` `pack` `list` `verify` |
+| `pnpm_store_bundle.sh` | pnpm store + 各架构 pnpm 原生 CLI | `fetch` `cli` `pack` `save` `status` |
+| `proxy_ca_bundle.sh` | 代理根 CA（sandbox 镜像 pip 段用，见下节） | `export` `pack` `status` |
+| `export_base_images.sh` | 导出/加载/校验基础镜像 tar | `save` `load` `list` `verify` |
+| `bundle_pack_lib.sh` | 可复现打包公共库（被各 `pack` source；staging `.pack-staging/`、指纹 `.pack-fingerprints/`） | —（库） |
+| `check_base_image_discovery.sh` | 发现清单 ↔ 构建目标双向守卫（CI，024 FR-053） | 直接执行 |
+| `generate-hashes.sh` | 依赖哈希生成（版本须与目标服务 BASE_IMAGE 一致） | 直接执行 |
 
 通用子命令（以 apt 为例）：
 
@@ -57,9 +84,15 @@ scripts/apt_packages_bundle.sh pack <service>                   # 仅重新打�
 
 **fetch 原理**：在"目标架构的基础镜像容器"里在线 `apt-get update`（国内镜像）+ `--reinstall --download-only` 把 `.deb` 抓到 `base-images/apt/<svc>/<arch>/`，并拷贝 apt 索引（`Packages.lz4` + `InRelease`）。`pack` 再把该目录打成 `services/<svc>/apt-packages-bundle.tar.gz` 供 Dockerfile 挂载后离线安装（`apt-get install --no-download`）。
 
+## 代理根 CA bundle（`base-images/ca/`）
+
+`scripts/proxy_ca_bundle.sh`（`export` / `pack` / `status`）管理 `base-images/ca/proxy-root.crt`。背景：pip 自带 vendored certifi CA bundle，**不读系统信任库**；宿主机出口若经 TLS 终止代理，服务端证书链到私有根 CA，sandbox 镜像的 pip 段会证书校验失败。该 bundle 把代理根 CA 带进构建（`.gitignore` 单列 `base-images/ca/`）。无代理的环境不需要此类 bundle。
+
 ## pnpm bundle（第五类 bundle）
 
 覆盖 `admin-web` / `user-web` / `dsh-runtime-host` 三个 Node 服务。此前它们每次构建都要从 `registry.npmmirror.com` 拉 600–1000 个包；在 Apple Silicon 上用 QEMU 仿真构建 linux/amd64 时实测 `npm install -g pnpm` **722.6s**、`admin-web` 整段安装 **1081.2s**（`backups/amd64-push-20261108/amd64-build.log` #49 / #50）。
+
+当前 manifest（`base-images/pnpm-store/manifest.txt`，2026-11-09 生成）：`pnpm_version=12.14.0`、`store_source=pnpm-fetch:multiarch(linux/amd64+linux/arm64)`、`cli_arches=amd64,arm64`、`store_files=61101`、`store_index_rows=1052`。
 
 **必须离线化的有两样，只做 store 不够：**
 
@@ -150,6 +183,36 @@ MOGO_PREBUILT_DIST=true MOGO_VERSION=latest MOGO_PLATFORM=linux/amd64 \
 - `apps/admin-web/Dockerfile`、`apps/user-web/Dockerfile.prod` 的 build 阶段：开启时校验 `dist/index.html` 存在并直接使用；关闭时先 `rm -rf dist` 再照常 `pnpm run build`，所以本地残留 dist 不会影响常规构建。
 - `docker-compose.build.yml` 把 `MOGO_PREBUILT_DIST` 透传给两个前端服务，默认 `false`（本地 arm64 dev 行为完全不变）。
 - 宿主机需要 pnpm 12.14.0 与已安装的 `node_modules`；Vite 变量漏设会导致产物里的 API base 路径错误，务必按上面命令注入。
+
+## 数据盘点（2026-11-17 实测）
+
+`base-images/` 整目录被 `.gitignore` 排除（`/base-images/`），是宿主机本地数据，不随仓库分发；新机器需按本文脚本重新 fetch/save，或从既有宿主机整体拷贝。
+
+| 类别 | 体量 | manifest / 内容要点 |
+|---|---|---|
+| `images/` | 1.8G | arm64 7 tar / amd64 6 tar；manifest 仅 3 个构建基座（2026-11-17 再生成） |
+| `apt/` | 796M | chat-api 124 deb（≈123MiB/arch，浏览器/字体依赖）；document-parser 205(arm64)/202(amd64) deb（≈267–275MiB，LibreOffice/字体）；dsh-runtime-host 7 deb（≈28MiB，ca-certificates+gosu）；各含 `Packages` 索引、mirror 与 `dockerfile_sha256` |
+| `pip-wheels/` | 1.7G | 三服务均 python 3.13（cp313）：document-parser arm64 205 件/608.4MiB、amd64 212 件/710.6MiB（torch 2.14.1+cpu）；chat-api 149 件/159.6+164.4MiB；admin-api 73 件/42.1+41.1MiB；源=清华 PyPI + 上交 pytorch-cpu；manifest 记 `requirements_sha256` |
+| `playwright/` | 1.8G | 1.56.0；双架构 chromium-1194 / chromium_headless_shell-1194 / ffmpeg-1011 |
+| `docling-models/` | 1.0G | 不分架构；`packed_inventory=56` 件 / 559,536,765 字节；含 models/、RapidOcr/、docling-project--docling-models/、docling-project--docling-layout-heron/ |
+| `pnpm-store/` | 5.1G | 12.14.0；store_files=61101；双架构原生 CLI；另含 store-prev 备份 |
+| `ca/` | 4K | proxy-root.crt |
+
+构建上下文 bundle 包（`pack` 产物，gitignore，Dockerfile bind mount 引用）当前 **11 个**：
+
+```
+services/admin-api/pip-wheels-bundle.tar.gz                   82M
+services/chat-api/apt-packages-bundle.tar.gz                  220M
+services/chat-api/pip-wheels-bundle.tar.gz                    319M
+services/chat-api/playwright-browsers-bundle.tar.gz           622M
+services/chat-api/dsh/runtime-host/apt-packages-bundle.tar.gz  44M
+services/chat-api/dsh/runtime-host/pnpm-store-bundle.tar.gz   769M
+services/document-parser/apt-packages-bundle.tar.gz           506M
+services/document-parser/pip-wheels-bundle.tar.gz             1.3G
+services/document-parser/docling-models-bundle.tar.gz         496M
+apps/admin-web/pnpm-store-bundle.tar.gz                       769M
+apps/user-web/pnpm-store-bundle.tar.gz                        769M
+```
 
 ## 已踩坑（务必注意）
 
