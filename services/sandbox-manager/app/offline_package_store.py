@@ -87,32 +87,45 @@ class OfflinePackageStore:
             missing = [relative for relative in selected_files if not (self.root / relative).is_file()]
             if missing:
                 raise ValueError(f"Preparation record package files are missing: {len(missing)}")
+        # 先确定实际会打包的文件，再按其内容条件校验镜像身份——与 import_archive
+        # 的按 kind 对称校验口径一致（062 FR-001）。空 store 或不含某类包时不校验
+        # 对应镜像，避免环境漂移/空 store 下导出必然 400。
+        included: list[tuple[str, Path]] = []
+        for kind in KINDS:
+            for path in sorted((self.root / kind).rglob("*")):
+                if not path.is_file() or path.is_symlink():
+                    continue
+                if path.name == "lock" or "partial" in path.relative_to(self.root).parts:
+                    continue
+                relative = path.relative_to(self.root).as_posix()
+                if selected_files is not None and relative not in selected_files:
+                    continue
+                included.append((relative, path))
+
+        kinds = {relative.split("/", 1)[0] for relative, _ in included}
+        skill_packages = bool(kinds.intersection(("pip", "npm", "apt-archives", "apt-lists")))
+        plugin_packages = bool(kinds.intersection(("pnpm", "pnpm-cache", "plugin-archives")))
         image_name = sandbox_env("SANDBOX_SCRIPT_IMAGE", "")
         runtime_name = sandbox_env("SANDBOX_RUNTIME_IMAGE", "")
-        if image_name or runtime_name:
+        needs_engine = (skill_packages and image_name) or (plugin_packages and runtime_name)
+        engine = None
+        if needs_engine:
             from .docker_engine import DockerEngine
             engine = DockerEngine()
-            if image_name:
-                manifest["baseImageId"] = engine.image_id(image_name)
-                if not manifest["baseImageId"]:
-                    raise ValueError("Sandbox base image is unavailable")
-            if runtime_name:
-                manifest["runtimeImageId"] = engine.image_id(runtime_name)
-                if not manifest["runtimeImageId"]:
-                    raise ValueError("Plugin runtime image is unavailable")
+        if skill_packages and image_name:
+            manifest["baseImageId"] = engine.image_id(image_name)
+            if not manifest["baseImageId"]:
+                raise ValueError("Sandbox base image is unavailable")
+        if plugin_packages and runtime_name:
+            manifest["runtimeImageId"] = engine.image_id(runtime_name)
+            if not manifest["runtimeImageId"]:
+                raise ValueError("Plugin runtime image is unavailable")
+
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=3) as archive:
-            for kind in KINDS:
-                for path in sorted((self.root / kind).rglob("*")):
-                    if not path.is_file() or path.is_symlink():
-                        continue
-                    if path.name == "lock" or "partial" in path.relative_to(self.root).parts:
-                        continue
-                    relative = path.relative_to(self.root).as_posix()
-                    if selected_files is not None and relative not in selected_files:
-                        continue
-                    manifest["files"].append({"path": relative, "size": path.stat().st_size,
-                                              "sha256": _sha256_file(path)})
-                    archive.write(path, relative)
+            for relative, path in included:
+                manifest["files"].append({"path": relative, "size": path.stat().st_size,
+                                          "sha256": _sha256_file(path)})
+                archive.write(path, relative)
             archive.writestr("manifest.json", json.dumps(manifest, separators=(",", ":")))
         if output.stat().st_size > MAX_ARCHIVE_BYTES:
             output.unlink(missing_ok=True)

@@ -256,3 +256,61 @@ def test_package_error_does_not_switch_source(tmp_path: Path, monkeypatch):
     with pytest.raises(DependencyPreparationError):
         SkillEnvironments(engine).ready_image(digest)
     assert len(engine.environments) == 1
+
+
+def test_offline_package_volume_mounted_and_recorded(tmp_path: Path, monkeypatch):
+    """062 FR-003/FR-004：准备容器挂共享包源卷，成功后写 kind=skill 记录。"""
+    digest = "e" * 64
+    bundle = tmp_path / "skill-cache" / digest / "sample"
+    bundle.mkdir(parents=True)
+    (bundle / "SKILL.md").write_text("sample")
+    (bundle / "requirements.txt").write_text("humanize==4.13.0")
+    offline_root = tmp_path / "offline-packages"
+    for name in ("pip", "npm", "apt-archives", "apt-lists"):
+        (offline_root / name).mkdir(parents=True, exist_ok=True)
+    (offline_root / "pip" / "cached.whl").write_bytes(b"wheel")
+
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_VOLUME", "test-workspaces")
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "base:latest")
+    monkeypatch.setenv("MOGO_OFFLINE_PACKAGE_VOLUME", "test-offline-packages")
+    monkeypatch.setenv("MOGO_OFFLINE_PACKAGE_ROOT", str(offline_root))
+
+    engine = ImageEngine()
+    environments = SkillEnvironments(engine)
+    image = environments.ready_image(digest)
+    assert image is not None
+
+    mounts = engine.created["HostConfig"]["Mounts"]
+    assert any(m["Target"] == str(offline_root) and m["Source"] == "test-offline-packages" and not m["ReadOnly"] for m in mounts)
+    env = engine.created["Env"]
+    assert f"PIP_CACHE_DIR={offline_root}/pip" in env
+    assert f"npm_config_cache={offline_root}/npm" in env
+
+    records = list((offline_root / "collections").glob("*.json"))
+    assert len(records) == 1
+    import json
+    row = json.loads(records[0].read_text(encoding="utf-8"))
+    assert row["kind"] == "skill"
+    assert row["digest"] == digest
+    assert row["baseImageId"] == "sha256:prepared"
+    assert any("pip/cached.whl" in f for f in row["files"])
+
+
+def test_offline_collection_skipped_when_no_volume(tmp_path: Path, monkeypatch):
+    """无共享卷时不挂额外 mount、不写离线记录（向后兼容）。"""
+    digest = "f" * 64
+    bundle = tmp_path / "skill-cache" / digest / "sample"
+    bundle.mkdir(parents=True)
+    (bundle / "SKILL.md").write_text("sample")
+    (bundle / "requirements.txt").write_text("humanize==4.13.0")
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_VOLUME", "test-workspaces")
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "base:latest")
+    monkeypatch.delenv("MOGO_OFFLINE_PACKAGE_VOLUME", raising=False)
+
+    engine = ImageEngine()
+    SkillEnvironments(engine).ready_image(digest)
+    mounts = engine.created["HostConfig"]["Mounts"]
+    assert len(mounts) == 1
+    assert not list((tmp_path / "offline-packages" / "collections").glob("*.json"))

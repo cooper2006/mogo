@@ -101,9 +101,13 @@ x-dsh-runtime-host-template: &dsh-runtime-host-template
     # /tmp 后加载会失败（failed to map segment from shared object）。
     # 禁用 native cache，直接从原始路径加载。
     NARB_DISABLE_NATIVE_CACHE: "1"
+    # 062：pnpm-offline-config.mjs 检测此目录存在后把 store/cache 指向卷内。
+    MOGO_OFFLINE_PACKAGE_ROOT: /offline-packages
   volumes:
     - deployment-secrets:/run/askai-secrets:ro
     - dsh-runtime-data:/data/dsh-runtime
+    # 062：共享包源卷，插件安装的 pnpm store/cache 落盘于此。
+    - offline-packages:/offline-packages
   depends_on:
     bootstrap:
       condition: service_completed_successfully
@@ -660,6 +664,7 @@ services:
       - ./services/admin-api/app/ontology_permission/repository.py:/app/app/ontology_permission/repository.py:ro
       - deployment-secrets:/run/askai-secrets:ro
       - dsh-runtime-data-1:/data/dsh-runtime
+      - offline-packages:/offline-packages
 
   dsh-runtime-host-2:
     <<: *dsh-runtime-host-template
@@ -678,6 +683,7 @@ services:
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
       - dsh-runtime-data-2:/data/dsh-runtime
+      - offline-packages:/offline-packages
 
   dsh-runtime-host-3:
     <<: *dsh-runtime-host-template
@@ -696,6 +702,7 @@ services:
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
       - dsh-runtime-data-3:/data/dsh-runtime
+      - offline-packages:/offline-packages
 
   # Sticky LB in front of the Runtime Host pool. nginx' consistent hash keeps
   # every request of one kernel session on the same host; chat-api talks to this
@@ -932,10 +939,16 @@ services:
       MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT: ${MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT:-480}
       MOGO_SKILL_DEPENDENCY_BUILD_TIMEOUT: ${MOGO_SKILL_DEPENDENCY_BUILD_TIMEOUT:-1800}
       MOGO_SKILL_DEPENDENCY_RETRIES: ${MOGO_SKILL_DEPENDENCY_RETRIES:-1}
+      # 062：离线包 store root 指向共享包源卷（覆盖默认 workspace 子路径）。
+      MOGO_OFFLINE_PACKAGE_ROOT: /offline-packages
+      # 准备容器挂此卷落盘 pip/npm/apt 缓存（docker volume 名）。
+      MOGO_OFFLINE_PACKAGE_VOLUME: ${MOGO_VOLUME_PREFIX:-mogo}_offline-packages
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
       - sandbox-workspaces:/workspaces
       - dsh-runtime-data:/runtime-data
+      # 062：共享包源卷；准备容器经此卷落盘 pip/npm/apt 缓存。
+      - offline-packages:/offline-packages
       # DinD：仅 sandbox-manager 持有 docker.sock，用于拉起隔离容器。
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
@@ -1559,6 +1572,11 @@ volumes:
     name: ${MOGO_VOLUME_PREFIX:-mogo}_weaviate-data
   dsh-runtime-data:
     name: ${MOGO_VOLUME_PREFIX:-mogo}_dsh-runtime-data
+  # 062 离线包自动收集：三方共享的包源卷。sandbox-manager 的 OfflinePackageStore、
+  # dsh-runtime-host 的 pnpm store/cache、Skill 准备容器都挂此卷到
+  # /offline-packages，保证下载缓存落盘可被导出/导入复用。
+  offline-packages:
+    name: ${MOGO_VOLUME_PREFIX:-mogo}_offline-packages
   # sandbox（P1 移植）：脚本 / 插件容器的私有工作区卷。
   sandbox-workspaces:
     name: ${MOGO_VOLUME_PREFIX:-mogo}_sandbox-workspaces

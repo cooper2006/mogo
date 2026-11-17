@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 import httpx
@@ -57,7 +58,24 @@ def export(records: str = Query(default="", max_length=5000), _: dict = Depends(
                            params={"records": records} if records else None)
     try:
         response = stream.__enter__()
+        # 062 FR-002 / 025 状态码透传：下游业务 4xx（如非法 records、镜像身份
+        # 不可用）必须把状态码与 detail 原样回给客户端，不能吞成通用 503。
+        if 400 <= response.status_code < 500:
+            detail = "offline_package_export_rejected"
+            try:
+                response.read()
+                payload = json.loads(response.content)
+                if isinstance(payload, dict) and isinstance(payload.get("detail"), str):
+                    detail = payload["detail"]
+            except (ValueError, httpx.HTTPError):
+                pass
+            stream.__exit__(None, None, None)
+            client.close()
+            raise HTTPException(status_code=response.status_code, detail=detail)
         response.raise_for_status()
+    except HTTPException:
+        # 上面的 4xx 透传已自行清理流与客户端，避免重复关闭。
+        raise
     except httpx.HTTPError as exc:
         stream.__exit__(None, None, None)
         client.close()

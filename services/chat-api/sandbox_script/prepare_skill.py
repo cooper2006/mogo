@@ -47,7 +47,28 @@ def configure_apt_mirror() -> None:
     sources.write_text(content, encoding="utf-8")
 
 
+def package_root() -> Path:
+    """062：共享包源卷根目录（由准备容器挂载为 /offline-packages）。"""
+    return Path(os.environ.get("MOGO_OFFLINE_PACKAGE_ROOT", "/offline-packages"))
+
+
+def ensure_cache_dirs(root: Path) -> bool:
+    """创建卷内缓存目录；卷未挂载/无权限时返回 False 并跳过离线收集。
+
+    准备容器挂载了卷且以 root 运行（User=0:0）时必然成功；本地/无卷环境
+    不可写时不应让整个依赖准备失败——离线收集是旁路能力。
+    """
+    try:
+        for name in ("pip", "npm", "apt-archives", "apt-lists"):
+            (root / name).mkdir(parents=True, exist_ok=True)
+        return True
+    except OSError:
+        return False
+
+
 def main() -> None:
+    root = package_root()
+    cache_enabled = ensure_cache_dirs(root)
     shutil.copytree(SOURCE, BUILD)
     apt_file = BUILD / "apt-packages.txt"
     if apt_file.is_file():
@@ -56,10 +77,32 @@ def main() -> None:
             configure_apt_mirror()
             run("apt-get", "update")
             run("apt-get", "install", "-y", "--no-install-recommends", *packages)
-            shutil.rmtree("/var/lib/apt/lists", ignore_errors=True)
+            # 062：apt lists 副本落卷（供导出复用），原目录仍删除——副本在卷内
+            # 不进 commit 镜像层，镜像不膨胀；kind 'apt-lists' 被 export 识别。
+            lists = Path("/var/lib/apt/lists")
+            if cache_enabled:
+                try:
+                    if lists.is_dir():
+                        for entry in lists.rglob("*"):
+                            if entry.is_file() and not entry.is_symlink():
+                                target = root / "apt-lists" / entry.relative_to(lists)
+                                target.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(entry, target)
+                    # apt 下载的 .deb 缓存也落卷（若 apt 配置保留；默认清空则 no-op）。
+                    archives = Path("/var/cache/apt/archives")
+                    if archives.is_dir():
+                        for entry in archives.glob("*.deb"):
+                            target = root / "apt-archives" / entry.name
+                            if not target.exists():
+                                shutil.copy2(entry, target)
+                except OSError:
+                    pass  # 离线收集是旁路，不阻断依赖安装
+            shutil.rmtree(lists, ignore_errors=True)
     requirements = BUILD / "requirements.txt"
     if requirements.is_file():
-        run("python", "-m", "pip", "install", "--no-cache-dir", "--timeout", "60", "--retries", "2", "-r", str(requirements), cwd=BUILD)
+        # 062：去掉 --no-cache-dir，wheel/sdist 缓存落卷；PIP_CACHE_DIR 由
+        # 准备容器环境注入（见 skill_environments.py），卷内不进镜像层。
+        run("python", "-m", "pip", "install", "--timeout", "60", "--retries", "2", "-r", str(requirements), cwd=BUILD)
     package_json = BUILD / "package.json"
     if package_json.is_file():
         if not (BUILD / "package-lock.json").is_file():

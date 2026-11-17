@@ -15,6 +15,7 @@ from uuid import uuid4
 from .docker_engine import DockerEngine, merged_docker_logs, split_docker_logs
 from .dependency_sources import build_attempts, retryable_failure
 from .skill_build_records import SkillBuildRecords, _safe_log, MAX_LOG_CHARS
+from .offline_collections import record as record_offline_package
 from app.sandbox_env import sandbox_env
 
 
@@ -30,6 +31,10 @@ class SkillEnvironments:
         self.engine = engine
         self.root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces")) / "skill-cache"
         self.volume = sandbox_env("SANDBOX_WORKSPACE_VOLUME", required=True)
+        # 062：共享包源卷（准备容器挂此卷落盘 pip/npm/apt 缓存）。未配置时
+        # offline 收集退化为空操作（记录/挂载跳过），不破坏既有准备流程。
+        self.offline_volume = sandbox_env("OFFLINE_PACKAGE_VOLUME", "")
+        self.offline_root = Path(sandbox_env("OFFLINE_PACKAGE_ROOT", "/offline-packages"))
         self.base_image = sandbox_env("SANDBOX_SCRIPT_IMAGE", required=True)
         self.project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mogo-skill-deps")
@@ -143,6 +148,26 @@ class SkillEnvironments:
                 "PIP_DISABLE_PIP_VERSION_CHECK=1",
                 f"MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT={self._step_timeout()}",
             ]
+            # 062：缓存目录指向共享包源卷（卷内不进 commit 镜像层）。
+            if self.offline_volume:
+                root = str(self.offline_root)
+                environment.extend([
+                    f"MOGO_OFFLINE_PACKAGE_ROOT={root}",
+                    f"PIP_CACHE_DIR={root}/pip",
+                    f"npm_config_cache={root}/npm",
+                ])
+                # apt 的 Dir::Cache::archives 通过环境变量不可靠，prepare_skill.py
+                # 在成功后主动把 lists/archives 副本写进卷内对应目录。
+            mounts = [{
+                "Type": "volume", "Source": self.volume, "Target": "/skill",
+                "ReadOnly": True,
+                "VolumeOptions": {"Subpath": str(self._skill_root(digest).relative_to(self.root.parent)), "NoCopy": True},
+            }]
+            if self.offline_volume:
+                mounts.append({
+                    "Type": "volume", "Source": self.offline_volume,
+                    "Target": str(self.offline_root), "ReadOnly": False,
+                })
             payload = {
                 "Image": self.base_image,
                 "User": "0:0",
@@ -158,11 +183,7 @@ class SkillEnvironments:
                     "PidsLimit": 256,
                     "Memory": 2 * 1024 * 1024 * 1024,
                     "NanoCpus": 2_000_000_000,
-                    "Mounts": [{
-                        "Type": "volume", "Source": self.volume, "Target": "/skill",
-                        "ReadOnly": True,
-                        "VolumeOptions": {"Subpath": str(self._skill_root(digest).relative_to(self.root.parent)), "NoCopy": True},
-                    }],
+                    "Mounts": mounts,
                 },
                 "Labels": {"mogo.role": "skill-dependency-build", "mogo.skill_digest": digest},
             }
@@ -185,7 +206,18 @@ class SkillEnvironments:
                     )
                     output_captured = True
                     if exit_code == 0:
-                        self.engine.commit(container_id, "mogo-skill-deps", image.rsplit(":", 1)[1])
+                        committed_id = self.engine.commit(container_id, "mogo-skill-deps", image.rsplit(":", 1)[1])
+                        # 062 FR-004：成功写 kind=skill 离线包记录（旁路，失败不影响
+                        # 已成功的准备）。skill_root 用 host 侧路径读 declared 依赖。
+                        if self.offline_volume:
+                            try:
+                                record_offline_package(
+                                    self.offline_root, digest=digest, record_id=record_id,
+                                    source=source.name, base_image_id=committed_id,
+                                    skill_root=self._skill_root(digest),
+                                )
+                            except Exception:
+                                LOG.warning("Offline package record failed for %s", digest, exc_info=True)
                         self.records.finish(digest, record_id, "ready", "Image prepared")
                         return image
                     detail = (stderr or stdout)[-4000:].decode(errors="replace")

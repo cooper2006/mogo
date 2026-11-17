@@ -68,3 +68,47 @@ def test_export_selected_preparation_record(tmp_path: Path) -> None:
     assert (target.root / "pip" / "example.whl").is_file()
     assert not (target.root / "pip" / "unrelated.whl").exists()
     assert inventory["collections"][0]["declared"]["pip"] == ["example==1.0"]
+
+
+def test_empty_store_exports_without_image_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """062 SC-001: 空 store + 镜像不可查仍应导出成功，不因镜像校验失败。"""
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "missing-script:tag")
+    monkeypatch.setenv("MOGO_SANDBOX_RUNTIME_IMAGE", "missing-runtime:tag")
+    source = OfflinePackageStore(tmp_path / "source")
+    archive = tmp_path / "empty.zip"
+    source.export_to(archive)
+    import json as _json
+    import zipfile as _zipfile
+    with _zipfile.ZipFile(archive) as zf:
+        manifest = _json.loads(zf.read("manifest.json"))
+    assert manifest["files"] == []
+    assert "baseImageId" not in manifest
+    assert "runtimeImageId" not in manifest
+
+
+def test_export_with_skill_packages_requires_script_image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """062 FR-001: 有 skill 包且配置了 script 镜像时，镜像不可查必须 fail-closed。"""
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "missing-script:tag")
+    monkeypatch.delenv("MOGO_SANDBOX_RUNTIME_IMAGE", raising=False)
+
+    class _FakeEngine:
+        def image_id(self, name: str) -> str:
+            return ""
+
+    import app.docker_engine as docker_engine
+    monkeypatch.setattr(docker_engine, "DockerEngine", _FakeEngine)
+
+    source = OfflinePackageStore(tmp_path / "source")
+    (source.root / "pip" / "example.whl").write_bytes(b"wheel")
+    with pytest.raises(ValueError, match="Sandbox base image is unavailable"):
+        source.export_to(tmp_path / "out.zip")
+
+
+def test_export_skill_packages_no_env_skips_image_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """无镜像环境变量时不校验（兼容既有测试与未配置环境）。"""
+    monkeypatch.delenv("MOGO_SANDBOX_SCRIPT_IMAGE", raising=False)
+    monkeypatch.delenv("MOGO_SANDBOX_RUNTIME_IMAGE", raising=False)
+    source = OfflinePackageStore(tmp_path / "source")
+    (source.root / "pip" / "example.whl").write_bytes(b"wheel")
+    source.export_to(tmp_path / "out.zip")
+    assert (tmp_path / "out.zip").is_file()
