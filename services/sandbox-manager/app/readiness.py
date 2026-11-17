@@ -6,7 +6,7 @@ from .docker_engine import DockerEngine
 
 
 def script_readiness() -> dict:
-    image = os.environ.get('MOVO_SANDBOX_SCRIPT_IMAGE', '').strip()
+    image = os.environ.get('MOGO_SANDBOX_SCRIPT_IMAGE', '').strip()
     if not image:
         return {'scripts': False}
     engine = DockerEngine()

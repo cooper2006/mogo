@@ -85,11 +85,11 @@ fi
 # database name can never be read as JavaScript.
 mongo_program() {
   cat <<'JS'
-const srcName = process.env.MOVO_MIGRATE_SRC_DB;
-const dstName = process.env.MOVO_MIGRATE_DST_DB;
-const tenantId = process.env.MOVO_MIGRATE_TENANT_ID;
-const apply = process.env.MOVO_MIGRATE_APPLY === 'true';
-const rollback = process.env.MOVO_MIGRATE_ROLLBACK === 'true';
+const srcName = process.env.MOGO_MIGRATE_SRC_DB;
+const dstName = process.env.MOGO_MIGRATE_DST_DB;
+const tenantId = process.env.MOGO_MIGRATE_TENANT_ID;
+const apply = process.env.MOGO_MIGRATE_APPLY === 'true';
+const rollback = process.env.MOGO_MIGRATE_ROLLBACK === 'true';
 
 const src = db.getSiblingDB(srcName);
 const dst = db.getSiblingDB(dstName);
@@ -263,11 +263,11 @@ trap 'rm -f "${program_file}"' EXIT
 mongo_program > "${program_file}"
 
 summary="$(${DOCKER_BIN} compose exec -T \
-  -e MOVO_MIGRATE_SRC_DB="${SRC_DB}" \
-  -e MOVO_MIGRATE_DST_DB="${DST_DB}" \
-  -e MOVO_MIGRATE_TENANT_ID="${TENANT_ID}" \
-  -e MOVO_MIGRATE_APPLY="${APPLY}" \
-  -e MOVO_MIGRATE_ROLLBACK="${ROLLBACK}" \
+  -e MOGO_MIGRATE_SRC_DB="${SRC_DB}" \
+  -e MOGO_MIGRATE_DST_DB="${DST_DB}" \
+  -e MOGO_MIGRATE_TENANT_ID="${TENANT_ID}" \
+  -e MOGO_MIGRATE_APPLY="${APPLY}" \
+  -e MOGO_MIGRATE_ROLLBACK="${ROLLBACK}" \
   "${MONGO_SERVICE}" mongosh --quiet --file /dev/stdin < "${program_file}" 2>&1 || true)"
 
 counted="$(printf '%s\n' "${summary}" | grep -oE '^(MIGRATED|ROLLED_BACK)=[0-9]+$' | grep -oE '[0-9]+$' | tail -1)"

@@ -11,7 +11,7 @@ SCRIPT_ENVIRONMENT_HELP = (
     "home_dir is the user's persistent server file space across turns. conversation_dir is its "
     "current conversation folder. Use conversation_dir for conversation-specific files. "
     "Internal call directories are archived for audit and removed when the turn ends. "
-    "Do not infer the shared directory from os.getcwd() or MOVO_WORK_DIR. For a missing Python package, run "
+    "Do not infer the shared directory from os.getcwd() or MOGO_WORK_DIR. For a missing Python package, run "
     "python -m pip install --target <work_dir>/.dependencies/python <package>; the runner adds "
     "that directory to sys.path on subsequent calls. Import it after installation by adding "
     "the directory to sys.path in the current call. For a missing Node package, run "

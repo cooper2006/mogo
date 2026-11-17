@@ -14,7 +14,7 @@ class FakeUploader:
 
 
 def test_staged_document_is_available_in_personal_conversation(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     monkeypatch.setattr(personal_inputs, "AliyunOSSUploader", FakeUploader)
     binding = {"tenant_id": "tenant", "user_id": "alice", "conversation_id": "chat"}
     result = personal_inputs._stage(binding, "message", [{
@@ -27,7 +27,7 @@ def test_staged_document_is_available_in_personal_conversation(tmp_path: Path, m
 
 
 def test_staging_rejects_a_symlinked_input_directory(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     monkeypatch.setattr(personal_inputs, "AliyunOSSUploader", FakeUploader)
     binding = {"tenant_id": "tenant", "user_id": "alice", "conversation_id": "chat"}
     personal = tmp_path / "personal" / personal_space_key("tenant", "alice")

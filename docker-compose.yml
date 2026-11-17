@@ -218,26 +218,12 @@ services:
         # sandbox（P1 移植）：sandbox-manager 与 chat-api 共享的 Bearer token。
         # 仅当 sandbox profile 启用时才真正被消费；默认空 URL 下不影响既有路径。
         #
-        # 两个名字都写：secret 文件是跨服务共享的，chat-api 读 MOGO_ 前缀，
-        # 而 sandbox-manager 的源码读 MOVO_ 前缀（movo 侧代码早于重命名）。
-        # 同一个 token 值写两行，两个前缀读到的是同一个密钥。
+        # 前缀已统一为 MOGO_：chat-api 与 sandbox-manager 读的是同一个名字。
+        # 若 secret 文件中尚无该 token，随机生成并写入。
         if ! grep -q '^MOGO_SANDBOX_MANAGER_TOKEN=' "$$secret_file"; then
           temp_file="$${secret_file}.tmp"
           cp "$$secret_file" "$$temp_file"
           echo "MOGO_SANDBOX_MANAGER_TOKEN=$$(random_hex)" >> "$$temp_file"
-          mv "$$temp_file" "$$secret_file"
-        fi
-        # MOVO_ 是同一个密钥的别名，必须与 MOGO_ **同值**。
-        # chat-api 与 sandbox-manager 的源码分别读两个前缀（movo 侧代码早于
-        # 重命名，mogo 侧代码用 MOGO_），两个服务又互相调用对方，因此只要
-        # 两个值不一致，跨服务 Bearer 鉴权就必然 401。
-        # 这里做幂等同步而不是「缺失才补」——旧卷里可能已存在值不同的
-        # MOVO_ 行，补写逻辑不会修正它。
-        sandbox_token="$$(sed -n 's/^MOGO_SANDBOX_MANAGER_TOKEN=//p' "$$secret_file" | head -n 1)"
-        if [ -n "$$sandbox_token" ]; then
-          temp_file="$${secret_file}.tmp"
-          sed '/^MOVO_SANDBOX_MANAGER_TOKEN=/d' "$$secret_file" > "$$temp_file"
-          echo "MOVO_SANDBOX_MANAGER_TOKEN=$$sandbox_token" >> "$$temp_file"
           mv "$$temp_file" "$$secret_file"
         fi
         admin_backend_service_token="$$(sed -n 's/^ADMIN_BACKEND_SERVICE_TOKEN=//p' "$$secret_file" | head -n 1)"
@@ -946,27 +932,6 @@ services:
       MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT: ${MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT:-480}
       MOGO_SKILL_DEPENDENCY_BUILD_TIMEOUT: ${MOGO_SKILL_DEPENDENCY_BUILD_TIMEOUT:-1800}
       MOGO_SKILL_DEPENDENCY_RETRIES: ${MOGO_SKILL_DEPENDENCY_RETRIES:-1}
-      # The sandbox-manager sources still read the MOVO_-prefixed names (the
-      # movo-side code predates the MOGO_ rename), so both spellings are
-      # injected. Dropping either one silently breaks the other half: the
-      # MOGO_ names are what the compose file itself uses, the MOVO_ names are
-      # what app/deployment_status.py, app/main.py and friends actually read.
-      MOVO_SANDBOX_WORKSPACE_ROOT: /workspaces
-      MOVO_SANDBOX_WORKSPACE_VOLUME: ${MOGO_VOLUME_PREFIX:-mogo}_sandbox-workspaces
-      MOVO_SANDBOX_SCRIPT_IMAGE: ${MOGO_SANDBOX_SCRIPT_IMAGE:-ghcr.io/mogoai/sandbox-script:${MOGO_VERSION:-latest}}
-      MOVO_SANDBOX_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-mogo}
-      MOVO_SANDBOX_MAX_CONCURRENT: ${MOGO_SANDBOX_MAX_CONCURRENT:-2}
-      MOVO_SANDBOX_MAX_PENDING: ${MOGO_SANDBOX_MAX_PENDING:-8}
-      MOVO_SANDBOX_RUNTIME_IMAGE: ${MOGO_DSH_RUNTIME_HOST_IMAGE:-ghcr.io/mogoai/dsh-runtime-host:dsh-0.2.2-rc.2}
-      MOVO_SANDBOX_RUNTIME_VOLUME: ${MOGO_VOLUME_PREFIX:-mogo}_dsh-runtime-data
-      MOVO_SANDBOX_RUNTIME_ROOT: /runtime-data
-      MOVO_PIP_INDEX_URL: ${MOGO_PIP_INDEX_URL:-}
-      MOVO_NPM_REGISTRY: ${MOGO_NPM_REGISTRY:-}
-      MOVO_APT_MIRROR: ${MOGO_APT_MIRROR:-}
-      MOVO_DEPENDENCY_MIRROR: ${MOGO_DEPENDENCY_MIRROR:-global}
-      MOVO_SKILL_DEPENDENCY_STEP_TIMEOUT: ${MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT:-480}
-      MOVO_SKILL_DEPENDENCY_BUILD_TIMEOUT: ${MOGO_SKILL_DEPENDENCY_BUILD_TIMEOUT:-1800}
-      MOVO_SKILL_DEPENDENCY_RETRIES: ${MOGO_SKILL_DEPENDENCY_RETRIES:-1}
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
       - sandbox-workspaces:/workspaces
@@ -1014,12 +979,12 @@ services:
     environment:
       ASKAI_ADMIN_APP_ENV: production
       # sandbox（P1 移植）：管理端读取 sandbox-manager 健康/配置；默认空即不启用。
-      # MOVO_* 是 movo 侧代理路由（deployment_status / offline_packages /
+      # MOGO_* 是管理端代理路由（deployment_status / offline_packages /
       # sandbox_images / sandbox_settings / skill_preparation_records）实际读取的
-      # 前缀，A1 合并只注入了 MOGO_*，导致这些接口一律 503。
+      # 前缀；A1 合并只注入了 MOGO_SANDBOX_MANAGER_URL，deployment_status 还缺
+      # MOGO_DEPLOYMENT_STATUS_URL，一并补齐。
       MOGO_SANDBOX_MANAGER_URL: ${MOGO_SANDBOX_MANAGER_URL:-http://sandbox-manager:8300}
-      MOVO_SANDBOX_MANAGER_URL: ${MOGO_SANDBOX_MANAGER_URL:-http://sandbox-manager:8300}
-      MOVO_DEPLOYMENT_STATUS_URL: ${MOGO_DEPLOYMENT_STATUS_URL:-http://deployment-observer:8400}
+      MOGO_DEPLOYMENT_STATUS_URL: ${MOGO_DEPLOYMENT_STATUS_URL:-http://deployment-observer:8400}
       MOGO_SANDBOX_PLUGIN_IDLE_SECONDS: ${MOGO_SANDBOX_PLUGIN_IDLE_SECONDS:-900}
       # 与 chat-api / document-parser 复用同一组 mongo 连接别名（MONGODB_URI/DB），
       # 不再给 admin-api 单独的 ASKAI_ADMIN_ 前缀：admin-api 的 effective_mongodb_uri/db

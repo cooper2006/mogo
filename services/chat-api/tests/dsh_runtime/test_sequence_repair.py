@@ -11,7 +11,7 @@ from app.migrations.sequence_repair import _affected_sessions, _repair_session, 
 
 
 def test_direct_repair_requires_stopped_writer_flag(monkeypatch):
-    monkeypatch.delenv("MOVO_SESSION_FIX_WRITES_STOPPED", raising=False)
+    monkeypatch.delenv("MOGO_SESSION_FIX_WRITES_STOPPED", raising=False)
     assert main() == 2
 
 

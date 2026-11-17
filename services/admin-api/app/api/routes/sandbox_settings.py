@@ -22,8 +22,8 @@ class UpdateQueueRequest(BaseModel):
 
 
 def _manager_request(method: str, path: str, body: dict | None = None) -> dict:
-    base = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    base = os.environ.get("MOGO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
     if not base or not token:
         raise RuntimeError("Sandbox manager is disabled")
     data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -37,7 +37,7 @@ def _manager_request(method: str, path: str, body: dict | None = None) -> dict:
 
 
 def _status() -> dict:
-    if not os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip():
+    if not os.environ.get("MOGO_SANDBOX_MANAGER_URL", "").strip():
         return {"enabled": False, "healthy": False}
     try:
         data = _manager_request("GET", "/health")
@@ -51,7 +51,7 @@ def _status() -> dict:
         "capacity": int(data.get("capacity", 0)),
         "max_pending": int(data.get("max_pending", 0)),
         "plugin_runtimes": int(data.get("plugin_runtimes", 0)),
-        "plugin_idle_seconds": int(os.environ.get("MOVO_SANDBOX_PLUGIN_IDLE_SECONDS", "900")),
+        "plugin_idle_seconds": int(os.environ.get("MOGO_SANDBOX_PLUGIN_IDLE_SECONDS", "900")),
     }
 
 

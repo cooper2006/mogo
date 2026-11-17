@@ -7,7 +7,7 @@ from app.skill_build_records import SkillBuildRecords
 def test_preparation_logs_require_manager_token_and_support_history(tmp_path, monkeypatch):
     digest = "d" * 64
     token = "a" * 64
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_TOKEN", token)
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_TOKEN", token)
     store = SkillBuildRecords(tmp_path)
     first = store.create(digest, "sha256:base")
     store.append_attempt(digest, first, source="internal", exit_code=1, output="failed\n")

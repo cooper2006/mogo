@@ -48,7 +48,7 @@
 
 **部署入口**
 
-- `docker-compose.yml`：13 个服务（`mongo` / `redis` / `weaviate` / `chat-api` / `admin-api` / `document-api` / `document-worker` / `user-web` / `admin-web` / `gateway` / `dsh-runtime-host`×3 / `dsh-runtime-host-lb` / `bootstrap`）、10 个命名卷（前缀 `${MOVO_VOLUME_PREFIX:-movo}`）、两张网络（`public` / `backend`）
+- `docker-compose.yml`：13 个服务（`mongo` / `redis` / `weaviate` / `chat-api` / `admin-api` / `document-api` / `document-worker` / `user-web` / `admin-web` / `gateway` / `dsh-runtime-host`×3 / `dsh-runtime-host-lb` / `bootstrap`）、10 个命名卷（前缀 `${MOGO_VOLUME_PREFIX:-movo}`）、两张网络（`public` / `backend`）
 - `mogo` CLI（Bash 脚本）：`up` / `build` / `update` / `backup` / `restore` / `status` / `logs` / `restart` / `down`，`--lang` 国际化；`deploy/cli/` 下拆分 `backup.sh` / `images.sh` / `pull.sh` / `base-images.sh` / `dsh-version.sh` / `i18n.sh`
 - `docker-compose.build.yml`：本地构建变体
 
@@ -61,7 +61,7 @@
 
 **备份与回滚（唯一已可用环节）**
 
-- `deploy/cli/backup.sh`：`MOVO_VOLUME_SUFFIXES` 8 项、`movo_sha256_create` / `movo_sha256_verify`、`movo_volume_prefix`（校验前缀合法性）、`movo_write_backup`（归档 + SHA256SUMS + 版本/commit 标记）
+- `deploy/cli/backup.sh`：`MOGO_VOLUME_SUFFIXES` 8 项、`movo_sha256_create` / `movo_sha256_verify`、`movo_volume_prefix`（校验前缀合法性）、`movo_write_backup`（归档 + SHA256SUMS + 版本/commit 标记）
 - `scripts/test_backup_restore_rollback.sh`：backup → upgrade → rollback 全链路，**Docker 调用全部 mock**
 
 **流水线**

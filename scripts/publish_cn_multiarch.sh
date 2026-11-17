@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Merge independently built ACR images into one tag per service. Run only after
 # both native-architecture candidate pipelines have succeeded for the same SHA.
-source_sha="${1:-${MOVO_CN_SOURCE_SHA:-}}"
+source_sha="${1:-${MOGO_CN_SOURCE_SHA:-}}"
 if [[ ! "${source_sha}" =~ ^[0-9a-f]{40}$ ]]; then
   printf 'Usage: %s <40-character candidate commit SHA>\n' "$0" >&2
   exit 2

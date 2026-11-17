@@ -65,7 +65,7 @@ REQUIRED_ROOT_FILES = (
 #   2. 1 个 panweidb-storage（PanWeiDB soft/ + data/ 卷，023 批次 bring into compose）
 #   3. 3 个 per-replica DSH runtime 卷（dsh-runtime-data-1/2/3，commit fddc97a）
 #   4. 3 个品牌归一卷（askai-storage / knowledge-storage / admin-static，commit
-#      c968dfaa 移除 MOVO_ 回退层时接入）
+#      c968dfaa 移除 MOGO_ 回退层时接入）
 #   5. 2 个 certbot 卷（certbot-webroot / certbot-etc，024 T090 证书值班）
 #   6. 1 个 redis-data + 1 个 weaviate-data（基础中间件数据卷）
 #   7. 1 个 dsh-runtime-data（单节点默认拓扑基线卷）

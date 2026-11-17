@@ -1,7 +1,7 @@
 import http from 'node:http'
 
-const port = Number(process.env.MOVO_PLUGIN_UI_PORT || 3200)
-const backend = new URL(process.env.MOVO_PLUGIN_UI_BACKEND || 'http://127.0.0.1:8000')
+const port = Number(process.env.MOGO_PLUGIN_UI_PORT || 3200)
+const backend = new URL(process.env.MOGO_PLUGIN_UI_BACKEND || 'http://127.0.0.1:8000')
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid plugin UI port')
 
 const csp = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'"

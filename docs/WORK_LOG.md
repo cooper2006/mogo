@@ -1532,12 +1532,12 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 **起因**：用户要求打包并重启服务，并从 OrbStack 中去除上个版本镜像。
 
 **根因排查**：
-1. `.env` 第 4-11 行硬编码了 `MOGO_*_IMAGE=xxx:dd8ed63` 完整镜像引用。Compose 展开 `image:` 字段时，这些顶层变量优先级高于 `movo_export_service_images` 导出的 `MOVO_*_IMAGE`，导致 `MOGO_VERSION` 被完全无视——构建产物仍 tag 为 `dd8ed63`，与运行中同名镜像直接覆盖，没有产生可清理的独立旧版本。
+1. `.env` 第 4-11 行硬编码了 `MOGO_*_IMAGE=xxx:dd8ed63` 完整镜像引用。Compose 展开 `image:` 字段时，这些顶层变量优先级高于 `movo_export_service_images` 导出的 `MOGO_*_IMAGE`，导致 `MOGO_VERSION` 被完全无视——构建产物仍 tag 为 `dd8ed63`，与运行中同名镜像直接覆盖，没有产生可清理的独立旧版本。
 2. 移除 `.env` 中这 8 行残留后，`./mogo up --build` 仍漏构建 `dsh-runtime-host`（构建日志只列出 6 个 image，缺它）。原因是 `./mogo` 的 `command_up` 对 `dsh-runtime-host` 的 build 调用依赖 `movo_configure_images` 的变量导出，但 dsh-runtime-host 的 image 字段回退默认值带了 `ghcr.io/himovo` registry 前缀，而 build 产物被 tag 成 bare 名，两者不匹配，导致 `up -d` 时报 "No such image: dsh-runtime-host:b4d8782"。
 
 **修复**：
 - 移除 `.env` 中 8 行 `MOGO_*_IMAGE` 硬编码（保留第 14 行起的平台管理员配置）。
-- 手动补构建 `dsh-runtime-host:b4d8782`（bare 名，匹配 compose 实际引用的 image 名），导出 `MOVO_DSH_RUNTIME_HOST_IMAGE=dsh-runtime-host:b4d8782` 让 build 产物 tag 正确。
+- 手动补构建 `dsh-runtime-host:b4d8782`（bare 名，匹配 compose 实际引用的 image 名），导出 `MOGO_DSH_RUNTIME_HOST_IMAGE=dsh-runtime-host:b4d8782` 让 build 产物 tag 正确。
 - 最终 `./mogo up --build` 全栈 14 容器 healthy，镜像 tag 统一为 `b4d8782`（bare 名）。
 
 **清理**：
@@ -2351,7 +2351,7 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 - `deploy/production/README.md` 重写为"设计说明 + 怎么用脚本"；操作性步骤不再在仓库里重复维护，
   统一由生成的 `DEPLOY.md` 承担（避免两份文档漂移）。
 - 两个坑在脚本里做了屏蔽（都是实测踩过的）：
-  - 仓库根 `.env` 里的 `MOVO_CHAT_API_IMAGE=chat-api:92a0c98` 会让构建产物被打成别的名字；
+  - 仓库根 `.env` 里的 `MOGO_CHAT_API_IMAGE=chat-api:92a0c98` 会让构建产物被打成别的名字；
     脚本显式导出 `MOGO_*_IMAGE`（shell 环境优先于 `.env`），无需用户改 `.env`。
   - `docker pull --platform` 在 OrbStack 上是空操作、`docker save --platform` 在本地只有 arm64
     内容时报 `no suitable export target found`；脚本改用 **buildx staging 构建**产 amd64 变体。
@@ -2409,7 +2409,7 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 - 构建耗时与瓶颈：交叉构建跑了 **1h07m**，瓶颈是外网带宽（约 0.1～1 MB/s，两个大镜像并发时互相抢占）。
   `chat-api` 的 playwright bundle 只有 **104 字节**（占位符）→ 构建期需下载约 290MB 浏览器包；
   `document-parser` 的 docling bundle 是**真实 508MB** 本地包 → 无需下载。
-- **踩坑（值得记一笔）**：仓库根目录被 gitignore 的 `.env` 里残留 `MOVO_CHAT_API_IMAGE=chat-api:92a0c98`，
+- **踩坑（值得记一笔）**：仓库根目录被 gitignore 的 `.env` 里残留 `MOGO_CHAT_API_IMAGE=chat-api:92a0c98`，
   导致 `docker compose build` 把 chat-api 打成了 `chat-api:92a0c98` 而不是
   `ghcr.io/himovo/chat-api:caf21d4`，需事后 `docker tag` 补规范名。**交叉构建前先检查 `.env`。**
 - 未改动 `services/`、`apps/` 任何源码；未提交镜像包（已 gitignore）。
@@ -2463,8 +2463,8 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
     - 新增 `archive_platform()` / `assert_archive_platform()`：直接从归档 tar 的 `manifest.json` → Config 读取真实架构（不信任 daemon 的宿主平台回报），导出后逐张校验。
     - `cmd_load` 改为**按归档真实平台硬校验**，与宿主不一致直接拒绝（原来是只打印 Warning），可用 `--allow-platform-mismatch` 放行；并在结尾提示「导入会用单平台镜像替换本地标签」。
     - 参数解析改为支持带值选项；新增 `supports_save_platform()` 能力探测。
-  - `deploy/cli/base-images.sh`：新增 `movo_mirror_ref()` 共享映射函数（导出脚本改为复用它，避免两份实现漂移）；`movo_prepare_base_images()` 支持 `MOVO_BASE_IMAGE_MIRROR`，镜像站拉取后 `docker tag` 回规范名（Dockerfile/BuildKit 解析的是规范名）。
-  - `docs/docker-deployment.md`：补充 `MOVO_BASE_IMAGE_MIRROR` 说明，并把「Moving base images」小节扩写为跨架构导出流程（含 Docker 28+ 前提与 load 拒绝行为）。
+  - `deploy/cli/base-images.sh`：新增 `movo_mirror_ref()` 共享映射函数（导出脚本改为复用它，避免两份实现漂移）；`movo_prepare_base_images()` 支持 `MOGO_BASE_IMAGE_MIRROR`，镜像站拉取后 `docker tag` 回规范名（Dockerfile/BuildKit 解析的是规范名）。
+  - `docs/docker-deployment.md`：补充 `MOGO_BASE_IMAGE_MIRROR` 说明，并把「Moving base images」小节扩写为跨架构导出流程（含 Docker 28+ 前提与 load 拒绝行为）。
   - `.gitignore`：新增 `/base-images-*/`，让 x86_64 归档目录与 `/base-images/` 一样不入库。
 - 验证：`bash -n` 两脚本通过；`movo_mirror_ref` 7 条映射用例（含 ghcr.io、localhost:5000 透传）全部通过；`--platform bogus`、`--mirror a/b` 均按预期报错退出 1；`load` 在 arm64 宿主导入 amd64 归档被拒绝、加 `--allow-platform-mismatch` 后成功导入；实测 `docker save --platform linux/amd64` 产出的归档内 `architecture: amd64`、`RepoTags` 保持规范名。
 - 注意：宿主是 macOS 自带 bash 3.2.57，改动刻意避开 bash 4+ 特性（未对空数组做 `"${arr[@]}"` 展开）。
@@ -2548,16 +2548,16 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 ## 2026-09-28 镜像 tag 归位：修复版 chat-api 重打为 :92a0c98（避免 compose 兜底到 latest）
 
 - 背景：重启服务后 `mogo-chat-api-1` 落到 `chat-api:latest`（ad2abd086c64，含 6ff477e 修复），但规约（本日志多处）要求镜像 tag 取**当前 git HEAD 短 hash** 的裸名（如 `chat-api:744881e`）。用户指出「之前已修改过、不应再出现 latest」。
-- 根因：仓库无 `.env`（只有 `.env.example`，其内 `MOGO_VERSION=latest` 为占位），`docker compose up` 时 `MOGO_VERSION`/`MOVO_*_IMAGE` 均未注入，compose 兜底链 `ghcr.io/himovo/chat-api:${MOGO_VERSION:-${MOVO_VERSION:-latest}}` 解析到 `latest`；且 6ff477e 之后从未用 git hash 重打 chat-api 裸名 tag（本地 `:744881e`/`:9518652`/`:e7dd196` 三个 hash tag 均在 6ff477e 之前，不含修复）。
+- 根因：仓库无 `.env`（只有 `.env.example`，其内 `MOGO_VERSION=latest` 为占位），`docker compose up` 时 `MOGO_VERSION`/`MOGO_*_IMAGE` 均未注入，compose 兜底链 `ghcr.io/himovo/chat-api:${MOGO_VERSION:-${MOGO_VERSION:-latest}}` 解析到 `latest`；且 6ff477e 之后从未用 git hash 重打 chat-api 裸名 tag（本地 `:744881e`/`:9518652`/`:e7dd196` 三个 hash tag 均在 6ff477e 之前，不含修复）。
 - 处置（方式 2 规约路径，用户选 B 裸名对齐）：
   1. `MOGO_VERSION=92a0c98 DOCKER_BUILDKIT=0 docker compose -f docker-compose.yml -f docker-compose.build.yml build chat-api` → 产出 `ghcr.io/himovo/chat-api:92a0c98`（image ID `46968de3b924`，233.9s，走 playwright 离线 bundle）。
   2. `docker tag ghcr.io/himovo/chat-api:92a0c98 chat-api:92a0c98` 重打裸名（与 `:744881e` 等历史命名风格对齐）。
-  3. `MOVO_CHAT_API_IMAGE="chat-api:92a0c98" docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --no-deps --pull never chat-api` 仅 recreate chat-api，其它服务未动。
+  3. `MOGO_CHAT_API_IMAGE="chat-api:92a0c98" docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --no-deps --pull never chat-api` 仅 recreate chat-api，其它服务未动。
 - 验证：
   - `docker ps`：`mogo-chat-api-1` 镜像 `chat-api:92a0c98`、healthy。
   - `docker exec` 容器内计数：`service.py` `_call_id` **9 处**、`default_openai.py` 与 `azure_openai.py` 各 **3 处** `pending_tool_call_ids`，与 6ff477e 修复一致。
   - `docker logs --since 5m` grep `missing field|model_gateway_tool_message_without_call_id`：**无命中**（400 不再复现、无未知形态 tool 结果 warning）。
-- 长期锁版本建议：`MOVO_CHAT_API_IMAGE` 仅为进程内注入，后续裸跑 `docker compose up` 仍会兜底回 `latest`；建议写 `.env`（gitignore 内）`MOVO_CHAT_API_IMAGE=chat-api:92a0c98` 持久锁定。本轮未写 .env（未获确认）。
+- 长期锁版本建议：`MOGO_CHAT_API_IMAGE` 仅为进程内注入，后续裸跑 `docker compose up` 仍会兜底回 `latest`；建议写 `.env`（gitignore 内）`MOGO_CHAT_API_IMAGE=chat-api:92a0c98` 持久锁定。本轮未写 .env（未获确认）。
 - 历史记录矛盾说明：L44「镜像重打为 `chat-api:e7dd196`…修复已入镜像」与 git log 顺序（`e7dd196` 早于 `6ff477e`）冲突；结合此前服务落到 `:e7dd196` 时 400 复现的事实，判断当时记录的 tag 与镜像实际内容存在偏差，本条目以容器内实测计数为准。
 - 待确认清单（旧修复前镜像，不擅自 `docker rmi`）：`chat-api:744881e`、`chat-api:9518652`、`chat-api:e7dd196`、`chat-api:latest`（ad2abd086c64）、`ghcr.io/himovo/chat-api:latest`。`chat-api:latest` 与 `:92a0c98` 同源含修复，可保留作回退；三个旧 hash tag 均为 6ff477e 前代码，误用会复现 400，建议确认后清理。
 - 改动文件：无源码改动（仅本地镜像 build/tag + compose 启动参数）；`docs/WORK_LOG.md`（本条目）。
@@ -2737,20 +2737,20 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 
 **改动文件**：`apps/user-web/src/locales/messages.ts`、`apps/admin-web/src/locales/messages.ts`、`docs/WORK_LOG.md`（本条目）。
 
-## 2026-09-28 构建链品牌归一（MOVO_VERSION→MOGO_VERSION、movo_compose→mogo_compose）+ 镜像打包启动
+## 2026-09-28 构建链品牌归一（MOGO_VERSION→MOGO_VERSION、movo_compose→mogo_compose）+ 镜像打包启动
 
 **任务**：按 09-28 品牌归一延续，把构建/部署脚本的镜像版本变量与 compose 包装函数统一为 MOGO 命名；随后用 git hash `744881e` 作为镜像 tag 打包 7 个镜像并启动。
 
-**构建链改名（最小必要，保留 MOVO_ 兜底兼容）**：
-- `deploy/cli/images.sh`：`movo_configure_images` 读/默认/export 由 `MOVO_VERSION` 改为 `MOGO_VERSION`（兜底链 `MOGO_VERSION:-${MOVO_VERSION:-$(dotenv_value MOGO_VERSION)}`）；`movo_export_*_images` 两处 tag 拼接 `${MOVO_VERSION}` → `${MOGO_VERSION}`（此前这两行漏改，导致 `MOGO_VERSION` 不生效）。
-- `deploy/cli/backup.sh` L59：`${MOVO_VERSION:-latest}` → `${MOGO_VERSION:-${MOVO_VERSION:-latest}}`（版本落盘）。
-- `scripts/check_compose_image_modes.sh` L24/L45/L84：`MOVO_VERSION` 改为 `MOGO_VERSION`（保留 `MOVO_VERSION` 一并 unset，兼容旧名）。
-- `README.md` / `README.zh-CN.md` L309 示例：`MOVO_VERSION=vX.Y.Z` → `MOGO_VERSION=vX.Y.Z`。
-- `mogo` + `deploy/cli/{images,pull,backup}.sh` + `scripts/test_serial_image_pull.sh`：函数/调用 `movo_compose` 全部 → `mogo_compose`（12 + 1 + 1 + 5 + 1 处，0 残留）；`images.sh` 中 `mogo_compose()` 定义同步改名。`docker-compose.yml` 镜像 tag 已是 `MOGO_VERSION:-${MOVO_VERSION:-latest}` 无需改。
+**构建链改名（最小必要，保留 MOGO_ 兜底兼容）**：
+- `deploy/cli/images.sh`：`movo_configure_images` 读/默认/export 由 `MOGO_VERSION` 改为 `MOGO_VERSION`（兜底链 `MOGO_VERSION:-${MOGO_VERSION:-$(dotenv_value MOGO_VERSION)}`）；`movo_export_*_images` 两处 tag 拼接 `${MOGO_VERSION}` → `${MOGO_VERSION}`（此前这两行漏改，导致 `MOGO_VERSION` 不生效）。
+- `deploy/cli/backup.sh` L59：`${MOGO_VERSION:-latest}` → `${MOGO_VERSION:-${MOGO_VERSION:-latest}}`（版本落盘）。
+- `scripts/check_compose_image_modes.sh` L24/L45/L84：`MOGO_VERSION` 改为 `MOGO_VERSION`（保留 `MOGO_VERSION` 一并 unset，兼容旧名）。
+- `README.md` / `README.zh-CN.md` L309 示例：`MOGO_VERSION=vX.Y.Z` → `MOGO_VERSION=vX.Y.Z`。
+- `mogo` + `deploy/cli/{images,pull,backup}.sh` + `scripts/test_serial_image_pull.sh`：函数/调用 `movo_compose` 全部 → `mogo_compose`（12 + 1 + 1 + 5 + 1 处，0 残留）；`images.sh` 中 `mogo_compose()` 定义同步改名。`docker-compose.yml` 镜像 tag 已是 `MOGO_VERSION:-${MOGO_VERSION:-latest}` 无需改。
 
 **打包镜像并运行（7 镜像 + 11 容器）**：
 - 构建：`MOGO_VERSION=744881e DOCKER_BUILDKIT=0 ./mogo build`（经典 builder，本地 base images 复用，document-parser 走离线 bundle 508MB）。7 个镜像全部 `:744881e` 构建成功（chat-api 含 playwright 国内源；dangling prune 回收约 9.3GB）。
-- 启动：`source deploy/cli/images.sh && movo_configure_images true`（导出 `MOVO_*_IMAGE=裸名:744881e`）后 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --pull never`——**绕开 `mogo up` 的 publish 路径**（`movo_configure_images false` 会带 `ghcr.io/himovo/` 前缀与本地裸名不匹配导致容器不切换）；直接走 build 路径用本地裸名镜像 recreate。
+- 启动：`source deploy/cli/images.sh && movo_configure_images true`（导出 `MOGO_*_IMAGE=裸名:744881e`）后 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --pull never`——**绕开 `mogo up` 的 publish 路径**（`movo_configure_images false` 会带 `ghcr.io/himovo/` 前缀与本地裸名不匹配导致容器不切换）；直接走 build 路径用本地裸名镜像 recreate。
 - 结果：9 个业务容器全部切到 `:744881e` 并 healthy（gateway/chat-api/admin-api/document-api/dsh-runtime-host/admin-web/user-web + document-worker）；redis/mongo/weaviate 基础服务保持。
 
 **验证**：
@@ -2903,7 +2903,7 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 **执行**：
 - `git mv movo mogo`（保留 100755 可执行位，rename 检测正常）。
 - 批量更新 26 个文件中的可执行调用式引用（`./movo` → `./mogo`、`movo build/up/...` 命令位置）与面向用户的品牌字样：`deploy/cli/{i18n.sh,backup.sh}`、`scripts/{export_base_images.sh,docling_models_bundle.sh,check_compose_image_modes.sh}`、`README.md`、`README.zh-CN.md`、`AGENTS.md`、`CHANGELOG.md`、`.gitattributes`（`mogo text eol=lf` 路径规则）、`.specify/memory/constitution.md`、`docs/` 与 `specs/` 相关条目。
-- **保留不动**（按"脚本+运维引用+文档"范围约定）：shell 内部函数名 `movo_*`（`movo_compose`/`movo_sha256_create` 等，改会破坏 cli 子脚本间调用契约）、`MOVO_*` 环境变量（已在前轮做 MOGO_ 过渡兼容）、业务契约 key、npm 包名、`MOVO_VOLUME_PREFIX` 默认值 `movo`（数据卷名契约，`backup.sh` 注释已校准回 movo）。
+- **保留不动**（按"脚本+运维引用+文档"范围约定）：shell 内部函数名 `movo_*`（`movo_compose`/`movo_sha256_create` 等，改会破坏 cli 子脚本间调用契约）、`MOGO_*` 环境变量（已在前轮做 MOGO_ 过渡兼容）、业务契约 key、npm 包名、`MOGO_VOLUME_PREFIX` 默认值 `movo`（数据卷名契约，`backup.sh` 注释已校准回 movo）。
 - **回滚 2 处误伤**：`check_compose_image_modes.sh` 的 legacy 前缀检查（`movo-` 是旧镜像前缀，应禁的是 movo- 而非 mogo-）与 `backup.sh` 卷前缀注释，均改回 `movo`。`docs/WORK_LOG.md` 历史流水账中的 `./movo` 记录全部回滚（历史真实性原则）。
 
 **验证**：`./mogo --help` 正常输出全部子命令；8 个 shell 脚本 `bash -n` 语法全过；全仓 `./movo` 可执行引用残留仅存在于 `docs/WORK_LOG.md`（历史条目，属预期保留）。
@@ -2925,7 +2925,7 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 **结论**：`hf-mirror.com` 已是可选项中的最优在线源，无更快替代。真正的提速来自**离线 bundle**（彻底绕开在线下载）：
 
 **改动**：
-- `services/document-parser/Dockerfile`：新增离线 bundle 路径。`COPY docling-models-bundle.tar.gz`（buildkit 解析期要求文件必存在，git 跟踪 <1KB 空 tar 占位符）；RUN 层按文件大小分支：>1KB → 解压 bundle 到 `${DOCLING_ARTIFACTS_PATH}` + `HF_HUB_OFFLINE=1` 校验（**零网络下载**）；否则 → 走原 `MOVO_HF_ENDPOINT` 在线路径（兜底不变）。
+- `services/document-parser/Dockerfile`：新增离线 bundle 路径。`COPY docling-models-bundle.tar.gz`（buildkit 解析期要求文件必存在，git 跟踪 <1KB 空 tar 占位符）；RUN 层按文件大小分支：>1KB → 解压 bundle 到 `${DOCLING_ARTIFACTS_PATH}` + `HF_HUB_OFFLINE=1` 校验（**零网络下载**）；否则 → 走原 `MOGO_HF_ENDPOINT` 在线路径（兜底不变）。
 - `scripts/docling_models_bundle.sh`（新增，可执行）：`save [image]` 从已构建镜像抽出 `/opt/docling/models` 重打 tar.gz 写回构建上下文；`list` 看 bundle 状态；`verify [image]` 校验镜像内模型（文件数 + safetensors 魔数）。风格对齐 `export_base_images.sh`。
 - `services/document-parser/docling-models-bundle.tar.gz`：git 跟踪 29B 占位符（`git add -f` 强制 + `git update-index --skip-worktree` 保护本地 485MB 真实 bundle 不被 commit 捕获）。`.gitignore` 第 344 行起改为注释说明（不再误伤已跟踪文件）。
 - `docs/WORK_LOG.md`：本条目。
@@ -2939,7 +2939,7 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 
 ## 2026-09-28 打包镜像 + 启动应用（国内源 + git hash tag + 品牌前缀归一）
 
-**任务**：「打包镜像、启动应用」。全程走国内镜像源，镜像用 git short hash tag（`d6d0c60`），品牌环境变量前缀 MOVO_ → MOGO_（带过渡兼容）。11 容器全 healthy，端到端冒烟通过。
+**任务**：「打包镜像、启动应用」。全程走国内镜像源，镜像用 git short hash tag（`d6d0c60`），品牌环境变量前缀 MOGO_ → MOGO_（带过渡兼容）。11 容器全 healthy，端到端冒烟通过。
 
 **构建卡点根因（已定位）**：
 1. **文件权限位漂移**：工作区大量文件曾为 `-rwx------`(700)，容器内非 root（node 用户）读取 `EACCES`。已用 git index mode（`git ls-files --stage` 100644/100755）精确还原：2446 普通文件→644、30 个可执行→755，`git status` 从 2446 漂移到仅剩必要改动。
@@ -2947,14 +2947,14 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 3. **apt 证书死锁**：node:24-slim 基础镜像未预装 ca-certificates，清华源用 HTTPS 时 `Certificate verification failed`。改用 **HTTP 清华源**（`http://mirrors.tuna.tsinghua.edu.cn`，已验证无证书依赖）解决。
 
 **治本改造（7 个 Dockerfile，符合 Constitution SDD 最小必要原则）**：
-- 注入国内源 ARG/ENV：`PIP_INDEX_URL`/`PIP_EXTRA_INDEX_URL`（清华）、`PLAYWRIGHT_DOWNLOAD_HOST`（npmmirror）、`MOVO_NPM_REGISTRY`（npmmirror）、`MOVO_APT_MIRROR`/`MOVO_APT_SECURITY_MIRROR`（清华 **HTTP** 源）。
+- 注入国内源 ARG/ENV：`PIP_INDEX_URL`/`PIP_EXTRA_INDEX_URL`（清华）、`PLAYWRIGHT_DOWNLOAD_HOST`（npmmirror）、`MOGO_NPM_REGISTRY`（npmmirror）、`MOGO_APT_MIRROR`/`MOGO_APT_SECURITY_MIRROR`（清华 **HTTP** 源）。
 - `COPY` 后加 `RUN chmod -R a+rX /app`，使容器内权限不依赖宿主 mode（今后改文件权限不再使 COPY 层缓存失效 → 增量重建）。
 - `.gitignore` 加 `/.buildcache/`；buildx 用 `--cache-to=type=local,dest=.buildcache,mode=max` 落地持久化缓存。
 
-**品牌前缀归一（MOVO_ → MOGO_，仅部署侧，保留 MOVO_ 兜底兼容）**：
-- `docker-compose.yml`：`MOGO_*_IMAGE`/`MOGO_VERSION`/`MOGO_PORT`/`MOGO_PULL_POLICY`/`MOGO_VOLUME_PREFIX` 全部带 `${MOGO_X:-${MOVO_X:-默认}}` 兜底链（旧 .env 不失效；卷前缀默认仍 `movo` 保证数据卷不丢）。
+**品牌前缀归一（MOGO_ → MOGO_，仅部署侧，保留 MOGO_ 兜底兼容）**：
+- `docker-compose.yml`：`MOGO_*_IMAGE`/`MOGO_VERSION`/`MOGO_PORT`/`MOGO_PULL_POLICY`/`MOGO_VOLUME_PREFIX` 全部带 `${MOGO_X:-${MOGO_X:-默认}}` 兜底链（旧 .env 不失效；卷前缀默认仍 `movo` 保证数据卷不丢）。
 - `.env.example`：新增 `MOGO_` 行 + 兼容说明。
-- 边界判定：`MOVO_DOC_PROCESSING_*` 业务 env 与 bootstrap secrets key（被 `internal_service_auth.sh` 读取）属**业务契约**，本轮不改前缀（避免破坏代码 `os.getenv` 读取），已回退误改的 3 行。build arg（`MOVO_SECURITY_REFRESH` 等）本轮保留前缀，留待后续单独任务。
+- 边界判定：`MOGO_DOC_PROCESSING_*` 业务 env 与 bootstrap secrets key（被 `internal_service_auth.sh` 读取）属**业务契约**，本轮不改前缀（避免破坏代码 `os.getenv` 读取），已回退误改的 3 行。build arg（`MOGO_SECURITY_REFRESH` 等）本轮保留前缀，留待后续单独任务。
 - compose 语法 `docker compose config --quiet` 校验通过。
 
 **镜像 tag 策略**：采用 git short hash（`d6d0c60`）而非 `:latest`，可追溯"哪份代码构建的镜像"、支持回滚对比；7 个镜像同时打 `:d6d0c60` 与 `:latest` 双 tag（便于回退）。
@@ -2968,8 +2968,8 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 **改动文件**：7 个 Dockerfile、`docker-compose.yml`、`.env.example`、`.gitignore`、`docs/WORK_LOG.md`。
 
 **遗留待办（未执行，需用户确认）**：
-- 业务契约前缀归一（`MOVO_DOC_PROCESSING_*` 业务 env、secrets key、build arg `MOVO_*`）属代码 `os.getenv` 耦合，本轮刻意未动；若要彻底归一需同步 Python/脚本代码，建议走独立 SDD 任务。
-- `MOVO_DOC_PROCESSING_MONGODB_DB=mogo_dev` 等库名品牌已归 mogo，但服务 token 类契约名仍带 MOVO_ 前缀，未在本轮范围。
+- 业务契约前缀归一（`MOGO_DOC_PROCESSING_*` 业务 env、secrets key、build arg `MOGO_*`）属代码 `os.getenv` 耦合，本轮刻意未动；若要彻底归一需同步 Python/脚本代码，建议走独立 SDD 任务。
+- `MOGO_DOC_PROCESSING_MONGODB_DB=mogo_dev` 等库名品牌已归 mogo，但服务 token 类契约名仍带 MOGO_ 前缀，未在本轮范围。
 
 ## 2026-09-27 从 base-images/ 恢复 5 个基础镜像到 OrbStack
 
@@ -3022,10 +3022,10 @@ MOGO_NGINX_CONF=./deploy/nginx/nginx.conf docker compose up -d
 **任务**：把「源码构建」从「每次重建都回源 registry 解析/下载基础镜像」改为「本地已有则复用、缺才拉取」，并让安全补丁层可缓存；同时提供基础镜像离线导出/导入脚本。改动在早先会话产生，本轮完成核验与归档。
 
 **做了什么**：
-- 新增 `deploy/cli/base-images.sh`：从 7 个参与构建的 Dockerfile 自动解析 FROM（含 `ARG` 默认值展开、多阶段内部 stage 过滤），`movo_prepare_base_images` 按策略（`reuse` 默认 / `pull` / `local`，由 `MOVO_BASE_IMAGE_POLICY` 控制）只拉取本地缺失项。`movo` 的 `build` / `up --build` 前置调用；`build` 路径刻意不再传 `--pull`（避免 BuildKit 强制回源）。
-- 7 个 Dockerfile（chat-api / admin-api / document-parser / runtime-host / user-web / admin-web / gateway）的 `MOVO_SECURITY_REFRESH` 由默认 `local`（必跑 apt/apk upgrade，破坏层缓存）改为默认空（opt-in：CI 传 run id 才刷新），本地重建不再重下全量补丁。
+- 新增 `deploy/cli/base-images.sh`：从 7 个参与构建的 Dockerfile 自动解析 FROM（含 `ARG` 默认值展开、多阶段内部 stage 过滤），`movo_prepare_base_images` 按策略（`reuse` 默认 / `pull` / `local`，由 `MOGO_BASE_IMAGE_POLICY` 控制）只拉取本地缺失项。`movo` 的 `build` / `up --build` 前置调用；`build` 路径刻意不再传 `--pull`（避免 BuildKit 强制回源）。
+- 7 个 Dockerfile（chat-api / admin-api / document-parser / runtime-host / user-web / admin-web / gateway）的 `MOGO_SECURITY_REFRESH` 由默认 `local`（必跑 apt/apk upgrade，破坏层缓存）改为默认空（opt-in：CI 传 run id 才刷新），本地重建不再重下全量补丁。
 - 新增 `scripts/export_base_images.sh`（save / load / list，manifest.txt 记录平台与清单）支持离线迁移基础镜像；`.gitignore` 增加 `/base-images/`。
-- `docker-compose.build.yml` 显式透传 `MOVO_SECURITY_REFRESH` / `MOVO_HF_ENDPOINT` / `MOVO_HF_TIMEOUT` 构建参数；`docker-compose.yml` 项目名 `movo` → `mogo`（品牌归位；备份卷前缀仍为 `movo`，已在 backup.sh 注释说明）。
+- `docker-compose.build.yml` 显式透传 `MOGO_SECURITY_REFRESH` / `MOGO_HF_ENDPOINT` / `MOGO_HF_TIMEOUT` 构建参数；`docker-compose.yml` 项目名 `movo` → `mogo`（品牌归位；备份卷前缀仍为 `movo`，已在 backup.sh 注释说明）。
 - `deploy/cli/i18n.sh` 补 4 条中英文消息；`docs/docker-deployment.md` 增补基础镜像复用与策略说明。
 
 **验证**：`bash -n` 两脚本通过；`scripts/export_base_images.sh list` 实跑 → 5 个基础镜像（python:3.10-slim-bookworm / node:24-bookworm-slim / node:20-slim / nginx:1.31.5-alpine3.24-slim / nginx:1.29.8-alpine）全部 `[local]`；`docker-compose.yml` `name:` 为 mogo。
@@ -3050,7 +3050,7 @@ compose 项目当时的 `working_dir` 记为 `/Users/cooper/GitHub/movo`，而�
 - `rmdir /Users/cooper/GitHub/movo/deploy/docker/nginx.conf`（空目录，非文件）
 - 复制真实配置 `mogo/deploy/docker/nginx.conf` 至该路径，`diff` 校验字节一致
 
-**启动**：`docker compose -f docker-compose.yml up -d --pull never`，`MOVO_*_IMAGE` 全部置裸名 `:latest`（走本地已构建镜像，避开 ghcr.io/himovo 私有 registry 的 `denied`）。附带发现 `./movo up --build` 在本沙箱不可用：buildx 需写 `~/.docker/buildx/activity/`，报 `operation not permitted`（沙箱权限限制，非项目缺陷；与上一条记录的 buildx 结论一致）。
+**启动**：`docker compose -f docker-compose.yml up -d --pull never`，`MOGO_*_IMAGE` 全部置裸名 `:latest`（走本地已构建镜像，避开 ghcr.io/himovo 私有 registry 的 `denied`）。附带发现 `./movo up --build` 在本沙箱不可用：buildx 需写 `~/.docker/buildx/activity/`，报 `operation not permitted`（沙箱权限限制，非项目缺陷；与上一条记录的 buildx 结论一致）。
 
 **元数据归位**：修复后全部 12 个容器的 `com.docker.compose.project.working_dir` 与 `config_files` 均已指向 `/Users/cooper/GitHub/mogo`，nginx 挂载源亦为 `mogo/deploy/docker/nginx.conf`，对 `movo` 路径的挂载引用数为 0。
 
@@ -3087,7 +3087,7 @@ compose 项目当时的 `working_dir` 记为 `/Users/cooper/GitHub/movo`，而�
 | admin-web:latest | 25faec0e7e8d |
 | gateway:latest | 97774bca1087 |
 
-**启动**：`MOVO_*_IMAGE` 全部置裸名 + `docker compose -p movo -f docker-compose.yml up -d --force-recreate --pull never`。11 个容器全部 recreate 到新镜像，`sha256` 逐一匹配上表 ID；`bootstrap`（alpine 一次性任务）Exited(0) 属正常。gateway 此前被人为 stop 过（`unless-stopped` 尊重 stop 标记，未自动拉起），本次 recreate 恢复。
+**启动**：`MOGO_*_IMAGE` 全部置裸名 + `docker compose -p movo -f docker-compose.yml up -d --force-recreate --pull never`。11 个容器全部 recreate 到新镜像，`sha256` 逐一匹配上表 ID；`bootstrap`（alpine 一次性任务）Exited(0) 属正常。gateway 此前被人为 stop 过（`unless-stopped` 尊重 stop 标记，未自动拉起），本次 recreate 恢复。
 
 **验证**：
 - `docker ps`：chat-api / admin-api / dsh-runtime-host / document-api / user-web / admin-web / mongo / redis / weaviate 全部 `healthy`
@@ -3451,7 +3451,7 @@ compose 项目当时的 `working_dir` 记为 `/Users/cooper/GitHub/movo`，而�
 - `services/chat-api/app/core/config.py`（`Settings.MONGODB_DB` 默认值）
 - `services/admin-api/app/core/config.py`（`effective_mongodb_db` 兜底默认值）
 - `services/document-parser/app/core/config.py`（`effective_mongodb_db` 兜底默认值）
-- `docker-compose.yml`（3 处：`MONGODB_DB` / `ASKAI_ADMIN_MONGODB_DB` / `MOVO_DOC_PROCESSING_MONGODB_DB`）
+- `docker-compose.yml`（3 处：`MONGODB_DB` / `ASKAI_ADMIN_MONGODB_DB` / `MOGO_DOC_PROCESSING_MONGODB_DB`）
 
 **验证方式**：
 - `grep -rn "gragentic"` 源码/配置/compose 无残留。
@@ -3703,7 +3703,7 @@ compose 项目当时的 `working_dir` 记为 `/Users/cooper/GitHub/movo`，而�
 - `specs/`（13 文件 53 处）：`001`/`002`/`003`/`004`/`005`/`006`/`009`/`012`/`013`/`014`/`015`/`017`/`018`/`019` 及 `INDEX.md`；仅改正文/注释中的产品名引用，文件名引用 `docs/MOVO企业级智能体功能补强规划.md` 保持不动（④ 类）
 
 ### ④ 保持不变
-- 环境变量 `MOVO_PORT`/`MOVO_VOLUME_PREFIX`/`MOVO_VERSION`/`MOVO_DOC_PROCESSING_*` 等
+- 环境变量 `MOGO_PORT`/`MOGO_VOLUME_PREFIX`/`MOGO_VERSION`/`MOGO_DOC_PROCESSING_*` 等
 - 文件名 `movo-logo.png`/`MOVO企业级智能体功能补强规划.md`/`./movo` 脚本名
 - README/LICENSE/NOTICE 等文件中引用上游开源 MOVO 项目的文本
 - WORK_LOG.md 中的历史记录
@@ -3812,7 +3812,7 @@ admin-api、document-parser、dsh-runtime-host。
   `/`、`/admin/` 返回 200；dashboard / analytics / tools 接口 200；
   chat-api `/ready` → `{"status":"ready","dsh_host":"healthy"}`。
 - **发布渠道**：用户明确**不走 GHCR**、不推送镜像。既有 `container-release.yml` /
-  `runtime-guard.yml` 中 `MOVO_IMAGE_PREFIX` → `MOVO_IMAGE_REGISTRY` 的改名保留
+  `runtime-guard.yml` 中 `MOGO_IMAGE_PREFIX` → `MOGO_IMAGE_REGISTRY` 的改名保留
   （该变量已从代码移除，不改会导致 CI 变量未定义），本地校验
   （`check_compose_image_modes.sh`、`test_plan_container_release.py`）均通过。
 
@@ -3821,15 +3821,15 @@ admin-api、document-parser、dsh-runtime-host。
 ### 一、7 个镜像名称调整（用户要求）
 
 - **目标**：本地 `movo-admin-web:latest` → `admin-web:latest`；远端 `ghcr.io/himovo/movo-admin-web` → `ghcr.io/himovo/admin-web`。用户确认本地与远端都去前缀。
-- **核心难点**：原镜像名由 `${MOVO_IMAGE_PREFIX}-{service}` 拼接，直接把前缀置空会得到 `-admin-web:latest`（多一个连字符）；而 `${VAR-default}` 在空值时会产出 `/admin-web:latest`（多一个斜杠）。**空前缀方案不可行**。
+- **核心难点**：原镜像名由 `${MOGO_IMAGE_PREFIX}-{service}` 拼接，直接把前缀置空会得到 `-admin-web:latest`（多一个连字符）；而 `${VAR-default}` 在空值时会产出 `/admin-web:latest`（多一个斜杠）。**空前缀方案不可行**。
 - **方案**：改为**每服务一个完整镜像引用变量**，默认值即最终镜像名：
   ```yaml
-  image: ${MOVO_ADMIN_WEB_IMAGE:-ghcr.io/himovo/admin-web:${MOVO_VERSION:-latest}}
+  image: ${MOGO_ADMIN_WEB_IMAGE:-ghcr.io/himovo/admin-web:${MOGO_VERSION:-latest}}
   ```
   本地构建时由 CLI 把这些变量覆盖为裸名（`admin-web:latest`），预构建路径保持带 registry。
 - **改动文件**：
-  - `docker-compose.yml`：7 处镜像定义（`MOVO_DSH_RUNTIME_HOST_IMAGE` / `MOVO_CHAT_API_IMAGE` / `MOVO_ADMIN_API_IMAGE` / `MOVO_USER_WEB_IMAGE` / `MOVO_ADMIN_WEB_IMAGE` / `MOVO_GATEWAY_IMAGE` + 既有 `MOVO_DOCUMENT_API_IMAGE`/`MOVO_DOCUMENT_WORKER_IMAGE`）
-  - `deploy/cli/images.sh`：新增 `MOVO_IMAGE_SERVICES` 映射与 `movo_export_service_images()`，按 `MOVO_EXPORTED_IMAGE_PREFIX`（预构建=`ghcr.io/himovo/`，源码构建=空）导出全部镜像引用；`MOVO_DEFAULT_IMAGE_REGISTRY` 取代 `MOVO_DEFAULT_IMAGE_PREFIX`
+  - `docker-compose.yml`：7 处镜像定义（`MOGO_DSH_RUNTIME_HOST_IMAGE` / `MOGO_CHAT_API_IMAGE` / `MOGO_ADMIN_API_IMAGE` / `MOGO_USER_WEB_IMAGE` / `MOGO_ADMIN_WEB_IMAGE` / `MOGO_GATEWAY_IMAGE` + 既有 `MOGO_DOCUMENT_API_IMAGE`/`MOGO_DOCUMENT_WORKER_IMAGE`）
+  - `deploy/cli/images.sh`：新增 `MOGO_IMAGE_SERVICES` 映射与 `movo_export_service_images()`，按 `MOGO_EXPORTED_IMAGE_PREFIX`（预构建=`ghcr.io/himovo/`，源码构建=空）导出全部镜像引用；`MOGO_DEFAULT_IMAGE_REGISTRY` 取代 `MOGO_DEFAULT_IMAGE_PREFIX`
   - `.github/workflows/container-release.yml`：镜像名由 `ghcr.io/${repository}-${suffix}` 改为 `ghcr.io/${owner}/${suffix}`（**仓库名不再进入镜像名**，避免改名后镜像失联）
   - `.github/workflows/runtime-guard.yml`、`scripts/check_compose_image_modes.sh`、`.env.example`、`README.md`、`README.zh-CN.md`、`deploy/cli/i18n.sh`、`services/document-parser/build_document_processing_bigpack.sh`（base 镜像名去前缀）
 - **校验脚本加固**：`check_compose_image_modes.sh` 改为断言新命名，并**新增一条"不得再出现 movo- 前缀"的硬校验**；同时修掉它自身对运行中容器的环境依赖（`compose config --images` 会报出运行容器的镜像名，导致结果依赖本机状态）。
@@ -3866,7 +3866,7 @@ admin-api、document-parser、dsh-runtime-host。
 
 ### 一、多实例端到端验证（原标注"未做"）—— 发现并修复真实缺陷
 
-- **搭起真实验证环境**：`MOVO_VOLUME_PREFIX=movo-e2e docker compose -p movo-e2e up -d dsh-runtime-host-{1,2,3} dsh-runtime-host-lb`（独立 project + 独立卷前缀，不影响运行中的实例）。三个**真实 Node DSH runtime 副本**（kernel `dsh 0.1.6-alpha.1`）全部 healthy。
+- **搭起真实验证环境**：`MOGO_VOLUME_PREFIX=movo-e2e docker compose -p movo-e2e up -d dsh-runtime-host-{1,2,3} dsh-runtime-host-lb`（独立 project + 独立卷前缀，不影响运行中的实例）。三个**真实 Node DSH runtime 副本**（kernel `dsh 0.1.6-alpha.1`）全部 healthy。
 - **验证手段**：`backend` 网络是 `internal: true`，LB 无对外端口，故从同网络内的副本容器用 Node `fetch` 发起请求，并以 **LB 访问日志的 `key=` / `upstream=` 字段**为证据。
 - **第一轮验证（通过）**：`sess-AAA` 连续 6 次全部命中同一副本；12 个不同 session 散落到 3 个副本（6/3/3）；两轮请求映射完全一致（哈希稳定）。
 - **❗发现真实缺陷（端到端才暴露）**：
@@ -3934,7 +3934,7 @@ admin-api、document-parser、dsh-runtime-host。
   - P2 表格引用的 9 个 spec 目录全部存在；`specs/` 确为 19 个特性
   - **270 / 270 个 tasks 全部勾选完成**，支持"tasks 已全部完成"的表述
   - 修正一处表述不一致：P0 表格实际列出 6 行子能力（治理层被拆分展示），与规划文档的"15 个清单项"口径不同，已改写为"规划中的 15 个清单项（其中治理与风控层含…子能力）已全部实现"，避免读者把表格行数当作清单项数
-- **未改动**：`LICENSE` 仍引用 MOVO 社区许可证（法律文本，未获授权不改）；环境变量名 `MOVO_*` 与镜像前缀保持原样（部署兼容性）；`docs/` 中的其他文档未动。
+- **未改动**：`LICENSE` 仍引用 MOVO 社区许可证（法律文本，未获授权不改）；环境变量名 `MOGO_*` 与镜像前缀保持原样（部署兼容性）；`docs/` 中的其他文档未动。
 
 ## 2026-09-24 SDD 三部分落地：多实例运行改造 + 两个案例实例（全部可运行代码 + 逐条验收测试）
 
@@ -4102,7 +4102,7 @@ admin-api、document-parser、dsh-runtime-host。
 ## 2026-09-24 document-parser 镜像重建（经典 builder + HF 镜像源）
 
 - 补上 8 个镜像中最后一个未重建的 `document-parser`：此前 Docling 模型下载步骤因 Docker 内网络无法直连 huggingface.co 而失败。
-- 本次以 `DOCKER_BUILDKIT=0 docker build ... --build-arg MOVO_HF_ENDPOINT=https://hf-mirror.com` 逐镜像构建成功（b1e3743e），Docling 模型经 hf-mirror.com 下载 + 离线校验通过。
+- 本次以 `DOCKER_BUILDKIT=0 docker build ... --build-arg MOGO_HF_ENDPOINT=https://hf-mirror.com` 逐镜像构建成功（b1e3743e），Docling 模型经 hf-mirror.com 下载 + 离线校验通过。
 - `--force-recreate` 拉起 document-api / document-worker 新容器，document-api healthy；探活 `localhost:3000`、`/admin` 均 200。
 - 至此 8 个 `ghcr.io/himovo/movo-*` 运行时镜像全部为本地源码构建（chat-api/admin-api/dsh-runtime-host/admin-web/user-web/gateway/document-parser），容器镜像 ID 逐一验证匹配。
 
@@ -8031,7 +8031,7 @@ chat-api **2229 passed / 0 failed / 0 error**（与改动前逐数一致）；ad
 无效，日积月累会撑爆磁盘（历史上有构建 `exit code 137` 的记录）。
 
 **实施**（2 文件）：
-1. `mogo` 新增 `prune_previous_release_images()`：按 `MOVO_IMAGE_SERVICES` + `document-parser`
+1. `mogo` 新增 `prune_previous_release_images()`：按 `MOGO_IMAGE_SERVICES` + `document-parser`
    扫 7 个服务仓库的**两种命名模式**（源码构建的裸名 `chat-api:xxx` 与仓库部署的
    `ghcr.io/himovo/chat-api:xxx`），删除所有 tag ≠ `MOGO_VERSION` 的引用。三条安全约束：
    只碰本项目自己的仓库；当前部署的 tag 永不删；`docker ps -aq --filter ancestor=<id>` 一旦
@@ -9033,9 +9033,9 @@ R-01/R-02/R-03/R-05 四条问题全部消除。方案 §12.4 核心开放问题�
 （实测 3.05 MB/s 可用），CUDA 分支同步改为镜像地址。
 
 **补齐遗漏的镜像配置**：
-- `admin-api`：原来只有 pip 清华源，apt 未改写 → 补 apt 清华镜像（仅 `MOVO_SECURITY_REFRESH` 启用时生效）
+- `admin-api`：原来只有 pip 清华源，apt 未改写 → 补 apt 清华镜像（仅 `MOGO_SECURITY_REFRESH` 启用时生效）
 - `gateway`（Alpine）：`apk upgrade` 走 `dl-cdn.alpinelinux.org` → 补 apk 清华镜像
-- `docker-compose.build.yml`：`MOVO_HF_ENDPOINT: ${MOVO_HF_ENDPOINT:-}` **会把空值传给 Dockerfile 覆盖其默认值** →
+- `docker-compose.build.yml`：`MOGO_HF_ENDPOINT: ${MOGO_HF_ENDPOINT:-}` **会把空值传给 Dockerfile 覆盖其默认值** →
   改为 `:-https://hf-mirror.com`；并显式暴露 `PYTORCH_CPU_INDEX_URL` 构建参数
 
 **最终源配置**：PyPI/apt = 清华，apk = 清华 alpine，npm = npmmirror，PyTorch = 交大，HuggingFace = hf-mirror。
@@ -9522,7 +9522,7 @@ tracked）。本轮回滚这 7 个文件到 HEAD 占位符，**避免约 2.9GB �
 
 ---
 
-## 2026-10-10 构建源泄漏根因与修复：MOVO_NPM_REGISTRY 空值回退 npmjs.org
+## 2026-10-10 构建源泄漏根因与修复：MOGO_NPM_REGISTRY 空值回退 npmjs.org
 
 **起因**：完整 amd64 构建实测 admin-web `npm ci` 约 7min、`npm run build` 约 11min、
 runtime-host `pnpm install` 约 6min、chat-api playwright step 约 11min+。屏蔽 npmmirror
@@ -9534,12 +9534,12 @@ runtime-host `pnpm install` 约 6min、chat-api playwright step 约 11min+。屏
 此前漏掉的条件性泄漏**：
 
 **根因（真实泄漏点）**：三处 Dockerfile 的 registry 设置都是
-`if [ -n "${MOVO_NPM_REGISTRY}" ]; then npm config set registry ...; fi`。
-当 `MOVO_NPM_REGISTRY` 被显式传为空（或 unset）时，这行被跳过，npm 的 `registry`
+`if [ -n "${MOGO_NPM_REGISTRY}" ]; then npm config set registry ...; fi`。
+当 `MOGO_NPM_REGISTRY` 被显式传为空（或 unset）时，这行被跳过，npm 的 `registry`
 回退到内置默认 **`https://registry.npmjs.org/`（境外）**。已用
 `npm config get registry`（无 .npmrc 覆盖、无 env）→ 实测返回 `https://registry.npmjs.org/`
 坐实该机制。标准 `docker compose build` 路径因 ARG 默认非空不会触发；但任何手动
-`--build-arg MOVO_NPM_REGISTRY=` 或 CI 覆盖为空值的路径都会静默泄漏到 npmjs.org——
+`--build-arg MOGO_NPM_REGISTRY=` 或 CI 覆盖为空值的路径都会静默泄漏到 npmjs.org——
 这正是"屏蔽 npmmirror 仍装上"的成因（当时根本没用 npmmirror）。
 
 **另外两个慢点的客观成因（非源泄漏，已用代码证据确认）**：
@@ -9554,11 +9554,11 @@ runtime-host `pnpm install` 约 6min、chat-api playwright step 约 11min+。屏
 **修复（三处 Dockerfile 统一）**：
 - `apps/admin-web/Dockerfile`、`apps/user-web/Dockerfile.prod`、
   `services/chat-api/dsh/runtime-host/Dockerfile`。
-- 把 `if [ -n "${MOVO_NPM_REGISTRY}" ]; then npm config set registry ...; fi` 改为
-  **无条件 `npm config set registry "${MOVO_NPM_REGISTRY:-https://registry.npmmirror.com}"`**。
+- 把 `if [ -n "${MOGO_NPM_REGISTRY}" ]; then npm config set registry ...; fi` 改为
+  **无条件 `npm config set registry "${MOGO_NPM_REGISTRY:-https://registry.npmmirror.com}"`**。
   `${VAR:-default}` 保证空值也兜底到 npmmirror，彻底堵死回退 npmjs.org 的路径。
-- 三处均把 `MOVO_NPM_REGISTRY` 写入 `ENV`（使其进入构建环境、可被后续步骤读取）。
-- runtime-host 额外显式 `pnpm config set registry "${MOVO_NPM_REGISTRY:-...}"`——
+- 三处均把 `MOGO_NPM_REGISTRY` 写入 `ENV`（使其进入构建环境、可被后续步骤读取）。
+- runtime-host 额外显式 `pnpm config set registry "${MOGO_NPM_REGISTRY:-...}"`——
   pnpm 在某些版本下不读 npm 的 user .npmrc，显式设置最稳。
 
 **验证**：`git diff` 三处确认 `if [ -n ... ]` 守卫已全部移除、`${VAR:-default}` 兜底已就位；
@@ -9690,7 +9690,7 @@ bash 脚本），故以 diff 内容为准。
 
 ### 三、构建与重启
 
-- 构建命令：`MOVO_BASE_IMAGE_POLICY=local ./mogo build`（复用本地基础镜像，避免触碰不可达的 docker.io）。
+- 构建命令：`MOGO_BASE_IMAGE_POLICY=local ./mogo build`（复用本地基础镜像，避免触碰不可达的 docker.io）。
 - 注意：服务名是 `document-api`/`document-worker`，**不是** `document-parser`（后者只是镜像名）。
 - 结果：7 个镜像全部构建为 `:dd8ed63`（admin-api / admin-web / chat-api / document-parser /
   dsh-runtime-host / gateway / user-web），并回收悬空层约 163MB。
@@ -10108,13 +10108,13 @@ chat-api **2254** / admin-api **433** / document-parser **22** = **2709**，0 �
 却在开发者本机必红 —— 门禁在真实发布路径上从未被有效执行。
 **修复**：`.venv` → `.venv*` 并加原因注释。验证：`git check-ignore -v` 三服务均命中 `.gitignore:162`。
 
-**F2-b（1 条卷数不符）**：`EXPECTED_MOVO_VOLUMES = 8` 但 compose 实有 11 个。
+**F2-b（1 条卷数不符）**：`EXPECTED_MOGO_VOLUMES = 8` 但 compose 实有 11 个。
 用 `git log -S` 追溯（不靠推测）：
 
 ```
 git log -S "dsh-runtime-data-1" -- docker-compose.yml
   → fddc97a feat(compose): M1 存储卷按副本隔离（消除 R-01 跨副本踩踏）
-git log -S "EXPECTED_MOVO_VOLUMES = 8" -- scripts/check_open_source_hygiene.py
+git log -S "EXPECTED_MOGO_VOLUMES = 8" -- scripts/check_open_source_hygiene.py
   → 82e4d20 Initial MOVO Community Edition release
 ```
 
@@ -10138,7 +10138,7 @@ git log -S "EXPECTED_MOVO_VOLUMES = 8" -- scripts/check_open_source_hygiene.py
 - `services/chat-api/app/services/end_user_tenant_access.py`（删 1 处重复响应键 + 1 处 Mongo 投影重复）
 - `services/chat-api/app/token_usage/push.py`（删自我 or 废表达式）
 - `.gitignore`（`.venv` → `.venv*` + 原因注释）
-- `scripts/check_open_source_hygiene.py`（`EXPECTED_MOVO_VOLUMES` 8 → 11 + 来源注释）
+- `scripts/check_open_source_hygiene.py`（`EXPECTED_MOGO_VOLUMES` 8 → 11 + 来源注释）
 - `docs/pending-review/2026-10-11-full-qa-audit-r7.md`（新增，R7 逐条可勾报告）
 - `docs/WORK_LOG.md`（本节）
 
@@ -10291,7 +10291,7 @@ failures/errors/skipped 全 **0**，退出码全 0。静态门禁三服务全过
 
 对 R7 落地的 13 个 tracked 文件 + 新建报告做一轮 code review（未触碰他轮在途改动）。
 
-- 全部改动逐文件读 diff，并对 3 项做实地可证伪核对：docker-compose 中 movo 物理卷恰为 11（证 `EXPECTED_MOVO_VOLUMES=11` 成立）；`.venv312` 未被跟踪且现已被忽略（证 F2 `.gitignore` 真生效）；`quality-gate.yml` 的 `expected`/`failed` 初始化正确。
+- 全部改动逐文件读 diff，并对 3 项做实地可证伪核对：docker-compose 中 movo 物理卷恰为 11（证 `EXPECTED_MOGO_VOLUMES=11` 成立）；`.venv312` 未被跟踪且现已被忽略（证 F2 `.gitignore` 真生效）；`quality-gate.yml` 的 `expected`/`failed` 初始化正确。
 - G1 抖动测试修复复跑确认：该文件 2 用例连跑 3 次均退出 0，机制确定性（不再依赖墙钟）。
 - **结论**：0 阻断；2 低危待跟进 —— ① `mcp_streamable_http.py` 注释过度承诺（称 gate 已钉 `MCP_CLIENT_VERSION`，实际 O3 未做，待拍板）；② `check_fastapi` 的 `sed` 提取停在首个 `)`，未来加带 `)` 默认参数可能误报 CI，建议改 AST/锚定提取（不阻塞）。
 - 报告：`docs/pending-review/2026-10-11-code-review-r7-changeset.md`
@@ -10550,7 +10550,7 @@ and you require transformers==5.10.0, we can conclude that your requirements are
    修复：该行改为 6 空格。验证：6/6 workflow `yaml.safe_load` 通过，
    `publish-candidates` 正确解析出 11 个 step。
 2. **apt 镜像明文 http 源（P2）** —— 三个 Python 服务 Dockerfile 的
-   `MOVO_APT_MIRROR` / `MOVO_APT_SECURITY_MIRROR` 默认为 `http://`，已改为 `https://`。
+   `MOGO_APT_MIRROR` / `MOGO_APT_SECURITY_MIRROR` 默认为 `http://`，已改为 `https://`。
    Dockerfile 内 sed 逻辑无需调整（仍匹配 `http://deb.debian.org` 源并替换为 https 镜像）。
 3. **PR/push 类 workflow 缺权限最小化（P2）** —— `quality-gate.yml`、
    `runtime-guard.yml`、`dsh-migration-step1.yml`、`dsh-upgrade-candidate.yml`
@@ -10579,7 +10579,7 @@ and you require transformers==5.10.0, we can conclude that your requirements are
 - `docs/WORK_LOG.md`（本节）
 
 **验证方式**：上述八项自动检查全部本地重跑通过；6 个 workflow YAML 解析验证通过；
-三处 Dockerfile 的 `MOVO_APT_MIRROR` 改后 grep 复核为 `https://`。
+三处 Dockerfile 的 `MOGO_APT_MIRROR` 改后 grep 复核为 `https://`。
 
 ---
 
@@ -11407,11 +11407,11 @@ crash-loop，最终表现为 "services did not become ready in time"，完全看
   `./mogo up` 才能找到 `up --build` 刚产出的 `chat-api:v0.2.1`。
 - 镜像命名改用 `movo_configure_images true`（裸名），与源码构建产物一致；否则
   compose 引用 `ghcr.io/himovo/<svc>`，本地裸名镜像对不上。
-- `movo_require_local_images` 依次检查 6 个 `MOVO_IMAGE_SERVICES` 变量 +
-  `MOVO_DOCUMENT_API_IMAGE`（document-parser 被 api/worker 共用），缺哪个点名哪个，
+- `movo_require_local_images` 依次检查 6 个 `MOGO_IMAGE_SERVICES` 变量 +
+  `MOGO_DOCUMENT_API_IMAGE`（document-parser 被 api/worker 共用），缺哪个点名哪个，
   并给出 `./mogo up --build` 修复命令。
 - **基础镜像链路保留**：非构建分支仍调 `movo_prepare_base_images`（mongo/redis/
-  weaviate/nginx/alpine 是另一条可用链路，`MOVO_BASE_IMAGE_POLICY=local` 可完全离线）。
+  weaviate/nginx/alpine 是另一条可用链路，`MOGO_BASE_IMAGE_POLICY=local` 可完全离线）。
 - `./mogo update` 原本就是纯 registry 链路，现直接返回 2 并提示改用
   `./mogo up --build`。
 - `deployment_urls` 抽出 `movo_tls_is_enabled()` 复用（`movo_ensure_tls_certs` 也
@@ -12018,7 +12018,7 @@ CI 漂移检查），守卫测试改为 import 它的 `to_sync()`——此前变
 **验证**：
 - `python -m py_compile sessions.py` 通过；全仓无残留 `.hint(`。
 - `MOGO_VERSION=v0.2.1-19-ga1c2d68 ./mogo build chat-api` 退出码 0，镜像 `chat-api:v0.2.1-19-ga1c2d68`。
-- `MOGO_DATA_BACKEND=mongo MOVO_CHAT_API_IMAGE=chat-api:v0.2.1-19-ga1c2d68 docker compose -f docker-compose.yml up -d --no-deps chat-api` → 容器重建并 `healthy`。
+- `MOGO_DATA_BACKEND=mongo MOGO_CHAT_API_IMAGE=chat-api:v0.2.1-19-ga1c2d68 docker compose -f docker-compose.yml up -d --no-deps chat-api` → 容器重建并 `healthy`。
 - 容器内 `env` 确认 `MOGO_DATA_BACKEND=mongo`；`/ready` 200；应用启动正常。
 - `/api/sessions`（之前 500 的接口）端到端命中：返回 401 invalid_token（已进入鉴权逻辑，**不再 500**）；
   不带业务 token 时被正常拦截，证明 `list_sessions` 已越过 `.hint()` 的 `AttributeError`。

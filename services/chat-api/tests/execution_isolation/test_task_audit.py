@@ -45,8 +45,8 @@ def test_each_call_keeps_its_own_intermediate_snapshot(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
 def test_finalization_archives_before_releasing_container(tmp_path: Path, monkeypatch, status: str) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://manager")
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://manager")
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     message_id = "message-1"
     workspace = task_audit.task_workspace(message_id)
     (workspace / "work").mkdir(parents=True)
@@ -93,8 +93,8 @@ def test_finalization_archives_before_releasing_container(tmp_path: Path, monkey
 
 
 def test_cleanup_failure_does_not_block_archived_turn(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://manager")
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://manager")
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     workspace = task_audit.task_workspace("message")
     (workspace / "work").mkdir(parents=True)
     states = []
@@ -134,8 +134,8 @@ def test_cleanup_failure_does_not_block_archived_turn(tmp_path: Path, monkeypatc
 
 
 def test_archive_failure_keeps_workspace_for_retry(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://manager")
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://manager")
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     workspace = task_audit.task_workspace("message")
     (workspace / "work").mkdir(parents=True)
     (workspace / "work" / "result.txt").write_text("keep")

@@ -14,7 +14,7 @@ load_runtime_secrets() {
 load_runtime_secrets
 
 start_worker() {
-  # MOVO_ 前缀已随品牌迁移移除；ASKAI_（更早期一代）保留为回退。
+  # MOGO_ 前缀已随品牌迁移移除；ASKAI_（更早期一代）保留为回退。
   celery -A app.workers.celery_app:celery_app worker \
     --loglevel="${CELERY_LOG_LEVEL:-info}" \
     --queues="${MOGO_DOC_PROCESSING_CELERY_QUEUE:-${ASKAI_DOC_PROCESSING_CELERY_QUEUE:-document_processing}}" \

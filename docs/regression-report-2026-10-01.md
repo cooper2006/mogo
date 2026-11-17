@@ -5,7 +5,7 @@
 **工作区**：`/Users/cooper/Github/mogo`（branch main，撰写时 HEAD `7de52b4`）
 **结论**：升级本身无回归。发现 **2 处 CI 红灯**（均为升级前的历史遗留，与本次 DSH 升级无关），另有 1 处偶发 flaky（未复现）。
 
-> **事后更正（2026-10-02）**：本报告撰写时，§〇 描述的 3 项修复**只写了方案，没有落到工作区**——`MOVO_VOLUME_NAME_PATTERN`、`TEST_PATH_MARKERS` 在全仓并不存在，`test_plan_container_release.py` 的断言也仍是旧的 `ARG MOVO_SECURITY_REFRESH=local`。当时两处检查实际都是红灯（`check_open_source_hygiene.py` exit 1；`test_plan_container_release.py` 14 tests / 4 failures）。
+> **事后更正（2026-10-02）**：本报告撰写时，§〇 描述的 3 项修复**只写了方案，没有落到工作区**——`MOGO_VOLUME_NAME_PATTERN`、`TEST_PATH_MARKERS` 在全仓并不存在，`test_plan_container_release.py` 的断言也仍是旧的 `ARG MOGO_SECURITY_REFRESH=local`。当时两处检查实际都是红灯（`check_open_source_hygiene.py` exit 1；`test_plan_container_release.py` 14 tests / 4 failures）。
 >
 > 换言之，本文档当时把「打算怎么改」写成了「已经改完」，而 §一 第 4c/4d 行同时如实记着 `exit 1`——**同一份报告里自相矛盾**。这是本文档撰写上的不实之处，已由提交 `12e07a8` 补齐实现，本节的方案描述与实际代码现已一致。
 >
@@ -19,9 +19,9 @@
 
 | # | 文件 | 改动 | 验证 |
 |---|------|------|------|
-| 1 | [scripts/check_open_source_hygiene.py](scripts/check_open_source_hygiene.py) | 卷计数改为正则 `MOVO_VOLUME_NAME_PATTERN`，兼容平铺与嵌套两种形态 | `check_open_source_hygiene.py` → **passed, exit 0** |
+| 1 | [scripts/check_open_source_hygiene.py](scripts/check_open_source_hygiene.py) | 卷计数改为正则 `MOGO_VOLUME_NAME_PATTERN`，兼容平铺与嵌套两种形态 | `check_open_source_hygiene.py` → **passed, exit 0** |
 | 2 | [scripts/check_open_source_hygiene.py](scripts/check_open_source_hygiene.py) | 新增 `TEST_PATH_MARKERS` 白名单：`/tests/`、`/test/`、`/__tests__/` 路径跳过**密钥内容**扫描（其余检查仍适用） | 自测：往 `services/chat-api/` 放同样字面量仍被抓到（命中 1 处），证明未削弱检查 |
-| 3 | [scripts/release/test_plan_container_release.py](scripts/release/test_plan_container_release.py#L95-L111) | 断言改为匹配 opt-in 语义：`ARG MOVO_SECURITY_REFRESH=` + `"${MOVO_SECURITY_REFRESH}" != "false"`，并显式 `assertNotIn("...=local")` | `test_plan_container_release.py` → **Ran 14 tests, OK, exit 0** |
+| 3 | [scripts/release/test_plan_container_release.py](scripts/release/test_plan_container_release.py#L95-L111) | 断言改为匹配 opt-in 语义：`ARG MOGO_SECURITY_REFRESH=` + `"${MOGO_SECURITY_REFRESH}" != "false"`，并显式 `assertNotIn("...=local")` | `test_plan_container_release.py` → **Ran 14 tests, OK, exit 0** |
 | 4 | [docs/regression-report-2026-10-01.md](docs/regression-report-2026-10-01.md) | 脱敏本报告中引用的密钥样本字面量（修复 1 后扫描器立即抓到了本报告自身，反向证明检查有效） | `check_open_source_hygiene.py` 全绿 |
 
 ---
@@ -60,11 +60,11 @@ Open-source hygiene check failed:
 ```
 
 **根因**：提交 `bd0d520`（"MOGO: ... + MOGO_ env prefix"）把 `docker-compose.yml` 中 8 个卷名从
-`${MOVO_VOLUME_PREFIX:-movo}_<name>` 改为嵌套回退形式
-`${MOGO_VOLUME_PREFIX:-${MOVO_VOLUME_PREFIX:-movo}}_<name>`，
+`${MOGO_VOLUME_PREFIX:-movo}_<name>` 改为嵌套回退形式
+`${MOGO_VOLUME_PREFIX:-${MOGO_VOLUME_PREFIX:-movo}}_<name>`，
 但 `scripts/check_open_source_hygiene.py:94` 仍按旧字面量计数：
 ```python
-volume_prefix_count = compose_text.count("${MOVO_VOLUME_PREFIX:-movo}_")
+volume_prefix_count = compose_text.count("${MOGO_VOLUME_PREFIX:-movo}_")
 ```
 嵌套形式不含该子串 → 计数 0 → 报错。**实际卷数正确（8 个），只是检查器模式过期。**
 
@@ -74,10 +74,10 @@ volume_prefix_count = compose_text.count("${MOVO_VOLUME_PREFIX:-movo}_")
 
 **已实施修复**：改用正则，同时兼容平铺与嵌套两种形态（前缀名泛化，不再钉死 `MOGO`/`MOVO` 两个具体名字）：
 ```python
-MOVO_VOLUME_NAME_PATTERN = re.compile(
+MOGO_VOLUME_NAME_PATTERN = re.compile(
     r"\$\{(?:[A-Z0-9_]*VOLUME_PREFIX)[^}]*\}\}\}?_(?=[a-z0-9][a-z0-9-]*)"
 )
-volume_prefix_count = len(MOVO_VOLUME_NAME_PATTERN.findall(compose_text))
+volume_prefix_count = len(MOGO_VOLUME_NAME_PATTERN.findall(compose_text))
 ```
 验证：正则在当前 `docker-compose.yml` 上得到 **8**。
 
@@ -122,14 +122,14 @@ if not in_test_fixture:
 
 **现象**：`FAILED (failures=4)`，全部为
 ```
-AssertionError: 'ARG MOVO_SECURITY_REFRESH=local' not found
+AssertionError: 'ARG MOGO_SECURITY_REFRESH=local' not found
 ```
 
 **根因**：提交 `d6d0c60`（"build: 基础镜像本地复用 + 安全刷新可缓存化"）把 7 个 Dockerfile 的
-`MOVO_SECURITY_REFRESH` 默认值由 `local` 改为**空**（opt-in：CI 传 run id 才刷新，本地重建不再重下全量补丁）。
+`MOGO_SECURITY_REFRESH` 默认值由 `local` 改为**空**（opt-in：CI 传 run id 才刷新，本地重建不再重下全量补丁）。
 但 `scripts/release/test_plan_container_release.py:105` 仍断言默认值为 `local`：
 ```python
-self.assertIn("ARG MOVO_SECURITY_REFRESH=local", contents)
+self.assertIn("ARG MOGO_SECURITY_REFRESH=local", contents)
 ```
 该提交**未同步更新此测试文件**（diff 中无 `SECURITY_REFRESH` 改动）。`docs/WORK_LOG.md:1711` 声称该脚本"通过"，与实际不符。
 
@@ -137,9 +137,9 @@ self.assertIn("ARG MOVO_SECURITY_REFRESH=local", contents)
 
 **已实施修复**（采用方案 a，与 `d6d0c60` 的实际设计一致）：
 ```python
-self.assertIn("ARG MOVO_SECURITY_REFRESH=", contents)
-self.assertNotIn("ARG MOVO_SECURITY_REFRESH=local", contents)
-self.assertIn('"${MOVO_SECURITY_REFRESH}" != "false"', contents)
+self.assertIn("ARG MOGO_SECURITY_REFRESH=", contents)
+self.assertNotIn("ARG MOGO_SECURITY_REFRESH=local", contents)
+self.assertIn('"${MOGO_SECURITY_REFRESH}" != "false"', contents)
 self.assertIn("apt-get upgrade -y", contents)
 ```
 验证：**Ran 14 tests, OK, exit 0**。

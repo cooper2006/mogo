@@ -72,7 +72,7 @@ def test_preflight_uses_imported_archive_when_offline(monkeypatch, tmp_path):
     monkeypatch.setattr(preflight, "initialize_package_source", no_op)
     monkeypatch.setattr(preflight, "imported_plugin_record", lambda spec: ("/cached/plugin-a.tgz", "0.2.1-alpha.1"))
     (tmp_path / "offline-only").touch()
-    monkeypatch.setenv("MOVO_OFFLINE_PACKAGE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_OFFLINE_PACKAGE_ROOT", str(tmp_path))
     result = asyncio.run(preflight.inspect_plugin_spec("plugin-a@1.2.3"))
     assert result["status"] == "pending_runtime_validation"
     assert result["offlineSourceDshVersion"] == "0.2.1-alpha.1"

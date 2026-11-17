@@ -10,7 +10,7 @@ def test_retry_reuses_cached_bundle_without_reading_archive(tmp_path, monkeypatc
     cached = tmp_path / "skill-cache" / digest / "example"
     cached.mkdir(parents=True)
     (cached / "SKILL.md").write_text("# Example")
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
 
     async def unexpected_read(*_args):
         raise AssertionError("cached bundle must not be read again")
@@ -23,7 +23,7 @@ def test_retry_reuses_cached_bundle_without_reading_archive(tmp_path, monkeypatc
 
 def test_retry_recovers_missing_cache_from_archive(tmp_path, monkeypatch):
     digest = "b" * 64
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     reads = []
 
     async def read(_db, package):

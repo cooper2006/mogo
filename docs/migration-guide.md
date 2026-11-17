@@ -2,7 +2,7 @@
 
 破坏性变更的迁移说明。每次发布包含 breaking changes 时，本文件必须更新。
 
-> **品牌归一说明（2026-10-21）**：`MOVO_` 前缀已彻底下线（不再作为回退被接受），只认 `MOGO_`；卷名前缀默认值已由 `movo` 改为 `mogo`，升级既有部署需按 `docs/migrate-volumes-movo-to-mogo.md` 迁移数据卷。
+> **品牌归一说明（2026-10-21）**：`MOGO_` 前缀已彻底下线（不再作为回退被接受），只认 `MOGO_`；卷名前缀默认值已由 `movo` 改为 `mogo`，升级既有部署需按 `docs/migrate-volumes-movo-to-mogo.md` 迁移数据卷。
 
 ## v0.1.x → v0.2.0
 

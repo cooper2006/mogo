@@ -20,7 +20,7 @@ movo_record_deployment() {
   if [[ -f "${record_file}" && -f "${images_file}" && -f "${fingerprint_file}" && "$(cat "${fingerprint_file}")" == "${fingerprint}" ]]; then
     return 0
   fi
-  version="${MOVO_VERSION:-latest}"
+  version="${MOGO_VERSION:-latest}"
   if [[ ! "${version}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
     version="unknown"
   fi

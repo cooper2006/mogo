@@ -65,8 +65,8 @@ def prepare(source, arch, output):
         for name in ("sandbox-manager", "dsh-runtime-host"):
             if name in aliases:
                 aliases[name]["environment"] = {
-                    "MOVO_SANDBOX_SCRIPT_IMAGE": aliases["sandbox-script"]["image"],
-                    "MOVO_SANDBOX_RUNTIME_IMAGE": aliases["dsh-runtime-host"]["image"],
+                    "MOGO_SANDBOX_SCRIPT_IMAGE": aliases["sandbox-script"]["image"],
+                    "MOGO_SANDBOX_RUNTIME_IMAGE": aliases["dsh-runtime-host"]["image"],
                 }
         json_write(bundle / "offline-compose.json", {"services": aliases})
         files = {p.relative_to(bundle).as_posix(): sha256(p)

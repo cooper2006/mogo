@@ -8,8 +8,8 @@ import { KernelRuntime } from '../src/kernel-runtime.mjs'
 
 test('server conversation gets a durable cwd that survives runtime restart', async () => {
   const root = await mkdtemp(join(tmpdir(), 'movo-personal-runtime-'))
-  const previous = process.env.MOVO_PERSONAL_SPACE_ROOT
-  process.env.MOVO_PERSONAL_SPACE_ROOT = join(root, 'personal')
+  const previous = process.env.MOGO_PERSONAL_SPACE_ROOT
+  process.env.MOGO_PERSONAL_SPACE_ROOT = join(root, 'personal')
   const key = 'a'.repeat(64)
   const createRuntime = () => new KernelRuntime({
     runtimeId: 'personal-test', isolationKey: 'personal-test',
@@ -28,8 +28,8 @@ test('server conversation gets a durable cwd that survives runtime restart', asy
     assert.equal((await runtime.resumeSession('conversation')).sessionId, 'conversation')
   } finally {
     await runtime.dispose().catch(() => {})
-    if (previous === undefined) delete process.env.MOVO_PERSONAL_SPACE_ROOT
-    else process.env.MOVO_PERSONAL_SPACE_ROOT = previous
+    if (previous === undefined) delete process.env.MOGO_PERSONAL_SPACE_ROOT
+    else process.env.MOGO_PERSONAL_SPACE_ROOT = previous
     await rm(root, { recursive: true, force: true })
   }
 })

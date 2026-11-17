@@ -5,7 +5,7 @@ from app.dsh_runtime.plugin_management.offline_package_capture import imported_a
 
 
 def test_imported_plugin_archive_resolves_exact_version(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("MOVO_OFFLINE_PACKAGE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_OFFLINE_PACKAGE_ROOT", str(tmp_path))
     collections = tmp_path / "collections"
     archives = tmp_path / "plugin-archives"
     collections.mkdir()

@@ -40,8 +40,8 @@ def test_profile_keeps_browser_when_desktop_disconnects(monkeypatch):
 
 
 def test_profile_does_not_depend_on_sandbox_readiness(monkeypatch):
-    monkeypatch.setenv('MOVO_SANDBOX_MANAGER_URL', 'http://manager:8300')
-    monkeypatch.setenv('MOVO_SANDBOX_MANAGER_TOKEN', 'x' * 32)
+    monkeypatch.setenv('MOGO_SANDBOX_MANAGER_URL', 'http://manager:8300')
+    monkeypatch.setenv('MOGO_SANDBOX_MANAGER_TOKEN', 'x' * 32)
     monkeypatch.setattr(checks, 'scripts', AsyncMock(return_value=False))
     policy = InternalToolAvailability()
     assert asyncio.run(policy.unavailable_for_profile(['data.run_script@v1'], 't', 'u')) == set()
@@ -174,6 +174,6 @@ def test_optional_image_models_do_not_block_chat_profile(monkeypatch):
 
 
 def test_sandbox_requires_configured_token(monkeypatch):
-    monkeypatch.setenv('MOVO_SANDBOX_MANAGER_URL', 'http://manager:8300')
-    monkeypatch.delenv('MOVO_SANDBOX_MANAGER_TOKEN', raising=False)
+    monkeypatch.setenv('MOGO_SANDBOX_MANAGER_URL', 'http://manager:8300')
+    monkeypatch.delenv('MOGO_SANDBOX_MANAGER_TOKEN', raising=False)
     assert asyncio.run(checks.scripts('a', 'u')) is False

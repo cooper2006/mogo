@@ -12,11 +12,11 @@ while [[ "${1:-}" == --lang* || "${1:-}" == --mirror* ]]; do
         printf 'Error: %s requires a value.\n' "$1" >&2
         exit 2
       fi
-      if [[ "$1" == --lang ]]; then MOVO_LANG="$2"; else MOVO_MIRROR="$2"; fi
+      if [[ "$1" == --lang ]]; then MOGO_LANG="$2"; else MOGO_MIRROR="$2"; fi
       shift 2
       ;;
-    --lang=*) MOVO_LANG="${1#*=}"; shift ;;
-    --mirror=*) MOVO_MIRROR="${1#*=}"; shift ;;
+    --lang=*) MOGO_LANG="${1#*=}"; shift ;;
+    --mirror=*) MOGO_MIRROR="${1#*=}"; shift ;;
     *) break ;;
   esac
 done
@@ -87,7 +87,7 @@ require_docker() {
 }
 
 retire_legacy_compose_project() {
-  if [[ "${MOVO_MIGRATE_LEGACY_PROJECT:-false}" != "true" ]]; then
+  if [[ "${MOGO_MIGRATE_LEGACY_PROJECT:-false}" != "true" ]]; then
     return 0
   fi
   local legacy_containers=""
@@ -112,33 +112,33 @@ refresh_gateway_resolution() {
 
 deployment_urls() {
   local configured_port configured_base configured_plugin_ui_port
-  configured_port="${MOVO_PORT:-$(dotenv_value MOVO_PORT)}"
+  configured_port="${MOGO_PORT:-$(dotenv_value MOGO_PORT)}"
   if [[ -z "${configured_port}" ]]; then
     configured_port="${ASKAI_PORT:-$(dotenv_value ASKAI_PORT)}"
   fi
   configured_base="${PUBLIC_BASE_URL:-$(dotenv_value PUBLIC_BASE_URL)}"
-  MOVO_PORT="${configured_port:-3000}"
-  export MOVO_PORT
-  configured_plugin_ui_port="${MOVO_PLUGIN_UI_PORT:-$(dotenv_value MOVO_PLUGIN_UI_PORT)}"
+  MOGO_PORT="${configured_port:-3000}"
+  export MOGO_PORT
+  configured_plugin_ui_port="${MOGO_PLUGIN_UI_PORT:-$(dotenv_value MOGO_PLUGIN_UI_PORT)}"
   if [[ -z "${configured_plugin_ui_port}" ]]; then
-    if [[ "${MOVO_PORT}" =~ ^[0-9]+$ ]] && (( MOVO_PORT > 0 && MOVO_PORT <= 65435 )); then
-      configured_plugin_ui_port="$((MOVO_PORT + 100))"
+    if [[ "${MOGO_PORT}" =~ ^[0-9]+$ ]] && (( MOGO_PORT > 0 && MOGO_PORT <= 65435 )); then
+      configured_plugin_ui_port="$((MOGO_PORT + 100))"
     else
-      printf 'Invalid MOVO_PORT for a separate plugin UI port: %s\n' "${MOVO_PORT}" >&2
+      printf 'Invalid MOGO_PORT for a separate plugin UI port: %s\n' "${MOGO_PORT}" >&2
       return 1
     fi
   fi
-  MOVO_PLUGIN_UI_PORT="${configured_plugin_ui_port}"
-  export MOVO_PLUGIN_UI_PORT
-  MOVO_LOCAL_BASE="http://127.0.0.1:${MOVO_PORT}"
-  MOVO_PUBLIC_BASE="${configured_base%/}"
-  if [[ -z "${MOVO_PUBLIC_BASE}" ]]; then
-    MOVO_PUBLIC_BASE="http://localhost:${MOVO_PORT}"
+  MOGO_PLUGIN_UI_PORT="${configured_plugin_ui_port}"
+  export MOGO_PLUGIN_UI_PORT
+  MOGO_LOCAL_BASE="http://127.0.0.1:${MOGO_PORT}"
+  MOGO_PUBLIC_BASE="${configured_base%/}"
+  if [[ -z "${MOGO_PUBLIC_BASE}" ]]; then
+    MOGO_PUBLIC_BASE="http://localhost:${MOGO_PORT}"
   fi
 }
 
 status_is_ready() {
-  local status_url="${MOVO_LOCAL_BASE}/admin-api/api/setup/status"
+  local status_url="${MOGO_LOCAL_BASE}/admin-api/api/setup/status"
   local response=""
   if command -v curl >/dev/null 2>&1; then
     response="$(curl -fsS --max-time 5 "${status_url}" 2>/dev/null || true)"
@@ -168,7 +168,7 @@ wait_until_ready() {
 
 show_ready_message() {
   movo_msg ready_title
-  printf '  %s/admin/setup\n\n' "${MOVO_PUBLIC_BASE}"
+  printf '  %s/admin/setup\n\n' "${MOGO_PUBLIC_BASE}"
 }
 
 command_up() {
@@ -179,7 +179,7 @@ command_up() {
   deployment_urls
   movo_prepare_deployment_record
   if movo_has_build_flag "$@"; then
-    if [[ "${MOVO_MIRROR:-global}" == cn ]]; then
+    if [[ "${MOGO_MIRROR:-global}" == cn ]]; then
       printf 'Source builds cannot use --mirror cn; run ./movo up --build without the mirror flag.\n' >&2
       return 2
     fi
@@ -225,7 +225,7 @@ command_up() {
 
 command_build() {
   print_logo
-  if [[ "${MOVO_MIRROR:-global}" == cn ]]; then
+  if [[ "${MOGO_MIRROR:-global}" == cn ]]; then
     printf 'Source builds cannot use --mirror cn; run ./movo build without the mirror flag.\n' >&2
     return 2
   fi
@@ -242,7 +242,7 @@ command_build() {
 
 command_update() {
   local sandbox_image
-  if [[ "${MOVO_OFFLINE_ONLY:-$(dotenv_value MOVO_OFFLINE_ONLY)}" == 1 ]]; then
+  if [[ "${MOGO_OFFLINE_ONLY:-$(dotenv_value MOGO_OFFLINE_ONLY)}" == 1 ]]; then
     printf 'Offline deployment: use install-offline.sh with a new release bundle.\n' >&2
     return 2
   fi
@@ -253,17 +253,17 @@ command_update() {
   deployment_urls
   movo_prepare_deployment_record
   movo_configure_images false
-  if [[ "${MOVO_USING_LOCAL_IMAGES:-false}" == "true" ]]; then
+  if [[ "${MOGO_USING_LOCAL_IMAGES:-false}" == "true" ]]; then
     movo_msg update_local_only >&2
     return 2
   fi
   movo_msg updating
-  MOVO_PULL_POLICY=always
-  export MOVO_PULL_POLICY
+  MOGO_PULL_POLICY=always
+  export MOGO_PULL_POLICY
   movo_pull_images_serially always
   movo_run_database_upgrade || return 1
   if movo_sandbox_enabled; then
-    sandbox_image="${MOVO_SANDBOX_SCRIPT_IMAGE:-$(dotenv_value MOVO_SANDBOX_SCRIPT_IMAGE)}"
+    sandbox_image="${MOGO_SANDBOX_SCRIPT_IMAGE:-$(dotenv_value MOGO_SANDBOX_SCRIPT_IMAGE)}"
     if [[ -n "${sandbox_image}" ]]; then
       "${DOCKER_BIN}" pull "${sandbox_image}" || return 1
     else

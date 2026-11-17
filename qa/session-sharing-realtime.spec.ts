@@ -49,7 +49,7 @@ if (!EVIDENCE_ROOT) {
   throw new Error('EVIDENCE_ROOT must be exported before Playwright loads this spec (pinned step 0)');
 }
 
-const BASE_URL = process.env.MOVO_QA_BASE_URL || 'http://127.0.0.1:3100';
+const BASE_URL = process.env.MOGO_QA_BASE_URL || 'http://127.0.0.1:3100';
 const ADMIN_URL = process.env.ADMIN_URL || `${BASE_URL}/admin`;
 
 const ADMIN = { username: 'qa-admin', password: 'qa-admin-pass-2026' };

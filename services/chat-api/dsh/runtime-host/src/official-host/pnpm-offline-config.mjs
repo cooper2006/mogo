@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 
 export function packageManagerEnvironment(parent = process.env) {
   const environment = { ...parent }
-  const root = resolve(parent.MOVO_OFFLINE_PACKAGE_ROOT || '/offline-packages')
+  const root = resolve(parent.MOGO_OFFLINE_PACKAGE_ROOT || '/offline-packages')
   if (!existsSync(root) || !statSync(root).isDirectory()) return environment
   environment.pnpm_config_store_dir = join(root, 'pnpm')
   environment.pnpm_config_cache_dir = join(root, 'pnpm-cache')

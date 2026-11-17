@@ -37,14 +37,14 @@ movo_detect_compose
 movo_compose up -d --pull never
 [[ "${selected}" == standalone ]]
 [[ "${forwarded[*]}" == "-f ${ROOT_DIR}/docker-compose.yml up -d --pull never" ]]
-MOVO_COMPOSE_BUILD=true
+MOGO_COMPOSE_BUILD=true
 movo_compose build chat-api
 [[ "${forwarded[*]}" == "-f ${ROOT_DIR}/docker-compose.yml -f ${ROOT_DIR}/docker-compose.build.yml build chat-api" ]]
 movo_compose_command -p askai down --remove-orphans
 [[ "${forwarded[*]}" == '-p askai down --remove-orphans' ]]
 plugin_version='Docker version 28.0.1, build test'
 movo_detect_compose
-[[ "${MOVO_COMPOSE_COMMAND[*]}" == docker-compose ]]
+[[ "${MOGO_COMPOSE_COMMAND[*]}" == docker-compose ]]
 standalone_version='docker-compose version 1.29.2, build test'
 if movo_detect_compose; then
   printf 'Expected Compose v1 and Docker Engine version output to be rejected.\n' >&2
@@ -52,10 +52,10 @@ if movo_detect_compose; then
 fi
 plugin_version='Docker Compose version v5.1.4'
 movo_detect_compose
-[[ "${MOVO_COMPOSE_COMMAND[*]}" == 'fake_docker compose' ]]
+[[ "${MOGO_COMPOSE_COMMAND[*]}" == 'fake_docker compose' ]]
 plugin_version=''
 standalone_version='Docker Compose version v2.33.1'
-MOVO_COMPOSE_COMMAND=()
+MOGO_COMPOSE_COMMAND=()
 movo_compose_command version >/dev/null
-[[ "${MOVO_COMPOSE_COMMAND[*]}" == docker-compose ]]
+[[ "${MOGO_COMPOSE_COMMAND[*]}" == docker-compose ]]
 printf 'Compose command detection and argument forwarding are valid.\n'

@@ -41,7 +41,7 @@ export default defineConfig({
   ],
   workers: 1,
   use: {
-    baseURL: process.env.MOVO_QA_BASE_URL,
+    baseURL: process.env.MOGO_QA_BASE_URL,
     locale: 'zh-CN',
   },
   projects: [

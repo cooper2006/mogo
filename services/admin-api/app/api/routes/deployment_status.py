@@ -18,8 +18,8 @@ router = APIRouter()
 
 
 def _read_status() -> dict:
-    base = os.environ.get("MOVO_DEPLOYMENT_STATUS_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    base = os.environ.get("MOGO_DEPLOYMENT_STATUS_URL", "").strip().rstrip("/")
+    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
     if not base or not token:
         raise RuntimeError("Deployment observer is unavailable")
     request = urllib.request.Request(f"{base}/status", headers={"Authorization": f"Bearer {token}"})

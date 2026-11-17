@@ -19,7 +19,7 @@ def _profile(capability) -> ToolProfileDefinition:
 
 
 def test_sandboxed_run_script_skips_approval_for_new_and_existing_profiles(monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://sandbox-manager:8300")
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://sandbox-manager:8300")
     capability = next(
         item for item in InternalCapabilityCatalog().definitions()
         if item.capability_ref == "data.run_script@v1"
@@ -32,7 +32,7 @@ def test_sandboxed_run_script_skips_approval_for_new_and_existing_profiles(monke
 
 
 def test_unsandboxed_script_skips_approval_but_other_gates_remain(monkeypatch) -> None:
-    monkeypatch.delenv("MOVO_SANDBOX_MANAGER_URL", raising=False)
+    monkeypatch.delenv("MOGO_SANDBOX_MANAGER_URL", raising=False)
     capabilities = {item.capability_ref: item for item in InternalCapabilityCatalog().definitions()}
     script = capabilities["data.run_script@v1"]
     assert script.approval_required is False
@@ -40,6 +40,6 @@ def test_unsandboxed_script_skips_approval_but_other_gates_remain(monkeypatch) -
     legacy_profile = _profile(script).model_copy(update={"approval_required": True})
     assert EnterpriseToolService._approval_required(legacy_profile, {}) is False
 
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://sandbox-manager:8300")
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://sandbox-manager:8300")
     table_fill = capabilities["document.fill_form@v1"]
     assert EnterpriseToolService._approval_required(_profile(table_fill), {}) is False

@@ -18,14 +18,14 @@ def package_with(files: dict[str, str]):
 
 
 def test_install_without_declarations_does_not_contact_manager(monkeypatch):
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://manager:8300")
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://manager:8300")
     assert asyncio.run(prewarm_skill_dependencies(package_with({"scripts/run.py": "pass"}))) == "not_required"
 
 
 def test_root_declaration_starts_preparation(monkeypatch):
     import app.services.skill_packages.prewarm as module
 
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://manager:8300")
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://manager:8300")
     seen = []
     monkeypatch.setattr(module, "_start", lambda package: seen.append(package.name) or "preparing")
     result = asyncio.run(prewarm_skill_dependencies(package_with({"requirements.txt": "humanize==4.13.0"})))

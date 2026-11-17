@@ -14,8 +14,8 @@ from fastapi import HTTPException
 def _request(digest: str, record_id: str = "") -> dict:
     if not re.fullmatch(r"[0-9a-f]{64}", digest) or (record_id and not re.fullmatch(r"[0-9a-f]{32}", record_id)):
         raise HTTPException(status_code=400, detail="invalid_preparation_record")
-    base = os.environ.get("MOVO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
-    token = os.environ.get("MOVO_SANDBOX_MANAGER_TOKEN", "")
+    base = os.environ.get("MOGO_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
     if not base or not token:
         raise HTTPException(status_code=503, detail="sandbox_manager_unavailable")
     suffix = f"/{record_id}" if record_id else ""

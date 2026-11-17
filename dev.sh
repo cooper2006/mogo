@@ -12,8 +12,8 @@ BACKEND_PORT="${BACKEND_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-3000}"
 ADMIN_API_PORT="${ADMIN_API_PORT:-8100}"
 ADMIN_WEB_PORT="${ADMIN_WEB_PORT:-3100}"
-MOVO_PLUGIN_UI_PORT="${MOVO_PLUGIN_UI_PORT:-3200}"
-export MOVO_PLUGIN_UI_PORT
+MOGO_PLUGIN_UI_PORT="${MOGO_PLUGIN_UI_PORT:-3200}"
+export MOGO_PLUGIN_UI_PORT
 DOC_PROCESSING_PORT="${DOC_PROCESSING_PORT:-8200}"
 ASKAI_REDIS_URL="${ASKAI_REDIS_URL:-redis://127.0.0.1:6379/0}"
 BACKEND_PYTHON_BIN=""
@@ -84,7 +84,7 @@ cleanup_ports() {
     kill_port "$FRONTEND_PORT"
     kill_port "$ADMIN_API_PORT"
     kill_port "$ADMIN_WEB_PORT"
-    kill_port "$MOVO_PLUGIN_UI_PORT"
+    kill_port "$MOGO_PLUGIN_UI_PORT"
     kill_port "$DOC_PROCESSING_PORT"
 }
 
@@ -214,8 +214,8 @@ start_admin_web() {
 }
 
 start_plugin_ui_gateway() {
-    echo "Starting Plugin UI Gateway on :$MOVO_PLUGIN_UI_PORT ..."
-    MOVO_PLUGIN_UI_BACKEND="http://127.0.0.1:$BACKEND_PORT" node "$ROOT_DIR/scripts/dev/plugin-ui-gateway.mjs" &
+    echo "Starting Plugin UI Gateway on :$MOGO_PLUGIN_UI_PORT ..."
+    MOGO_PLUGIN_UI_BACKEND="http://127.0.0.1:$BACKEND_PORT" node "$ROOT_DIR/scripts/dev/plugin-ui-gateway.mjs" &
 }
 
 echo "Starting AskAI Platform..."
@@ -241,7 +241,7 @@ echo "Services are starting up!"
 echo "  - Frontend:    http://localhost:$FRONTEND_PORT"
 echo "  - Backend:     http://localhost:$BACKEND_PORT/docs"
 echo "  - Admin Web:   http://localhost:$ADMIN_WEB_PORT"
-echo "  - Plugin UI:   http://localhost:$MOVO_PLUGIN_UI_PORT"
+echo "  - Plugin UI:   http://localhost:$MOGO_PLUGIN_UI_PORT"
 echo "  - Admin API:   http://localhost:$ADMIN_API_PORT/docs"
 echo "  - Doc Process: http://localhost:$DOC_PROCESSING_PORT/docs"
 echo "  - Redis:       $ASKAI_REDIS_URL"

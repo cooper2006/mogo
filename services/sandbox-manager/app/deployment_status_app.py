@@ -16,12 +16,8 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def _authorize(authorization: str | None) -> None:
-    # MOVO_ 是 MOGO_ 的历史别名，两个前缀指向同一个密钥（bootstrap 同步写入）。
-    # 这里按 MOVO_ → MOGO_ 的顺序回退，旧卷里只写了一个名字时也能鉴权通过。
-    token = (
-        sandbox_env("SANDBOX_MANAGER_TOKEN")
-        or sandbox_env("SANDBOX_MANAGER_TOKEN", "")
-    )
+    # 前缀已统一为 MOGO_，密钥在 bootstrap 时写入同一个名字。
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN")
     supplied = (authorization or "").removeprefix("Bearer ")
     if not token or not hmac.compare_digest(token, supplied):
         raise HTTPException(status_code=401, detail="Unauthorized")

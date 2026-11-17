@@ -67,9 +67,9 @@ def test_inventory_reports_actual_image_and_optional_services(tmp_path, monkeypa
     record.write_text('{"upgradedAt":"2026-11-04T00:00:00Z","version":"latest"}', encoding="utf-8")
     images = tmp_path / "image-ids.txt"
     images.write_text("chat-api sha256:previous\n", encoding="utf-8")
-    monkeypatch.setenv("MOVO_DEPLOYMENT_RECORD", str(record))
-    monkeypatch.setenv("MOVO_DEPLOYMENT_IMAGES", str(images))
-    monkeypatch.setenv("MOVO_SANDBOX_SCRIPT_IMAGE", "movo-sandbox-script:latest")
+    monkeypatch.setenv("MOGO_DEPLOYMENT_RECORD", str(record))
+    monkeypatch.setenv("MOGO_DEPLOYMENT_IMAGES", str(images))
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "movo-sandbox-script:latest")
     result = inventory(EngineFake())
     chat = next(item for item in result["services"] if item["name"] == "chat-api")
     sandbox = next(item for item in result["services"] if item["name"] == "sandbox-manager")
@@ -87,8 +87,8 @@ def test_inventory_reports_actual_image_and_optional_services(tmp_path, monkeypa
 def test_inventory_survives_non_object_deployment_record(tmp_path, monkeypatch, contents):
     record = tmp_path / "deployment.json"
     record.write_text(contents, encoding="utf-8")
-    monkeypatch.setenv("MOVO_DEPLOYMENT_RECORD", str(record))
-    monkeypatch.setenv("MOVO_SANDBOX_COMPOSE_PROJECT", "movo")
+    monkeypatch.setenv("MOGO_DEPLOYMENT_RECORD", str(record))
+    monkeypatch.setenv("MOGO_SANDBOX_COMPOSE_PROJECT", "movo")
 
     result = inventory(EngineFake())
 
@@ -99,7 +99,7 @@ def test_inventory_survives_non_object_deployment_record(tmp_path, monkeypatch, 
 
 
 def test_observer_requires_shared_token(monkeypatch):
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_TOKEN", "server-token")
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_TOKEN", "server-token")
     with pytest.raises(HTTPException) as error:
         deployment_status_app.status("Bearer wrong-token")
     assert error.value.status_code == 401
@@ -111,9 +111,9 @@ def test_sandbox_images_include_a_prepared_skill_image(tmp_path, monkeypatch):
     root.mkdir(parents=True)
     (root / "SKILL.md").write_text("name: sample")
     (root / "requirements.txt").write_text("example==1")
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
-    monkeypatch.setenv("MOVO_SANDBOX_SCRIPT_IMAGE", "base:latest")
-    monkeypatch.setenv("MOVO_SANDBOX_RUNTIME_IMAGE", "runtime:latest")
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "base:latest")
+    monkeypatch.setenv("MOGO_SANDBOX_RUNTIME_IMAGE", "runtime:latest")
     tag = hashlib.sha256(f"sha256:base:{digest}".encode()).hexdigest()[:40]
 
     class Images:

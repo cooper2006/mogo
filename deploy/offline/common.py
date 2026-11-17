@@ -12,7 +12,9 @@ SCHEMA = 1
 
 
 def run(args, *, cwd=None, capture=False):
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("MOVO_", "COMPOSE_", "DOCKER_DEFAULT_PLATFORM"))}
+    # 剥离项目自身的覆盖变量：compose 解析走 --env-file（见 config()），
+    # 进程环境里残留的 MOGO_* 只会盖掉 env-file 里的值。
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("MOGO_", "COMPOSE_", "DOCKER_DEFAULT_PLATFORM"))}
     return subprocess.run(args, cwd=cwd, env=env, check=True, text=True,
                           stdout=subprocess.PIPE if capture else None).stdout
 

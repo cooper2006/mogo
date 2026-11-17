@@ -105,7 +105,7 @@ class ContainerReleasePlanTests(unittest.TestCase):
                 # The refresh is opt-in: CI passes a run id, while an empty or
                 # "false" value skips the upgrade so a local rebuild stays
                 # cacheable. Assert the *semantics*, not one spelling of them.
-                # 品牌迁移完成（2026-10-21）：MOVO_ 声明与回退链已移除，
+                # 品牌迁移完成（2026-10-21）：MOGO_ 声明与回退链已移除，
                 # 仅保留 MOGO_ 单名 opt-in 语义。
                 self.assertNotIn("MOVO", contents)
                 self.assertIn("ARG MOGO_SECURITY_REFRESH=", contents)

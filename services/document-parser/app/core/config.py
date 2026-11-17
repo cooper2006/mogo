@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 # 品牌归一（movo→mogo）：规范前缀为 MOGO_DOC_PROCESSING_。
-# MOVO_ 前缀已随品牌迁移移除，不再被接受。
+# MOGO_ 前缀已随品牌迁移移除，不再被接受。
 # 过渡期语义：同名后缀字段按 MOGO_ > ASKAI_ 的优先级取值；
 # ASKAI_（更早期一代）仍被接受，另行处理。
 ENV_PREFIX = "MOGO_DOC_PROCESSING_"
@@ -238,7 +238,7 @@ def _read_env_file_value(key: str) -> str:
 def _apply_legacy_env_prefix(current_settings: Settings) -> None:
     # 过渡期旧前缀回退（.env 文件路径兜底）：MOGO_ 优先（env_prefix + new_key
     # 检查），未设置时回退 ASKAI_（更早期前缀，原有逻辑保留为最后一级）。
-    # MOVO_ 前缀已随品牌迁移移除。
+    # MOGO_ 前缀已随品牌迁移移除。
     for field_name, field_info in Settings.model_fields.items():
         env_name = f"{field_name}".upper()
         new_key = f"{ENV_PREFIX}{env_name}"
@@ -267,7 +267,7 @@ def _promote_legacy_env_vars() -> None:
 
     pydantic-settings 的 env_prefix 只认一个前缀（现为 MOGO_），所以 compose /
     entrypoint / CI 注入的 ASKAI_（更早期一代）前缀变量需要先映射成 MOGO_ 键。
-    MOVO_ 前缀已随品牌迁移移除，不再提升。
+    MOGO_ 前缀已随品牌迁移移除，不再提升。
     语义：幂等、不覆盖——MOGO_ 键已有非空值时保持不动；旧前缀按
     LEGACY_ENV_PREFIXES 顺序取第一个非空值。`.env` 文件中的旧前缀键由
     _apply_legacy_env_prefix() 兜底（env_file 读取同样只认单一前缀）。
@@ -283,7 +283,7 @@ def _promote_legacy_env_vars() -> None:
             os.environ[new_key] = value
 
 
-# 先提升旧前缀环境变量（ASKAI_ → MOGO_；MOVO_ 已随品牌迁移移除），再构造 Settings，
+# 先提升旧前缀环境变量（ASKAI_ → MOGO_；MOGO_ 已随品牌迁移移除），再构造 Settings，
 # 使 pydantic-settings 的单一 env_prefix=MOGO_ 能读到过渡期旧值。
 _promote_legacy_env_vars()
 settings = Settings()

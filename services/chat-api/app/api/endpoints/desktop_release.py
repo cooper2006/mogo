@@ -12,6 +12,6 @@ router = APIRouter(tags=["desktop-release"])
 @router.get("/desktop/release")
 def desktop_release() -> dict[str, str]:
     return {
-        "source_revision": os.getenv("MOVO_SOURCE_REVISION", "").strip(),
-        "source_version": os.getenv("MOVO_SOURCE_VERSION", "").strip(),
+        "source_revision": os.getenv("MOGO_SOURCE_REVISION", "").strip(),
+        "source_version": os.getenv("MOGO_SOURCE_VERSION", "").strip(),
     }

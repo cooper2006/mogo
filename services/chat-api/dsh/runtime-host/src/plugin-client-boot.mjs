@@ -59,7 +59,7 @@ export function injectPluginClientShell(html, plugin, { conversation = false } =
     }
     const pluginModule = (plugin.client_modules ?? []).find(module =>
       typeof module.id === 'string' && module.id)?.id ?? ''
-    return `${start}${JSON.stringify(boot).replaceAll('<', '\\u003c')}${end}<script>globalThis.__MOVO_PLUGIN_MODULE__ = ${JSON.stringify(pluginModule).replaceAll('<', '\\u003c')}</script>`
+    return `${start}${JSON.stringify(boot).replaceAll('<', '\\u003c')}${end}<script>globalThis.__MOGO_PLUGIN_MODULE__ = ${JSON.stringify(pluginModule).replaceAll('<', '\\u003c')}</script>`
   })
 }
 

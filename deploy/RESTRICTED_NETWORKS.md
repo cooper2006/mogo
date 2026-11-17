@@ -19,7 +19,7 @@ A Docker Hub DNS or connection error requires working registry access, an
 accessible alternative registry, or offline image import. Changing Compose
 commands does not fix registry connectivity.
 
-For enterprise packages, preserve `MOVO_IMAGE_PREFIX` and `MOVO_VERSION` from the
+For enterprise packages, preserve `MOGO_IMAGE_PREFIX` and `MOGO_VERSION` from the
 supplied package. Do not use `--mirror cn` to work around a dependency download:
 that option selects community application images as well.
 
@@ -29,10 +29,10 @@ rather than adding duplicate entries. For example, when these public mirrors are
 accessible and approved for the deployment:
 
 ```dotenv
-MOVO_ALPINE_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-alpine:3.21
-MOVO_MONGO_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-mongo:6.0.20
-MOVO_REDIS_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-redis:7.4.2-alpine
-MOVO_WEAVIATE_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-weaviate:1.25.7
+MOGO_ALPINE_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-alpine:3.21
+MOGO_MONGO_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-mongo:6.0.20
+MOGO_REDIS_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-redis:7.4.2-alpine
+MOGO_WEAVIATE_IMAGE=registry.cn-beijing.aliyuncs.com/himovo-cn/movo-weaviate:1.25.7
 ```
 
 These values may also point to a company registry. Confirm it contains the target

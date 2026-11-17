@@ -143,7 +143,7 @@ def _keep_documents(
 @lru_cache(maxsize=1)
 def get_knowledge_retrieval_access_policy() -> KnowledgeRetrievalAccessPolicy:
     """Load a distribution-owned policy when installed; default to community behavior."""
-    # MOVO_ 前缀已随品牌迁移移除，仅接受 MOGO_ 前缀。
+    # MOGO_ 前缀已随品牌迁移移除，仅接受 MOGO_ 前缀。
     module_name = os.getenv("MOGO_DOC_PROCESSING_RETRIEVAL_POLICY_MODULE", "").strip()
     if not module_name:
         return OpenSourceKnowledgeRetrievalAccessPolicy()

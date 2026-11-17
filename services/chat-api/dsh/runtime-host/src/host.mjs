@@ -30,8 +30,8 @@ async function consumeTokenFile(path) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2))
-  if (process.env.MOVO_PLUGIN_LEGACY_HOME && process.env.HOME) {
-    await migrateLegacyPluginHome(process.env.HOME, process.env.MOVO_PLUGIN_LEGACY_HOME)
+  if (process.env.MOGO_PLUGIN_LEGACY_HOME && process.env.HOME) {
+    await migrateLegacyPluginHome(process.env.HOME, process.env.MOGO_PLUGIN_LEGACY_HOME)
   }
   const runtime = new RuntimeHttpServer({
     host: options.host,

@@ -46,7 +46,7 @@ def export_image(engine: DockerEngine, name: str, output: Path) -> None:
         key, _, value = entry.partition("=")
         name_upper = key.upper()
         if value and (any(fragment in name_upper for fragment in ("TOKEN", "PASSWORD", "SECRET", "API_KEY", "AUTH"))
-                      or (key in ("PIP_INDEX_URL", "npm_config_registry", "MOVO_APT_MIRROR")
+                      or (key in ("PIP_INDEX_URL", "npm_config_registry", "MOGO_APT_MIRROR")
                           and (urlsplit(value).username or urlsplit(value).query))):
             raise ValueError("Image configuration contains credentials and cannot be exported")
     metadata = {"version": 1, "image": name, "imageId": engine.image_id(name),

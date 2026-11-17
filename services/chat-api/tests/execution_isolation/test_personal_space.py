@@ -9,8 +9,8 @@ from app.enterprise_capabilities.data.script_engine.personal_outputs import save
 
 
 def test_personal_files_survive_task_cleanup_and_isolate_users(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_SANDBOX_MANAGER_URL", "http://sandbox-manager")
-    monkeypatch.setenv("MOVO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
+    monkeypatch.setenv("MOGO_SANDBOX_MANAGER_URL", "http://sandbox-manager")
+    monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_ROOT", str(tmp_path))
     key = personal_space_key("tenant", "alice")
     conversation_key = bind_script_task("message-one", "tenant", "alice", "chat")
     assert (task_workspace("message-one") / "personal-space-key").read_text() == key
@@ -29,7 +29,7 @@ def test_personal_files_survive_task_cleanup_and_isolate_users(tmp_path: Path, m
 
 
 def test_output_copy_respects_personal_capacity_without_deleting_existing_files(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("MOVO_PERSONAL_SPACE_MAX_BYTES", "5")
+    monkeypatch.setenv("MOGO_PERSONAL_SPACE_MAX_BYTES", "5")
     conversation = tmp_path / "personal" / "alice" / "conversations" / "chat"
     conversation.mkdir(parents=True)
     (conversation / "existing.txt").write_bytes(b"1234")

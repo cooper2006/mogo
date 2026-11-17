@@ -55,8 +55,8 @@ def main() -> int:
         print("No Debian APT source file found", file=sys.stderr)
         return 2
 
-    configured_main = os.environ.get("MOVO_APT_MIRROR", "").rstrip("/")
-    configured_security = os.environ.get("MOVO_APT_SECURITY_MIRROR", "").rstrip("/")
+    configured_main = os.environ.get("MOGO_APT_MIRROR", "").rstrip("/")
+    configured_security = os.environ.get("MOGO_APT_SECURITY_MIRROR", "").rstrip("/")
     candidates = [("configured", configured_main, configured_security)] if configured_main else []
     candidates += list(FALLBACKS)
     if not configured_main:

@@ -316,14 +316,14 @@ image.
 ### Removed
 
 - **彻底下线 movo 过渡回退机制**：`docker-compose.yml` 的卷名前缀回退链
-  （`${MOGO_VOLUME_PREFIX:-${MOVO_VOLUME_PREFIX:-movo}}`）简化为只写
+  （`${MOGO_VOLUME_PREFIX:-${MOGO_VOLUME_PREFIX:-movo}}`）简化为只写
   `MOGO_VOLUME_PREFIX`，默认值由 `movo` 改为 `mogo`，卷名示例
   `movo-mongo-data` → `mogo-mongo-data`；secrets 双写（同时写 `movo_` 与
   `mogo_` 两份）取消，只保留 `MOGO_*` 权威键；`./mogo` CLI 内部 `movo_*`
-  辅助函数命名与 `MOVO_*_IMAGE` 环境覆盖键一并退役；文档与镜像 registry 示例
-  统一为 `ghcr.io/mogoai`，`MOVO_*` / `himovo` 字样从用户可见文档、
+  辅助函数命名与 `MOGO_*_IMAGE` 环境覆盖键一并退役；文档与镜像 registry 示例
+  统一为 `ghcr.io/mogoai`，`MOGO_*` / `himovo` 字样从用户可见文档、
   NOTICE、LICENSE 与测试断言中清除。`MOGO_` 是唯一权威拼写，`.env` / CI 中
-  残留的 `MOVO_*` 键需改名为 `MOGO_*`。
+  残留的 `MOGO_*` 键需改名为 `MOGO_*`。
 
 ### Added
 
@@ -686,13 +686,13 @@ image.
   a Kubernetes manifest or a pull script, **update it to the new names before
   upgrading** — otherwise the pull fails, or an unchanged image reference keeps
   you on the old release while everything else moves ahead.
-  The related `MOVO_IMAGE_PREFIX` environment variable is **no longer
-  supported**: its old meaning was a name prefix (`${MOVO_IMAGE_PREFIX}-chat-api`
+  The related `MOGO_IMAGE_PREFIX` environment variable is **no longer
+  supported**: its old meaning was a name prefix (`${MOGO_IMAGE_PREFIX}-chat-api`
   → `ghcr.io/himovo/movo-chat-api`), which the new `<registry>/<service>` naming
   cannot express. It is ignored with a warning and the default registry is used,
   rather than building a non-existent path such as
-  `ghcr.io/himovo/movo/chat-api`. Replace it with `MOVO_IMAGE_REGISTRY`
-  (e.g. `ghcr.io/himovo`), or set the per-service `MOVO_*_IMAGE` variables
+  `ghcr.io/himovo/movo/chat-api`. Replace it with `MOGO_IMAGE_REGISTRY`
+  (e.g. `ghcr.io/himovo`), or set the per-service `MOGO_*_IMAGE` variables
   directly.
 - **Set `ASKAI_ADMIN_PLATFORM_ADMIN_PASSWORD` before the first start after
   upgrading.** A deployment that already completed the setup wizard will not see
@@ -708,7 +708,7 @@ image.
   will appear to have lost all data, because the services connect to a fresh,
   empty `mogo_dev`. There is **no automatic migration**. Choose one:
   - keep existing data — set `ASKAI_ADMIN_MONGODB_DB` (admin-api), `MONGODB_DB`
-    (chat-api) and `MOVO_DOC_PROCESSING_MONGODB_DB` (document-parser) back to
+    (chat-api) and `MOGO_DOC_PROCESSING_MONGODB_DB` (document-parser) back to
     `gragentic`; or
   - adopt the new name — before starting the upgraded stack, migrate the data,
     e.g. `mongodump --db gragentic` then `mongorestore --nsFrom 'gragentic.*'

@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
           const entries = ctx.slots.entries('main')
           const initial = new URLSearchParams(window.location.search).get('panel')
           const [active, setActive] = React.useState(initial)
-          const keys = entries.filter(entry => entry.registrant === window.__MOVO_PLUGIN_MODULE__)
+          const keys = entries.filter(entry => entry.registrant === window.__MOGO_PLUGIN_MODULE__)
             .map(entry => entry.options.key).filter(Boolean)
           const key = keys.includes(active) ? active : keys[0]
           return React.createElement('main', {

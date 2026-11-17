@@ -87,12 +87,9 @@ class PrepareSkillRequest(BaseModel):
 
 
 def _authorize(authorization: str | None) -> None:
-    # MOVO_ 是 MOGO_ 的历史别名，两个前缀指向同一个密钥（bootstrap 同步写入）。
+    # 前缀已统一为 MOGO_，密钥在 bootstrap 时写入同一个名字。
     # 用 .get 而不是 os.environ[...]：密钥缺失时返回 401 而不是抛 KeyError 变 500。
-    token = (
-        sandbox_env("SANDBOX_MANAGER_TOKEN")
-        or sandbox_env("SANDBOX_MANAGER_TOKEN", "")
-    )
+    token = sandbox_env("SANDBOX_MANAGER_TOKEN")
     supplied = (authorization or "").removeprefix("Bearer ")
     if not token or not hmac.compare_digest(supplied, token):
         raise HTTPException(status_code=401, detail="Unauthorized")
@@ -118,10 +115,7 @@ def readiness(authorization: str | None = Header(default=None)) -> dict:
 @app.get("/v1/skill-environments/base")
 def skill_environment_base(authorization: str | None = Header(default=None)) -> dict:
     _authorize(authorization)
-    image = (
-        sandbox_env("SANDBOX_SCRIPT_IMAGE")
-        or sandbox_env("SANDBOX_SCRIPT_IMAGE", "")
-    ).strip()
+    image = sandbox_env("SANDBOX_SCRIPT_IMAGE").strip()
     engine = DockerEngine()
     try:
         return {"instanceId": _instance_id, "baseImageId": engine.image_id(image) if image else ""}

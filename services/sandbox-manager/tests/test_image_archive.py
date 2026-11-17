@@ -50,7 +50,7 @@ class Engine:
 
 def test_image_round_trip(monkeypatch, tmp_path: Path) -> None:
     name = "movo-sandbox-script:test"
-    monkeypatch.setenv("MOVO_SANDBOX_SCRIPT_IMAGE", name)
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", name)
     engine = Engine(_docker_tar(name))
     archive = tmp_path / "image.zip"
     export_image(engine, name, archive)
@@ -59,7 +59,7 @@ def test_image_round_trip(monkeypatch, tmp_path: Path) -> None:
 
 def test_image_import_rejects_extra_tag(monkeypatch, tmp_path: Path) -> None:
     name = "movo-sandbox-script:test"
-    monkeypatch.setenv("MOVO_SANDBOX_SCRIPT_IMAGE", name)
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", name)
     engine = Engine(_docker_tar("other:tag"))
     archive = tmp_path / "image.zip"
     export_image(engine, name, archive)
@@ -69,7 +69,7 @@ def test_image_import_rejects_extra_tag(monkeypatch, tmp_path: Path) -> None:
 
 def test_image_export_rejects_embedded_credentials(monkeypatch, tmp_path: Path) -> None:
     name = "movo-sandbox-script:test"
-    monkeypatch.setenv("MOVO_SANDBOX_SCRIPT_IMAGE", name)
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", name)
     engine = Engine(_docker_tar(name))
     engine.request = lambda *_args: httpx.Response(200, json={"Config": {"Env": ["PLUGIN_API_KEY=secret"]}})
     with pytest.raises(ValueError, match="credentials"):

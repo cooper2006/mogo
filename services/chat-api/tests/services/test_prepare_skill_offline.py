@@ -16,7 +16,7 @@ def test_offline_python_install_uses_local_wheelhouse(monkeypatch, tmp_path: Pat
     (source / "requirements.txt").write_text("example==1.0\n", encoding="utf-8")
     monkeypatch.setattr(prepare_skill, "SOURCE", source)
     monkeypatch.setattr(prepare_skill, "BUILD", tmp_path / "build")
-    monkeypatch.setenv("MOVO_OFFLINE_ONLY", "1")
+    monkeypatch.setenv("MOGO_OFFLINE_ONLY", "1")
     calls = []
 
     def execute(args, **kwargs):
@@ -39,7 +39,7 @@ def test_offline_npm_install_uses_cache(monkeypatch, tmp_path: Path) -> None:
     (source / "package-lock.json").write_text("{}", encoding="utf-8")
     monkeypatch.setattr(prepare_skill, "SOURCE", source)
     monkeypatch.setattr(prepare_skill, "BUILD", tmp_path / "build")
-    monkeypatch.setenv("MOVO_OFFLINE_ONLY", "1")
+    monkeypatch.setenv("MOGO_OFFLINE_ONLY", "1")
     calls = []
     monkeypatch.setattr(prepare_skill.subprocess, "run", lambda args, **kwargs: calls.append(args) or SimpleNamespace(returncode=0))
 
@@ -54,7 +54,7 @@ def test_offline_apt_install_uses_cached_archives(monkeypatch, tmp_path: Path) -
     (source / "apt-packages.txt").write_text("curl\n", encoding="utf-8")
     monkeypatch.setattr(prepare_skill, "SOURCE", source)
     monkeypatch.setattr(prepare_skill, "BUILD", tmp_path / "build")
-    monkeypatch.setenv("MOVO_OFFLINE_ONLY", "1")
+    monkeypatch.setenv("MOGO_OFFLINE_ONLY", "1")
     monkeypatch.setattr(prepare_skill, "disable_apt_cleanup", lambda: None)
     calls = []
     monkeypatch.setattr(prepare_skill.subprocess, "run", lambda args, **kwargs: calls.append(args) or SimpleNamespace(returncode=0))

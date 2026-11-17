@@ -105,7 +105,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
         return {"kind": kind, "status": existing.get("status", "failed"), "error": existing.get("error", "")}
 
     settings = get_settings()
-    if not settings.DOCUMENT_PROCESSING_SERVICE_TOKEN or not settings.MOVO_DOC_PROCESSING_CALLBACK_TOKEN:
+    if not settings.DOCUMENT_PROCESSING_SERVICE_TOKEN or not settings.MOGO_DOC_PROCESSING_CALLBACK_TOKEN:
         return {"kind": kind, "status": "failed", "error": "Preview conversion is not configured"}
 
     storage = ObjectStorageClient()
@@ -130,7 +130,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
         "documentId": identifier, "mainId": tenant_id,
         "source": {"storageType": "local", "storageKey": source_key, "filename": f"source{suffix}"},
         "target": {"storageType": "local", "storageKey": target_key, "filename": "preview.pdf", "mimeType": "application/pdf"},
-        "callback": {"url": callback_url, "token": settings.MOVO_DOC_PROCESSING_CALLBACK_TOKEN},
+        "callback": {"url": callback_url, "token": settings.MOGO_DOC_PROCESSING_CALLBACK_TOKEN},
     }
     await db.chat_file_previews.update_one(
         {"_id": identifier},
@@ -159,7 +159,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
 
 
 async def accept_callback(identifier: str, attempt: str, token: str, payload: dict[str, Any]) -> None:
-    expected = get_settings().MOVO_DOC_PROCESSING_CALLBACK_TOKEN
+    expected = get_settings().MOGO_DOC_PROCESSING_CALLBACK_TOKEN
     if not expected or not hmac.compare_digest(token, expected):
         raise HTTPException(status_code=403, detail="Invalid callback token")
     db = get_db()

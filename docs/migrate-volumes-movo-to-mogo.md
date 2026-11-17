@@ -11,7 +11,7 @@
 > `dsh-runtime-data-1/-2/-3` 仅在被 dsh-runtime-host 扩到多副本时才会真正创建，
 > 单副本部署主机上不存在，迁移脚本会自动跳过。
 >
-> `MOVO_VOLUME_PREFIX` 已**不再被读取**（不再是回退，写了也会被忽略），必须改名或删掉。
+> `MOGO_VOLUME_PREFIX` 已**不再被读取**（不再是回退，写了也会被忽略），必须改名或删掉。
 
 ## 迁移前实测基线（2026-10-21，本机 mogo 项目，OrbStack）
 
@@ -51,20 +51,20 @@
    | `mogo_knowledge-storage` | 1 | 5247888 | 10001:10001 |
    | `mogo_admin-static` | 0 | 0 | — |
 
-4. **密钥键归一**（本次新增的必要步骤）：旧 `runtime.env` 里是 `MOVO_DOC_PROCESSING_*` 键，新代码
+4. **密钥键归一**（本次新增的必要步骤）：旧 `runtime.env` 里是 `MOGO_DOC_PROCESSING_*` 键，新代码
    只认 `MOGO_DOC_PROCESSING_*`，而 bootstrap 只在文件缺失/为空时才重写 —— 直接克隆会让
-   document-parser 读到空令牌。因此按原值补齐 `MOGO_` 键并删除 `MOVO_` 行（**值不变，不轮换令牌**，
+   document-parser 读到空令牌。因此按原值补齐 `MOGO_` 键并删除 `MOGO_` 行（**值不变，不轮换令牌**，
    已用 sha256 比对确认与旧卷逐字节一致）。
 
    ```bash
    docker run --rm -v mogo_deployment-secrets:/v alpine:3.21 sh -c '
      f=/v/runtime.env
      for k in SERVICE_TOKEN CALLBACK_TOKEN ADMIN_JWT_SECRET; do
-       v=$(sed -n "s/^MOVO_DOC_PROCESSING_${k}=//p" "$f" | head -n1)
+       v=$(sed -n "s/^MOGO_DOC_PROCESSING_${k}=//p" "$f" | head -n1)
        [ -n "$v" ] && ! grep -q "^MOGO_DOC_PROCESSING_${k}=" "$f" \
          && echo "MOGO_DOC_PROCESSING_${k}=$v" >> "$f"
      done
-     sed -i "/^MOVO_DOC_PROCESSING_/d" "$f"; chmod 644 "$f"'
+     sed -i "/^MOGO_DOC_PROCESSING_/d" "$f"; chmod 644 "$f"'
    ```
 
 5. `MOGO_VERSION=v0.2.4-19-g41b272c ./mogo up -d` → 11 个容器全部 Up，除无 healthcheck 的
@@ -177,7 +177,7 @@ MOGO_VERSION=v0.2.4-19-g41b272c ./mogo up -d   # 本次迁移实际使用的、�
 MOGO_VOLUME_PREFIX=movo
 ```
 
-这是**显式取值**，不是回退链：`MOVO_VOLUME_PREFIX` 不会再被读取。
+这是**显式取值**，不是回退链：`MOGO_VOLUME_PREFIX` 不会再被读取。
 
 ## 方案 C：`docker volume clone`（Docker ≥ 23.0，更快）
 
@@ -194,7 +194,7 @@ docker volume clone movo_mongo-data mogo_mongo-data
 - **mongo-data / panweidb**：务必停机（容器释放文件锁）后再克隆。本机另有独立容器 `panweidb`
   不在本 compose 内，迁移卷不影响它。
 - OrbStack 与 Docker Desktop 对 VM 内卷的复制均按上面的命令执行即可。
-- 迁移期间 `.env` 里所有 `MOVO_*` 键应顺手改名为 `MOGO_*`（`MOVO_PORT`→`MOGO_PORT`、
-  `MOVO_VERSION`→`MOGO_VERSION` 等）；旧键升级后会被**静默忽略**并落回默认值。
+- 迁移期间 `.env` 里所有 `MOGO_*` 键应顺手改名为 `MOGO_*`（`MOGO_PORT`→`MOGO_PORT`、
+  `MOGO_VERSION`→`MOGO_VERSION` 等）；旧键升级后会被**静默忽略**并落回默认值。
 - 旧卷 `movo_*` 在验证稳定后再清理（`docker volume rm` 逐个确认，删除前确认 0 容器引用）；
   本仓库约定不主动删除数据卷，必须由使用者在确认迁移无误后显式要求。本机已于 2026-10-21 清理完毕。
