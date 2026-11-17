@@ -228,6 +228,58 @@ class ApprovalLayer:
             self._registry = ApprovalRegistry()
         return self._registry
 
+    @staticmethod
+    def _get_kernel():
+        from app.common.approval_kernel import ApprovalKernel
+
+        return ApprovalKernel()
+
+    @staticmethod
+    def _kernel_source():
+        from app.common.approval_kernel import ApprovalSource
+
+        return ApprovalSource.TOOL
+
+    async def _consume_via_kernel(self, ctx: GateContext, action_id: str, token: str):
+        """Kernel-first resume (061 OQ1/OQ2).
+
+        Returns an ALLOW verdict when the kernel consumed the ticket, a DENY
+        verdict when the kernel actively refuses (pending / expired / already
+        consumed — fail-closed, no legacy fallback), and ``None`` only when the
+        ticket is absent from the kernel collection (pre-cutover grace-window
+        ticket -> the caller falls back to the legacy registry).
+        """
+        from app.common.approval_kernel import ApprovalError, ApprovalNotFoundError
+
+        try:
+            outcome = await self._get_kernel().consume(
+                source=self._kernel_source(), source_id=action_id,
+                tenant_id=ctx.tenant_id, token=token, actor_id=ctx.actor(),
+            )
+        except ApprovalNotFoundError:
+            return None
+        except ApprovalError as exc:
+            return GateVerdict(
+                decision=GateDecision.DENY, layer=self.name,
+                reason=f"审批内核拒绝：{exc.code}",
+                # 061 R-7 stable rejection code + underlying kernel code.
+                detail={
+                    "action_id": action_id, "code": "approval.consume_invalid",
+                    "kernel_code": exc.code,
+                },
+            )
+        ctx.annotations["approval"] = {
+            "action_id": action_id, "result": "approved", "ticket_id": outcome.ticket_id,
+            "approval_route": "kernel",
+        }
+        return GateVerdict(
+            decision=GateDecision.ALLOW, layer=self.name, reason="approval ticket consumed",
+            detail={
+                "action_id": action_id, "ticket_id": outcome.ticket_id,
+                "approval_route": "kernel",
+            },
+        )
+
     async def evaluate(self, ctx: GateContext) -> GateVerdict:
         # Resume path: a carried approval token settles the pending decision — but
         # only when a human approver has already approved it (see ``decide``).
@@ -235,13 +287,30 @@ class ApprovalLayer:
         if approval_token:
             registry = self._get_registry()
             action_id = ctx.annotations.get("approval_action_id", ctx.session_id or ctx.tool)
+            # 061 OQ1=A: with the kernel flag on the kernel is the tool-approval
+            # arbiter; the legacy registry stays reachable only for grace-window
+            # tickets (OQ2=A dual route: kernel NotFound -> legacy consume).
+            from app.common.approval_mirror import approval_kernel_enabled
+
+            kernel_flag = approval_kernel_enabled()
+            if kernel_flag:
+                verdict = await self._consume_via_kernel(ctx, str(action_id), str(approval_token))
+                if verdict is not None:
+                    return verdict
             if await registry.consume(
                 action_id=str(action_id), token=str(approval_token), actor=ctx.actor()
             ):
                 ctx.annotations["approval"] = {"action_id": str(action_id), "result": "approved"}
-                return GateVerdict(
+                if kernel_flag:
+                    ctx.annotations["approval"]["approval_route"] = "legacy"
+                verdict = GateVerdict(
                     decision=GateDecision.ALLOW, layer=self.name, reason="approval token consumed"
                 )
+                if kernel_flag:
+                    # Flag-on fallback route marker: the chat-api receipt layer
+                    # enforces ticket_id only for kernel-routed approvals (OQ3).
+                    verdict.detail = {"action_id": str(action_id), "approval_route": "legacy"}
+                return verdict
             return GateVerdict(
                 decision=GateDecision.DENY,
                 layer=self.name,
@@ -283,11 +352,38 @@ class ApprovalLayer:
             )
 
         # require_approval: suspend with a one-time ticket (409 at the boundary).
-        registry = self._get_registry()
         action_id = ctx.session_id or f"gate-{uuid.uuid4().hex[:12]}"
         # 036 FR-9: L4 + risk >= R2 requires two distinct approvers.
         from app.services.trust_rating.ratings import required_approvals_for
 
+        required = required_approvals_for(level, risk)
+        reason_text = f"矩阵 {level}x{risk}=require_approval，已挂起等待审批"
+
+        from app.common.approval_mirror import approval_kernel_enabled
+
+        if approval_kernel_enabled():
+            # 061 OQ1=A: kernel-issued real ticket (no legacy row, no mirror).
+            ticket = await self._get_kernel().issue(
+                source=self._kernel_source(), source_id=action_id,
+                tenant_id=ctx.tenant_id, actor_id=ctx.user_id, approver_id="",
+                deadline=utc_now() + timedelta(minutes=APPROVAL_TTL_MINUTES),
+                ttl_seconds=APPROVAL_TTL_MINUTES * 60,
+                risk_level=risk, reason=f"matrix {level}x{risk}=require_approval",
+                required_approvals=required,
+            )
+            ctx.annotations["approval"] = {
+                "action_id": action_id, "result": "pending",
+                "token": ticket.token, "ticket_id": ticket.ticket_id,
+            }
+            return GateVerdict(
+                decision=GateDecision.REQUIRE_APPROVAL, layer=self.name, reason=reason_text,
+                detail={
+                    "action_id": action_id, "token": ticket.token,
+                    "ticket_id": ticket.ticket_id, "cell": f"{level}:{risk}",
+                },
+            )
+
+        registry = self._get_registry()
         token = await registry.issue(
             action_id=action_id,
             tenant_id=ctx.tenant_id,
@@ -296,7 +392,7 @@ class ApprovalLayer:
             risk_level=risk,
             autonomy_level=level,
             reason=f"matrix {level}x{risk}=require_approval",
-            required_approvals=required_approvals_for(level, risk),
+            required_approvals=required,
             trust_level=str(trust_level or ""),
         )
         ctx.annotations["approval"] = {"action_id": action_id, "result": "pending", "token": token}

@@ -172,6 +172,18 @@ async def evaluate_gate(
         harness_mode=str(payload.harnessMode or "thick"),
     )
     verdict = await gatekeeper.evaluate(ctx.tool, ctx)
+    detail = dict(verdict.detail or {})
+    # 061 R-6: on an all-allow chain the aggregate verdict is freshly built and
+    # carries no layer detail, so recover the consumed ticket identity from the
+    # approval layer's annotation. The approval layer always annotates
+    # ``approval.result`` itself, so no extra gate on this path is needed.
+    approval_note = ctx.annotations.get("approval")
+    if isinstance(approval_note, dict) and (
+        approval_note.get("ticket_id") or approval_note.get("approval_route")
+    ):
+        for key in ("ticket_id", "approval_route", "action_id"):
+            if approval_note.get(key) and not detail.get(key):
+                detail[key] = str(approval_note[key])
     return {
         "code": 0,
         "message": "success",
@@ -180,7 +192,7 @@ async def evaluate_gate(
             "layer": verdict.layer,
             "reason": verdict.reason,
             "statusCode": verdict.status_code,
-            "detail": verdict.detail,
+            "detail": detail,
             "roles": roles,
             # The redaction layer rewrites ctx.request in place; hand the (possibly)
             # redacted body back so the caller never forwards plaintext PII.
@@ -232,10 +244,56 @@ async def decide_gate_approval(
     actor_id = str(payload.actor or "")
     approved = bool(payload.approved)
 
+    from app.common.approval_mirror import approval_kernel_enabled
+
+    kernel_flag = approval_kernel_enabled()  # 061: read the flag once per request
+
     # Pre-fetch the ticket so we can validate jurisdiction and the approval
     # policy against the ticket's own context — NOT against the caller's
     # (the caller is only ever the chat-api service whose tokens are broad).
     db = get_db()
+
+    # 061 OQ1=A: with the kernel flag on, a real kernel ticket is decided in
+    # ``approval_tickets`` (the kernel is the arbiter). A token the kernel has
+    # never seen is a pre-cutover grace-window legacy ticket -> legacy route.
+    if kernel_flag:
+        from app.common.approval_kernel import (
+            TICKETS_COLLECTION,
+            ApprovalError,
+            ApprovalKernel,
+            ApprovalSource,
+            ApprovalState,
+        )
+
+        kernel_ticket = await db[TICKETS_COLLECTION].find_one({
+            "source": ApprovalSource.TOOL.value,
+            "source_id": action_id,
+            "token_hash": _token_hash(token),
+            "state": {"$in": [ApprovalState.PENDING.value, ApprovalState.REASSIGNED.value]},
+        })
+        if kernel_ticket is not None:
+            if actor_id and actor_id == str(kernel_ticket.get("actor_id") or ""):
+                raise HTTPException(status_code=403, detail="self_approval_forbidden")
+            try:
+                outcome = await ApprovalKernel(db=db, audit_db=db).decide(
+                    source=ApprovalSource.TOOL, source_id=action_id,
+                    tenant_id=str(kernel_ticket.get("tenant_id") or ""),
+                    token=token, actor_id=actor_id, approved=approved,
+                )
+            except ApprovalError as exc:
+                raise HTTPException(
+                    status_code=409, detail=f"approval_kernel_{exc.code}",
+                ) from exc
+            return {
+                "code": 0,
+                "message": "success",
+                "data": {
+                    "actionId": action_id,
+                    "ticketId": outcome.ticket_id,
+                    "status": outcome.state.value,
+                },
+            }
+
     ticket = await db[GATE_APPROVALS_COLLECTION].find_one(
         {"action_id": action_id, "token_hash": _token_hash(token), "status": "pending"},
     )
