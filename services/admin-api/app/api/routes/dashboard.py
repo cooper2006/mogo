@@ -803,6 +803,7 @@ async def _resolve_display_names(
     name_fields: tuple[str, ...],
     tenant_scoped: bool = True,
     tenant_id: str = "",
+    id_field: str = "_id",
 ) -> dict[str, str]:
     """Resolve raw attribution IDs to human-readable names.
 
@@ -819,13 +820,13 @@ async def _resolve_display_names(
     wanted = sorted(i for i in ids if i and i != UNASSIGNED)
     if not wanted:
         return {}
-    query: dict[str, Any] = {"_id": {"$in": wanted}}
+    query: dict[str, Any] = {id_field: {"$in": wanted}}
     if tenant_scoped and tenant_id:
         query["tenant_id"] = tenant_id
     docs = await db[collection].find(query).to_list(length=DIMENSION_ROW_LIMIT)
     projection: dict[str, str] = {}
     for doc in docs:
-        raw = str(doc.get("_id") or "")
+        raw = str(doc.get(id_field) or "")
         if not raw:
             continue
         for field in name_fields:
@@ -870,6 +871,9 @@ async def _attribution_dimensions(
             db, collection=TENANT_COLLECTION, ids=tenant_ids,
             name_fields=("name", "description", "display_name"),
             tenant_scoped=False,
+            # tenants._id is an internal hex32 id; the business tenant id
+            # carried on usage rows is stored on the `tenant_id` field.
+            id_field="tenant_id",
         ),
     )
 

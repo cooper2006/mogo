@@ -59,18 +59,21 @@ async def test_attribution_buckets_use_resolved_display_names() -> None:
     db = _DB({
         "projects": _Collection([{"_id": "web-project-mypro", "title": "myPro"}]),
         "end_users": _Collection([{"_id": "user-32hex", "name": "zhujunfeng"}]),
-        "tenants": _Collection([{"_id": "bonc-tenant", "name": "bonc"}]),
+        # tenants._id is an internal hex32 id; usage rows carry the business
+        # tenant id on the `tenant_id` field.
+        "tenants": _Collection([{"_id": "tenant-internal-id", "tenant_id": "bonc-tenant", "name": "bonc"}]),
     })
     section = await dashboard._attribution_dimensions(db, "bonc-tenant", [_row()])
 
     assert section["projectAttribution"]["items"][0]["key"] == "myPro"
     assert section["userAttribution"]["items"][0]["key"] == "zhujunfeng"
     assert section["enterpriseAttribution"]["items"][0]["key"] == "bonc"
-    # All three lookups must be tenant-appropriate: projects/users scoped,
-    # tenants resolved globally by their own _id.
+    # Projects / users are scoped to the tenant; tenants are resolved globally
+    # by the business `tenant_id` field (not the internal hex32 _id).
     assert db._collections["projects"].queries[0].get("tenant_id") == "bonc-tenant"
     assert db._collections["end_users"].queries[0].get("tenant_id") == "bonc-tenant"
-    assert "tenant_id" not in db._collections["tenants"].queries[0]
+    tenant_query = db._collections["tenants"].queries[0]
+    assert tenant_query == {"tenant_id": {"$in": ["bonc-tenant"]}}
 
 
 @pytest.mark.asyncio
