@@ -2,9 +2,10 @@ from __future__ import annotations
 from app.core.tenant import resolve_tenant_id
 
 import mimetypes
+import re
 from typing import Any
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 
 from app.api.endpoints.auth import _resolve_session_user
 from app.core.db import get_db
@@ -45,6 +46,53 @@ async def _current_scope(authorization: str | None) -> tuple[str, str]:
     user_id = str(resolved["user"].get("_id") or "")
     tenant_id = resolve_tenant_id(resolved.get("tenant_id") or resolved["user"].get("tenant_id"))
     return user_id, tenant_id
+
+
+@router.get("/knowledge/organization/documents")
+async def list_organization_documents(
+    keyword: str = "",
+    page: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=12, ge=1, le=100),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    user_id, tenant_id = await _current_scope(authorization)
+    query: dict[str, Any] = {
+        "tenant_id": tenant_id,
+        "deleted_at": None,
+        "scope": {"$ne": "personal"},
+    }
+    needle = str(keyword or "").strip()[:120]
+    if needle:
+        pattern = {"$regex": re.escape(needle), "$options": "i"}
+        query["$or"] = [{"name": pattern}, {"description": pattern}, {"tags": pattern}]
+    collection = get_db()[DOCUMENT_COLLECTION]
+    total = await collection.count_documents(query)
+    rows = await collection.find(query).sort("updated_at", -1).skip((page - 1) * pageSize).limit(pageSize).to_list(length=pageSize)
+    access_policy = get_product_extension().knowledge_access_policy
+    items = []
+    for doc in rows:
+        document_id = str(doc.get("_id") or "")
+        if access_policy is not None:
+            try:
+                await access_policy.require_view(
+                    tenant_id=tenant_id, user_id=user_id, document_id=document_id,
+                )
+            except PermissionError:
+                continue
+        items.append({
+            "id": document_id,
+            "name": str(doc.get("name") or ""),
+            "description": str(doc.get("description") or ""),
+            "tags": [str(tag) for tag in doc.get("tags") or []],
+            "status": str(doc.get("status") or ""),
+            "error": str(doc.get("index_error") or doc.get("parse_error") or ""),
+            "fileExt": str(doc.get("file_ext") or ""),
+            "chunkCount": int(doc.get("chunk_count") or 0),
+            "createdByName": str(doc.get("created_by_name") or ""),
+            "createdAt": doc.get("created_at"),
+            "updatedAt": doc.get("updated_at"),
+        })
+    return {"items": items, "total": total, "page": page, "pageSize": pageSize}
 
 
 async def _find_document_or_404(document_id: str, tenant_id: str, user_id: str = "") -> dict[str, Any]:

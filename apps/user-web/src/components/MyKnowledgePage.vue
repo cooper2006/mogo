@@ -1,7 +1,7 @@
 <template>
   <div class="mg-page knowledge-page">
     <div class="body">
-      <KnowledgeDirectoryTree :model-value="directoryId" :shared-active="view==='shared'" :shared-unread-count="sharedUnreadCount" :items="directories" :root-count="rootCount" @update:model-value="selectDirectory" @select-shared="selectShared" @create="createDirectory" @rename="renameDirectory" @move="showMoveDirectory" @remove="removeDirectory" />
+      <KnowledgeDirectoryTree :model-value="directoryId" :shared-active="view==='shared'" :org-active="view==='org'" :shared-unread-count="sharedUnreadCount" :items="directories" :root-count="rootCount" @update:model-value="selectDirectory" @select-shared="selectShared" @select-org="selectOrg" @create="createDirectory" @rename="renameDirectory" @move="showMoveDirectory" @remove="removeDirectory" />
       <main class="content" @dragover.prevent="dragActive=true" @dragleave.self="dragActive=false" @drop.prevent="pageDrop">
           <div class="breadcrumb">{{ currentBreadcrumb }}</div>
           <div class="toolbar"><n-input v-model:value="keyword" clearable :placeholder="t('knowledge.search_placeholder')" @keyup.enter="searchResources" @clear="searchResources"/><n-button secondary @click="loadAll"><template #icon><n-icon><RefreshOutline /></n-icon></template>{{ t('knowledge.refresh') }}</n-button><n-button v-if="view==='mine'" type="primary" @click="uploadOpen=true"><template #icon><n-icon><CloudUploadOutline /></n-icon></template>{{ t('knowledge.upload') }}</n-button></div>
@@ -10,7 +10,7 @@
             <n-spin :show="loading">
               <div v-if="items.length" class="knowledge-list">
                 <div class="list-head">
-                  <span>{{ t('knowledge.name') }}</span><span>{{ t('knowledge.status') }}</span><span class="context-column">{{ t(view === 'mine' ? 'knowledge.directory_column' : 'knowledge.share_source') }}</span><span>{{ t('knowledge.updated_at') }}</span><span class="actions-column">{{ t('knowledge.actions') }}</span>
+                  <span>{{ t('knowledge.name') }}</span><span>{{ t('knowledge.status') }}</span><span class="context-column">{{ t(view === 'mine' ? 'knowledge.directory_column' : view === 'org' ? 'knowledge.org_source' : 'knowledge.share_source') }}</span><span>{{ t('knowledge.updated_at') }}</span><span class="actions-column">{{ t('knowledge.actions') }}</span>
                 </div>
                 <article v-for="item in items" :key="item.id" class="knowledge-row" :class="{ revoked: item.accessStatus === 'revoked' || item.accessStatus === 'deleted' }" @click="open(item)">
                   <div class="knowledge-main">
@@ -30,6 +30,7 @@
                   <div><KnowledgeLearningStatus :status="item.status" :revoked="item.accessStatus==='revoked'" :deleted="item.accessStatus==='deleted'" :retryable="view==='mine'" @retry="retryFromStatus(item)" /></div>
                   <div class="context-column context-text">
                     <template v-if="view === 'shared'">{{ item.grantedBy?.displayName || item.grantedBy?.username || t('knowledge.colleague') }} · {{ t(item.canReshare ? 'knowledge.can_reshare' : 'knowledge.cannot_reshare') }}</template>
+                    <template v-else-if="view === 'org'">{{ item.orgSource }}</template>
                     <template v-else>{{ directoryName(item.directoryId) }}</template>
                   </div>
                   <time>{{ formatTime(item.updatedAt) }}</time>
@@ -40,7 +41,7 @@
                   </div>
                 </article>
               </div>
-              <div v-else-if="!loading" class="empty-state"><n-empty :description="t(view==='mine'?'knowledge.empty_mine':'knowledge.empty_shared')" /></div>
+              <div v-else-if="!loading" class="empty-state"><n-empty :description="t(view==='mine'?'knowledge.empty_mine':view==='org'?'knowledge.empty_org':'knowledge.empty_shared')" /></div>
             </n-spin>
           </div>
           <div v-if="total>0" class="pagination"><span>{{ t('knowledge.total',{count:total}) }}</span><n-pagination v-model:page="page" v-model:page-size="pageSize" :item-count="total" :page-sizes="[12,24,48]" show-size-picker @update:page="()=>loadResources()" @update:page-size="changePageSize" /></div>
@@ -59,7 +60,8 @@ import CloudUploadOutline from '@vicons/ionicons5/es/CloudUploadOutline'
 import MoveOutline from '@vicons/ionicons5/es/MoveOutline'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import TrashOutline from '@vicons/ionicons5/es/TrashOutline'
-import { createKnowledgeDirectory, deleteKnowledgeDirectory, deletePersonalKnowledge, dismissDeletedPersonalKnowledge, fetchKnowledgeDirectories, fetchPersonalKnowledge, relearnPersonalKnowledge, updateKnowledgeDirectory, uploadPersonalKnowledge, type KnowledgeDirectory, type PersonalKnowledge } from '../api/personalKnowledge'
+import { createKnowledgeDirectory, deleteKnowledgeDirectory, deletePersonalKnowledge, dismissDeletedPersonalKnowledge, fetchKnowledgeDirectories, fetchOrganizationKnowledge, fetchPersonalKnowledge, relearnPersonalKnowledge, updateKnowledgeDirectory, uploadPersonalKnowledge, type KnowledgeDirectory, type OrganizationKnowledge, type PersonalKnowledge } from '../api/personalKnowledge'
+import { fetchKnowledgeSourcePreview } from '../api/knowledgeSources'
 import { useStatusPolling } from '../composables/useStatusPolling'
 import { t } from '../composables/i18n'
 import KnowledgeDirectoryTree from './knowledge/KnowledgeDirectoryTree.vue'
@@ -70,31 +72,34 @@ import KnowledgeDetail from './knowledge/KnowledgeDetail.vue'
 import KnowledgeLearningStatus from './knowledge/KnowledgeLearningStatus.vue'
 import { isKnowledgeProcessingStatus } from './knowledge/knowledgeStatus'
 const props=defineProps<{sharedUnreadCount:number;unreadCount:number}>()
-const emit=defineEmits<{viewed:[]}>(),message=useMessage(),dialog=useDialog(),view=ref<'mine'|'shared'>('mine'),directoryId=ref('all'),directories=ref<KnowledgeDirectory[]>([]),rootCount=ref(0),items=ref<PersonalKnowledge[]>([]),keyword=ref(''),page=ref(1),pageSize=ref(12),total=ref(0),loading=ref(false),uploadOpen=ref(false),directoryMoveOpen=ref(false),movingDirectory=ref<KnowledgeDirectory|null>(null),resourceMoveOpen=ref(false),movingResource=ref<PersonalKnowledge|null>(null),detailOpen=ref(false),selected=ref<PersonalKnowledge|null>(null),dragActive=ref(false)
+const emit=defineEmits<{viewed:[]}>(),message=useMessage(),dialog=useDialog(),view=ref<'mine'|'shared'|'org'>('mine'),directoryId=ref('all'),directories=ref<KnowledgeDirectory[]>([]),rootCount=ref(0),items=ref<Array<PersonalKnowledge&{orgSource?:string}>>([]),keyword=ref(''),page=ref(1),pageSize=ref(12),total=ref(0),loading=ref(false),uploadOpen=ref(false),directoryMoveOpen=ref(false),movingDirectory=ref<KnowledgeDirectory|null>(null),resourceMoveOpen=ref(false),movingResource=ref<PersonalKnowledge|null>(null),detailOpen=ref(false),selected=ref<PersonalKnowledge|null>(null),dragActive=ref(false)
 const flatDirectories=computed(()=>{const out:Array<KnowledgeDirectory&{depth:number}>=[];const walk=(rows:KnowledgeDirectory[],depth=0)=>rows.forEach(row=>{out.push({...row,depth});walk(row.children||[],depth+1)});walk(directories.value);return out})
 function directoryName(id:string){return id ? flatDirectories.value.find(row=>row.id===id)?.name || t('knowledge.directory') : t('knowledge.uncategorized')}
 function isDeletedNotice(item:PersonalKnowledge){return view.value==='shared'&&item.accessStatus==='deleted'&&!item.seen}
 function isNewShare(item:PersonalKnowledge){return view.value==='shared'&&item.accessStatus==='active'&&!item.seen}
 function hasUnreadMarker(item:PersonalKnowledge){return isDeletedNotice(item)||isNewShare(item)||Boolean(item.feedback?.unreadCount)}
 function unreadMarkerText(item:PersonalKnowledge){if(isDeletedNotice(item)&&item.feedback?.unreadCount)return t('knowledge.deleted_notice_with_feedback',{count:item.feedback.unreadCount});if(isDeletedNotice(item))return t('knowledge.deleted_notice');if(isNewShare(item)&&item.feedback?.unreadCount)return t('knowledge.new_share_feedback',{count:item.feedback.unreadCount});if(isNewShare(item))return t('knowledge.new_share');return t('knowledge.new_feedback',{count:item.feedback?.unreadCount||0})}
-const currentBreadcrumb=computed(()=>{if(view.value==='shared')return t('knowledge.shared_with_me');if(directoryId.value==='all')return`${t('knowledge.mine')} / ${t('knowledge.all')}`;if(directoryId.value==='')return`${t('knowledge.mine')} / ${t('knowledge.uncategorized')}`;const path:string[]=[];const find=(rows:KnowledgeDirectory[]):boolean=>{for(const row of rows){path.push(row.name);if(row.id===directoryId.value||find(row.children||[]))return true;path.pop()}return false};find(directories.value);return`${t('knowledge.mine')} / ${path.join(' / ')||t('knowledge.directory')}`})
+const currentBreadcrumb=computed(()=>{if(view.value==='org')return t('knowledge.organization');if(view.value==='shared')return t('knowledge.shared_with_me');if(directoryId.value==='all')return`${t('knowledge.mine')} / ${t('knowledge.all')}`;if(directoryId.value==='')return`${t('knowledge.mine')} / ${t('knowledge.uncategorized')}`;const path:string[]=[];const find=(rows:KnowledgeDirectory[]):boolean=>{for(const row of rows){path.push(row.name);if(row.id===directoryId.value||find(row.children||[]))return true;path.pop()}return false};find(directories.value);return`${t('knowledge.mine')} / ${path.join(' / ')||t('knowledge.directory')}`})
 async function loadDirectories(){const data=await fetchKnowledgeDirectories();directories.value=data.items;rootCount.value=data.rootCount}
 function refreshSelectedAfterLoad(){if(!selected.value)return;const refreshed=items.value.find(item=>item.id===selected.value?.id);if(refreshed)selected.value=refreshed}
 function shouldRewindToLastPage(){return page.value>1&&!items.value.length&&!!total.value}
 function reportLoadError(error:any,silent:boolean){if(!silent)message.error(error?.response?.data?.detail||t('knowledge.load_failed'))}
-async function loadResources(silent=false){if(!silent)loading.value=true;try{const data=await fetchPersonalKnowledge(view.value,directoryId.value,keyword.value,page.value,pageSize.value);items.value=data.items;refreshSelectedAfterLoad();total.value=data.total;if(shouldRewindToLastPage()){page.value=Math.max(1,Math.ceil(total.value/pageSize.value));await loadResources(silent);return}if(view.value==='shared')emit('viewed')}catch(error:any){reportLoadError(error,silent)}finally{if(!silent)loading.value=false}}
+function orgAsItem(row:OrganizationKnowledge):PersonalKnowledge&{orgSource?:string}{return{id:row.id,ownerUserId:'',directoryId:'',name:row.name,description:row.description,tags:row.tags||[],status:row.status,error:row.error,activeDocumentId:row.id,canReshare:false,accessStatus:'active',grantedByUserId:'',seen:true,sharedAt:'',createdAt:row.createdAt,updatedAt:row.updatedAt,orgSource:`${row.createdByName||t('knowledge.org_admin')} · ${(row.fileExt||'').toUpperCase()}`}}
+async function loadResources(silent=false){if(!silent)loading.value=true;try{const data=view.value==='org'?await(async()=>{const org=await fetchOrganizationKnowledge(keyword.value,page.value,pageSize.value);return{items:org.items.map(orgAsItem),total:org.total}})():await fetchPersonalKnowledge(view.value,directoryId.value,keyword.value,page.value,pageSize.value);items.value=data.items;refreshSelectedAfterLoad();total.value=data.total;if(shouldRewindToLastPage()){page.value=Math.max(1,Math.ceil(total.value/pageSize.value));await loadResources(silent);return}if(view.value==='shared')emit('viewed')}catch(error:any){reportLoadError(error,silent)}finally{if(!silent)loading.value=false}}
 async function loadAll(){await Promise.all([loadDirectories(),loadResources()])}
 function searchResources(){page.value=1;void loadResources()}
 function changePageSize(){page.value=1;void loadResources()}
 function selectDirectory(id:string){view.value='mine';directoryId.value=id;page.value=1;void loadResources()}
 function selectShared(){view.value='shared';page.value=1;void loadResources()}
+function selectOrg(){view.value='org';page.value=1;void loadResources()}
 function promptName(title:string,initial='',onOk:(name:string)=>void){const value=ref(initial);dialog.create({title,content:()=>h(NInput,{value:value.value,'onUpdate:value':(next:string)=>value.value=next,placeholder:t('knowledge.directory_name_placeholder')}),positiveText:t('knowledge.confirm'),negativeText:t('knowledge.cancel'),onPositiveClick:()=>{if(!value.value.trim())return false;onOk(value.value.trim())}})}
 function createDirectory(parentId:string){promptName(t('knowledge.create_directory'),'',async name=>{await createKnowledgeDirectory(name,parentId);await loadDirectories()})}
 function renameDirectory(item:KnowledgeDirectory){promptName(t('knowledge.rename_directory'),item.name,async name=>{await updateKnowledgeDirectory(item.id,name,item.parentId);await loadDirectories()})}
 function showMoveDirectory(item:KnowledgeDirectory){movingDirectory.value=item;directoryMoveOpen.value=true}
 function showMoveKnowledge(item:PersonalKnowledge){movingResource.value=item;resourceMoveOpen.value=true}
 async function removeDirectory(item:KnowledgeDirectory){try{await deleteKnowledgeDirectory(item.id);if(directoryId.value===item.id)directoryId.value='all';await loadAll()}catch{message.error(t('knowledge.directory_not_empty'))}}
-function open(item:PersonalKnowledge){selected.value=item;detailOpen.value=true}
+function open(item:PersonalKnowledge){if(view.value==='org'){void openOrgPreview(item.id);return}selected.value=item;detailOpen.value=true}
+async function openOrgPreview(documentId:string){try{const blob=await fetchKnowledgeSourcePreview(documentId);const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{message.error(t('knowledge.org_preview_failed'))}}
 async function handleDetailChanged(){await loadResources();emit('viewed')}
 function retryFromStatus(item:PersonalKnowledge){if(view.value!=='mine'||item.status!=='failed')return;dialog.warning({title:t('knowledge.relearn_title'),content:t('knowledge.relearn_confirm',{name:item.name}),positiveText:t('knowledge.relearn'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{try{await relearnPersonalKnowledge(item.id);message.success(t('knowledge.relearn_submitted'));await loadResources()}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.relearn_failed'))}}})}
 function remove(item:PersonalKnowledge){const recipients=item.share?.recipientCount||0;dialog.warning({title:t('knowledge.delete_title'),content:t(recipients?'knowledge.delete_shared_confirm':'knowledge.delete_confirm',{name:item.name,count:recipients}),positiveText:t('knowledge.delete'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{await deletePersonalKnowledge(item.id);await loadAll()}})}

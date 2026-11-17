@@ -6,21 +6,24 @@
     </div>
     <template v-else>
     <div class="directory-head"><strong>{{ t('knowledge.personal_directories') }}</strong><div class="head-actions"><n-button text size="small" :title="t('knowledge.create_root_directory')" :aria-label="t('knowledge.create_root_directory')" @click="createAt('')"><template #icon><n-icon><AddOutline /></n-icon></template></n-button><n-button text size="small" :title="t('knowledge.collapse_directories')" :aria-label="t('knowledge.collapse_directories')" @click="collapsed=true"><template #icon><n-icon><ChevronBackOutline /></n-icon></template></n-button></div></div>
-    <button class="directory-row special" :class="{ active: !sharedActive && modelValue === 'all' }" @click="emit('update:modelValue', 'all')"><span class="nav-label"><n-icon><LibraryOutline /></n-icon><span>{{ t('knowledge.all') }}</span></span></button>
+    <button class="directory-row special" :class="{ active: !sharedActive && !orgActive && modelValue === 'all' }" @click="emit('update:modelValue', 'all')"><span class="nav-label"><n-icon><LibraryOutline /></n-icon><span>{{ t('knowledge.all') }}</span></span></button>
     <button class="directory-row special" :class="{ active: sharedActive }" @click="emit('selectShared')">
       <span class="nav-label"><n-icon><ShareSocialOutline /></n-icon><span>{{ t('knowledge.shared_with_me') }}</span></span>
       <span v-if="sharedUnreadCount" class="shared-unread">{{ sharedUnreadCount > 99 ? '99+' : sharedUnreadCount }}</span>
+    </button>
+    <button class="directory-row special" :class="{ active: orgActive }" @click="emit('selectOrg')">
+      <span class="nav-label"><n-icon><BusinessOutline /></n-icon><span>{{ t('knowledge.organization') }}</span></span>
     </button>
     <div class="directory-separator"></div>
     <div class="directory-tree-scroll">
       <template v-for="node in flatNodes" :key="node.id">
         <div class="directory-line" :style="{ marginLeft: `${node.depth * 20}px` }">
           <button class="toggle" :class="{ hidden: !node.children.length }" :aria-label="t(expanded.has(node.id) ? 'knowledge.collapse_directories' : 'knowledge.expand_directories')" @click="toggle(node.id)"><n-icon><ChevronDownOutline v-if="expanded.has(node.id)"/><ChevronForwardOutline v-else/></n-icon></button>
-          <button class="directory-row grow" :class="{ active: !sharedActive && modelValue === node.id }" @click="emit('update:modelValue', node.id)"><span class="directory-name"><n-icon><FolderOpenOutline v-if="expanded.has(node.id)"/><FolderOutline v-else/></n-icon><span>{{ node.name }}</span></span><span class="directory-count">{{ node.count }}</span></button>
+          <button class="directory-row grow" :class="{ active: !sharedActive && !orgActive && modelValue === node.id }" @click="emit('update:modelValue', node.id)"><span class="directory-name"><n-icon><FolderOpenOutline v-if="expanded.has(node.id)"/><FolderOutline v-else/></n-icon><span>{{ node.name }}</span></span><span class="directory-count">{{ node.count }}</span></button>
           <n-dropdown trigger="click" :options="actions" @select="(key: string) => act(key, node)"><n-button class="directory-actions" text size="tiny">•••</n-button></n-dropdown>
         </div>
       </template>
-      <button class="directory-row uncategorized" :class="{ active: !sharedActive && modelValue === '' }" @click="emit('update:modelValue', '')"><span class="nav-label"><n-icon><FileTrayOutline /></n-icon><span>{{ t('knowledge.uncategorized') }}</span></span><span>{{ rootCount }}</span></button>
+      <button class="directory-row uncategorized" :class="{ active: !sharedActive && !orgActive && modelValue === '' }" @click="emit('update:modelValue', '')"><span class="nav-label"><n-icon><FileTrayOutline /></n-icon><span>{{ t('knowledge.uncategorized') }}</span></span><span>{{ rootCount }}</span></button>
     </div>
     <n-button dashed block size="small" class="create" @click="createAt(modelValue === 'all' ? '' : modelValue)"><template #icon><n-icon><AddOutline /></n-icon></template>{{ t('knowledge.create_directory') }}</n-button>
     </template>
@@ -30,6 +33,7 @@
 import { computed, h, ref, watch } from 'vue'
 import { NButton, NDropdown, NIcon, useDialog } from 'naive-ui'
 import AddOutline from '@vicons/ionicons5/es/AddOutline'
+import BusinessOutline from '@vicons/ionicons5/es/BusinessOutline'
 import ChevronBackOutline from '@vicons/ionicons5/es/ChevronBackOutline'
 import ChevronDownOutline from '@vicons/ionicons5/es/ChevronDownOutline'
 import ChevronForwardOutline from '@vicons/ionicons5/es/ChevronForwardOutline'
@@ -43,8 +47,8 @@ import ShareSocialOutline from '@vicons/ionicons5/es/ShareSocialOutline'
 import TrashOutline from '@vicons/ionicons5/es/TrashOutline'
 import type { KnowledgeDirectory } from '../../api/personalKnowledge'
 import { t } from '../../composables/i18n'
-const props = defineProps<{ modelValue: string; sharedActive: boolean; sharedUnreadCount: number; items: KnowledgeDirectory[]; rootCount: number }>()
-const emit = defineEmits<{ 'update:modelValue': [id: string]; selectShared: []; create: [parentId: string]; rename: [item: KnowledgeDirectory]; move: [item: KnowledgeDirectory]; remove: [item: KnowledgeDirectory] }>()
+const props = defineProps<{ modelValue: string; sharedActive: boolean; orgActive: boolean; sharedUnreadCount: number; items: KnowledgeDirectory[]; rootCount: number }>()
+const emit = defineEmits<{ 'update:modelValue': [id: string]; selectShared: []; selectOrg: []; create: [parentId: string]; rename: [item: KnowledgeDirectory]; move: [item: KnowledgeDirectory]; remove: [item: KnowledgeDirectory] }>()
 const dialog = useDialog()
 const collapsed = ref(false)
 const expanded = ref(new Set<string>())

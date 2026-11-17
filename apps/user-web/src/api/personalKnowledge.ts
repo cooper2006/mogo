@@ -14,6 +14,14 @@ export interface PersonalKnowledge {
   share?: { shared: boolean; recipientCount: number }
 }
 export interface KnowledgeGrant { userId: string; user?: { displayName?: string; username?: string }; grantedByUserId: string; grantedBy?: { displayName?: string; username?: string }; canReshare: boolean; status: string }
+export interface OrganizationKnowledge {
+  id: string; name: string; description: string; tags: string[]; status: string; error: string
+  fileExt: string; chunkCount: number; createdByName: string; createdAt: string; updatedAt: string
+}
+
+export async function fetchOrganizationKnowledge(keyword = '', page = 1, pageSize = 12) {
+  return dataOf<{ items: OrganizationKnowledge[]; total: number; page: number; pageSize: number }>(await api.get('/knowledge/organization/documents', { params: { keyword, page, pageSize } }))
+}
 
 export async function fetchKnowledgeDirectories() {
   return dataOf<{ items: KnowledgeDirectory[]; rootCount: number }>(await api.get('/personal-knowledge/directories'))
