@@ -11,6 +11,7 @@ import DesktopWindowChrome from './components/desktop/DesktopWindowChrome.vue'
 import DesktopServerSetup from './components/desktop/DesktopServerSetup.vue'
 import type { DesktopToolLauncherKind } from './components/desktop/desktopToolTabs'
 import CreateProjectDialog from './components/code/CreateProjectDialog.vue'
+import DirectoryBrowser from './components/code/DirectoryBrowser.vue'
 import MemberPicker from './components/project/MemberPicker.vue'
 import { exchangePortalTicket, fetchOrgBilling, fetchUserProfile, getAdminSSOToken, logoutWithToken, switchTenant, type TenantCandidate, type UserProfile } from './api/auth'
 import { AUTH_EXPIRED_EVENT } from './api/authExpiry'
@@ -489,9 +490,7 @@ const createProjectBusy = ref(false)
 const createProjectWorkspace = ref<DshWorkspace | null>(null)
 const createProjectWorktree = ref(false)
 const createProjectTargetKey = ref<string | null>(null)
-const manualPathOpen = ref(false)
-const manualPath = ref('')
-const manualPathError = ref('')
+const directoryBrowserOpen = ref(false)
 const activeCodeState = computed(() => codeRuntime.stateFor(activeChatKey.value))
 const activeChatHasMessages = computed(() => (
   visibleChatPanes.value.find((pane) => pane.key === activeChatKey.value)?.messages.length || 0
@@ -568,25 +567,13 @@ async function chooseProjectFolder(): Promise<void> {
     }
     return
   }
-  // On web, prefer the browser-native File System Access API so the user picks
-  // a REAL local directory (matching the desktop "添加项目" experience) instead
-  // of a server-side container path. Requires a Chromium browser + a user
-  // gesture, both of which hold here (the button click).
-  if (isFileSystemAccessSupported()) {
-    createProjectBusy.value = true
-    try {
-      const workspace = await selectDshWorkspace()
-      if (workspace) createProjectWorkspace.value = workspace
-      return
-    } catch (err: unknown) {
-      // AbortError = user dismissed the OS dialog; otherwise fall back to the
-      // manual path input (e.g. the page was opened from an insecure context).
-      if ((err as { name?: string })?.name === 'AbortError') return
-    } finally {
-      createProjectBusy.value = false
-    }
-  }
-  openManualPathPicker()
+  // On web, use the server-side directory browser (DSH runtime's workspace
+  // root) instead of the browser-native picker. The DSH runtime runs in a
+  // container and cannot access the user's local filesystem, so the only
+  // directories it can actually read are those inside its workspace root.
+  // The DirectoryBrowser component drives the /api/v1/directories endpoints
+  // that chat-api forwards to the runtime host.
+  directoryBrowserOpen.value = true
 }
 
 function buildWorkspaceFromPath(rawPath: string): DshWorkspace {
@@ -605,24 +592,13 @@ function buildWorkspaceFromPath(rawPath: string): DshWorkspace {
   }
 }
 
-function openManualPathPicker(): void {
-  manualPath.value = ''
-  manualPathError.value = ''
-  manualPathOpen.value = true
-}
-
-function confirmManualPath(): void {
-  const path = manualPath.value.trim()
-  if (!path) {
-    manualPathError.value = locale.value === 'en' ? 'Please enter a directory path' : '请输入目录路径'
-    return
-  }
+function handleDirectoryBrowserSelect(path: string): void {
   createProjectWorkspace.value = buildWorkspaceFromPath(path)
-  manualPathOpen.value = false
+  directoryBrowserOpen.value = false
 }
 
-function closeManualPath(): void {
-  manualPathOpen.value = false
+function closeDirectoryBrowser(): void {
+  directoryBrowserOpen.value = false
 }
 
 function workspaceFolderName(workspace: DshWorkspace): string {
@@ -2648,28 +2624,14 @@ onBeforeUnmount(() => {
       :initial-members="memberPickerProject?.member_user_ids || []"
       @saved="handleProjectMembersSaved"
     />
-    <div
-      v-if="manualPathOpen"
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 px-4 backdrop-blur-[2px]"
-      @click.self="closeManualPath"
-    >
-      <div class="w-[480px] max-w-[92vw] rounded-3xl bg-white shadow-xl border border-gray-200 p-6">
-        <div class="mb-4">
-          <div class="text-base font-semibold text-gray-900">{{ locale === 'en' ? 'Enter local directory path' : '手动输入本地目录路径' }}</div>
-          <div class="text-xs text-gray-500 mt-1">{{ locale === 'en' ? 'Your browser does not support the native folder picker. Enter the full path to the project directory.' : '当前浏览器不支持原生文件夹选择器，请手动输入项目目录的完整路径。' }}</div>
-        </div>
-        <n-input
-          v-model:value="manualPath"
-          :placeholder="locale === 'en' ? '/Users/you/projects/my-app' : '/Users/你/projects/我的项目'"
-          @keyup.enter="confirmManualPath"
-        />
-        <p v-if="manualPathError" class="mt-2 text-xs text-red-500">{{ manualPathError }}</p>
-        <div class="mt-5 flex justify-end gap-2">
-          <n-button size="small" @click="closeManualPath">{{ locale === 'en' ? 'Cancel' : '取消' }}</n-button>
-          <n-button size="small" type="primary" :disabled="!manualPath.trim()" @click="confirmManualPath">{{ locale === 'en' ? 'Confirm' : '确定' }}</n-button>
-        </div>
-      </div>
-    </div>
+    <DirectoryBrowser
+      :show="directoryBrowserOpen"
+      :auth-token="authToken"
+      :locale="locale === 'en' ? 'en' : 'zh'"
+      :busy="createProjectBusy"
+      @select="handleDirectoryBrowserSelect"
+      @close="closeDirectoryBrowser"
+    />
     <DesktopWindowChrome
       v-if="capabilities.isDesktop"
       :title="desktopWindowTitle"
