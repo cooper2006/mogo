@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
 import mimetypes
@@ -239,20 +240,38 @@ _MAGIC_BYTE_MAP: dict[str, tuple[bytes, ...]] = {
     "webp": (b"RIFF",),  # RIFF header, check WEBP at offset 8
 }
 
+# QF-416: header window used for content-type sniffing. 512 bytes is the
+# usual choice: large enough to distinguish binary payloads from text, small
+# enough to be free. Note the window is a *prefix* — see
+# ``_validate_content_type`` for why the tail may be a partial character.
+_SNIFF_BYTES = 512
+
 
 def _validate_content_type(file_bytes: bytes, file_ext: str) -> bool:
     """QF-416: Validate file content type based on magic bytes.
 
     Returns True if the file content matches the expected type for the extension.
+
+    ``file_bytes`` is a **header prefix**, not the whole file — callers only
+    read the first bytes for sniffing. Text detection must therefore not
+    assume the prefix is a complete, byte-aligned UTF-8 sample: a multi-byte
+    character (CJK, emoji) cut at the sniff boundary raises
+    ``UnicodeDecodeError`` even though the file is perfectly valid text.
+
+    The incremental decoder with ``final=False`` gives exactly the needed
+    semantics: a trailing incomplete character is buffered rather than
+    treated as corruption, while invalid bytes anywhere else still raise and
+    mark the file as binary.
     """
     if file_ext not in _MAGIC_BYTE_MAP:
         # For text files (txt, md, markdown), validate as UTF-8 text
         if file_ext in ("txt", "md", "markdown"):
+            decoder = codecs.getincrementaldecoder("utf-8")()
             try:
-                file_bytes.decode("utf-8")
-                return True
+                decoder.decode(file_bytes, final=False)
             except UnicodeDecodeError:
                 return False
+            return True
         return True  # Unknown extension, allow through
 
     prefixes = _MAGIC_BYTE_MAP[file_ext]
@@ -799,9 +818,12 @@ async def upload_document(
                     raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="文件超过大小限制")
                 checksum.update(chunk)
                 temp.write(chunk)
-                # QF-416: Read first 16 bytes for magic byte validation
-                if not header_bytes:
-                    header_bytes = chunk[:16]
+                # QF-416: Sniff a header prefix for content-type validation.
+                # 512 bytes is the usual sniffing window: enough to catch
+                # binary payloads whose first bytes decode as UTF-8 by
+                # coincidence, while staying cheap.
+                if len(header_bytes) < _SNIFF_BYTES:
+                    header_bytes += chunk[: _SNIFF_BYTES - len(header_bytes)]
 
         # QF-416: Validate content type based on magic bytes
         if header_bytes and not _validate_content_type(header_bytes, file_ext):

@@ -7,6 +7,7 @@ from fastapi import UploadFile
 
 from app.core.config import get_settings
 from app.security.service_token import service_token_headers
+from app.services.personal_knowledge.errors import KnowledgeLifecycleError
 
 
 class KnowledgeLifecycleClient:
@@ -34,7 +35,9 @@ class KnowledgeLifecycleClient:
                 data=data, files=files, headers=headers,
             )
         if response.status_code >= 400:
-            raise RuntimeError(f"knowledge_lifecycle_upload_failed:{response.status_code}:{response.text[:500]}")
+            raise KnowledgeLifecycleError(
+                response.status_code, response.text[:500], action="upload",
+            )
         payload = response.json()
         return payload.get("data", payload) if isinstance(payload, dict) else {}
 
@@ -48,7 +51,9 @@ class KnowledgeLifecycleClient:
                 headers=service_token_headers(str(settings.ADMIN_BACKEND_SERVICE_TOKEN or "")),
             )
         if response.status_code >= 400:
-            raise RuntimeError(f"knowledge_lifecycle_{action}_failed:{response.status_code}:{response.text[:500]}")
+            raise KnowledgeLifecycleError(
+                response.status_code, response.text[:500], action=action,
+            )
         payload = response.json()
         return payload.get("data", payload) if isinstance(payload, dict) else {}
 

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.principal import ApiPrincipal, require_end_user_principal
 from app.core.db import get_db
 from app.services.personal_knowledge.access import GRANT_COLLECTION
+from app.services.personal_knowledge.errors import KnowledgeLifecycleError
 from app.services.personal_knowledge.lifecycle_client import knowledge_lifecycle_client
 from app.services.personal_knowledge.inactive_access import PersonalKnowledgeInactiveAccessService
 from app.services.personal_knowledge.document_selection import search_selectable_documents, selectable_document
@@ -31,6 +32,11 @@ def _raise(exc: Exception) -> None:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     if isinstance(exc, PermissionError):
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    if isinstance(exc, KnowledgeLifecycleError):
+        # Preserve the downstream status code: a 409 "document unavailable"
+        # is a business state the UI can act on, not a server fault. Flattening
+        # it to 500 hid the real reason from the user.
+        raise HTTPException(status_code=exc.status_code, detail=exc.as_detail()) from exc
     raise exc
 
 
@@ -292,8 +298,24 @@ async def ask_resource(resource_id: str, payload: AskPayload, principal: ApiPrin
 @router.post("/personal-knowledge/{resource_id}/relearn")
 async def relearn(resource_id: str, principal: ApiPrincipal = Depends(require_end_user_principal)):
     try:
-        await service.access.require_owner(tenant_id=principal.tenant_id, user_id=principal.user_id, resource_id=resource_id)
+        access = await service.access.require_owner(tenant_id=principal.tenant_id, user_id=principal.user_id, resource_id=resource_id)
+        # Relearning re-parses an *existing* document version. A resource whose
+        # upload never produced a document (rejected at upload time) has no
+        # version to re-parse — the only way forward is a fresh upload. Say so
+        # explicitly instead of letting the user click retry forever.
+        resource = access.resource or {}
+        has_document = bool(
+            str(resource.get("processing_document_id") or "").strip()
+            or str(resource.get("active_document_id") or "").strip()
+        )
+        if not has_document:
+            raise HTTPException(
+                status_code=409,
+                detail="该知识尚无可用的文档版本，请重新上传文件后再试",
+            )
         result = await knowledge_lifecycle_client.action(action="relearn", tenant_id=principal.tenant_id, owner_user_id=principal.user_id, resource_id=resource_id)
+    except HTTPException:
+        raise
     except Exception as exc:
         _raise(exc)
     await get_db().knowledge_resources.update_one(
