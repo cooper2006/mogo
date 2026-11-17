@@ -660,7 +660,7 @@ watch(() => props.allowSkills, (allowed) => {
   <input
     ref="documentInputRef"
     type="file"
-    accept=".pdf,.doc,.docx,.ppt,.pptx,.md,.txt,.xlsx,.xlsm,.csv,.tsv,.xls"
+    accept=".pdf,.doc,.docx,.ppt,.pptx,.md,.txt,.xlsx,.xlsm,.csv,.tsv,.xls,.html,.htm"
     multiple
     class="hidden"
     @change="onDocumentSelected"
