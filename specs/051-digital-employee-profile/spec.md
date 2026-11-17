@@ -203,3 +203,7 @@
 - 不做员工间直接通信（协作走 052 团队模式）。
 - 不承诺内置员工数量；不拷贝 StaffDeck（AGPL-3.0）代码。
 - 不做移动端/桌面端新形态（ADR-7）。
+
+## 落地更正：员工边界 ∩ 岗位策略交集执行链恢复（2026-11-17，`c5372538`）
+
+FR-002 的「员工白名单 ∩ 006 岗位策略」交集门禁（`turn_admission.py`：先 `enforce_employee_skill_boundary`，再 `policy.allows_skill`，任一拒绝即拒绝）依赖 `EffectiveEmployeePolicy.allows_skill`——该方法在 9b65e501 被删、合并 7140ef24 恢复调用方时未随之恢复，选用 Skill 时交集执行抛 `AttributeError`。`c5372538` 恢复（详见 006 spec「落地更正：EffectiveEmployeePolicy skill/tool 授权恢复」），交集语义不变；迁移完成无角色 → selected 空集全拒绝，与 R-14 空白名单 fail-closed 一致；恢复不放大权限（R-4 原则）。

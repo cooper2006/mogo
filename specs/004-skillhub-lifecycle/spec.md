@@ -125,3 +125,19 @@ Skill 可被更新（新 ZIP/新版本）与在组织内分享；更新与分享
 **口径**：本条是 025 FR-27 的**消费侧补齐**——重定向机制对浏览器与外部消费方仍然有效并保留；跨服务调用必须直连权威路径。详见 025 spec「落地更正：跨服务调用必须直连权威路径」。
 
 **影响**：US4（SkillHub ZIP 安装与包校验）此前因代理路径错误整体不可用，安装链路恢复后 FR-5（校验失败不半装）才具备可验证前提。
+
+## 落地更正：组织安装审计不得破坏已成功的安装（2026-11-17，`cd287a89`）
+
+**背景**：组织 Skill ZIP 安装成功落库后，FR-8 审计行 `principal.get("user_id")` 抛 `AttributeError`——`ApiPrincipal` 是 frozen dataclass 而非 dict。接口返回 500 但安装本体已成功，用户见失败而重试，又命中 409 升级确认，形成「装上了却报失败」的误导。
+
+**修复**：`services/chat-api/app/api/endpoints/skill_package_install.py` 组织安装审计改用 `str(principal.user_id or "")`。`admin_service` principal 无 user_id，`record_skill_event` 容忍空值。
+
+**口径**：审计是安装成功的**后置副作用**——审计异常 MUST NOT 把已成功的安装变成 5xx 响应；principal 字段访问一律属性访问，不得用 `.get`。
+
+## 落地更正：组织 Skill 选用门禁链与合并断链（2026-11-17，`c5372538`）
+
+**口径**：`/skills/selectable` 的组织 Skill 门禁链为 **enabled 开关 → 006 岗位策略 `policy.allows_skill`**（运行时技能目录另与 037 resource_access 授权取交集，见 051 R-4）。组织 ZIP 安装默认 `enabled=False`（`installer.py`），管理员须显式启用；角色 `skillAccessMode=all` 或 `selected` 含该 ID 方可通过。
+
+**背景**：9b65e501 删除 `EffectiveEmployeePolicy.allows_skill`/`allows_external_tool` 及授权字段，但合并 7140ef24 恢复了旧调用方而 `position_policy.py` 留在删减态——存在启用的组织 Skill 时 `/skills/selectable` 抛 `AttributeError` → 500，用户端技能选择器中组织技能整体不可见。
+
+**修复**：详见 006 spec「落地更正：EffectiveEmployeePolicy skill/tool 授权恢复」（同一提交）。修复后经网关实测 `GET /api/v1/skills/selectable` 返回 200，组织技能出现在可选列表。

@@ -94,3 +94,17 @@
 ### 跨特性关系（被依赖方视角，2026-07-08 双向声明）
 - **与 017（three-scope-memory）**：006 的"**全能力管理员**"角色具备**组织级记忆提升授权权**（017 FR-4 的范围升级授权）——006 的角色能力维度含记忆提升权，017 的范围升级经 006 RBAC 授权。
 - **与 019（harness-elastic-config）**：019 的厚度 profile 配置权**受 006 RBAC 约束**（仅授权管理员可配厚度，见 019 FR-9）。
+
+## 落地更正：EffectiveEmployeePolicy skill/tool 授权恢复（2026-11-17，`c5372538`）
+
+**背景**：9b65e501 把 `EffectiveEmployeePolicy` 的 `skill_access_mode`/`skill_ids`/`denied_skill_ids` 与 tool 侧对应字段、`allows_skill`/`allows_external_tool` 方法删除（迁往 037 resource_access 扩展），但合并 7140ef24 恢复了旧调用方而 `position_policy.py` 留在删减态。六处调用断链：`/skills/selectable`（`skills.py`）、运行时 Skill 目录（`dsh_runtime/profile/skills/catalog.py`）、`turn_admission.py`、Skill 反馈（`resource_feedback/access.py`）、外部工具端点（`external_tools.py`）、运行时工具编译（`dsh_runtime/profile/tools.py`）——存在启用的组织 Skill 时 `/skills/selectable` 抛 `AttributeError` → 500。
+
+**修复**（`services/chat-api/app/governance/position_policy.py`）：恢复被删字段、方法与聚合逻辑——
+- 角色聚合：任一角色 `skill_access_mode=all` → all；否则取 `skill_ids` 并集；override `allow_skill_ids`/`deny_skill_ids`（tool 侧同理），**deny 优先**；
+- `allows_skill` 处理 `org_skill:<id>` 别名（组织资产原始 ID 与适配器前缀 ID 视为同一治理身份）；
+- 无角色且迁移未完成 → legacy-full-access（all）；迁移完成无角色 → selected 空集（拒绝）；
+- `public_snapshot` 恢复 `skillAccessMode`/`skillIds`/`deniedSkillIds` 与 tool 侧字段。
+
+**口径**：本授权与 037 resource_access 是**交集**（运行时目录先按 `allowed_organization_ids` 过滤，再按 `policy.allows_skill`），恢复不放大权限（051 R-4）。DB 字段名核对一致（`position_roles.skill_access_mode`/`skill_ids`、`end_user_capability_overrides.allow_skill_ids` 等）。
+
+**验证**：`test_position_role_governance.py` 恢复被删断言与两个测试（多角色并集/deny 优先、org_skill 别名），8 项全过；chat-api 重建后经网关实测 `GET /api/v1/skills/selectable` 返回 200，组织技能可见。

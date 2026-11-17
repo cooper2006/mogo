@@ -258,3 +258,21 @@ OpenAPI 定义从源码自动生成、与实测一致、CI 校验阻断；版本
 **与既有条款的关系**：本条是 FR-27 的**消费侧补齐**，不改动 FR-27 本身——重定向机制对浏览器与外部消费方仍然有效且保留。修正的是调用方对 025 契约的理解偏差：**版本化路径是寻址的一部分，不是可以靠重定向兜底的兼容层**。
 
 **影响特性**：004（Skill ZIP 安装）、005（知识检索）——两者的跨服务调用改为 `/api/v1` 权威路径。
+
+## 落地更正：组织知识清单端点契约（2026-11-17，`d4c0b099`）
+
+新增只读端点 `GET /api/v1/knowledge/organization/documents`（chat-api `knowledge_sources.py`）：
+- 认证：终端用户会话（`Authorization` 头，`_resolve_session_user`），租户取自会话；
+- 查询：`keyword`（≤120 字符，name/description/tags 大小写不敏感正则，经 `re.escape`）、`page≥1`、`pageSize∈[1,100]`；
+- 响应：`{items, total, page, pageSize}`；items 含 id/name/description/tags/status/error/fileExt/chunkCount/createdByName/createdAt/updatedAt；
+- 可见性：租户内非 personal 文档，经 `knowledge_access_policy.require_view` 逐行过滤（无权限行不返回）。
+
+**契约边界**：本端点是 005 组织知识消费面扩展（005 FR-12），**不改变** `/personal-knowledge` 的 `view=^(mine|shared)$` 契约；组织知识写操作仍无用户侧路径。
+
+## 落地更正：下游业务状态码必须透传、detail 必须可渲染（2026-11-17，`f1c85bf6`）
+
+**背景**：chat-api 个人知识 relearn 把 admin-api 的 409 `knowledge_document_unavailable` 吞成 `RuntimeError` → 500，用户看不到真实原因。
+
+**条款**：跨服务调用收到下游**业务状态响应**（带业务 detail 的 4xx）时，调用方 MUST 保留状态码透传给自身消费方，MUST NOT 一律包成 500；错误 `detail` MUST 保持**字符串形态**（前端直接 `message.error(detail)` 渲染，对象会变成 `[object Object]`）。
+
+**实现**：`KnowledgeLifecycleError`（保留 status_code/detail）+ `_raise` 透传 + relearn 无文档版本前置校验返回 409 与重新上传指引。详见 005 spec「落地更正：个人知识 relearn 错误透传」。

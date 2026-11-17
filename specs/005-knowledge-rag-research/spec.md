@@ -72,6 +72,7 @@
 - FR-9: 引用解析对 LLM 输出的 usedChunkIds 做容错（非法/缺失引用降级处理）
 - FR-10: 检索与问答事件进入审计通道（与 001 联动）
 - FR-11: 知识检索的跨服务调用 MUST 直连 `/api/v1/retrieval/search` 权威路径，MUST NOT 依赖旧 `/api/*` 的 301/308 重定向（`httpx` 默认 `follow_redirects=False`，308 响应会被原样返回而非命中业务路由）
+- FR-12: 组织知识 MUST 向同租户成员提供只读清单（`GET /knowledge/organization/documents`，经 `knowledge_access_policy` 逐行过滤）；清单是 FR-5「组织知识成员可召回」的消费面扩展，写操作（上传/移动/删除/重新学习）仍仅限个人知识
 
 ## Non-Goals
 - 不实现业务系统语义索引（CRM/采购/财务 RAG，规划文档 P2 第 10 项）
@@ -111,3 +112,24 @@
 ## 落地更正：知识文档上传白名单与后端支持集合对齐（2026-11-17，`0dad3298`）
 
 admin-web 知识文档上传的 `accept` 白名单此前缺 `.html` / `.markdown`，与后端已支持的格式集合不一致——用户在前端选不到后端能解析的格式。修正为两侧集合对齐（白名单补齐 `.html` / `.markdown`）。本条与 003 的 HTML 支持配套（见 003 spec「落地更正：HTML 文档格式支持落地」），确保**前端可选集合 ⊆ 后端可解析集合**，避免用户选得到却传不上。
+
+## 落地更正：组织知识只读清单视图（2026-11-17，`d4c0b099`）
+
+**背景**：025 契约下 `/personal-knowledge` 仅 `mine|shared` 两视图（纯个人），组织知识只经聊天 RAG 消费（US2/FR-5）——同租户普通用户在「我的知识」看不到组织知识清单，易误解为「管理员添加的知识没有同步」。
+
+**实现**：
+- chat-api 新增 `GET /api/v1/knowledge/organization/documents`（`knowledge_sources.py`）：查询租户内非 personal 文档（`deleted_at=None`、`scope≠personal`），支持 keyword/page/pageSize，经 `knowledge_access_policy.require_view` 逐行过滤；
+- user-web「我的知识」新增「组织知识」导航与列表（`KnowledgeDirectoryTree.vue` / `MyKnowledgePage.vue`），行点击复用既有文档预览端点；上传/移动/删除/重新学习等写操作仍限 mine/shared 视图。
+
+**口径**：本视图是**只读扩展**（FR-12），不改变 025 `/personal-knowledge` 视图契约，不引入组织知识写路径；可见性仍按 FR-5（成员 + access policy），并非「无条件全员可见」。
+
+## 落地更正：个人知识 relearn 错误透传（2026-11-17，`f1c85bf6`）
+
+**背景**：用户报 relearn 500。失败链三层：① 上传阶段 QF-416 嗅探误判中文文档（见 003 spec 落地更正），资源从未产生文档版本；② admin-api 对文档不可用的 relearn 正确返回 409 `knowledge_document_unavailable`，但 chat-api `KnowledgeLifecycleClient` 把 ≥400 一律包成 `RuntimeError`，端点错误映射只认 LookupError(404)/PermissionError(403)，其余原样抛出 → 500；③ 对无文档版本的资源，「重新学习」反复失败且无出路。
+
+**修复**（chat-api）：
+- 新增 `services/personal_knowledge/errors.py` `KnowledgeLifecycleError`：保留下游状态码与 detail，附可读中文文案；
+- `lifecycle_client.py` 改抛结构化异常；`personal_knowledge.py` `_raise` 透传下游状态码（409 仍是 409）；
+- relearn 前置校验 `processing_document_id`/`active_document_id`，无版本时直接返回 409 与「请重新上传」指引。
+
+**口径**：下游**业务状态码**（409 文档不可用等）MUST 透传给前端，MUST NOT 一律包成 500；`detail` 保持**字符串形态**——前端直接 `message.error(detail)` 渲染，对象会变成 `[object Object]`。本条同时登记于 025（错误契约）。验证：新增 chat-api 12 项回归，修复前红 4 项、修复后全绿。

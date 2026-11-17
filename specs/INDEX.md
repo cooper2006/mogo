@@ -562,3 +562,18 @@
 **本轮刷新未改变的项**：磁盘特性数仍为 **60**（001–061，无新增/删除）；`spec.md` 累计 **60 份**；`tasks.md` 勾选数不变（本轮只改 spec 正文，未新增或重勾 tasks 项——本轮修复均为**缺陷修复**而非新特性实现，按 SDD 口径不构成新的实现任务条目）。
 
 **未纳入本轮的并行会话改动**：工作区另有 knowledge 相关未提交改动（`personalKnowledge.ts` / `MyKnowledgePage.vue` / `KnowledgeDirectoryTree.vue` / `knowledge_sources.py` / `knowledgeMessages.ts`），属**并行会话的在途特性开发**，其 spec 刷新由该会话自行负责，本轮不代为登记、也不纳入本次提交。
+
+## 八、2026-11-17 spec 反向刷新·第二轮（当日后续修复与组织知识视图回填）
+
+> **性质**：延续第七节口径——**不新增特性**（特性数仍为 **60**），把第七节截止后的 4 个提交（`f1c85bf6` `cd287a89` `c5372538` `d4c0b099`）反向写回 spec 层。第七节明确留待在途会话自行登记的「组织知识视图」本轮已落地并提交，由本节登记。
+
+| 编号 | 特性 | 本轮刷新内容 | 对应提交 |
+|---|---|---|---|
+| 003 | document-ingestion-delivery | 落地更正：QF-416 文本嗅探改增量解码（`final=False`）+ 窗口 16→512 字节，修复中文文档上传误判（420 个 md 中 116 个曾被误拒） | `f1c85bf6` |
+| 004 | skillhub-lifecycle | 落地更正二则：组织安装审计不得破坏已成功安装（`ApiPrincipal` dataclass 属性访问，审计异常不 5xx）；组织 Skill 选用门禁链（enabled → 006 `allows_skill`）与合并断链 | `cd287a89` `c5372538` |
+| 005 | knowledge-rag-research | FR-12 + 落地更正二则：组织知识只读清单视图（新端点 + user-web 导航/预览，不改 025 个人视图契约、不引入写路径）；relearn 错误透传（409 不吞成 500、无文档版本前置校验、detail 字符串） | `d4c0b099` `f1c85bf6` |
+| 006 | position-rbac-admin | 落地更正：EffectiveEmployeePolicy skill/tool 授权恢复（9b65e501 删除 + 7140ef24 合并断链致 6 处调用 AttributeError；角色并集/deny 优先/org_skill 别名/legacy-full-access；与 037 resource_access 取交集不放大权限） | `c5372538` |
+| 025 | api-contract-hardening | 落地更正二则：组织知识清单端点契约（认证/查询/响应/可见性过滤）；下游业务状态码 MUST 透传 + detail MUST 字符串可渲染 | `d4c0b099` `f1c85bf6` |
+| 051 | digital-employee-profile | 落地更正：员工边界 ∩ 岗位策略交集执行链恢复（FR-002；空白名单 fail-closed 与 R-14 一致，R-4 不放大权限） | `c5372538` |
+
+**本轮刷新未改变的项**：特性数仍为 **60**（无新增/删除特性目录）；只增「落地更正」节与 005 FR-12 条款，不重写原 FR/SC 正文；tasks 勾选数不变（缺陷修复与只读视图扩展不构成新特性任务条目）。
