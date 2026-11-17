@@ -1224,7 +1224,7 @@ class DocumentParserService:
             if remote.get("ok"):
                 return remote
 
-        if ext in {"md", "markdown", "txt"}:
+        if ext in {"md", "markdown", "txt", "html", "htm"}:
             try:
                 if self._settings.DEBUG:
                     logger.debug("document direct read started", extra={"event": "document_parser.direct_read_started", "file_name": filename, "ext": ext})

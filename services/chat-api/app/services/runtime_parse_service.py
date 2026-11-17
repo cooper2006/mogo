@@ -427,7 +427,7 @@ class RuntimeParseService:
         content = path.read_bytes()
         markdown = ""
         parser = "local_runtime"
-        if ext in {"md", "markdown", "txt"}:
+        if ext in {"md", "markdown", "txt", "html", "htm"}:
             markdown = content.decode("utf-8-sig", errors="replace").strip()
         elif ext == "pdf":
             pdf_result = document_parser_service._build_pdf_parse_from_bytes(content, filename=filename)
@@ -460,7 +460,7 @@ class RuntimeParseService:
             embedded_images = []
         else:
             return {"ok": False, "error": "unsupported_local_document", "markdown": "", "filename": filename, "source_url": local_path, "parser": parser}
-        if ext in {"md", "markdown", "txt"}:
+        if ext in {"md", "markdown", "txt", "html", "htm"}:
             embedded_images = []
         if ext != "pdf":
             structured_content = {}
