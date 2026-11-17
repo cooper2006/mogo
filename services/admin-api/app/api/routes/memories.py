@@ -74,7 +74,8 @@ MEMORY_MANAGE = "memory:manage"
 MEMORY_APPROVE = "memory:approve"
 
 # 与 portal_admin.py:75 同款：平台级 / 006 full_access_admin 角色 → 全量权限码。
-_ALL_CODES_ROLES = frozenset({"平台管理员", "平台超级管理员", "超级管理员", "full_access_admin"})
+# 租户管理员 = 租户内最高管理员，与超级管理员等价，纳入全权限集合。
+_ALL_CODES_ROLES = frozenset({"平台管理员", "平台超级管理员", "超级管理员", "full_access_admin", "租户管理员"})
 # 所有已认证管理员的只读基线，避免治理页对普通管理员整体不可用。
 _BASELINE_CODES = frozenset({MEMORY_READ})
 

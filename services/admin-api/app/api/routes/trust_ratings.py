@@ -53,7 +53,8 @@ router = APIRouter(prefix="/trust-ratings", tags=["trust-rating"])
 #: Platform-wide roles expand to every permission code (001 "*").
 #: Note that `platform_bootstrap.py` writes `role_name` = "平台超级管理员" (not the
 #: 022 setup wizard's default `displayName` "平台管理员"); both must be covered.
-_ALL_CODES_ROLES = frozenset({"平台管理员", "平台超级管理员", "超级管理员", "full_access_admin"})
+#: 租户管理员为租户内最高管理员，与超级管理员等价，同样纳入全权限集合。
+_ALL_CODES_ROLES = frozenset({"平台管理员", "平台超级管理员", "超级管理员", "full_access_admin", "租户管理员"})
 
 #: Read is the baseline for every authenticated admin account.
 _BASELINE_CODES = frozenset({TRUST_READ})

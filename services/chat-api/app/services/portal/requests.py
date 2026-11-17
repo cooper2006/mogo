@@ -82,7 +82,8 @@ STATUS_TRANSITIONS: dict[str, tuple[str, ...]] = {
 PORTAL_APPROVE_CODE = "portal:approve"
 
 #: 平台级角色 → 展开为全量权限码（与 001 ``full_access_admin`` 同口径）。
-ALL_CODES_ROLES = frozenset({"平台管理员", "超级管理员", "full_access_admin"})
+#: 租户管理员为租户内最高管理员，与超级管理员等价，同样纳入全权限集合。
+ALL_CODES_ROLES = frozenset({"平台管理员", "超级管理员", "full_access_admin", "租户管理员"})
 
 #: 租户默认授权有效期（天）；0 = 不过期。
 DEFAULT_GRANT_TTL_DAYS = 0
