@@ -138,6 +138,9 @@ class _FakeCollection:
     async def insert_one(self, doc):
         return SimpleNamespace(inserted_id="emp-oid")
 
+    async def delete_many(self, flt=None):
+        return SimpleNamespace(deleted_count=0)
+
     async def find_one_and_update(self, *args, **kwargs):
         return {"_id": "oid"}
 
@@ -217,6 +220,7 @@ def _patch_provision_internals(monkeypatch):
     monkeypatch.setattr(tenant_provisioning.tenant_lifecycle, "record_tenant_audit", _fake_audit)
     fake_db = _FakeDB()
     monkeypatch.setattr(tenant_provisioning, "get_db", lambda: fake_db)
+    monkeypatch.setattr(__import__("app.services.setup_cleanup", fromlist=["get_db"]), "get_db", lambda: fake_db)
     return captured, fake_db
 
 

@@ -16,7 +16,6 @@ cd "${ROOT_DIR}"
 # deployment, so `./mogo build` produces the reference `./mogo up` looks for.
 official_registry="ghcr.io/mogoai"
 image_suffixes=(
-  dsh-runtime-host
   chat-api
   admin-api
   document-parser

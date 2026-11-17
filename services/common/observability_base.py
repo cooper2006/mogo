@@ -27,6 +27,7 @@ import logging
 import os
 from contextvars import ContextVar
 from typing import Any, Callable, Mapping
+from app.core.sandbox_env import sandbox_env
 
 # ─────────────────────────── T001 结构化日志基类 ───────────────────────────
 
@@ -119,7 +120,7 @@ def configure_logging(
 
     resolved_level = (level or os.environ.get("LOG_LEVEL", "INFO")).upper()
     if json_output is None:
-        json_output = os.environ.get("MOGO_LOG_JSON", "true").strip().lower() not in {
+        json_output = sandbox_env("LOG_JSON", "true").strip().lower() not in {
             "0",
             "false",
             "no",
