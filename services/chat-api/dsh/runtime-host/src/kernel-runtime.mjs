@@ -179,7 +179,7 @@ export class KernelRuntime {
       setup: composition.setup,
     })
     this.#handles.set(sessionId, handle)
-    this.#applyModelSelection(handle)
+    this.#applyModelSelection(handle.agent)
     try {
       if (presetId === 'code') {
         const policy = codePermissionPolicy({ permissionPreset, approvalReviewer, approvalPolicy })
@@ -214,7 +214,7 @@ export class KernelRuntime {
       setup: composition.setup,
     })
     this.#handles.set(sessionId, handle)
-    this.#applyModelSelection(handle)
+    this.#applyModelSelection(handle.agent)
     this.#journal.resetFromEvents(
       sessionId,
       persisted.events.flatMap(event => compatibleSessionEvents(event)),
@@ -225,6 +225,12 @@ export class KernelRuntime {
 
   async send({ sessionId, mode, content, temporalContext, turnContext, permissionPreset, approvalReviewer, approvalPolicy }) {
     const agent = this.#requireAgent(sessionId)
+    // A live Session can outlive the profile change that should have replaced
+    // it (a deferred rotation keeps the predecessor's Session). Re-assert the
+    // profile's route before every turn so a Session that kept an inherited
+    // `model/selection` cannot ask the gateway for a model this profile does
+    // not serve. Recording is idempotent: an equal selection is not appended.
+    this.#applyModelSelection(agent)
     if (agent.session?.header?.agentPreset === 'code' && (permissionPreset !== undefined || approvalReviewer !== undefined || approvalPolicy !== undefined)) {
       const policy = codePermissionPolicy({ permissionPreset, approvalReviewer, approvalPolicy })
       this.#ctx.permissionPresets.set(agent.session, policy.permissionPreset)
@@ -476,11 +482,13 @@ export class KernelRuntime {
    * selection over the live AgentOptions, so without this the kernel keeps
    * asking the gateway adapter for the OLD model and the turn fails with
    * `profile model mismatch: <old model>`. See model-selection-binding.mjs.
+   *
+   * @param agent - The Agent whose durable selection is being recorded.
    */
-  #applyModelSelection(handle) {
+  #applyModelSelection(agent) {
     if (this.modelProfile === undefined) return
     try {
-      bindModelSelection(handle, this.#agentOptions())
+      bindModelSelection({ agent }, this.#agentOptions())
     } catch (error) {
       // Never fail the Session over a bookkeeping event: the handle is
       // already registered, and throwing here would leak it. A failure to
