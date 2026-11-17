@@ -52,11 +52,12 @@ from app.services.image_model_configuration import (
 from app.services.model_image_connectivity import run_saved_image_model_test
 from app.services.model_pricing import normalize_pricing
 
-from app.api.routes import model_groups
+from app.api.routes import model_groups, model_knowledge_tests
 from app.repositories.model_group_repository import find_group, list_groups
 
 router = APIRouter()
 router.include_router(model_groups.router)
+router.include_router(model_knowledge_tests.router)
 
 
 def _as_time(value: datetime | None) -> str:

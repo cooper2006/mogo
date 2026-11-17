@@ -40,7 +40,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import secrets
-import uuid
+from app.core.ids import generate_hex32_id
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
@@ -282,7 +282,7 @@ class ApprovalKernel:
         decision: str = "allow",
     ) -> None:
         event = {
-            "event_id": uuid.uuid4().hex,
+            "event_id": generate_hex32_id(),
             "occurred_at": self._clock(),
             "tenant_id": tenant_id,
             "user_id": actor_id,
@@ -320,7 +320,7 @@ class ApprovalKernel:
 
     async def _park_audit_event(self, event: dict[str, Any]) -> None:
         row = {
-            "outbox_id": uuid.uuid4().hex,
+            "outbox_id": generate_hex32_id(),
             # 060 G5：tenant 提升到顶层，租户 purge 的 tenant_id 键扫描
             # （TENANT_GOVERNANCE_COLLECTIONS）才能覆盖 outbox 行。
             "tenant_id": str(event.get("tenant_id") or ""),
@@ -407,7 +407,7 @@ class ApprovalKernel:
         既有单审批人路径不变。
         """
         token = secrets.token_urlsafe(24)
-        ticket_id = uuid.uuid4().hex
+        ticket_id = generate_hex32_id()
         now = self._clock()
         doc = {
             "ticket_id": ticket_id,
@@ -886,7 +886,7 @@ class ApprovalKernel:
         now = self._clock()
         await collection.insert_one({
             **key,
-            "ticket_id": uuid.uuid4().hex,
+            "ticket_id": generate_hex32_id(),
             "tenant_id": str(tenant_id),
             "actor_id": str(actor_id),
             "approver_id": str(approver_id),
