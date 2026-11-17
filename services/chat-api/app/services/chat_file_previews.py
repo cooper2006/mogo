@@ -124,7 +124,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
     source_file = root / source_key
     source_file.parent.mkdir(parents=True, exist_ok=True)
     await asyncio.to_thread(source_file.write_bytes, source)
-    callback_url = f"{settings.BACKEND_INTERNAL_BASE_URL.rstrip('/')}/api/chat/file-previews/{identifier}/callback"
+    callback_url = f"{settings.BACKEND_INTERNAL_BASE_URL.rstrip('/')}/api/v1/chat/file-previews/{identifier}/callback"
     callback_url = f"{callback_url}?attempt={attempt}"
     payload = {
         "documentId": identifier, "mainId": tenant_id,
@@ -141,7 +141,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.post(
-                f"{settings.DOCUMENT_PROCESSING_BASE_URL.rstrip('/')}/api/jobs/preview-convert",
+                f"{settings.DOCUMENT_PROCESSING_BASE_URL.rstrip('/')}/api/v1/jobs/preview-convert",
                 json=payload, headers={"Authorization": f"Bearer {settings.DOCUMENT_PROCESSING_SERVICE_TOKEN}"},
             )
             response.raise_for_status()

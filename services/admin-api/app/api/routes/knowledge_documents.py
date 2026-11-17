@@ -486,13 +486,13 @@ def _request_preview_conversion(doc: dict[str, Any]) -> str:
             "mimeType": "application/pdf",
         },
         "callback": {
-            "url": f"{callback_base}/api/knowledge/documents/{document_id}/preview-callback",
+            "url": f"{callback_base}/api/v1/knowledge/documents/{document_id}/preview-callback",
             "token": settings.document_processing_callback_token,
         },
     }
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
-        f"{base_url}/api/jobs/preview-convert",
+        f"{base_url}/api/v1/jobs/preview-convert",
         data=data,
         headers={
             "Authorization": f"Bearer {settings.document_processing_service_token}",
@@ -546,7 +546,7 @@ def _request_document_parse(
             "storagePrefix": _artifact_prefix(doc),
         },
         "callback": {
-            "url": f"{callback_base}/api/knowledge/documents/{document_id}/parse-callback",
+            "url": f"{callback_base}/api/v1/knowledge/documents/{document_id}/parse-callback",
             "token": settings.document_processing_callback_token,
         },
         "minChunkSize": int(min_chunk_size or settings.knowledge_min_chunk_size or 800),
@@ -555,7 +555,7 @@ def _request_document_parse(
     }
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
-        f"{base_url}/api/jobs/document-parse",
+        f"{base_url}/api/v1/jobs/document-parse",
         data=data,
         headers={
             "Authorization": f"Bearer {settings.document_processing_service_token}",
@@ -593,13 +593,13 @@ def _request_document_index(doc: dict[str, Any], config: dict[str, Any]) -> str:
         "chunkStage": "rag",
         "config": config,
         "callback": {
-            "url": f"{callback_base}/api/knowledge/documents/{document_id}/index-callback",
+            "url": f"{callback_base}/api/v1/knowledge/documents/{document_id}/index-callback",
             "token": settings.document_processing_callback_token,
         },
     }
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
-        f"{base_url}/api/jobs/document-index",
+        f"{base_url}/api/v1/jobs/document-index",
         data=data,
         headers={
             "Authorization": f"Bearer {settings.document_processing_service_token}",
