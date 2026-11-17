@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.token_usage.models import TokenUsageRecord
 from app.token_usage.push import TokenUsagePushService
+from app.token_usage.repository import TokenUsageRepository
 
 
 # ── Prometheus 指标 ──────────────────────────────────────────────────────

@@ -149,3 +149,31 @@ async def test_reconcile_failure_retains_dlq(fake_db) -> None:
     await _reconcile_token_usage()
     # 重放失败 → DLQ 保留（不标记 processed）
     assert fake_db.token_usage_dlq.docs[0]["processed"] is False
+
+
+@pytest.mark.asyncio
+async def test_worker_persists_record_without_name_error(fake_db) -> None:
+    """The worker's happy path must reach token_usage_logs, not the DLQ.
+
+    Regression: _run() referenced TokenUsageRepository, which was imported
+    only inside the reconcile helpers. Every submitted usage record therefore
+    raised NameError in the worker and was diverted to the DLQ, leaving
+    token_usage_logs empty and the Admin Dashboard metrics all zero.
+    """
+    assert "TokenUsageRepository" in vars(dispatcher), (
+        "TokenUsageRepository must be importable at module scope for _run()"
+    )
+    d = TokenUsageDispatcher()
+    await d.start()
+    try:
+        ok = await d.submit(_make_record("r-worker"))
+        assert ok is True
+        await asyncio.wait_for(d._queue.join(), timeout=2)
+    finally:
+        await d.stop()
+
+    assert len(fake_db.token_usage_logs.docs) == 1, (
+        "worker failed to persist; DLQ=%r" % (fake_db.token_usage_dlq.docs,)
+    )
+    assert fake_db.token_usage_logs.docs[0]["request_id"] == "r-worker"
+    assert fake_db.token_usage_dlq.docs == []
