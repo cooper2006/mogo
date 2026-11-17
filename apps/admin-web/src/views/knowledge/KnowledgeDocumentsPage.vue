@@ -519,7 +519,7 @@ const pagination = reactive({
 
 const LIST_STATE_CACHE_KEY = 'askai:knowledge-documents:list-state';
 
-const acceptTypes = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp';
+const acceptTypes = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.markdown,.html,.png,.jpg,.jpeg,.webp';
 const supportedUploadExtensions = new Set(acceptTypes.split(',').map((item) => item.trim().toLowerCase()));
 
 const statusOptions = computed(() => [
