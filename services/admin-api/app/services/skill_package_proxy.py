@@ -30,7 +30,7 @@ def install_organization_skill_zip(*, tenant_id: str, filename: str, content: by
     base_url = str(settings.backend_base_url or "http://127.0.0.1:8000").rstrip("/")
     query = urllib.parse.urlencode({"tenantId": tenant_id})
     request = urllib.request.Request(
-        f"{base_url}/api/organization-skills/install-zip?{query}",
+        f"{base_url}/api/v1/organization-skills/install-zip?{query}",
         data=body,
         headers={
             "Accept": "application/json",
@@ -69,7 +69,7 @@ def _organization_skill_dependency_request(*, main_id: str, skill_id: str, actio
     base_url = str(settings.backend_base_url or "http://127.0.0.1:8000").rstrip("/")
     query = urllib.parse.urlencode({"mainId": main_id})
     request = urllib.request.Request(
-        f"{base_url}/api/organization-skills/{urllib.parse.quote(skill_id, safe='')}/{action}?{query}",
+        f"{base_url}/api/v1/organization-skills/{urllib.parse.quote(skill_id, safe='')}/{action}?{query}",
         headers={"X-MOVO-Service-Token": settings.backend_service_token},
         method=method,
     )
