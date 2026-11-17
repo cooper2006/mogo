@@ -1048,10 +1048,17 @@ onMounted(() => {
   gap: 4px;
 }
 .attribution-list .cost-row {
+  /* Four cards share one row, so the name needs the space that the default
+     cost-row grid (1fr 70px 90px) reserves for wide model names. Keep the
+     numeric columns just wide enough for "100%" and "¥0.43". */
+  grid-template-columns: minmax(0, 1fr) 42px auto;
+  gap: 6px;
   padding: 4px 0;
 }
 .attribution-list .cost-model {
-  max-width: 45%;
+  /* Fill the available column; ellipsis is only a last resort for genuinely
+     long names, and the `title` attribute keeps the full value on hover. */
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

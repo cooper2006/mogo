@@ -31,6 +31,12 @@ class _FakeCollection:
         self.pipelines.append(pipeline)
         return _FakeCursor(self._aggregate_rows)
 
+    def find(self, *args: Any, **kwargs: Any) -> _FakeCursor:
+        # Display-name lookups (projects / end_users / tenants) probe these
+        # collections on every /overview call; an unconfigured fake collection
+        # must behave like an empty Mongo collection, not explode.
+        return _FakeCursor([])
+
     async def count_documents(self, *args: Any, **kwargs: Any) -> int:
         return self._count
 

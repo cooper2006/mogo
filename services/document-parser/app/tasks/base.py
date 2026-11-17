@@ -13,15 +13,17 @@ class TracedTask(Task):
     """Celery Task 基类：在执行前注入 trace_id。"""
 
     def __call__(self, *args, **kwargs):
-        # 从 task 参数中提取 trace_id（可选）
-        trace_id = kwargs.pop("_trace_id", None)
+        # Celery 5.6 validates kwargs against the task signature in
+        # apply_async, so the trace id travels in message headers instead.
+        trace_id = (self.request.get("trace_id") if self.request else None) or kwargs.pop("_trace_id", None)
         if trace_id:
             trace_id_var.set(trace_id)
         return self.run(*args, **kwargs)
 
     def apply_async(self, args=None, kwargs=None, **options):
-        # 在发送时注入当前 trace_id
-        if kwargs is None:
-            kwargs = {}
-        kwargs.setdefault("_trace_id", trace_id_var.get())
+        trace_id = trace_id_var.get()
+        if trace_id:
+            headers = dict(options.get("headers") or {})
+            headers.setdefault("trace_id", trace_id)
+            options["headers"] = headers
         return super().apply_async(args=args, kwargs=kwargs, **options)

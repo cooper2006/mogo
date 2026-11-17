@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -35,6 +36,8 @@ router = APIRouter()
 SKILL_COLLECTION = "skills"
 TOOL_COLLECTION = "external_tools"
 ORG_COLLECTION = "organizations"
+TENANT_COLLECTION = "tenants"
+PROJECT_COLLECTION = "projects"
 TOKEN_USAGE_COLLECTION = "token_usage_logs"
 
 from app.common.shared_constants import MODEL_PRICES, DEFAULT_PRICE  # 单一来源（058 T015）
@@ -769,6 +772,70 @@ async def _resolve_department(
     return department_map
 
 
+def _display_name(
+    row: dict[str, Any],
+    names: dict[str, str],
+    *fields: str,
+    default: str = "",
+) -> str:
+    """Bucket key for one attribution row: resolved name, else the raw ID.
+
+    ``UNASSIGNED`` is preserved so the honest "no data source" bucket keeps
+    working (FR-009); a raw ID is kept when its collection lookup missed.
+    """
+    raw = ""
+    for field in fields:
+        raw = str(row.get(field) or "").strip()
+        if raw:
+            break
+    if not raw:
+        raw = str(default or "").strip()
+    if not raw or raw == UNASSIGNED:
+        return UNASSIGNED
+    return names.get(raw, raw)
+
+
+async def _resolve_display_names(
+    db: Any,
+    *,
+    collection: str,
+    ids: set[str],
+    name_fields: tuple[str, ...],
+    tenant_scoped: bool = True,
+    tenant_id: str = "",
+) -> dict[str, str]:
+    """Resolve raw attribution IDs to human-readable names.
+
+    Cost attribution buckets used to render raw IDs (``default:bonc-...``,
+    ``01a1e...``, ``bonc-fd...``), which are neither friendly nor stable
+    across environments. This looks the IDs up in their owning collection and
+    returns ``raw id -> display name``.
+
+    Honesty discipline: a lookup miss keeps the raw ID as the key rather than
+    inventing a label. Project IDs are not necessarily 32-hex (e.g.
+    ``web-project-...``), so no ID-shape validation is applied here — the
+    collection lookup is the authority.
+    """
+    wanted = sorted(i for i in ids if i and i != UNASSIGNED)
+    if not wanted:
+        return {}
+    query: dict[str, Any] = {"_id": {"$in": wanted}}
+    if tenant_scoped and tenant_id:
+        query["tenant_id"] = tenant_id
+    docs = await db[collection].find(query).to_list(length=DIMENSION_ROW_LIMIT)
+    projection: dict[str, str] = {}
+    for doc in docs:
+        raw = str(doc.get("_id") or "")
+        if not raw:
+            continue
+        for field in name_fields:
+            value = str(doc.get(field) or "").strip()
+            if value:
+                projection[raw] = value
+                break
+    return projection
+
+
 async def _attribution_dimensions(
     db: Any, tenant_id: str, raw_rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -780,6 +847,31 @@ async def _attribution_dimensions(
     """
     normalized = [_normalize_usage_row(row) for row in raw_rows]
     department_map = await _resolve_department(db, tenant_id, raw_rows)
+
+    # Resolve the raw IDs behind the project / user / enterprise buckets to
+    # display names so the Dashboard shows "myPro", "zhujunfeng", "bonc"
+    # instead of opaque ID prefixes. Lookup misses keep the raw ID (honest).
+    project_ids = {
+        str(row.get("project_id") or row.get("workspace_id") or "").strip()
+        for row in raw_rows
+    }
+    user_ids = {str(row.get("user_id") or "").strip() for row in raw_rows}
+    tenant_ids = {str(row.get("tenant_id") or tenant_id or "").strip() for row in raw_rows}
+    project_names, user_names, tenant_names = await asyncio.gather(
+        _resolve_display_names(
+            db, collection=PROJECT_COLLECTION, ids=project_ids,
+            name_fields=("title", "name"), tenant_id=tenant_id,
+        ),
+        _resolve_display_names(
+            db, collection=USER_COLLECTION, ids=user_ids,
+            name_fields=("name", "login_name"), tenant_id=tenant_id,
+        ),
+        _resolve_display_names(
+            db, collection=TENANT_COLLECTION, ids=tenant_ids,
+            name_fields=("name", "description", "display_name"),
+            tenant_scoped=False,
+        ),
+    )
 
     department = _build_attribution(
         normalized,
@@ -796,20 +888,24 @@ async def _attribution_dimensions(
     project = _build_attribution(
         normalized,
         dimension="project",
-        dimension_of=lambda row: str(row.get("project_id") or row.get("workspace_id") or "").strip() or UNASSIGNED,
-        note="项目维度取 project_id（046 FR-005），迁移期回退 workspace_id；无项目归属归 未分配。",
+        dimension_of=lambda row: _display_name(
+            row, project_names, "project_id", "workspace_id"
+        ),
+        note="项目维度取 project_id（046 FR-005）并解析 projects.title；迁移期回退 workspace_id；查不到名称时保留原始 ID，无项目归属归 未分配。",
     )
     user = _build_attribution(
         normalized,
         dimension="user",
-        dimension_of=lambda row: str(row.get("user_id") or "").strip() or UNASSIGNED,
-        note="用户维度取调用记录的 user_id；匿名/系统调用归 未分配。",
+        dimension_of=lambda row: _display_name(row, user_names, "user_id"),
+        note="用户维度取 user_id 并解析 end_users.name；查不到名称时保留原始 ID；匿名/系统调用归 未分配。",
     )
     enterprise = _build_attribution(
         normalized,
         dimension="enterprise",
-        dimension_of=lambda row: str(row.get("tenant_id") or tenant_id).strip() or UNASSIGNED,
-        note="企业维度取查询范围的 tenant_id（008 已固定租户隔离）。",
+        dimension_of=lambda row: _display_name(
+            row, tenant_names, "tenant_id", default=tenant_id
+        ),
+        note="企业维度取 tenant_id 并解析 tenants.name；查不到名称时保留原始 ID（008 已固定租户隔离）。",
     )
     return {
         "departmentAttribution": department,
