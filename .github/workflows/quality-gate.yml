@@ -45,6 +45,14 @@ jobs:
         run: scripts/check-secrets.sh --all
       - name: Build-critical action pinning
         run: python3 scripts/check_action_pinning.py
+      # The base-image bundle is the supply chain of the offline build: it
+      # decides which third-party base images the project depends on and which
+      # ones get mirrored for restricted networks. A build target missing from
+      # MOGO_BASE_IMAGE_DOCKERFILES does not fail the build -- its base image
+      # just never reaches the bundle and the gap surfaces later as a pull
+      # failure against an unreachable registry.
+      - name: Base-image discovery covers all build targets
+        run: bash scripts/check_base_image_discovery.sh
       - name: Contributor guidance
         if: ${{ github.ref == 'refs/heads/main' }}
         run: |
