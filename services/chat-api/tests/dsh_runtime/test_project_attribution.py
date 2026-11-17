@@ -79,9 +79,13 @@ def test_gateway_call_records_project_id_and_user_id(monkeypatch) -> None:
 
 async def _test_records_project_and_user(monkeypatch) -> None:
     captured: list[Any] = []
+    async def fake_submit(record):
+        captured.append(record)
+        return True
+
     monkeypatch.setattr(
         "app.infrastructure.runtime_services.token_usage_dispatcher.submit",
-        lambda record: (captured.append(record), True)[1],
+        fake_submit,
     )
 
     bindings = _FakeBindings("proj-attr")
@@ -120,9 +124,13 @@ def test_gateway_call_unbound_session_records_default_project(monkeypatch) -> No
 
 async def _test_unbound_default(monkeypatch) -> None:
     captured: list[Any] = []
+    async def fake_submit(record):
+        captured.append(record)
+        return True
+
     monkeypatch.setattr(
         "app.infrastructure.runtime_services.token_usage_dispatcher.submit",
-        lambda record: (captured.append(record), True)[1],
+        fake_submit,
     )
 
     bindings = _FakeBindings(None)  # 无绑定

@@ -66,7 +66,7 @@ class InstrumentedLLMClient(BaseLLMClient):
             error_text = str(exc)
             raise
         finally:
-            self._submit_record(
+            await self._submit_record(
                 method="ainvoke",
                 messages=messages,
                 kwargs=kwargs,
@@ -96,7 +96,7 @@ class InstrumentedLLMClient(BaseLLMClient):
             error_text = str(exc)
             raise
         finally:
-            self._submit_record(
+            await self._submit_record(
                 method="astream",
                 messages=messages,
                 kwargs=kwargs,
@@ -132,7 +132,7 @@ class InstrumentedLLMClient(BaseLLMClient):
             error_text = str(exc)
             raise
         finally:
-            self._submit_record(
+            await self._submit_record(
                 method="ainvoke_structured",
                 messages=messages,
                 kwargs=kwargs,
@@ -161,7 +161,7 @@ class InstrumentedLLMClient(BaseLLMClient):
     def consume_invocation_record(self) -> Dict[str, Any] | None:
         return self._inner.consume_invocation_record()
 
-    def _submit_record(
+    async def _submit_record(
         self,
         *,
         method: str,
@@ -242,7 +242,11 @@ class InstrumentedLLMClient(BaseLLMClient):
             )
             from app.infrastructure.runtime_services import token_usage_dispatcher
 
-            submitted = token_usage_dispatcher.submit(record)
+            # submit() is async (the queue-full branch writes to the DLQ).
+            # Awaiting it is mandatory: calling it without await only creates
+            # a coroutine that is dropped on the floor, so no usage record
+            # ever reaches token_usage_logs and the Dashboard metrics stay 0.
+            submitted = await token_usage_dispatcher.submit(record)
             if not submitted:
                 logger.warning(
                     "token usage submit skipped",
