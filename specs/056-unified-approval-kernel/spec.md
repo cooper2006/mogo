@@ -170,6 +170,8 @@ class ApprovalKernel:
 - 每个 method 完成后**必须**写一条 `gate_events` 审计事件（R-7）
 - 禁用旧 `ApprovalRegistry`（`admin-api/app/governance/layers/approval.py`）的 `validate_and_consume` 入口（`:173-180`），保留 `approve`/`consume` 两阶段语义不变但迁移至 Kernel
 
+> **落地更正（2026-11-16，spec 061 OQ5=A）**：上述"禁用旧入口 / 迁移至 Kernel"是目标态，实际以特性开关 `APPROVAL_KERNEL_ENABLED`（`app/common/approval_mirror.py`）控制，**代码默认 False**——工具判权生产路径仍走 legacy `ApprovalRegistry`，kernel 仅影子镜像；开启路径的判权替代与双路由兜底由 061 落地。切换/回滚运维步骤见 `docs/runbooks/approval-kernel-cutover.md`。
+
 ---
 
 ### R-2 revision 原子条件更新仲裁（解决 P1-2）
@@ -232,6 +234,8 @@ approval.{source_type}.{action}
 ---
 
 ### R-7 下线兼容层
+
+> **落地更正（2026-11-16，spec 061 OQ5=A）**：本节的"废弃 / 全部迁移"仅在 `APPROVAL_KERNEL_ENABLED=true` 的 tool 来源路径部分成立（061 落地，含 legacy 存量双路由兜底）；SOP / portal 调用方仍走旧状态机 + 影子镜像，下线延后独立特性处理。运维切换与回滚见 `docs/runbooks/approval-kernel-cutover.md`。
 
 - `services/admin-api/app/governance/layers/approval.py:ApprovalRegistry` → 废弃，所有调用方迁移至 `ApprovalKernel`
 - `services/chat-api/app/orchestration/human_approval.py:human_decide()` → 内部改为调 `ApprovalKernel.decide(source=SOP, ...)`

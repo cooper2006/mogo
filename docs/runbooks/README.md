@@ -32,6 +32,7 @@
 | 错误率升高 | [high_error_rate.md](high_error_rate.md) | `MogoAvailabilityBurnRate*`、`MogoCriticalPathErrorRateSpike` |
 | 延迟劣化 | [latency_regression.md](latency_regression.md) | `MogoLatencyP99High` |
 | 服务不就绪 | [service_not_ready.md](service_not_ready.md) | `MogoServiceNotReady`、`MogoServiceScrapeDown` |
+| 审批内核切换/回滚（061，运维操作非故障） | [approval-kernel-cutover.md](approval-kernel-cutover.md) | 无关联告警 |
 
 ## 2. 分级与响应时限（FR-17）
 

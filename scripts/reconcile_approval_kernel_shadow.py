@@ -16,7 +16,9 @@
   为 060 G2 补齐的字段，legacy 票据一直携带）；
 * ``reason``   — 签发透传的审批缘由。
 
-输入 case schema（JSON 数组，``--cases`` 供运维离线抽样生成）：
+输入 case schema（JSON 数组，``--cases`` 供运维离线抽样生成；``--sample N``
+直连生产库抽取最近 N 条真实票据自动还原，轮次结果追加 JSON lines 台账，
+spec 061 US1）：
 
 .. code-block:: json
 
@@ -165,11 +167,11 @@ async def replay_case(case: dict, modules=None) -> dict:
     ticket = await kernel.issue(
         source=ak.ApprovalSource.TOOL, source_id=case["action_id"],
         tenant_id=case["tenant_id"], actor_id=case["actor_id"],
-        approver_id=case.get("approver_id") or str(
-            (case.get("decisions") or [{}])[0].get("actor", "")
-        ),
+        approver_id=str(case.get("approver_id") or ""),
         deadline=now + timedelta(minutes=ttl),
         risk_level=case.get("risk_level", ""), reason=case.get("reason", ""),
+        # 061 SC-4：内核已原生承接 FR-9 会签，对账必须同参重放才公平。
+        required_approvals=int(case.get("required_approvals", 1)),
     )
     kernel_errors: list[str] = []
     for step in case.get("decisions", []):
@@ -181,6 +183,17 @@ async def replay_case(case: dict, modules=None) -> dict:
                 approved=bool(step["approved"]),
             )
         except Exception as exc:  # legacy decide 返回 False 的等价面
+            kernel_errors.append(type(exc).__name__)
+    if case.get("consume"):
+        consumer = str(case.get("consumer") or case["actor_id"])
+        await registry.consume(
+            action_id=case["action_id"], token=token, actor=consumer)
+        try:
+            await kernel.consume(
+                source=ak.ApprovalSource.TOOL, source_id=case["action_id"],
+                tenant_id=case["tenant_id"], token=ticket.token, actor_id=consumer,
+            )
+        except Exception as exc:  # noqa: BLE001 - 差异经三元组比对呈现
             kernel_errors.append(type(exc).__name__)
     ker_doc = await kernel_db[ak.TICKETS_COLLECTION].find_one(
         {"source_id": case["action_id"]}
@@ -249,21 +262,144 @@ SMOKE_CASES = [
 ]
 
 
+# ── 061 US1：线上票据 → case 还原（--sample 运维抽样） ─────────────────
+def case_from_legacy(doc: dict) -> dict:
+    """把一条 ``gate_approvals`` 真实票据还原成可双跑重放的 case。
+
+    还原规则（spec 061 US1）：
+    * ``approver_id=""``：工具票据签发期审批人未知，走内核空审批人语义
+      （跳过 R-5 精确匹配但拦申请人自批），与生产判权分支一致；
+    * approvals[] 逐条还原为 approve 决策序列（含 required_approvals 保真）；
+      approvals 缺失时回退 decided_by 单步；
+    * denied → 单条 deny（decided_by）；consumed → approve 序列 + consume 步；
+    * expired 或已逾期的 pending → ``ttl_minutes=0`` 探针：两侧各做一次
+      决策触发 lazy-expiry，终态应同为 expired；
+    * 在期 pending → 空决策序列。
+    """
+    from datetime import datetime, timezone as _tz
+
+    now = datetime.now(tz=_tz.utc)
+    status = str(doc.get("status") or "")
+    expires_at = doc.get("expires_at")
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=_tz.utc)
+    approvals = [
+        str(a.get("decided_by") or "")
+        for a in (doc.get("approvals") or [])
+        if a.get("decided_by")
+    ]
+    decided_by = str(doc.get("decided_by") or "")
+    if not approvals and decided_by:
+        approvals = [decided_by]
+
+    case = {
+        "action_id": str(doc.get("action_id") or ""),
+        "tenant_id": str(doc.get("tenant_id") or ""),
+        "actor_id": str(doc.get("user_id") or ""),
+        "approver_id": "",
+        "tool": str(doc.get("tool") or ""),
+        "risk_level": str(doc.get("risk_level") or ""),
+        "reason": str(doc.get("reason") or ""),
+        "required_approvals": int(doc.get("required_approvals") or 1),
+        "ttl_minutes": 5,
+        "decisions": [],
+        "consume": status == "consumed",
+        "consumer": str(doc.get("user_id") or ""),
+    }
+    if status in ("approved", "consumed"):
+        case["decisions"] = [{"approved": True, "actor": a} for a in approvals]
+    elif status == "denied":
+        case["decisions"] = [
+            {"approved": False, "actor": decided_by or (approvals[0] if approvals else "")}
+        ]
+    elif status == "expired" or (status == "pending" and expires_at and expires_at < now):
+        case["ttl_minutes"] = 0
+        case["consume"] = False
+        case["decisions"] = [{"approved": True, "actor": "reconcile-expiry-probe"}]
+    return case
+
+
+LEDGER_PATH = REPO_ROOT / "deliverables" / "approval-kernel-reconciliation-log.jsonl"
+REPORT_DIR = REPO_ROOT / "deliverables"
+
+
+def append_ledger(path: Path, entry: dict) -> None:
+    """轮次台账：一行一条 JSON（OQ4 的 3 日 × 3 轮零差异判定凭据）。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
+
+
+async def fetch_sample_cases(collection_name: str, size: int) -> list[dict]:
+    """从生产库读最近 ``size`` 条 gate_approvals 票据并还原为 case。"""
+    if str(_ADMIN_API) not in sys.path:
+        sys.path.insert(0, str(_ADMIN_API))
+    from app.core.db import get_db
+
+    db = get_db()
+    docs = await (
+        db[collection_name].find({}).sort("created_at", -1).limit(size).to_list(size)
+    )
+    return [case_from_legacy(doc) for doc in docs]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cases", help="JSON 文件：对账输入 case 数组")
+    parser.add_argument(
+        "--sample", type=int, metavar="N", default=0,
+        help="运维抽样：从生产库 gate_approvals 读最近 N 条票据还原对账（需可连库）",
+    )
+    parser.add_argument(
+        "--no-ledger", action="store_true",
+        help="不写轮次台账（默认追加 deliverables/approval-kernel-reconciliation-log.jsonl）",
+    )
     args = parser.parse_args()
-    if args.cases:
+
+    if args.sample:
+        try:
+            cases = asyncio.run(fetch_sample_cases("gate_approvals", args.sample))
+        except Exception as exc:  # 连不上库 ≠ 判权差异：以独立退出码区分
+            print(f"--sample 需要可访问的生产 MongoDB（本地 mongod / MONGO_URI）：{exc}",
+                  file=sys.stderr)
+            return 2
+        mode = "sample"
+    elif args.cases:
         cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+        mode = "cases"
     else:
         cases = SMOKE_CASES
+        mode = "smoke"
+
     report = asyncio.run(run_reconciliation(cases))
     print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
     print(
         f"reconciled {report['total']} case(s), "
         f"{report['diff_count']} diff(s)", file=sys.stderr,
     )
-    return 1 if report["diff_count"] else 0
+    exit_code = 1 if report["diff_count"] else 0
+
+    if not args.no_ledger:
+        from datetime import datetime as _dt
+
+        ts = _dt.now(tz=timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        entry = {
+            "ts": ts,
+            "mode": mode,
+            "sample_size": args.sample if mode == "sample" else 0,
+            "total": report["total"],
+            "diff_count": report["diff_count"],
+            "exit_code": exit_code,
+        }
+        if mode == "sample" and report["diff_count"]:
+            report_path = REPORT_DIR / f"approval-kernel-reconciliation-report-{ts}.json"
+            report_path.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2, default=str),
+                encoding="utf-8",
+            )
+            entry["report_path"] = str(report_path.relative_to(REPO_ROOT))
+        append_ledger(LEDGER_PATH, entry)
+    return exit_code
 
 
 if __name__ == "__main__":
