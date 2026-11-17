@@ -489,6 +489,20 @@
 
 ---
 
+## 2026-11-17 复核增补（standard 深度全量 QA · orbstack · 60 特性口径）
+
+> 来源：`deliverables/QA-AUDIT-STANDARD-2026-11-17.md`。按「文档留档不回改」原则，上方 11-16 权威节保留原文，**对外权威口径以本节为准**。
+
+- **特性数**：磁盘 **60 个**（001–053 + 055–061；054 资源中心由其它会话在途、磁盘未落地）。新增 **060**（三流 P3 收口）与 **061**（审批内核生产判权切换），均已由各 spec 的「落地记录」节登记；README 中英已同步 58→60。
+- **五件套**：60 个特性均有 `spec.md` / `plan.md` / `tasks.md`；其中 **58/60** 另齐 `quickstart.md` 与 `checklists/requirements.md`，**060 / 061 缺这两件**（如实登记为保留项，不假勾）。
+- **tasks.md 勾选**：**1828/1843 = 99.19%**（本轮全量重扫，较 11-16 的 1796/1811 增 32/32，来自 060 的 18 项与 061 的 14 项）。
+- **版本口径**：8 处版本来源全部 **0.2.8**，与 `git tag v0.2.8` 对齐；HEAD 见审计报告 §1。
+- **权威运行环境**：**orbstack**（`docker context show = orbstack`，Server 29.8.2 / overlayfs）。
+- **本轮 P1 修复（工作台 metrics 全零）**：见审计报告 §8 — `InstrumentedLLMClient` 未 await `TokenUsageDispatcher.submit()`，且 dispatcher worker 缺 `TokenUsageRepository` 顶层 import；两个缺陷叠加使 `token_usage_logs` 恒为 0，工作台 metrics 区全零。均已修复并加回归测试。
+- **本轮 P3 修复（A7 治理）**：4 个 approval_kernel 副本的 `outbox_id` / `event_id` / `ticket_id` 改用 `generate_hex32_id`；document-parser 补齐该别名。
+
+---
+
 ## 六（补 11）、三流设计复审 P3 收口特性（spec 060，2026-11-16 立项并落地）
 
 > **来源**：`deliverables/DESIGN-REVIEW-2026-11-16-THREEFLOWS.md` 六组未收口缺口（G1–G6）。正向 SDD：spec/plan/tasks 先于代码；OQ1–OQ6 已全部拍板（spec 060 决策表）。
