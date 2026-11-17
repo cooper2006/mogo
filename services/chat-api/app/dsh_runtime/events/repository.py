@@ -101,7 +101,7 @@ class KernelEventRepository:
                 "kernel_event": event.model_dump(mode="json"),
                 "received_at": now,
             }
-            inbox_ops.append(UpdateOne({"event_id": event.event_id}, {"$setOnInsert": inbox}, upsert=True))
+            inbox_ops.append(UpdateOne({"kernel_session_id": event.session_id, "cursor": event.cursor}, {"$setOnInsert": inbox}, upsert=True))
             if write.projected is not None:
                 row = {
                     **write.projected,
