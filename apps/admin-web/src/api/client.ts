@@ -43,7 +43,10 @@ apiClient.interceptors.response.use(
   (error) => {
     if (axios.isAxiosError(error)) {
       const status = error.response?.status;
-      if (status === 401 || status === 403) {
+      // 401 = 登录失效，清会话并跳登录；403 = 已登录但权限不足，
+      // 必须保留会话并停留在当前页，交由调用方展示「无权限」提示，
+      // 否则点一个无权操作就被踢到登录页，体验上像登录失效。
+      if (status === 401) {
         const authStore = useAuthStore();
         const isPlatformAdmin = authStore.isPlatformAdmin;
         if (authStore.token) {

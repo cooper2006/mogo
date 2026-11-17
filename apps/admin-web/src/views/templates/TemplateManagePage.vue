@@ -48,6 +48,22 @@ const columns = [
     ),
   },
   { title: '描述', key: 'description', ellipsis: { tooltip: true } },
+  {
+    title: '操作', key: 'actions', width: 220,
+    render: (row: TemplateSummary) => h(NSpace, null, {
+      default: () => [
+        row.state !== 'published'
+          ? h(NButton, { size: 'small', type: 'primary', onClick: () => onPublish(row) }, { default: () => t('上架') })
+          : null,
+        row.state === 'published'
+          ? h(NButton, { size: 'small', type: 'warning', onClick: () => onUnpublish(row) }, { default: () => t('下架') })
+          : null,
+        row.state === 'published'
+          ? h(NButton, { size: 'small', onClick: () => openClone(row) }, { default: () => t('克隆') })
+          : null,
+      ],
+    }),
+  },
 ];
 
 async function load() {
@@ -167,27 +183,6 @@ onMounted(load);
         :loading="loading"
         :row-key="(row: TemplateSummary) => row.template_id"
       />
-      <NSpace v-if="!loading && templates.length > 0" style="margin-top: 16px">
-        <template v-for="row in templates" :key="row.template_id">
-          <NButton
-            v-if="row.state !== 'published'"
-            size="small"
-            type="primary"
-            @click="onPublish(row)"
-          >{{ t('上架') }}</NButton>
-          <NButton
-            v-if="row.state === 'published'"
-            size="small"
-            type="warning"
-            @click="onUnpublish(row)"
-          >{{ t('下架') }}</NButton>
-          <NButton
-            v-if="row.state === 'published'"
-            size="small"
-            @click="openClone(row)"
-          >{{ t('克隆') }}</NButton>
-        </template>
-      </NSpace>
       <p v-if="error" style="color: #d03050">{{ error }}</p>
     </NCard>
 
