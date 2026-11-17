@@ -142,7 +142,7 @@ async def install_organization_skill_zip(
 
     await record_skill_event(
         tenant_id=principal.tenant_id,
-        user_id=str(principal.get("user_id") or principal.get("service_id") or ""),
+        user_id=str(principal.user_id or ""),
         action="skill.installed",
         target=str(result.get("id") or ""),
         details={"scope": "organization", "fileName": str(file.filename or ""), "version": str(result.get("version") or "")},
