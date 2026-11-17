@@ -81,6 +81,7 @@ Agent 的内容生成流水线可按输出规格产出交付物：报告/文章�
 - FR-9: 解析/生成/预览任务全部有任务态（成功/失败/进行中），失败原因可定位
 - FR-10: 检索与产物访问遵循租户/组织隔离（retrieval_access_policy）
 - FR-11: Docling 未安装时子回退解析器覆盖 TXT/MD/CSV/JSON/DOCX/文本型 PDF，其余格式报明确错误
+- FR-12: HTML 格式（`.html` / `.htm`）MUST 在上传端点与运行时解析器两侧同时支持，MUST 与前端 `accept` 白名单保持一致（前端可选集合 MUST ⊆ 后端可解析集合）；HTML 按**直读文本**处理（不依赖 Docling），与 MD/TXT 同路径
 
 ## Non-Goals
 - 不改变现有 Docling 版本 pin 策略与离线模型资产约定
@@ -100,3 +101,27 @@ Agent 的内容生成流水线可按输出规格产出交付物：报告/文章�
 - 技术实现（解析管线、装配管线、任务态存储）由 plan.md 承载
 - 与特性 001（gatekeeper）的关系：产物生成与下载复用 001 的权限码与审计
 - 与特性 002（session-versioning）的关系：内容生成会话的 commit/share 沿用 002 快照与秘密过滤
+
+## 落地更正：HTML 文档格式支持落地（2026-11-17，`7721970f` / `3ca3a954` / `665fab18` / `8c74f4e9`）
+
+**背景**：FR-1 的支持格式集合此前未包含 HTML，实际使用中 HTML 文档在**四个环节各自断裂**：
+
+| 环节 | 断裂表现 |
+|---|---|
+| 前端文件选择器 `accept` | 选不到 `.html` / `.htm` |
+| chat-api 上传端点 `allowed_exts` | 缺 `.html` / `.htm` → 400 `Unsupported document type`，UI 表现为「服务端无响应」 |
+| 本地运行时解析器 | 无 HTML 代码路径 |
+| 远程 document-parser | 无 HTML 代码路径 |
+
+即**前端认、后端收，但无解析实现**——格式支持在四层之间不一致。
+
+**修复（逐环节补齐）**：
+
+1. `apps/user-web/src/components/chat/ChatComposer.vue` 的 `accept` 过滤补 `.html` / `.htm`。
+2. `services/chat-api/app/api/endpoints/dsh_chat.py` 上传端点 `allowed_exts` 补 `.html` / `.htm`。
+3. `services/chat-api/app/services/document_parser.py` 与 `runtime_parse_service.py` 的直读文本集合加入 `html` / `htm`——HTML 按**直读文本**处理（与 MD/TXT 同路径），**不依赖 Docling**，因此在 Docling 未安装的环境同样可用（FR-11 的子回退路径天然覆盖）。
+4. `apps/user-web/src/components/chat/useComposerAttachments.ts` 修复 HTML 附件在聊天输入框被**静默丢弃**的问题。
+
+**口径**：HTML 走**直读文本**而非结构化解析——这是与 FR-1「PDF/DOCX 等需保留表格结构与 OCR」的取舍，HTML 的可解析结构由上游生成方保证。003 的 FR-2（结构化 Markdown + 表格保留）对 HTML **不适用**，HTML 的产物为原文文本。该取舍对用户可见：HTML 中的表格不会还原为结构化表格，但内容不丢失、可被 RAG 检索。
+
+**一致性要求（新增）**：格式支持 MUST 在「前端 accept 白名单 / 上传端点 allowed_exts / 运行时解析器」三处同步维护，任一处缺失即产生「前端可选、后端拒收」或「后端收下但无法解析」的断链。本条与 005 的知识文档上传白名单对齐（见 005 spec「落地更正：知识文档上传白名单与后端支持集合对齐」）同属此类一致性要求。

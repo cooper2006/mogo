@@ -113,7 +113,7 @@
 - **FR-003**: 系统 MUST 为每个 `(tenant_id, user_id)` 幂等生成一条 `_id = "default"` 的默认项目（重复调用不产生第二条）；默认项目 MUST NOT 被归档或删除。
 - **FR-004**: `chat_sessions` MUST 具备 `project_id` 字段；code 会话取绑定的 workspace id，web 会话取 `"default"`；**新会话 MUST NOT 留空**。
 - **FR-005**: 用量事实 MUST 以 `project_id` 归集（`TokenUsageRecord.workspace_id` 改名 `project_id`）；单次调用下钻 MUST 返回 `projectId`（原 `workspaceId`）。
-- **FR-006**: 模型网关令牌 MUST 携带 `user_id`（与工具网关令牌对齐）；网关 MUST 按会话 id 反查绑定得到 `project_id`（带短 TTL 缓存，查不到落 `"default"`）；**MUST NOT 信任请求体里客户端上报的 workspace id**。
+- **FR-006**: 模型网关令牌 MUST 携带 `user_id`（与工具网关令牌对齐）；网关 MUST 按会话 id 反查绑定得到 `project_id`（带短 TTL 缓存，查不到落 `"default"`）；**MUST NOT 信任请求体里客户端上报的 workspace id**。> **落地更正（2026-11-17，`9b6b52a8`）**：本条的「查不到」判据已被收紧为**三级回退**——① 绑定行 `source_workspace_id`（desktop/Code 路径权威）；② 绑定行缺失该字段时回退**会话自身的 `chat_sessions.project_id`**（FR-004 权威归属）；③ 前两者皆无才落 `"default"`。原实现只读 ①，而 web 路径建绑定时从未写入该字段（实测 4/4 全为 `null`），导致 `token_usage_logs.project_id` 恒落 `"default"`、驾驶舱「项目」维度显示 `default` 而非真实项目名。详见下方「落地更正：项目归因断链修复（2026-11-17）」。
 - **FR-007**: 内容/呈现等旁路服务 MUST 以合并方式写请求上下文，MUST NOT 整体覆盖（避免冲掉 `agent_id` / `skill_id`）。
 - **FR-008**: 系统 MUST 提供一次性回填：遍历会话绑定把历史会话的 `project_id` 补齐（无绑定者落 `"default"`）；回填 MUST 分批、可重入、产出失败清单（D4）。
 - **FR-009**: 项目归档 MUST 由客户端对账触发上报（D7）；服务端 MUST NOT 定时扫描或按时间推测；归档 MUST 保留策略行与历史用量。
@@ -159,3 +159,29 @@
 ## 前端文案统一（2026-11-03，`30b9755b`）
 
 本特性的「项目」概念对用户可见的措辞此前在 user-web 里混用「工作区」（`DshWorkspace` 客户端载体的历史叫法）。`30b9755b` 把 user-web 侧边栏、目录选择、会话分组等用户可见文案统一改为「项目」系列（含英文镜像，i18n 一致）；**仅改展示文案，未动 `value:'workspace'`/`'tree'` 等代码标识符**，因此本特性的数据模型、集合名与 API 契约不变，本 spec 其余 FR/SC 无需修订。
+
+## 落地更正：项目归因断链修复（2026-11-17，`9b6b52a8`）
+
+**背景**：驾驶舱「项目」维度此前显示 `default` 而非真实项目名（如 `myPro`）。取证显示问题**不在展示层而在写入侧**——`token_usage_logs.project_id` 本身存的是裸串 `"default"`：
+
+| 环节 | 修复前实际值 | 修复后 |
+|---|---|---|
+| `token_usage_logs.project_id` | `"default"` | `web-project-1794888351623-p2lv93`（myPro） |
+| `chat_sessions.project_id` | `web-project-...-p2lv93`（正确） | 不变 |
+| `projects._id` → `title` | `...-p2lv93` → `myPro` | 不变 |
+
+**三段断链与对应修复**：
+
+1. **绑定不写项目归属**：`chat_service.py` 两处 `create_binding(...)` 均未传 `source_workspace_id`，实测 `agent_kernel_bindings` 该字段 4/4 全为 `null`。→ web 路径建绑定时写入会话的权威 `project_id`。
+2. **解析器只读绑定**：FR-006 的 `ProjectIdResolver` 原仅读 `binding.source_workspace_id`，读不到即回退 `"default"`。→ 引入三级回退（见 FR-006 落地更正），并由 `application.py` 注入 `ConversationRepository` 作为回退数据源。
+3. **默认项目别名未映射**：默认项目对外契约 id 为 `default`，物理主键按租户分片为 `default:<tenant_id>`，按 `default` 查 `projects._id` 必然查不到。→ admin-api 侧补默认项目别名映射；查不到仍保留原始 id（诚实原则），查询带租户边界不跨租户命中。
+
+**服务端权威原则（新增口径）**：`dsh_chat.py` 中已有会话以其**服务端** `project_id` 为权威，客户端在 `output_spec.project_id` 上报的值仅作新建会话时的提示，**不覆盖服务端事实**（实测客户端上报 `client-should-not-win` 被正确忽略）。此原则落实 FR-006 的「MUST NOT 信任请求体里客户端上报的 workspace id」——该约束原先只覆盖 workspace id，现覆盖**全部**项目标识来源。
+
+**兼容性**：`source_workspace_id` 在 desktop/Code 路径专指 Code 工作区；web 路径（`execution_location="server"`）复用该字段**不污染** `code_project` 投影——该投影仅在 desktop/remote_sandbox 生效。绑定行的 `source_workspace_id` 仍优先于会话回退，desktop 路径行为零变化。
+
+**验证口径**：`ProjectIdResolver` 三级回退由 `tests/dsh_runtime/test_project_attribution.py` 覆盖（4 项，`git stash` 回退验证确实会红）；端到端经真实 HTTP API 续聊产生 3 条新 usage 行，`project_id` 全部为 myPro 且 DLQ=0。历史脏数据按会话权威归属回填。SC-002 的「项目维度显示真实项目名」自此具备数据供给。
+
+## 落地更正：web 项目创建改用服务端目录浏览器（2026-11-17，`da375020`）
+
+`apps/user-web/src/App.vue` 的 web 项目创建改用**服务端目录浏览器**（而非纯客户端本地路径选择），与 US1 场景 1「选目录 → 项目落库」的语义保持一致；项目 `_id` 仍为客户端生成的 workspace id，FR-001 / FR-013 的集合与契约口径不变。

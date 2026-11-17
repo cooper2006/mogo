@@ -125,3 +125,17 @@ LLM 调用按配置的主/备供应商顺序执行；主供应商失败（超时
 ### OQ-4 failover 事件落点（plan 原 OQ-4）
 - **决策**：复用 `token_usage_logs` 附加字段（`failover_from` / `failover_to` / `degradation_step`），**不新增独立 collection**。理由：计量与韧性事件同源，合并落库避免双写；驾驶舱（008）查询 token_usage_logs 即可聚合。
 
+## 落地更正：失败原因向用户侧透出（2026-11-17，`83cfaee6`）
+
+**背景**：本 spec FR-10 要求「所有供应商全故障 → 返回聚合错误（含各供应商失败原因）」，但**失败原因在跨服务投影链路上被丢弃**——调用侧只看到通用的「任务未正常完成」，既看不到供应商/模型/错误码，也无法判断是重试耗尽、降级链耗尽还是路由本身不匹配。
+
+**根因**：`turn.completed` 的 reason 里带着真实失败原因（`{"kind":"error","error":{"message":...,"code":...}}`），但 chat-api 的事件投影只保留 `reason.kind`，`run.failed` 的 payload 变成裸的 `{"reason":"error"}`，`message` 与 `code` 全丢。前端 `ExecutionViewV3` 读的正是 `payload.message`。
+
+**修复**：
+- chat-api `dsh_runtime/events/projection.py` 透传 `reason.error` 的 `message` / `code` 到 `run.failed.payload`——`run.failed` 的 payload 白名单**本就允许**这两个字段，实时流与持久化两条路径同时受益，未新增字段、未放宽白名单边界。
+- user-web `failureMessageKey` 识别 `profile model mismatch`（模型路由不匹配）；补上 locale 中一直缺失的 `execution.v3.failed_session_missing`（测试引用了该 key 但 locale 未定义）。
+
+**与本 spec 条款的关系**：本修正兑现的是 FR-10「聚合错误含各供应商失败原因」的**最后一公里**——错误在 provider 层已分类完整（`degradation_reason` 4 类枚举、failover/degradation 事件），断的是从 kernel 事件到用户界面的透传。FR-7「事件全部日志可观测」同样受益：日志侧原本可查，用户侧原本不可查。
+
+**测试**：`tests/dsh_runtime/test_step4_projection.py` 新增失败原因透传用例（含公开事件白名单断言）；`apps/user-web/tests/failure-message.test.ts` 新增 model mismatch 断言。
+

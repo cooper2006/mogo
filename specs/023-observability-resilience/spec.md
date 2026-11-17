@@ -110,7 +110,7 @@ MongoDB 自动备份（定时 mongodump，加密存储）+ 恢复演练（每季
 - **FR-7**: 每个服务入口请求生成 W3C `trace_id`（128-bit）并写入日志上下文；若请求头已含 `traceparent`，优先使用上游 trace_id（跨服务传播）
 - **FR-8**: 跨服务 HTTP 调用自动注入/提取 W3C `traceparent` header，实现 admin-api → chat-api → document-parser → LLM provider 的完整调用链
 - **FR-9**: 日志与追踪可互相跳转：日志含 `trace_id` 字段，追踪后端可通过 trace_id 查询对应日志（Grafana 或 Loki 联动）
-- **FR-10**: 异步任务（Celery/RQ/后台 worker）保留父 span 上下文（通过任务参数或 Redis key 传递 trace_id），异步任务产生的 span 与触发请求的 trace_id 一致
+- **FR-10**: 异步任务（Celery/RQ/后台 worker）保留父 span 上下文（通过任务参数或 Redis key 传递 trace_id），异步任务产生的 span 与触发请求的 trace_id 一致。**传递通道 MUST 与所用任务框架的签名校验机制兼容**：Celery 5.6 在 `apply_async` 阶段校验 kwargs 与任务签名，未声明为任务形参的 `_trace_id` 会被拒绝——此类框架 MUST 走**消息头（headers）**通道传递，MUST NOT 依赖未声明的任务参数
 
 ### US3 — 指标与 SLO
 
@@ -194,3 +194,16 @@ MongoDB 自动备份（定时 mongodump，加密存储）+ 恢复演练（每季
 - **OQ-6 SLO 目标值 — 决策：可用性 99.9%、请求延迟 P99 < 3s、LLM 调用错误率 < 1%**（采纳 spec 建议值，与 FR-14 一致）。burn rate 告警窗口首期取 1h/6h 快速档与 6h/3d 慢档两组。**如实登记**：99.9% 即每月错误预算约 43min；首期部署为单机 Compose 无热备（见 OQ-8），该目标为「承诺 + 度量」口径，由 FR-15 错误预算耗尽告警暴露差距，不假装已具备热备达成能力。**影响**：FR-14/FR-15。
 - **OQ-7 RTO/RPO 目标值 — 决策：RTO ≤ 30min、RPO ≤ 15min**（采纳 spec 建议值，与 FR-31 一致）。口径：两者均指 **MongoDB 数据面**（副本集 oplog 重建 + 备份恢复路径），2026-10-23 实测逻辑 dump 恢复耗时 ~2min、冷 tar ~8min，30min 目标有余量；应用层冷启动（compose up + 镜像在位）不计入 RTO 但须单独登记实测值。Redis 数据可丢，RPO 按 Redis 自身持久化配置如实声明（继承 024 Assumptions）。每季度演练实测并记录（FR-28/FR-31）。**影响**：FR-28~FR-31。
 - **OQ-8 跨 AZ 实现方式 — 决策：单宿主机模拟 + 备份重建（如实声明）**。理由：部署形态为单机 Compose（024 Assumptions 已定、不引入 K8s/云托管），「跨可用区」在单宿主机上无法真实度量；首期以「compose 多副本 + 外部 LB 配置模板 + 单宿主机故障注入演练」验证恢复路径存在，FR-29 验收文案明示「单宿主机演练，非真实跨 AZ」。真实跨 AZ 留待云托管形态（后续特性）。**影响**：FR-29、SC 相应项。
+
+## 落地更正：Celery 异步任务的 trace_id 传递通道（2026-11-17，`8386f7e5`）
+
+**背景**：FR-10 规定异步任务保留父 span 上下文，原实现把 `trace_id` 塞进**任务参数** `kwargs["_trace_id"]`。但 **Celery 5.6 在 `apply_async` 阶段校验 kwargs 与任务签名**——`_trace_id` 未声明为任务形参，会被拒绝。后果是文档解析任务**根本发不出去**（提交即失败），父子链路自然断开。
+
+**修复**：`services/document-parser/app/tasks/base.py` 的 `TracedTask` 改走**消息头（headers）**通道——
+
+- `apply_async`：把 `trace_id_var.get()` 写入 `options["headers"]["trace_id"]`，不再注入任务 kwargs；
+- `__call__`：从 `self.request.get("trace_id")` 取回并注入 `trace_id_var`，同时保留 `kwargs.pop("_trace_id")` 作为兼容回退（存量调用方无需同步改造）。
+
+**口径（对应 FR-10 的补齐）**：FR-10 原文允许「通过任务参数或 Redis key 传递 trace_id」，本条明确**传递通道必须与任务框架的签名校验机制兼容**——任务参数只在框架不校验时可用；框架校验 kwargs 时 MUST 走消息头。这类缺陷的特征是「提交即失败」而非「静默丢追踪」，因此**比 trace 断链更早暴露**。
+
+**影响面**：`document_parsing.py` / `preview_conversion.py` 两个路由的 `apply_async` 调用随之移除 `kwargs={"_trace_id": ...}`，改由 `TracedTask` 统一注入——任务基类是唯一的传递入口，路由层不再各自为政。

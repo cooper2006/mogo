@@ -89,6 +89,7 @@
 - **FR-007**: 视图切换 MUST NOT 中断正在进行的流式生成。
 - **FR-008**: 文案 MUST 支持中英双语（`zh` / `en`）。
 - **FR-009**: 实现 MUST NOT 引入官方 dsh 前端依赖，也 MUST NOT 绕过 chat-api（架构边界）。
+- **FR-010**: 事件持久化 MUST 幂等且与唯一索引对齐——同一 kernel session 的同一 cursor 重复写入 MUST NOT 触发重复键错误；MUST 按唯一索引的键（`kernel_session_id` + `cursor`）而非事件 id 做 upsert 过滤，否则并发写入会退化为 insert 并抛 E11000
 
 ### Key Entities
 
@@ -119,4 +120,16 @@
   - 本特性的 `SessionTrajectoryView.vue` 由 043 扩展（新增时间轴与焦点折叠），**默认无焦点时渲染行为与本特性完全一致**（逐轮堆叠全展开）。
   - 本特性 SC-003「ChatWindow 零改动」在 043 中继续成立；`domain/protocol.ts` 同样零 diff。
   - 本特性 Assumptions 中"跨轮次聚合时间线是阶段 2、后续单独迭代"由 043 承接并落地为 Stage 1（轻量时间轴），非重演执行。
+
+## 落地更正：inbox 事件持久化幂等性修复（2026-11-17，`9cce7cb9`）
+
+**背景**：本特性 Assumptions 声明「不改后端，`services/` 下零改动」——该约束此后被事件持久化链路的可靠性需求突破，但**视图层契约本身未变**（轨迹仍是对同一批 V3 事件的只读投影）。
+
+**根因**：`kernel_event_inbox` 的唯一索引是 `{kernel_session_id, cursor}`，但 `persist_batch` 的 upsert 查询用的是 `{"event_id": event.event_id}`。同一 kernel session 被两个 runtime 先后写入相同 cursor 时（`event_id` 因 runtime_id 前缀而不同），查询匹配不到已存在文档，MongoDB **退化为 insert 并触发 E11000**。`BulkWriteError` 经 `retry_persistence` 重试 4 次仍失败，最终在 `durable_writer` 抛 `RuntimeError("DSH event batch persistence failed")`，导致该轮 turn 未能正常完成。
+
+**修复**：`services/chat-api/app/dsh_runtime/events/repository.py` 的 inbox upsert 过滤条件改为 `{"kernel_session_id": session_id, "cursor": cursor}`，与唯一索引对齐。cursor 冲突时 upsert 命中已有文档并退化为 no-op（`$setOnInsert` 在 update 路径不生效），不再抛重复键错误。
+
+**口径（对应 FR-010）**：upsert 的过滤键 MUST 与唯一索引键一致——两者不一致时 upsert 会静默退化为 insert，缺陷不会在写入时报错，而是以 E11000 的形式在重试耗尽后才浮现。**幂等写入的前提是「过滤条件 == 唯一索引条件」**。
+
+**验证**：OrbStack 环境 chat-api 重建后健康，重启后无新增 persistence error；`test_step4_live_persistence.py` 10 项全通过。
 

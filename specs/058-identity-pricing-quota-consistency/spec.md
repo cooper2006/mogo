@@ -225,6 +225,17 @@ if not tenant_id or tenant_id == "default":
 - [x] 双服务 quota 计算对相同输入返回 bit-for-bit 一致结果（`test_quota_consistency.py` 10 项核心测试全绿）
 - [x] `billing.py` 不带 tenant_id 的请求返回 400 而非 200（`error_handler.py` 新增 `TenantIdRequiredError → 400` 处理器，`test_tenant_id_required_400.py` 3 项全绿）
 - [x] 双服务 `quota_policy.utc_now` 运行时指向单一权威源且返回 timezone-aware UTC（2026-11-13 修复「假导入」：删除两个本地 `def utc_now()`；`test_shared_constants_sync.py` 改为运行时对象身份断言，4 项全绿；chat-api quota 回归 26 项、admin-api quota 回归 36 项全绿）
+- [x] 审批内核 outbox/event/ticket ID 全部走 32-hex 生成器（2026-11-17，`4bc3aafb`）：standard QA 审计 A7（`check_uuid_hex_usage.py --full`）发现 4 处新增违规——chat-api `app/governance/approval_kernel.py`、chat-api `app/common/approval_kernel.py`、admin-api `app/common/approval_kernel.py`、document-parser `app/common/approval_kernel.py` 的 `outbox_id` 用 `uuid.uuid4().hex` 作实体主键。4 文件统一改用 `app.core.ids.generate_hex32_id`；document-parser 的 `app/core/ids.py` 补 `generate_hex32_id` / `generate_id` 公共别名（另两个服务已有，不补会让 document-parser 导入即崩）。复验 `--full` exit 0（存量主键 79 处已在基线、允许场景 57 处），4 文件 `py_compile` OK，三服务 `generate_hex32_id` 导入实测返回 32 位
+
+## 落地更正：审批内核 32-hex 收口（2026-11-17，`4bc3aafb`）
+
+**背景**：R-1 的「单一 ID 生成入口」此前只覆盖了**显式建模**的业务主键，而**审批内核的 outbox/event/ticket ID** 走的是各服务 vendored 副本里的 `uuid.uuid4().hex`——即同一逻辑存在四份副本（chat-api 两份、admin-api 一份、document-parser 一份），每份各自生成非 32-hex 的实体主键。这是 R-1「业务代码无须自己生成 ID，统一由 hex32 工厂注入」的直接反例，也是 P1-14「同一逻辑双副本漂移」在审批链路上的一次具体显现。
+
+**修复**：4 份 `approval_kernel.py` 副本统一改用 `app.core.ids.generate_hex32_id`；document-parser 补齐 `generate_hex32_id` / `generate_id` 别名（与另两个服务 vendored 副本对齐——**这是 4 副本一致性要求的必要条件**，否则该服务导入即崩）。
+
+**口径**：本条不改变 R-1 的渐进收口策略（存量 79 处仍在基线、CI 只拦基线外新增），只是**消除新增违规**——审批内核这条链路上的实体主键从此不会再产生非 32-hex 值。
+
+**跨特性**：056（审批单一内核）的 5 副本同步要求（见 056 spec）在此得到一处具体兑现——副本间的 ID 生成口径也纳入一致性约束。
 
 ## 风险与回滚
 

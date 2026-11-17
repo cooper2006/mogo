@@ -115,7 +115,7 @@ analytics 的 token 用量下钻（`groupBy=user_request|session` 列表与 `GET
 ### Functional Requirements
 
 - **FR-001**: `TokenUsageRecord`（`services/chat-api/app/token_usage/models.py`）MUST 新增 `agent_id`、`skill_id`、`project_id` 三个字段（默认空串），既有字段与默认值不变。~~原 `workspace_id` 字段~~按 ADR-8 D0 统一命名为 `project_id`（该字段上线后恒空、无消费方，改名零成本）。
-- **FR-002**: 埋点 MUST 落在 `services/chat-api/app/llm/instrumented_client.py::_submit_record` 的记录构造处：从 `output_spec`（含 `get_request_context()` 合并，`factory.py:72-76`）读取 `agent_id`/`skill_id`/`project_id`，与既有 `tenant_id`/`user_id`/`node_id` 同机制写入。`project_id` 由 DSH 网关按 `sessionId` 反查 `agent_kernel_bindings.source_workspace_id` 得到、缺省 `"default"`，**不信任客户端在请求体里上报的 workspace_id**。
+- **FR-002**: 埋点 MUST 落在 `services/chat-api/app/llm/instrumented_client.py::_submit_record` 的记录构造处：从 `output_spec`（含 `get_request_context()` 合并，`factory.py:72-76`）读取 `agent_id`/`skill_id`/`project_id`，与既有 `tenant_id`/`user_id`/`node_id` 同机制写入。`project_id` 由 DSH 网关按 `sessionId` 反查 `agent_kernel_bindings.source_workspace_id` 得到、缺省 `"default"`，**不信任客户端在请求体里上报的 workspace_id**。> **落地更正（2026-11-17，`9b6b52a8`）**：`project_id` 的反查改为**三级回退**（绑定 `source_workspace_id` → 会话 `chat_sessions.project_id` → `"default"`），详见 046 spec「落地更正：项目归因断链修复」。
 - **FR-003**: Agent 运行时调用链 MUST 把当前 Agent/Skill 标识传入请求上下文或 output_spec（或复用既有 Agent 执行处已设置的上下文键）；不新增独立埋点管道。
 - **FR-004**: Agent 维度聚合 MUST 支持归属链路解析：Agent/Skill 经 018 能力资产注册表解析资产名（解析不到回落原始 ID），`skill_id` 随记录携带供链路还原。
 - **FR-005**: `dashboard.py::_cost_section()` MUST 接入 `dashboard_metrics.attribute_cost`（admin-api 库函数）做部门/项目归集，接入等价于 `metering.aggregate_usage` 的多维聚合做 Agent 归集（admin-api 侧按同口径实现或共享逻辑），替换现有仅按 `model_name` 的单一分组。
@@ -172,7 +172,7 @@ analytics 的 token 用量下钻（`groupBy=user_request|session` 列表与 `GET
 - **R-3 Agent 归属链路（首期简化，与 FR-004 有偏差）**：首期 Agent 维度的桶键直接取记录的 `agent_id`（为空时回退 `node_id`），**不做 018 能力资产注册表的名称解析**——资产名解析需要跨服务读资产表且要处理改名后的历史一致性，留待 036/018 侧提供映射后增强。`skill_id` 随记录携带，供后续链路还原；文档与 reason 文案如实说明"未登记回落原始能力引用 ID"。
 - **R-4 部门维度用户数口径**：用户数 = 窗口内该部门桶下**去重 `user_id`** 计数；`user_id` 为空的行只计入调用数与成本，不计入用户数；不做跨期去重（每次查询按 24h 窗口现算）。
 - **R-5 `未分配` 桶计入对账**：`未分配` 是**真实桶**，参与该维度的 `items` 合计与 `reconciles` 校验；因为 `attribute_cost` 对所有行分桶（含未分配），各维分桶合计恒等于窗口内 `totalCost`，对账容差沿用 `COST_TOLERANCE`。
-- **R-6 项目维度取值口径**：记录只有一个字段 `project_id`——code 会话取会话绑定的 `workspace_id`，web 会话取保留值 `"default"`，埋点前历史行为空串归 `未分配`。迁移期读侧兼容 `project_id or workspace_id or "default"`，**写入只写 `project_id`**；reason 文案统一称"项目"，不再出现"空间/workspace"两个口径。
+- **R-6 项目维度取值口径**：记录只有一个字段 `project_id`——code 会话取会话绑定的 `workspace_id`，web 会话取保留值 `"default"`，埋点前历史行为空串归 `未分配`。迁移期读侧兼容 `project_id or workspace_id or "default"`，**写入只写 `project_id`**；reason 文案统一称"项目"，不再出现"空间/workspace"两个口径。> **落地更正（2026-11-17，`9b6b52a8`）**：写入侧的实际取值不再是「code 取 workspace_id / web 取 `"default"`」的二值口径——web 路径建绑定时写入会话的权威 `project_id`，解析器三级回退（绑定 → 会话 → `"default"`）。因此 web 会话**可以**归属到真实项目（如 `myPro`），`"default"` 退回为「绑定与会话均无归属」的末级兜底，而非 web 会话的常规落点。这使 SC-002 的「项目维度显示真实项目名」具备数据供给。
 - **R-7 单条 `costUsd` 的计价时点**：以**写入时埋点值** `cost_estimate_usd` 为准（007 T019 口径）；仅当该字段缺失（历史行）时用查询时的 `MODEL_PRICES` + `DEFAULT_PRICE` 兜底计算。因此价目表事后调整**不影响**已有行金额，历史行兜底值可能与当日重算值存在差异，属预期；文档不做"按现价重算"承诺。
 - **R-8 `available` 判定**：窗口内**无任何调用记录** → `available: False` + reason（"近 24h 内无调用记录"）；有记录但该维度**全部落入 `未分配`** → `available: False` + reason（"全部调用缺失该维度数据源"）；只要有**至少一行**带真实维度值 → `available: True`（reason 为 `None`），部分未分配不影响可用性判定。
 - **R-9 维度键名与返回结构**：五个归集段固定为 `departmentAttribution` / `agentAttribution` / `projectAttribution` / `userAttribution` / `tenantAttribution`（~~`businessLineAttribution` 已删除~~，~~`spaceAttribution` 更名为 `projectAttribution`~~，~~`enterpriseAttribution` 更名为 `tenantAttribution`~~）；每项结构 `{dimension, available, reason|null, note, items[]}`，`items[]` 元素 `{key, dimension, calls, tokens, cost}`（按 `cost` 降序，cost 保留 6 位小数）。008 既有 `models` / `reconciles` / `forecast` 字段**原样保留**，新维度为**追加**（响应只增不改；删除 `businessLineAttribution`、改名 `spaceAttribution`→`projectAttribution` 与 `enterpriseAttribution`→`tenantAttribution` 属破坏性变更，需同步改前端 `DashboardPage.vue` 与测试）。
@@ -192,3 +192,38 @@ analytics 的 token 用量下钻（`groupBy=user_request|session` 列表与 `GET
 - 不做前端大改——admin-web 驾驶舱成本 tab 消费新维度段（展示扩展），交互范式沿用 008。
 - 不回填历史数据的 agent_id（无来源可回填；归 `未分配` 并在 reason 注明）。
 - 不实现跨租户成本对比（008 Non-Goals 既有纪律保持）。
+
+## 落地更正：归集维度显示名解析（2026-11-17，`8386f7e5` / `25aab495`）
+
+**背景**：归集维度的桶键此前直接回显原始 ID（`default:bonc-...`、`01a1e...`、`bonc-fd...`），运营无法从看板读出这是哪个项目/用户/企业。SC-006 要求「每个维度在 API 响应中携带口径说明，运营查看时无需读代码即可理解"这个数怎么来的"」——回显裸 ID 与该目标相悖。
+
+**解析规则（admin-api 侧）**：新增 `_resolve_display_names()` / `_display_name()`，按维度回查其归属集合：
+
+| 维度 | 查找集合 | 名称字段 | 备注 |
+|---|---|---|---|
+| 项目 | `projects` | `title` → `name` | 默认项目对外契约 id 为 `default`，物理主键按租户分片为 `default:<tenant_id>`，补别名映射 |
+| 用户 | `end_users` | `name` | |
+| 企业/租户 | `tenants` | `name` → `description` → `display_name` | **按 `tenants.tenant_id` 匹配**（业务 ID），非 Mongo 内部 `_id` |
+
+**诚实原则（延续 008 纪律）**：查不到名称时**保留原始 ID 作为桶键**，不伪造名称、不静默归入「未分配」；查询带租户边界，不跨租户命中。
+
+**前端**：admin-web `DashboardPage.vue` 的归集行布局由固定百分比改为 `1fr 42px auto`，移除 `.cost-model { max-width: 45% }` 限制，长项目名不再截断。
+
+**验证**：真实 Mongo 数据下驾驶舱返回 项目 `myPro`、用户 `zhujunfeng`、企业 `bonc`、部门 `企业总部`；新增 `services/admin-api/tests/test_dashboard_attribution_names.py`（5 项全绿，回退验证确实会红）。
+
+**口径影响**：本节仅改**展示名**，不改 FR-005/FR-006 的分桶口径与 `reconciles` 对账——桶键（key）与对账仍以原始 ID 进行，展示名是 key 的可读映射，不参与求和。
+
+## 落地更正：用量落库链路修复（2026-11-17，`8dd88682` / `37b166d7`）
+
+**背景**：驾驶舱 metrics 区全零（assets/billing 正常）。取证发现两处断链，均属 FR-001/FR-002 的埋点链路本身失效，而非维度聚合问题：
+
+1. **提交未 await**：`InstrumentedLLMClient._submit_record()` 原为**同步**方法，却调用 async 的 `TokenUsageDispatcher.submit()` 且未 await——生产日志出现 `RuntimeWarning: coroutine 'TokenUsageDispatcher.submit' was never awaited`，记录从未真正进入队列。→ `_submit_record()` 改为 async，三处调用点一律 `await self._submit_record(...)`。
+2. **worker 顶层缺 import**：`dispatcher.py` 的 worker `_run()` 使用 `TokenUsageRepository`，但该类仅在局部函数内 import，触发 `NameError` 使任务落入 DLQ。→ 补顶层 import。
+
+**修复效果**：`token_usage_logs` 端到端 0→1、DLQ=0，tenant/user/tokens 均正确。这条链路是 US1（埋点底座）的实现载体——**埋点未真正落库时，五个归集维度全部无源可归**，因此本修正置于 US1 层级而非 US2。
+
+**新增测试**：`tests/llm/test_token_usage_submission.py`（提交路径）+ dispatcher worker happy-path 用例。
+
+## 落地更正：企业维度按业务 ID 解析名称（2026-11-17，`25aab495`）
+
+企业维度首版实现误用 `tenants._id`（Mongo 内部主键）匹配，而归因记录里存的是**业务 ID** `tenant_id`——两者不同值导致名称永远查不到。修正为按 `tenants.tenant_id` 查询（`_resolve_display_names()` 新增 `id_field` 参数以区分）。本节为上一节「归集维度显示名解析」的字段修正，规则本身不变。

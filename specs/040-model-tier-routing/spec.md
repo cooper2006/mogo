@@ -222,3 +222,39 @@
 - **与 040 的关系**：这是 040 的**运维补充**而非功能扩展——040 的 tier 路由逻辑本身不变，只是为"已知配额限制场景"提供一条人工指定的直连旁路。该旁路不进入 `token_usage_logs` 的 `tier` 字段（直连路径的 `tier` 仍为 `""`，同 R-9 诚实降级语义）。
 - **与 007 的关系**：直连路径仍经过 `InstrumentedLLMClient`（已接入 429 退避重试，`dbaa5261` 同时完成），429 仍会触发退避，只是不再走降级链切换模型。
 - 历史档位表现作为评估输入的二期方案需 007 计量回流数据就绪后另行澄清。
+
+## 落地更正：模型路由权威来源与每轮幂等校正（2026-11-17，`83cfaee6` / `40060ee7`）
+
+**背景**：会话内切换模型后再发消息，该轮 run 在 27ms 内必然失败，界面仅显示「任务未正常完成」。根因与本特性的 tier 分层**无关**——是**路由权威来源**被错误地固化在 Session 记录里。
+
+**根因（两段）**：
+
+1. **Session 投影压过实时配置**：DSH 解析每一步的模型路由时，先看 Session 记录的 `model/selection` 投影，仅在无记录时才回落实时 AgentOptions（dsh-agent 的 `Model.current()`）。换模型走 **profile rotate**——用前驱 session 的事件 seed 建后继 session，而 seed 携带前驱的 `model/selection` 事件——记录下来的**旧模型因此压过新 profile**，kernel 仍按旧模型调网关 adapter，而 adapter 只认自己 profile 里的模型，于是每步抛 `profile model mismatch: <旧模型>`。
+2. **runtime-host 从未真正写入 model selection**：`session-composer.mjs` 调的 `installModelSelection(agentCtx, {current})` 在 dsh 0.2.2-rc.2 的实现里**只接受 `agentCtx` 一个参数**，第二个参数被静默忽略；该函数只装 pre-step 通知监听器，**不设置 selection**。即路由权威位从未被正确写入过。
+
+**修复（权威来源确立）**：
+
+- 新增 `services/chat-api/dsh/runtime-host/src/model-selection-binding.mjs`，经 **官方 `agent.model.select({provider, model})` 接口**显式记录当前 profile 的路由，在 createSession / resumeSession 建好 agent 后调用。
+- 写入在 **create / resume / send 三个时机每轮幂等校正**：相同路由为 no-op（不重复写），确保**存活 Session** 在换模型后也被纠正，而不只覆盖新建场景。
+- 写入失败**只记日志、不中断 Session**——此时 handle 已注册，抛出会导致 Session 泄漏。
+
+**与本 spec 既有条款的关系**：
+
+- **FR-009（路由决策可观测）**的落地补齐了此前缺失的写入侧：路由决策不再只由 `log_trace` 事后观测，而有**权威投影**（Session `model/selection`）作为 kernel 的实际取值来源。
+- **R-14（静态映射段与 tiers 的共存语义）**的「按来源标记 tier」同理——路由来源（`explicit`/`by_stage`/`tier:*`/`env:*`）必须落到权威投影上，否则 kernel 与观测口径会分叉。
+- **与 R-18（同步入口诚实降级）一致**：路由写入失败时**不伪造**已生效——只记日志，`tier` 字段不虚标。
+
+**边界声明（诚实原则）**：本修正只确立「**当前 profile 的路由是权威值**」这一条，不改变 R-7 判定全序、不改变 tier 分层逻辑、不改变 007 降级链语义。旧投影被纠正而非兼容保留——因为旧值必然指向已下线的模型，继续沿用只会让每步必然失败。
+
+**验证**：真实 kernel 双 runtime 回归——修复前网关仅收到 `['model-a']`，修复后为 `['model-a','model-b']`；runtime-host 单测 `model-selection-binding.test.mjs` 4 项 + `model-rotation-model-selection.test.mjs` 覆盖存活 Session 的轮次校正。
+
+## 落地更正：模型切换失败原因透出（2026-11-17，`83cfaee6`）
+
+**背景**：失败原因被丢弃是上述必然失败的**叠加放大器**。`turn.completed` 的 reason 里带着真实失败原因（`{"kind":"error","error":{"message":...,"code":...}}`），但投影只保留 `reason.kind`，`run.failed` 的 payload 变成裸的 `{"reason":"error"}`，message 与 code 全丢。前端 `ExecutionViewV3` 读的正是 `payload.message`，拿不到就只能显示通用文案——**用户既看不到原因，也无法定位**。
+
+**修复**：
+
+- chat-api `projection.py` 透传 `reason.error` 的 `message` / `code` 到 `run.failed.payload`（该事件的 payload 白名单本就允许这两个字段，实时流与持久化两条路径同时受益）。
+- user-web `failureMessageKey` 识别 `profile model mismatch`；补上 locale 中一直缺失的 `execution.v3.failed_session_missing`（测试引用了该 key 但 locale 未定义）。
+
+**口径**：失败原因透出属于**可诊断性**要求——`run.failed` 是 kernel 事件流对外的公开投影，payload 白名单机制保证不泄漏内部对象；本次只放开白名单内既有的 `message`/`code` 两项，未新增字段、未放宽白名单边界。

@@ -71,6 +71,7 @@
 - FR-8: 个人知识可分享，分享范围受控
 - FR-9: 引用解析对 LLM 输出的 usedChunkIds 做容错（非法/缺失引用降级处理）
 - FR-10: 检索与问答事件进入审计通道（与 001 联动）
+- FR-11: 知识检索的跨服务调用 MUST 直连 `/api/v1/retrieval/search` 权威路径，MUST NOT 依赖旧 `/api/*` 的 301/308 重定向（`httpx` 默认 `follow_redirects=False`，308 响应会被原样返回而非命中业务路由）
 
 ## Non-Goals
 - 不实现业务系统语义索引（CRM/采购/财务 RAG，规划文档 P2 第 10 项）
@@ -96,3 +97,17 @@
 - **与 015（knowledge-graph-layer）**：005 的检索结果**可与图谱推理结果融合**——015 的图谱推理与 005 的 RAG 检索并列返回，融合裁决见 015 FR-9。
 - **与 017（three-scope-memory）**：005 的个人知识底层存储**可作为 017 personal scope 的存储基础**（不重复建库）；017 的记忆**进入 005 的 RAG 检索范围**（检索时按 scope 可见性过滤）。
 - **与 021（unified-context-address）**：005 的文档检索暴露 `mogo://resource/doc/<tenant>/<documentId>/<chunkId>` 根（citation 锚点 `documentId:chunkId` 即 L2 地址），L0/L1 复用 005 解析产物；021 地址层委托 005 `retrieval_access_policy` 做可见性裁剪（021 FR-1/FR-2/FR-4）。
+
+## 落地更正：组织知识检索改用权威路径（2026-11-17，`e45c164d`）
+
+**背景**：聊天中的组织知识检索经 `KnowledgeRetrievalClient` 转发到 document-parser，此前请求走旧路径 `/api/retrieval/search`。按 025 FR-27 的版本化契约，旧 `/api/*` 由 `LegacyApiRedirectMiddleware` **308 永久重定向**到 `/api/v1/*`——而 `httpx.AsyncClient` **默认 `follow_redirects=False`**，308 响应被原样返回，业务路由从未被命中，**聊天 RAG 链路整体断裂**。
+
+**修复**：`services/chat-api/app/knowledge/retrieval/retrieval_client.py` 与 `services/chat-api/app/services/document_processing_parse_client.py` 改用 `/api/v1/...` 权威路径。
+
+**口径**：本条是 025 FR-27 的**消费侧补齐**——重定向机制对浏览器与外部消费方仍然有效并保留；跨服务调用必须直连权威路径。详见 025 spec「落地更正：跨服务调用必须直连权威路径」。
+
+**影响**：US1（多源知识检索与带引用问答）与 FR-1（知识问答从内部文档多源检索）此前因路径版本不匹配而不可用；修复后 005 的核心链路恢复，FR-3「无有效片段时标注未找到依据，不编造引用」才具备可验证前提。
+
+## 落地更正：知识文档上传白名单与后端支持集合对齐（2026-11-17，`0dad3298`）
+
+admin-web 知识文档上传的 `accept` 白名单此前缺 `.html` / `.markdown`，与后端已支持的格式集合不一致——用户在前端选不到后端能解析的格式。修正为两侧集合对齐（白名单补齐 `.html` / `.markdown`）。本条与 003 的 HTML 支持配套（见 003 spec「落地更正：HTML 文档格式支持落地」），确保**前端可选集合 ⊆ 后端可解析集合**，避免用户选得到却传不上。

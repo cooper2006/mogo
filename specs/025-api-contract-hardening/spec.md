@@ -232,3 +232,29 @@ OpenAPI 定义从源码自动生成、与实测一致、CI 校验阻断；版本
 - **决策**：维度 = IP/tenant/user/endpoint 四级；阈值默认 IP:100/min、tenant:1000/min、user:100/min、endpoint:500/min（均可配）。
 - **依据**：与 001 配额模型对齐；阈值取自审计实测的常见流量上限。
 - **影响**：FR-13 实现需引入 Redis 滑动窗口限流器；阈值配置化于 `app/config/rate_limit.yaml`。
+
+## 落地更正：跨服务调用必须直连权威路径，不得依赖重定向（2026-11-17，`3b4157e0` / `e45c164d`）
+
+**背景**：FR-27 落地了「旧 `/api/*` → 新 `/api/v1/*` 永久重定向」（`LegacyApiRedirectMiddleware`：GET/HEAD → 301，其他方法 → 308）。该机制面向**浏览器与外部消费方**设计，但**跨服务服务端调用**若沿用旧路径会静默失败——本轮同时出现两处：
+
+| 调用方 | 旧路径 | 后果 |
+|---|---|---|
+| admin-api Skill ZIP 安装代理（`skill_package_proxy.py`） | `/api/organization-skills/install-zip` | **502** |
+| chat-api 组织知识检索 + parse-markdown（`retrieval_client.py` / `document_processing_parse_client.py`） | `/api/retrieval/search` | 聊天 **RAG 链路断裂** |
+
+**根因（机制层）**：非 GET 请求收到 **308** 后——
+
+- `urllib.request` 的 `HTTPRedirectHandler` **不处理 308**（仅 301/302/303/307），重定向响应直接变成 `HTTPError`；
+- `httpx.AsyncClient` **默认 `follow_redirects=False`**，308 响应被原样返回，业务侧读到的是「成功状态码之外的非 2xx」而非真实结果。
+
+即：**跨服务调用把「服务端间跳转」当成了「服务端间寻址」**，而服务端间的寻址必须是确定性的直连。
+
+**落地要求（新增口径）**：
+
+1. **跨服务调用 MUST 直连 `/api/v1/...` 权威路径**，MUST NOT 依赖 301/308 重定向完成寻址。旧路径仅供浏览器/外部消费方在迁移窗口内使用。
+2. **MUST NOT 把 3xx 当作成功**：服务端间调用需显式校验响应状态码，3xx 与 2xx 同等对待为失败并给出可定位错误。
+3. **错误须可定位到路径**：此类失败此前表现为「服务端无响应」（UI 层只看到 no-response），修正后须能直接看出是路径版本不匹配。
+
+**与既有条款的关系**：本条是 FR-27 的**消费侧补齐**，不改动 FR-27 本身——重定向机制对浏览器与外部消费方仍然有效且保留。修正的是调用方对 025 契约的理解偏差：**版本化路径是寻址的一部分，不是可以靠重定向兜底的兼容层**。
+
+**影响特性**：004（Skill ZIP 安装）、005（知识检索）——两者的跨服务调用改为 `/api/v1` 权威路径。

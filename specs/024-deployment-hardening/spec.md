@@ -220,6 +220,8 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 - **FR-050**: 容量模型与业务量的换算关系 MUST 可查，含扩容触发点
 - **FR-051**: 值班表 MUST 覆盖全部时段且无空档，联系方式 MUST 经演练验证可达
 - **FR-052**: 告警升级路径与各层级响应时限 MUST 明确；值班交接与在办事项 MUST 有记录
+- **FR-053**: 基础镜像发现清单（`deploy/cli/base-images.sh` 的 `MOGO_BASE_IMAGE_DOCKERFILES`）MUST 与 `docker-compose.build.yml` 的**全部构建目标**一一对应；两个方向都 MUST 被守卫脚本覆盖（构建目标漏登记 → 报错；清单中的陈旧条目 → 报错）。MUST 有可执行的校验脚本（`scripts/check_base_image_discovery.sh`），并纳入 CI
+- **FR-054**: 所有构建目标的 Python 基座版本 MUST 一致；依赖闭包按该版本编译的，MUST NOT 混用旧版本基座。版本升级 MUST 同步更新 CI 的 `python-version`、离线 ACR 同步清单与 base-images manifest
 
 ### Key Entities
 
@@ -265,7 +267,7 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 
 ## Assumptions
 
-- 部署形态为单机 Docker Compose（`docker-compose.yml` 已定义 13 个服务、10 个命名卷，卷前缀 `movo_`），本特性不改变该形态。
+- 部署形态为单机 Docker Compose（`docker-compose.yml` 已定义 13 个服务、10 个命名卷，卷前缀 `mogo_`，环境变量 `MOGO_VOLUME_PREFIX`），本特性不改变该形态。**〔事实更正 2026-11-17〕**：原文写作 `movo_`，卷前缀默认值已在 `327fe093` 改为 `mogo`（存量 `movo_*` 卷为历史遗留）。
 - 现有 `mogo backup` / `mogo restore`（`deploy/cli/backup.sh`）已归档 8 个卷并写 SHA256SUMS 与版本/commit 标记，QF-837 已 `pass`；US5 在此基础上补自动化、加密、保留策略与真实演练，不重写备份函数。
 - `scripts/test_backup_restore_rollback.sh` 目前把 Docker 调用全部 mock，其结果**不计入** RTO/RPO 实测值；US3 与 US5 均需一次真实环境演练。
 - 首期单区域意味着"跨可用区"以 MongoDB 副本集 + 备份重建达成，不承诺秒级切换；Redis 数据在切换中视为可丢失（RPO 按 Redis 自身持久化配置如实声明）。
@@ -274,3 +276,24 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 - 与 001 gatekeeper-governance 联动：配置变更审计、发布检查单结论、演练记录均写入既有审计体系，不新建平行审计存储。
 - 与 007 llm-gateway-resilience 联动：自动回滚触发的指标中，大模型调用相关的重试与超时指标复用 007 已定义口径，不重复定义。
 - 42 个缺陷中 41 项 `blocked` 是"基础设施未建立"，本特性绝大多数任务是**新建**（脚本、配置模板、流水线步骤、文档、演练记录），而非修改既有业务代码；因此本特性的验收主要看"基础设施存在且可验证"，不看业务代码改动量。
+
+## 落地更正：Python 基座统一到 3.13 与基础镜像发现守卫（2026-11-17，`4b7b6f30` / `276f6f41`）
+
+**背景**：sandbox 三件套（`sandbox-manager` / `sandbox-egress` / `Dockerfile.sandbox-script`）仍停留在 `python:3.10-slim-bookworm`，而 chat-api / admin-api / document-parser 的依赖闭包早已用 **Python 3.13** 编译（含 `numpy==2.5.3`，要求 `>=3.12`）。这让 base-images 离线包必须额外携带一个 `python:3.10` 镜像，而它**既不在 base-images 目录也不在 Harbor 中**——离线构建必然失败。
+
+**更深的根因（发现逻辑自身的漏项）**：`deploy/cli/base-images.sh` 的 `MOGO_BASE_IMAGE_DOCKERFILES` **漏了** `Dockerfile.sandbox-script` / `sandbox-manager` / `sandbox-egress` 三个构建目标。漏项**不会报错**——对应基础镜像对 `mogo_base_images()` 直接不可见，既不会被离线构建拉取，也不会进入导出的 base-images manifest。这正是 `python:3.10` 漏出清单的机制层原因。
+
+**修复（两条）**：
+
+1. **统一基座而非增加镜像**：`sandbox-manager` / `sandbox-egress` / `Dockerfile.sandbox-script` 的 Python 基座 3.10 → **3.13**；`Dockerfile.sandbox-script` 的 node-runtime 阶段 22 → 24（`node:22-bookworm-slim` 是唯一不在 base-images 包里的 node 基础镜像，其余服务统一 `node:24`，且 dsh-runtime-host engines 为 `^22.19.0 || >=24.0.0`）。连带更新 CI 的 `python-version`（`dsh-migration-step1.yml` / `runtime-guard.yml`）、`scripts/sync_cn_build_bases.sh` 的 ACR 同步清单、`scripts/generate-hashes.sh` 的过时说明（改为「版本须与目标服务 BASE_IMAGE 一致」）、`base-images/images/{amd64,arm64}/manifest.txt` 重新生成。
+2. **补齐发现清单 + 双向守卫**：`MOGO_BASE_IMAGE_DOCKERFILES` 补齐三个构建目标，使其与 `docker-compose.build.yml` 的 build 目标一一对应；新增 `scripts/check_base_image_discovery.sh`——在**两个方向**都拦截漂移：构建目标未登记（漏覆盖）与清单中的陈旧条目（无对应构建目标）。脚本纳入 CI（`276f6f41`）。
+
+**口径（对应 FR-053 / FR-054）**：漏登记型缺陷**不会让构建失败**，只会让缺陷静默传播到离线环境，表现为后续对不可达 registry 的拉取失败——因此必须由**显式守卫脚本**兜住，而不是依赖构建期报错。FR-053 的「两个方向都覆盖」正是针对本次发现的「漏覆盖」与「陈旧条目」两类漂移。
+
+**连带修正**：`docs/dev-build-guide.md` 澄清 manifest 只管构建期镜像，运行时镜像由 `deploy-offline.sh` 的 `*.tar` 全量加载覆盖。
+
+## 落地更正：环境变量前缀统一为 `MOGO_`（2026-11-17，`8e431460` / `e5bd062d`）
+
+全仓 `MOVO_` → `MOGO_` 前缀统一（78 个文件，覆盖服务、部署、脚本与文档），并修正 `docker-compose.yml` 中 sandbox token 清理的陈旧删除块。相关约定同步落到 `deploy/cli/backup.sh`（`MOGO_VOLUME_SUFFIXES`）与 `deploy/cli/base-images.sh`（`MOGO_BASE_IMAGE_DOCKERFILES`）。`SANDBOX_COMPOSE_PROJECT` 的默认值由 `movo` 改为 `mogo`，使 compose project 名与仓库/镜像命名空间一致——避免同机并存两套栈时互相覆盖卷与容器。
+
+**假设条款同步**：本文 Assumptions 首条「10 个命名卷，卷前缀 `movo_`」中的卷前缀默认值在 `327fe093`（`fix(deploy): 修复合并遗留缺陷与 observability 配置`）已由 `movo` 改为 `mogo`，本轮 `8e431460` 统一的是**环境变量名**（`MOVO_VOLUME_PREFIX` → `MOGO_VOLUME_PREFIX`），**变量名与默认值均为 `MOGO_` / `mogo`**。本条为该 Asumption 的事实更正——存量 `movo_*` 卷仍留在宿主机上，属历史遗留，升级后新卷使用 `mogo_*` 前缀。

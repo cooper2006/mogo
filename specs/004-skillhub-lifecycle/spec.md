@@ -89,6 +89,7 @@ Skill 可被更新（新 ZIP/新版本）与在组织内分享；更新与分享
 - FR-8: Skill 调用、启停、授权、更新、分享、安装全部进入审计通道
 - FR-9: 组织级 Skill 存储于 MongoDB，release 用 digest 去重防重复版本
 - FR-10: 已发布快照不可变（发布后 release 文档不被修改）
+- FR-11: 组织 Skill ZIP 安装的跨服务调用 MUST 直连 `/api/v1/organization-skills/...` 权威路径，MUST NOT 依赖旧 `/api/*` 的 301/308 重定向（`urllib` 不处理 308，重定向响应会变成 `HTTPError` 并最终表现为 502）
 
 ## Non-Goals
 - 不实现 Skill 全生命周期市场强化（版本灰度/回滚/低质量自动标记）——属规划文档 P2 第 12 项"Skill 市场强化"
@@ -114,3 +115,13 @@ Skill 可被更新（新 ZIP/新版本）与在组织内分享；更新与分享
 - **与 016（skill-market-hardening）**：004 的版本模型是 **016 市场侧监控/灰度/回滚/低质量标记的基础**——016 在 004 的 Skill/版本契约之上叠加市场强化，不改变 004 的草稿/发布契约（叠加层）。
 - **与 018（capability-asset-registration）**：004 的 Skill **可引用 018 注册的能力资产**——018 的资产经 `skill_refs` 与 004 的 Skill 多对多关联（一个资产可被多 Skill 引用），资产化不改变 004 的 Skill 契约。
 - **与 021（unified-context-address）**：004 的 Skill 暴露 `mogo://skill/<org>/<skillId>/<version>` 根（版本快照 digest + 元数据即 L0/L1），L0/L1 复用 004 能力描述；021 委托 004 角色授权（006）做可见性裁剪。
+
+## 落地更正：Skill ZIP 安装代理改用权威路径（2026-11-17，`3b4157e0`）
+
+**背景**：组织 Skill ZIP 安装经 admin-api 代理转发到 chat-api，此前代理请求走旧路径 `/api/organization-skills/install-zip`。按 025 FR-27 的版本化契约，旧 `/api/*` 由 `LegacyApiRedirectMiddleware` **308 永久重定向**到 `/api/v1/*`——而 `urllib.request` 的 `HTTPRedirectHandler` **不处理 308**（仅 301/302/303/307），重定向响应直接变成 `HTTPError`，最终在管理端表现为 **502**。
+
+**修复**：`services/admin-api/app/services/skill_package_proxy.py` 两处调用（ZIP 安装、Skill 依赖动作）改用 `/api/v1/organization-skills/...` 权威路径。
+
+**口径**：本条是 025 FR-27 的**消费侧补齐**——重定向机制对浏览器与外部消费方仍然有效并保留；跨服务调用必须直连权威路径。详见 025 spec「落地更正：跨服务调用必须直连权威路径」。
+
+**影响**：US4（SkillHub ZIP 安装与包校验）此前因代理路径错误整体不可用，安装链路恢复后 FR-5（校验失败不半装）才具备可验证前提。

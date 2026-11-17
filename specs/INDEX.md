@@ -535,3 +535,30 @@
 - **M3 SC-2/A4 强制（OQ3=A）**：ticket_id 经 gate detail → `run_gate_plan`（`approval_route=kernel` 缺票即拒，错误码 `approval.receipt_ticket_missing`）→ `TurnSkillSelection.approval_ticket_id` → `action_history.record` 落 `ActionReceipt.ticket_id`；`approval.consume_invalid` 登记；chat-api 接线测试 5 项绿。
 - **M4 对账运维化**：`reconcile_approval_kernel_shadow.py --sample N` 直连生产库还原真实票据双跑（consumed/co-sign/过期探针还原规则）、轮次台账 `deliverables/approval-kernel-reconciliation-log.jsonl`、环境缺失独立退出码 2；`docs/runbooks/approval-kernel-cutover.md`（零差异判定/翻开关/回滚）；056 spec R-1/R-7 加「默认 False + runbook」更正注。
 - 口径修正：磁盘特性数 59→**60**（新增 061）；spec.md 累计 60 份。翻开关前置=运维抽样连续 3 日零差异（OQ4），由人工执行，不在本轮范围。
+
+## 七、2026-11-17 spec 反向刷新（standard 深度 QA 审计后的规约回填）
+
+> **性质**：本轮**不新增特性**（磁盘特性数仍为 **60**），而是按 standard 深度 QA 审计（`deliverables/QA-AUDIT-STANDARD-2026-11-17.md`）与当日修复提交，把**已落地的实现反向写回 spec 文档**——即 SDD 流程中「代码先行」的部分补齐规约层，使 spec 重新成为实现的权威描述而非过期设计稿。
+>
+> **刷新原则**：① 只增「落地更正」节与条款修订，**不重写**原 FR/SC 正文（保留设计原貌与可追溯性）；② 每条更正均给出**代码级证据**（文件/函数/字段）与**验证口径**，不写无据结论；③ 涉及事实错误的一律**显式标注更正**（如 024 卷前缀），不静默改写。
+
+| 编号 | 特性 | 本轮刷新内容 | 对应提交 |
+|---|---|---|---|
+| 003 | document-ingestion-delivery | FR-12 + 落地更正：HTML 支持在「前端 accept / 上传端点 allowed_exts / 运行时解析器」四环节断裂的补齐与一致性要求 | `7721970f` `3ca3a954` `665fab18` `8c74f4e9` |
+| 004 | skillhub-lifecycle | FR-11 + 落地更正：Skill ZIP 安装代理改用 `/api/v1` 权威路径（原 308 → 502） | `3b4157e0` |
+| 005 | knowledge-rag-research | FR-11 + 落地更正：组织知识检索与 parse-markdown 改用 `/api/v1` 权威路径（RAG 链路断裂）；上传白名单与后端支持集对齐 | `e45c164d` `0dad3298` |
+| 007 | llm-gateway-resilience | 落地更正：失败原因向用户侧透出（兑现 FR-10「聚合错误含失败原因」的最后一公里） | `83cfaee6` |
+| 020 | platform-multi-tenancy | FR-019a + 落地更正：未认证态禁止以保留租户标识试探业务接口（服务端 fail-closed 之外的客户端侧要求） | `1a77ca49` |
+| 023 | observability-resilience | FR-10 补齐 + 落地更正：Celery 5.6 kwargs 签名校验下 trace_id 改走消息头通道（原任务参数通道导致任务提交即失败） | `8386f7e5` |
+| 024 | deployment-hardening | FR-053/FR-054 + 落地更正：Python 基座统一 3.13、基础镜像发现清单双向守卫；`MOVO_`→`MOGO_` 前缀统一；**卷前缀默认值事实更正**（`movo_`→`mogo_`） | `4b7b6f30` `276f6f41` `8e431460` `e5bd062d` |
+| 025 | api-contract-hardening | 落地更正：跨服务调用必须直连 `/api/v1` 权威路径，不得依赖 301/308 重定向（`urllib` 不处理 308、`httpx` 默认不跟随） | `3b4157e0` `e45c164d` |
+| 028 | user-web-trajectory-tab | FR-010 + 落地更正：inbox 事件持久化幂等性（upsert 过滤键须与唯一索引键一致） | `9cce7cb9` |
+| 035 | cost-attribution | FR-002/R-6 修订 + 落地更正三则：归集维度显示名解析（诚实原则，查不到保留原始 ID）、用量落库链路修复（`await` 提交 + dispatcher 顶层 import）、企业维度按 `tenants.tenant_id` 解析 | `8386f7e5` `25aab495` `8dd88682` `37b166d7` `9b6b52a8` |
+| 040 | model-tier-routing | 落地更正二则：模型路由权威来源与每轮幂等校正（`agent.model.select()`，覆盖存活 Session）、模型切换失败原因透出 | `83cfaee6` `40060ee7` |
+| 046 | project-dimension | FR-006 修订 + 落地更正：项目归因断链修复（绑定 → 会话 → `"default"` 三级回退；服务端权威，客户端上报不覆盖）；web 项目创建改用服务端目录浏览器 | `9b6b52a8` `da375020` |
+| 056 | unified-approval-kernel | 验收项补齐：5 副本 ID 生成口径一致（outbox/event/ticket 走 32-hex） | `4bc3aafb` |
+| 058 | identity-pricing-quota-consistency | 验收项补齐 + 落地更正：审批内核 32-hex 收口（A7 审计 4 处新增违规清零） | `4bc3aafb` |
+
+**本轮刷新未改变的项**：磁盘特性数仍为 **60**（001–061，无新增/删除）；`spec.md` 累计 **60 份**；`tasks.md` 勾选数不变（本轮只改 spec 正文，未新增或重勾 tasks 项——本轮修复均为**缺陷修复**而非新特性实现，按 SDD 口径不构成新的实现任务条目）。
+
+**未纳入本轮的并行会话改动**：工作区另有 knowledge 相关未提交改动（`personalKnowledge.ts` / `MyKnowledgePage.vue` / `KnowledgeDirectoryTree.vue` / `knowledge_sources.py` / `knowledgeMessages.ts`），属**并行会话的在途特性开发**，其 spec 刷新由该会话自行负责，本轮不代为登记、也不纳入本次提交。
