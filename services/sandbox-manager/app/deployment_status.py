@@ -43,7 +43,7 @@ def recorded_images() -> dict[str, str]:
 
 
 def inventory(engine: DockerEngine) -> dict:
-    project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "movo")
+    project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
     response = engine.request("GET", "/containers/json", params={
         "all": 1, "filters": json.dumps({"label": [f"com.docker.compose.project={project}"]}),
     })
