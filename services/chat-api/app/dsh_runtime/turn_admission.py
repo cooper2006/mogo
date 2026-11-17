@@ -32,6 +32,9 @@ from app.dsh_runtime.profile.plugin_command_selection import PREFIX as PLUGIN_CO
 class TurnSkillSelection:
     selected_skill_id: str | None = None
     selected_writing_skill_id: str | None = None
+    #: 061 R-6：本轮经 gate 消费放行的审批票据（kernel 路由），供执行侧
+    #: 回执写入 ``ActionReceipt.ticket_id``；无审批/宽限期为空串。
+    approval_ticket_id: str = ""
     # 001 FR-7：001 脱敏层产出的已脱敏请求体。调用方（dsh_chat）必须以它替换明文
     # 原文再送后续处理，否则脱敏产物无消费方、明文 PII 照常进入后端（001 审计
     # "产出无消费方" 缺陷，2026-10-03 修复）。
@@ -176,6 +179,11 @@ class GatePlan:
     layers: tuple[str, ...]
     audit_enabled: bool
     skipped: tuple[str, ...]
+    #: 061 R-6：gate 消费成功点透传的审批票据身份。``approval_route`` 为
+    #: ``kernel``（内核判权消费）时 ``ticket_id`` 必须非空，执行侧回执据此落
+    #: ``ActionReceipt.ticket_id``（A4 链路）；``legacy`` 为翻开关宽限期兜底路由。
+    ticket_id: str = ""
+    approval_route: str = ""
     #: The tool request body as returned by 001's redaction layer (may be sanitised).
     #: Callers that forward a tool request must use this instead of the raw body,
     #: otherwise plaintext PII still reaches the backend (001 FR-7).
@@ -267,10 +275,26 @@ async def run_gate_plan(
     except Exception as exc:  # 传输层以外的意外错误也应 fail-closed
         raise PermissionError(f"001 门禁不可用（fail-closed）：{exc}") from exc
     redacted = gate_result.get("request") if isinstance(gate_result, dict) else None
-    if isinstance(redacted, dict):
-        import dataclasses
+    detail = gate_result.get("detail") if isinstance(gate_result, dict) else None
+    detail = detail if isinstance(detail, dict) else {}
+    # 061 R-6 / SC-2（OQ3=A）：kernel 路由的消费放行必须携带 ticket_id；
+    # 缺失即拒（fail-closed，错误码 approval.receipt_ticket_missing）。legacy
+    # 宽限期路由与无票据 fresh allow 不强制，路径与现状一致。
+    approval_route = str(detail.get("approval_route") or "")
+    ticket_id = str(detail.get("ticket_id") or "")
+    if approval_route == "kernel" and not ticket_id:
+        raise PermissionError(
+            "001 门禁拒绝：经审批放行的执行缺少审批票据（approval.receipt_ticket_missing）"
+        )
+    if isinstance(redacted, dict) or approval_route or ticket_id:
+        from dataclasses import replace as _replace
 
-        plan = dataclasses.replace(plan, redacted_request=redacted)
+        plan = _replace(
+            plan,
+            **({"redacted_request": redacted} if isinstance(redacted, dict) else {}),
+            ticket_id=ticket_id,
+            approval_route=approval_route,
+        )
     return plan
 
 
@@ -323,12 +347,14 @@ async def admit_skill_selection(
             session_id=session_id,
         )
         redacted_request = gate_plan.redacted_request
+        approval_ticket_id = gate_plan.ticket_id
     else:
         redacted_request = None
+        approval_ticket_id = ""
 
     selected = str(selected_skill_id or "").strip()
     if not selected:
-        return TurnSkillSelection(redacted_request=redacted_request)
+        return TurnSkillSelection(redacted_request=redacted_request, approval_ticket_id=approval_ticket_id)
     # 051 FR-002：员工边界与 006 岗位策略取交集——员工白名单外 Skill 拒绝（取交集，
     # 任一拒绝即拒绝；不实现为「员工白名单绕过岗位门禁」）。
     from app.employees.boundary import enforce_employee_skill_boundary
@@ -373,5 +399,5 @@ async def admit_skill_selection(
             details={"skill_id": selected, "reason": "hooks passed"},
         )
     if kind == "writing_style":
-        return TurnSkillSelection(selected_writing_skill_id=selected, redacted_request=redacted_request)
-    return TurnSkillSelection(selected_skill_id=selected, redacted_request=redacted_request)
+        return TurnSkillSelection(selected_writing_skill_id=selected, redacted_request=redacted_request, approval_ticket_id=approval_ticket_id)
+    return TurnSkillSelection(selected_skill_id=selected, redacted_request=redacted_request, approval_ticket_id=approval_ticket_id)

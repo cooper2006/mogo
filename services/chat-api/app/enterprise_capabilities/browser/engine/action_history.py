@@ -72,12 +72,16 @@ class BrowserActionHistory:
         goal: str,
         original_request: str,
         lang: str,
+        approval_ticket_id: str = "",
     ) -> None:
         self.actor_id = str(actor_id or "anonymous").strip() or "anonymous"
         self.attempt_id = str(attempt_id or uuid.uuid4().hex).strip()
         self.store = store
         del goal, original_request
         self.lang = lang
+        # 061 R-6 / A4：本轮执行若经 gate 审批消费放行（kernel 路由），回执统一
+        # 盖章票据号；无审批路径保持空串，与现状一致。
+        self.approval_ticket_id = str(approval_ticket_id or "")
         self._policies: Dict[str, ReplayPolicy] = {}
         self._intents: Dict[str, ActionHistoryIntent] = {}
 
@@ -150,6 +154,7 @@ class BrowserActionHistory:
         observation: Observation,
         *,
         source_url: str = "",
+        ticket_id: str = "",
     ) -> Optional[ActionReceipt]:
         if receipt.status != "confirmed_success":
             return None
@@ -183,6 +188,7 @@ class BrowserActionHistory:
             source_url=str(source_url or "").strip(),
             operation_id=intent.operation_id,
             purpose=intent.purpose,
+            ticket_id=str(ticket_id or self.approval_ticket_id),
             replay_policy=intent.policy.model_dump(mode="json"),
         )
         return await self.store.upsert(row)

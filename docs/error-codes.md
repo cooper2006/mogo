@@ -48,12 +48,14 @@
 | `skill_share_token_required` | `chat-api` | 由 handler 决定（常见 `400`/`403`） | Skill 分享缺少 token | 提供分享 token | `services/chat-api/app/services/skill_sharing/service.py:269` |
 | `requested_slide_count_mismatch` | `chat-api` | `400` | 演示生成请求的幻灯片数量与素材不符 | 修正幻灯片数量 | `services/chat-api/app/enterprise_capabilities/presentation/service.py:177` |
 | `tenant_id_required` | `chat-api` | `400` | 计费/配额扣减请求缺少 `tenant_id`（058 T021 fail-closed，缺省租户不再短路放行） | 请求显式携带有效 `tenant_id` | `services/chat-api/app/core/billing.py:54,79` |
-| `approval.actor_mismatch` | `chat-api`（056 契约预定） | `403` | 审批决策人 `actor_id` 与票据 `approver_id` 不匹配（056 R-5） | 由票据登记的审批人提交决策；或经改派后再决策 | 056 spec R-5 / `services/chat-api/app/governance/approval_kernel.py`（**代码尚未实现，仅登记契约**） |
-| `approval.conflict` | `chat-api`（056 契约预定） | `409` | 审批状态转换的 `revision` 前置条件失配（并发取消/决策/改派，056 R-1/R-2） | 幂等返回一致结论，或刷新票据后重试 | 056 spec R-1 / `ApprovalConflictError`（**代码尚未实现，仅登记契约**） |
+| `approval.actor_mismatch` | `chat-api` / `admin-api` | `403` | 审批决策人 `actor_id` 与票据 `approver_id` 不匹配（056 R-5）；061 起含空 `approver_id` 票据的申请人自批拦截 | 由票据登记的审批人提交决策；或经改派后再决策 | `ApprovalActorMismatchError`（`approval_kernel.py` 5 副本） |
+| `approval.conflict` | `chat-api` / `admin-api` | `409` | 审批状态转换的 `revision` 前置条件失配（并发取消/决策/改派，056 R-1/R-2）；061 起含 consume 重放/未批准消费/过期消费的 fail-closed 拒绝 | 幂等返回一致结论，或刷新票据后重试 | `ApprovalConflictError`（`approval_kernel.py` 5 副本） |
+| `approval.consume_invalid` | `admin-api` | `403` | 061 R-7：恢复执行携带的审批 token 被内核判为不可消费（未批准/已消费/已过期），且不满足 legacy 兜底条件 | 引导审批人完成决策后按原 token 重试一次；票据已终态则重新发起调用 | `services/admin-api/app/governance/layers/approval.py::_consume_via_kernel` |
+| `approval.receipt_ticket_missing` | `chat-api` | `403` | 061 R-7（SC-2/A4）：kernel 路由的审批放行结果缺少 `ticket_id`，执行 fail-closed 拒绝 | 检查 gate 响应 detail 透传链（verdict detail → GatePlan）；不得绕过执行 | `services/chat-api/app/dsh_runtime/turn_admission.py::run_gate_plan` |
 
 > `metadata_mismatch` / `skill_share_token_required` / `requested_slide_count_mismatch` 等经业务异常（`SkillPackageError` / `SkillShareError`）抛出，最终 HTTP 状态码由上层 handler 决定，本表按其常见映射登记；如某路由显式改映射，以路由为准并回写本表。
 >
-> `approval.actor_mismatch` / `approval.conflict` 两行是 056 `ApprovalKernel` 的**契约预定码**：截至本版本仅为字典登记（避免 056 落地时临时造码、与既有码冲突），尚无生产引用；实现时须同步补齐来源列并接入 `tools/contract/validate.py` 注册表校验。
+> `approval.actor_mismatch` / `approval.conflict` 由 056 `ApprovalKernel` 实现落地（060/061 起含 consume 语义）；`approval.consume_invalid` / `approval.receipt_ticket_missing` 为 061 判权切换新增，均为内部治理拒绝（HTTPException/PermissionError），不在 OpenAPI 契约 `error_codes` 清单内，故 `tools/contract/validate.py` 不比对这两码。
 
 ## 4. 稳定性与变更流程（FR-31）
 
