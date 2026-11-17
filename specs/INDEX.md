@@ -284,7 +284,7 @@
 >
 > **性质**：**全新特性，spec/plan/tasks/checklist 先于代码落地**（与 050–053 同类正向 SDD）。tasks 全部未勾选，按 `/speckit-implement` 正向推进。checklist 与 quickstart 待 `/speckit-checklist` 与实现收敛时按需生成。
 
-|| 编号 | 特性 | 覆盖复审条目 | 优先级 | spec | plan | tasks | checklist | quickstart |
+| 编号 | 特性 | 覆盖复审条目 | 优先级 | spec | plan | tasks | checklist | quickstart |
 |---|---|---|---|---|---|---|---|---|
 | 056 | unified-approval-kernel（审批单一内核） | P1-1 / P1-2 / P1-3 / P1-4 | P0 | ✅ | ✅ | ✅（39 项） | ✅ | ✅ |
 | 057 | pg-compat-capability-list（兼容层能力清单 + CI 静态扫描） | P1-10 | P1 | ✅ | ✅ | ✅（24 项） | ✅ | ✅ |
@@ -493,7 +493,7 @@
 
 > **来源**：`deliverables/DESIGN-REVIEW-2026-11-16-THREEFLOWS.md` 六组未收口缺口（G1–G6）。正向 SDD：spec/plan/tasks 先于代码；OQ1–OQ6 已全部拍板（spec 060 决策表）。
 
-|| 编号 | 特性 | 覆盖复审条目 | 优先级 | spec | plan | tasks | 状态 |
+| 编号 | 特性 | 覆盖复审条目 | 优先级 | spec | plan | tasks | 状态 |
 |---|---|---|---|---|---|---|---|
 | 060 | threeflows-p3-remediation（三流 P3 收口） | G1–G6 | P1/P2 混合 | ✅ | ✅ | ✅（18 项） | ✅ Implemented |
 
@@ -506,3 +506,18 @@
 - **G2（OQ2=B）** 影子对账作业 `scripts/reconcile_approval_kernel_shadow.py`：kernel vs legacy 真实状态机内存双跑、三元组差异报表、非零退出不阻断；自测一致/不一致样例 + 影子开关默认 False 未动断言（切换与 A4 强制**延后**至对账连续零差异后人工决策，spec 060 SC-2 如实留空）。
 - 回归证据：chat-api governance/orchestration/dsh 定向 239 passed + 5 skipped（既有环境跳过）；admin-api purge/scanner/reconcile 42 passed；两扫描器 exit 0。
 - 口径修正：磁盘特性数 58→**59**（新增 060）；spec.md 累计 59 份。
+
+## 六（补 12）、审批内核生产判权切换与回执强制（spec 061，2026-11-16 立项并落地）
+
+> **来源**：060 轮 OQ2=B 延后项（SC-2 / A4 强制）+ 三流复审 A3/A4 后半。正向 SDD：spec/plan/tasks 先于代码；OQ1–OQ5 已全部拍板（OQ1=A kernel 替代 + 补 FR-9 会签 / OQ2=A 双路由兜底 / OQ3=A 仅开启路径强制 / OQ4=3日×3轮≥20票零差异 / OQ5=A 修订 056 + runbook）。
+
+| 编号 | 特性 | 覆盖条目 | 优先级 | spec | plan | tasks | 状态 |
+|---|---|---|---|---|---|---|---|
+| 061 | approval-kernel-cutover（审批内核切换与回执强制） | 060 SC-2/A4 + A3/A4 | P1 | ✅ | ✅ | ✅（14 项） | ✅ Implemented（开关默认 False，翻开关属人工运维） |
+
+**本轮落地记录（2026-11-16，SDD 实现轮）**：
+- **M1 kernel 能力**：`ApprovalState.CONSUMED`、`issue(required_approvals=N)` 原生 FR-9 会签（approvals[] 计数、distinct voter、单票否决）、`consume()` 一次性消费（approved→consumed revision CAS、actor 一致性、deadline fail-closed）、空 approver 语义（跳过 R-5 精确匹配但拦申请人自批，与生产端点 A2 同构）；5 副本 byte-identical 同步、哈希守卫绿；`test_approval_kernel_cutover.py` 12 项。
+- **M2 判权分支**：`ApprovalLayer.evaluate` 与 `/internal/gatekeeper/approvals/decide` 按 `approval_kernel_enabled()` 二分支——开启时 kernel 签发/裁决/消费，NotFound 回退 legacy 存量（5min TTL 宽限收敛），kernel 侧 Conflict 不回退直接 fail-closed；关闭分支逐字节不变。`test_approval_kernel_cutover_arbiter.py` 12 项 + governance/gatekeeper 回归绿。
+- **M3 SC-2/A4 强制（OQ3=A）**：ticket_id 经 gate detail → `run_gate_plan`（`approval_route=kernel` 缺票即拒，错误码 `approval.receipt_ticket_missing`）→ `TurnSkillSelection.approval_ticket_id` → `action_history.record` 落 `ActionReceipt.ticket_id`；`approval.consume_invalid` 登记；chat-api 接线测试 5 项绿。
+- **M4 对账运维化**：`reconcile_approval_kernel_shadow.py --sample N` 直连生产库还原真实票据双跑（consumed/co-sign/过期探针还原规则）、轮次台账 `deliverables/approval-kernel-reconciliation-log.jsonl`、环境缺失独立退出码 2；`docs/runbooks/approval-kernel-cutover.md`（零差异判定/翻开关/回滚）；056 spec R-1/R-7 加「默认 False + runbook」更正注。
+- 口径修正：磁盘特性数 59→**60**（新增 061）；spec.md 累计 60 份。翻开关前置=运维抽样连续 3 日零差异（OQ4），由人工执行，不在本轮范围。
