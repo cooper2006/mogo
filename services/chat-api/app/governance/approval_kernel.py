@@ -123,6 +123,7 @@ class ApprovalState(str, Enum):
     CANCELLED = "cancelled"
     EXPIRED = "expired"
     REASSIGNED = "reassigned"  # 改派后的中间态，仍需新审批人决策
+    CONSUMED = "consumed"  # 061 R-3：已批准票据被请求人 resume 消费（恰好一次）
 
 
 #: 可决策/可取消状态：``REASSIGNED`` 是改派后的中间态，仍需新审批人决策
@@ -393,12 +394,17 @@ class ApprovalKernel:
         node_id: str = "",
         risk_level: str = "",
         reason: str = "",
+        required_approvals: int = 1,
     ) -> ApprovalTicket:
         """签发待办，返回含一次性 token 的票据（056 R-1）。
 
         ``risk_level`` / ``reason`` 为 060 G2 影子对账前置的签发侧透传字段：
         legacy ``gate_approvals`` 票据一直携带这两项，内核补齐后对账作业的
         tier/reason 分量才可比。默认空串，既有调用方零改动。
+
+        ``required_approvals`` 为 061 SC-4 对 legacy FR-9 多会签的承接：>1 时
+        需要等量**不同**审批人签署才转 approved，单票否决即刻 denied。默认 1，
+        既有单审批人路径不变。
         """
         token = secrets.token_urlsafe(24)
         ticket_id = uuid.uuid4().hex
@@ -417,6 +423,8 @@ class ApprovalKernel:
             "node_id": str(node_id or ""),
             "risk_level": str(risk_level or ""),
             "reason": str(reason or ""),
+            "required_approvals": max(1, int(required_approvals)),
+            "approvals": [],
             "state": ApprovalState.PENDING.value,
             "revision": 0,
             "created_at": now,
@@ -462,9 +470,19 @@ class ApprovalKernel:
         )
         if doc is None:
             raise ApprovalNotFoundError("approval ticket not found or not pending", source_id=str(source_id))
-        if str(actor_id or "") != str(doc.get("approver_id") or ""):
+        approver = str(doc.get("approver_id") or "")
+        requester = str(doc.get("actor_id") or "")
+        if approver:
+            if str(actor_id or "") != approver:
+                raise ApprovalActorMismatchError(
+                    "decision actor does not match approver_id",
+                    source_id=str(source_id), actor_id=str(actor_id),
+                )
+        elif str(actor_id or "") and str(actor_id or "") == requester:
+            # 061 落地口径：approver_id="" 的票据签发期审批人未知（由 /decide 端
+            # RBAC 决定），跳过 R-5 精确匹配，但申请人自批仍拒（A2 拦截的内核对位）。
             raise ApprovalActorMismatchError(
-                "decision actor does not match approver_id",
+                "requester cannot self-approve an unassigned ticket",
                 source_id=str(source_id), actor_id=str(actor_id),
             )
         # fail-closed：已过 deadline 的票据哪怕仍是 pending 也不得批准。
@@ -472,8 +490,55 @@ class ApprovalKernel:
             await self._expire(doc, reason="decide_after_deadline")
             raise ApprovalConflictError("approval ticket expired", source_id=str(source_id))
 
-        new_state = ApprovalState.APPROVED if approved else ApprovalState.DENIED
         expected = int(doc.get("revision") or 0)
+        now = self._clock()
+
+        # 061 SC-4：required_approvals>1 会签——distinct 审批人计数达标才 approved，
+        # 重复投票拒，单票否决走下方 denied 即时路径（与 legacy FR-9 同构）。
+        required = max(1, int(doc.get("required_approvals") or 1))
+        if approved and required > 1:
+            approvals = list(doc.get("approvals") or [])
+            if any(str(a.get("decided_by") or "") == str(actor_id or "") for a in approvals):
+                raise ApprovalConflictError(
+                    "approver already voted", source_id=str(source_id), actor_id=str(actor_id),
+                )
+            approvals = approvals + [{"decided_by": str(actor_id), "decided_at": now}]
+            signed = len(approvals) >= required
+            set_fields: dict[str, Any] = {
+                "approvals": approvals, "decided_by": str(actor_id), "updated_at": now,
+            }
+            if signed:
+                set_fields.update({
+                    "state": ApprovalState.APPROVED.value, "resolved_at": now,
+                    "reason": str(reason or "") or str(doc.get("reason") or ""),
+                })
+            result = await collection.update_one(
+                {"_id": doc["_id"], "state": {"$in": _DECIDABLE_STATES}, "revision": expected},
+                {"$set": set_fields, "$inc": {"revision": 1}},
+            )
+            if result.modified_count != 1:
+                raise ApprovalConflictError(
+                    "concurrent state transition", source_id=str(source_id), expected_revision=expected,
+                )
+            co_state = ApprovalState.APPROVED if signed else ApprovalState(str(doc.get("state")))
+            await self._audit(
+                source=source, action="decided" if signed else "co_signed",
+                tenant_id=str(tenant_id), actor_id=str(actor_id), decision="allow",
+                detail={
+                    "source_id": str(source_id), "run_id": doc.get("run_id", ""),
+                    "node_id": doc.get("node_id", ""),
+                    "previous_state": str(doc.get("state")), "new_state": co_state.value,
+                    "actor_id": str(actor_id), "approvals": len(approvals),
+                    "required_approvals": required,
+                },
+            )
+            return ApprovalOutcome(
+                ok=True, state=co_state, ticket_id=str(doc["ticket_id"]), revision=expected + 1,
+                detail={"source_id": str(source_id), "reason": str(reason or ""),
+                        "approvals": len(approvals), "required_approvals": required},
+            )
+
+        new_state = ApprovalState.APPROVED if approved else ApprovalState.DENIED
         # 原子 CAS：filter 同时约束 state 与 revision，先落库者胜。
         result = await collection.update_one(
             {"_id": doc["_id"], "state": {"$in": _DECIDABLE_STATES}, "revision": expected},
@@ -509,6 +574,99 @@ class ApprovalKernel:
             ok=True, state=new_state, ticket_id=str(doc["ticket_id"]),
             revision=expected + 1,
             detail={"source_id": str(source_id), "reason": str(reason or "")},
+        )
+
+    async def consume(
+        self,
+        *,
+        source: ApprovalSource,
+        source_id: str,
+        tenant_id: str,
+        token: str,
+        actor_id: str,
+    ) -> ApprovalOutcome:
+        """请求人 resume 消费（061 R-3）：仅 approved 票据、恰好一次、原子转 consumed。
+
+        判权切换的双路由语义：本集合查无此 token 抛 ``ApprovalNotFoundError``
+        （调用方可回落 legacy）；票据存在但未批准 / 过期 / CAS 失配抛
+        ``ApprovalConflictError``（fail-closed，不回落）。SC-2 的「票据曾被批准」
+        状态证明由本方法的原子性提供，执行热路径不回查票据状态。
+        """
+        collection = self._tickets()
+        doc = await collection.find_one(
+            {
+                "source": source.value,
+                "source_id": str(source_id),
+                "tenant_id": str(tenant_id),
+                "token_hash": _token_hash(token),
+            }
+        )
+        if doc is None:
+            raise ApprovalNotFoundError("approval ticket not found for consume", source_id=str(source_id))
+        state = str(doc.get("state") or "")
+        if state != ApprovalState.APPROVED.value:
+            raise ApprovalConflictError(
+                "ticket is not in approved state", source_id=str(source_id), state=state,
+            )
+        if actor_id and doc.get("actor_id") and str(actor_id) != str(doc.get("actor_id")):
+            raise ApprovalActorMismatchError(
+                "consume actor does not match requester", source_id=str(source_id), actor_id=str(actor_id),
+            )
+        expected = int(doc.get("revision") or 0)
+        now = self._clock()
+        # fail-closed：批准后过了 deadline 的票据同样不得消费（防止挂起轮次
+        # 无限期滞留批准态），并原子收敛为 expired。
+        if doc.get("deadline") and doc["deadline"] < now:
+            result = await collection.update_one(
+                {"_id": doc["_id"], "state": ApprovalState.APPROVED.value, "revision": expected},
+                {
+                    "$set": {
+                        "state": ApprovalState.EXPIRED.value, "updated_at": now,
+                        "resolved_at": now, "expire_reason": "consume_after_deadline",
+                    },
+                    "$inc": {"revision": 1},
+                },
+            )
+            if result.modified_count == 1:
+                await self._audit(
+                    source=source, action="expired", tenant_id=str(tenant_id),
+                    actor_id="system", decision="deny",
+                    detail={
+                        "source_id": str(source_id), "run_id": doc.get("run_id", ""),
+                        "node_id": doc.get("node_id", ""),
+                        "previous_state": ApprovalState.APPROVED.value,
+                        "new_state": ApprovalState.EXPIRED.value,
+                        "actor_id": "system", "reason": "consume_after_deadline",
+                    },
+                )
+            raise ApprovalConflictError("approval ticket expired", source_id=str(source_id))
+        result = await collection.update_one(
+            {"_id": doc["_id"], "state": ApprovalState.APPROVED.value, "revision": expected},
+            {
+                "$set": {
+                    "state": ApprovalState.CONSUMED.value, "consumed_at": now,
+                    "consumed_by": str(actor_id), "updated_at": now,
+                },
+                "$inc": {"revision": 1},
+            },
+        )
+        if result.modified_count != 1:
+            raise ApprovalConflictError(
+                "concurrent state transition during consume",
+                source_id=str(source_id), expected_revision=expected,
+            )
+        await self._audit(
+            source=source, action="consumed", tenant_id=str(tenant_id), actor_id=str(actor_id),
+            detail={
+                "source_id": str(source_id), "run_id": doc.get("run_id", ""),
+                "node_id": doc.get("node_id", ""), "ticket_id": str(doc.get("ticket_id") or ""),
+                "previous_state": ApprovalState.APPROVED.value,
+                "new_state": ApprovalState.CONSUMED.value, "actor_id": str(actor_id),
+            },
+        )
+        return ApprovalOutcome(
+            ok=True, state=ApprovalState.CONSUMED, ticket_id=str(doc["ticket_id"]),
+            revision=expected + 1, detail={"source_id": str(source_id)},
         )
 
     async def cancel(
