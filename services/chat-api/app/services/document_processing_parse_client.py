@@ -57,7 +57,7 @@ class DocumentProcessingParseClient:
         try:
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                 resp = await client.post(
-                    f"{base_url}/api/documents/parse-markdown",
+                    f"{base_url}/api/v1/documents/parse-markdown",
                     json=payload,
                     headers={
                         "Authorization": f"Bearer {token}",

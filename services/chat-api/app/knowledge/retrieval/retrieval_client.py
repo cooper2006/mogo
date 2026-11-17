@@ -50,7 +50,7 @@ class KnowledgeRetrievalClient:
                 )
                 try:
                     resp = await client.post(
-                        f"{self.base_url}/api/retrieval/search",
+                        f"{self.base_url}/api/v1/retrieval/search",
                         json=payload.model_dump(),
                         headers={
                             "Authorization": f"Bearer {self.service_token}",
