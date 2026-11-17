@@ -37,6 +37,7 @@ import { UserQuestionBroker } from './user-question-broker.mjs'
 import { codePermissionPolicy } from './code-permission-policy.mjs'
 import { registerAskaiSkillProvider } from './askai-skill-provider.mjs'
 import { invokeSelectedSkill, resolveSkillTurnContext } from './skill-turn-selection.mjs'
+import { bindModelSelection } from './model-selection-binding.mjs'
 import { SkillInvocationTracker } from './skill-invocation-tracker.mjs'
 import { registerSkillResourceTool } from './skill-resource-tool.mjs'
 
@@ -178,6 +179,7 @@ export class KernelRuntime {
       setup: composition.setup,
     })
     this.#handles.set(sessionId, handle)
+    this.#applyModelSelection(handle)
     try {
       if (presetId === 'code') {
         const policy = codePermissionPolicy({ permissionPreset, approvalReviewer, approvalPolicy })
@@ -212,6 +214,7 @@ export class KernelRuntime {
       setup: composition.setup,
     })
     this.#handles.set(sessionId, handle)
+    this.#applyModelSelection(handle)
     this.#journal.resetFromEvents(
       sessionId,
       persisted.events.flatMap(event => compatibleSessionEvents(event)),
@@ -462,6 +465,29 @@ export class KernelRuntime {
       provider: 'askai-model-gateway',
       model: this.modelProfile.modelName,
       maxTokens: this.modelProfile.maxOutputTokens || undefined,
+    }
+  }
+
+  /**
+   * Bind the Session's durable model choice to this Runtime's profile.
+   *
+   * A rotated Session inherits its predecessor's seed, and that seed carries
+   * the predecessor's `model/selection` event. DSH prefers a recorded
+   * selection over the live AgentOptions, so without this the kernel keeps
+   * asking the gateway adapter for the OLD model and the turn fails with
+   * `profile model mismatch: <old model>`. See model-selection-binding.mjs.
+   */
+  #applyModelSelection(handle) {
+    if (this.modelProfile === undefined) return
+    try {
+      bindModelSelection(handle, this.#agentOptions())
+    } catch (error) {
+      // Never fail the Session over a bookkeeping event: the handle is
+      // already registered, and throwing here would leak it. A failure to
+      // record the route leaves the turn asking for the inherited model,
+      // which the gateway adapter rejects -- but that surfaces as a normal
+      // run failure instead of a broken Session.
+      console.error('MOGO Runtime could not record the profile model selection:', error)
     }
   }
 

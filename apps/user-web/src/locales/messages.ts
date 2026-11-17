@@ -238,6 +238,8 @@ export const messages = {
   'execution.v3.cancelled': { zh: '已停止', en: 'Stopped' },
   'execution.v3.failed': { zh: '任务未正常完成', en: 'The task did not complete' },
   'execution.v3.failed_network': { zh: '无法连接模型服务，请检查企业服务地址或网络连接', en: 'Could not reach the model service. Check the enterprise service address or network connection.' },
+  'execution.v3.failed_model_mismatch': { zh: '会话仍在使用旧模型，请新建会话后重试', en: 'This conversation is still bound to an older model. Start a new conversation and try again.' },
+  'execution.v3.failed_session_missing': { zh: '会话已失效，请新建会话后重试', en: 'This conversation is no longer available. Start a new conversation and try again.' },
   'execution.v3.process': { zh: '执行过程', en: 'Activity' },
   'execution.v3.processed': { zh: '已处理', en: 'Processed' },
   'execution.v3.processed_count': { zh: '已处理 · {count} 项活动', en: 'Processed · {count} activities' },

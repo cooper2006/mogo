@@ -111,6 +111,30 @@ def test_projects_only_stable_v3_answer_and_terminal_fields() -> None:
     assert terminal["stream_seq"] == 2
 
 
+def test_failed_turn_keeps_its_cause_so_the_ui_can_explain_the_failure() -> None:
+    from app.dsh_runtime.session_live import public_execution_event
+
+    projector = KernelEventProjector()
+    terminal = projector.project(
+        _event("turn.completed", {"reason": {
+            "kind": "error",
+            "error": {"message": "profile model mismatch: lmd/kimi/kimi-k3", "code": "UNKNOWN"},
+        }}, cursor=3),
+        message_id="message-a",
+    )
+    assert terminal is not None
+    assert terminal["type"] == "run.failed"
+    # The bare reason left the UI with nothing but a generic
+    # "task did not complete"; the cause has to survive the projection.
+    assert terminal["payload"]["message"] == "profile model mismatch: lmd/kimi/kimi-k3"
+    assert terminal["payload"]["code"] == "UNKNOWN"
+    # And it has to survive the public wire shape too, which allowlists
+    # run.failed payloads to code/message/retryable.
+    public = public_execution_event(terminal)
+    assert public["payload"]["message"] == "profile model mismatch: lmd/kimi/kimi-k3"
+    assert public["payload"]["code"] == "UNKNOWN"
+
+
 def test_projects_selected_skill_as_generic_activity() -> None:
     mapper = DshEventMapper(kernel_version="0.1.2-alpha.2")
     native = mapper.map_event(

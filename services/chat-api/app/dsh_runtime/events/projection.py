@@ -172,6 +172,22 @@ class KernelEventProjector:
             else:
                 projected_type = "run.completed"
             payload = {"reason": reason_kind}
+            if reason_kind == "error" and isinstance(reason, dict):
+                # The turn's failure reason carries the actual cause
+                # ({"kind": "error", "error": {"message": ..., "code": ...}}).
+                # Dropping it left run.failed with only a bare reason, so the
+                # UI could not tell the user anything beyond a generic
+                # "task did not complete". run.failed's payload allowlist
+                # (session_live._PAYLOAD_ALLOWLIST) accepts code/message, so
+                # pass them through instead of dropping the cause.
+                error = reason.get("error")
+                if isinstance(error, dict):
+                    message = str(error.get("message") or "").strip()
+                    code = str(error.get("code") or "").strip()
+                    if message:
+                        payload["message"] = message
+                    if code:
+                        payload["code"] = code
         else:
             return None
 
