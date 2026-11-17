@@ -15,11 +15,19 @@
 # Dockerfiles that participate in a source build. Kept in sync with the build
 # targets in docker-compose.build.yml; the list only names the build contexts,
 # because each Dockerfile's FROM lines are discovered from the file itself.
+#
+# Every service in docker-compose.build.yml that carries a `build:` block must
+# be listed here. A missing entry does not fail loudly -- it just makes the
+# base image invisible to mogo_base_images, so it never gets pulled for an
+# offline build and never lands in the exported base-images manifest.
 MOGO_BASE_IMAGE_DOCKERFILES=(
   "services/chat-api/Dockerfile"
+  "services/chat-api/Dockerfile.sandbox-script"
   "services/chat-api/dsh/runtime-host/Dockerfile"
   "services/admin-api/Dockerfile"
   "services/document-parser/Dockerfile"
+  "services/sandbox-manager/Dockerfile"
+  "services/sandbox-egress/Dockerfile"
   "apps/user-web/Dockerfile.prod"
   "apps/admin-web/Dockerfile"
   "deploy/docker/gateway.Dockerfile"
@@ -28,7 +36,7 @@ MOGO_BASE_IMAGE_DOCKERFILES=(
 # Print every base image reference used by the build, one per line.
 #
 # ``FROM`` may reference a build argument (the document parser does:
-# ``ARG BASE_IMAGE=python:3.10-slim-bookworm``), so ARG defaults are resolved
+# ``ARG BASE_IMAGE=python:3.13-slim-bookworm``), so ARG defaults are resolved
 # as well; an ARG without a default is skipped because there is nothing local
 # to look up. Multi-stage builds also name earlier stages in FROM
 # (``FROM dependencies``); those are internal references, not images, so they

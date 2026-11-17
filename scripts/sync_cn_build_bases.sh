@@ -12,7 +12,7 @@ images=(
   "node-20-slim:node:20-slim"
   "node-22-bookworm-slim:node:22-bookworm-slim"
   "node-24-bookworm-slim:node:24-bookworm-slim"
-  "python-3.10-slim-bookworm:python:3.10-slim-bookworm"
+  "python-3.13-slim-bookworm:python:3.13-slim-bookworm"
   "nginx-1.31.6-trixie:nginx:1.31.6-trixie"
 )
 

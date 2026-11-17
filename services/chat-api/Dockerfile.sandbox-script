@@ -1,6 +1,6 @@
-FROM node:22-bookworm-slim AS node-runtime
+FROM node:24-bookworm-slim AS node-runtime
 
-FROM python:3.10-slim-bookworm
+FROM python:3.13-slim-bookworm
 
 ARG MOGO_PIP_INDEX_URL=
 ARG MOGO_APT_MIRROR=
@@ -16,9 +16,11 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 
 # The sandbox script itself only uses the standard library (it shells out to
 # pip / npm / apt-get to install whatever a Skill declares), so this image
-# does NOT need the chat-api dependency closure. Installing it here was both
-# slow and, once the closure moved to Python 3.13, impossible on this 3.10
-# base image (numpy>=2.5 requires >=3.12). What the image actually needs is a
+# does NOT need the chat-api dependency closure -- installing it here was
+# simply slow. The base image used to be Python 3.10, which also made the
+# closure impossible (numpy>=2.5 requires >=3.12); it now shares the 3.13 base
+# with the rest of the stack, so that obstacle is gone, but the closure is
+# still deliberately not installed here. What the image actually needs is a
 # working pip and a working apt, so those are all that get installed.
 #
 # pip's vendored CA bundle does not know the TLS-terminating proxy's root CA,

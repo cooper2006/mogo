@@ -1,4 +1,4 @@
-FROM python:3.10-slim-bookworm
+FROM python:3.13-slim-bookworm
 WORKDIR /app
 COPY proxy.py .
 USER 65534:65534

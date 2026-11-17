@@ -16,11 +16,11 @@
 #
 # Examples:
 #   bash scripts/generate-hashes.sh chat-api            # 本机 python3（3.13 in CI）
-#   bash scripts/generate-hashes.sh document-parser --docker 3.10 linux/amd64
+#   bash scripts/generate-hashes.sh document-parser --docker 3.13 linux/amd64
 #
 # --docker 模式：把 pip-compile 放进指定 Python 版本的容器里跑（amd64，与生产同构）。
-#   document-parser 必须用 --docker 3.10：其 Docling 家族依赖只兼容 Python 3.10，
-#   且 Dockerfile 是 3.10；在 3.13 上编译出的锁与 3.10 运行时不匹配（QF-465 回退根因）。
+#   版本必须与目标服务 Dockerfile 的 BASE_IMAGE 一致：在别的 Python 版本上编译出的锁
+#   与运行时不匹配（QF-465 回退根因）。当前所有 Python 服务都已统一到 3.13。
 #
 # Output:
 #   services/<service>/requirements.in      — direct dependency specs (input, no hashes)

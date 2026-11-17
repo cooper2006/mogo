@@ -159,7 +159,7 @@ services/document-parser/docling-models-bundle.tar.gz
 ```
 
   缺失时用 `scripts/{apt_packages,pip_wheels,playwright_browsers,docling_models}_bundle.sh save|pack` 重新生成（见 offline-bundle-system.md §Bundle 脚本）。
-- `base-images/images/{arm64,amd64}/manifest.txt` 只列了 3 个构建基础镜像，**实际目录有 7 个 tar**（另有 alpine / redis / weaviate / panweidb）。以 `*.tar` 实际文件为准，manifest 是 2026-10-11 生成的旧清单。
+- `base-images/images/{arm64,amd64}/manifest.txt` 只列了 3 个构建基础镜像，**实际目录有 7 个 tar**（另有 alpine / redis / weaviate / panweidb）。manifest 管的是**构建期**基础镜像（`mogo_base_images()` 从各 Dockerfile 的 `FROM` / `ARG` 解析），运行时镜像（alpine / redis / weaviate / panweidb）不在其中——`deploy-offline.sh` 走 `*.tar` 全量加载，不依赖 manifest。以 `*.tar` 实际文件为准。
 - 实测 arm64 目录 7 个 tar 的 `RepoTags` 全是规范干净名（`python:3.13-slim-bookworm`、`nginx:1.31.5-alpine3.24-slim`、`semitechnologies/weaviate:1.25.7` 等），**不需要** Kiri 版 §5.4 那套从 `docker.1panel.live` 镜像源补 tag 的操作。
 
 ---
