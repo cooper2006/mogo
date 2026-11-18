@@ -191,3 +191,9 @@
 - **类型坐标统一**：模板两类进入四面统一的六类存储类型坐标系（见 045 spec 落地更正）——资产中心可筛选、上架页类别下拉含「员工模板/SOP 模板」、评级可评、门户可按类型筛选。
 - **门户申领前端闭环**（`f198c3b9`）：user-web `PortalAssetType` 扩模板两类；`PortalCatalog` 类型筛选加两类 + `catalogTypeLabel()` 映射（未知回落能力资产）；`PortalDetail` 标签同口径；i18n 补 `portal.type.employee_template`/`sop_template` 中英 key。后端目录/详情/申领三端点本就支持两类（`CATALOG_ASSET_TYPES`），本条补的是前端入口。
 - **验收确认**：053 模板在门户目录可见、详情可申领（设计稿 §8 P3 判据达成）；管理端「员工模板」类别下可列出并上架模板资产（tpl_… 坐标）。
+
+## 落地更正：上架二次写 `_id` 冲突（code 66）修复 + 门禁原因可发现性（2026-11-18，`fafc9e20` / `5334132c`）
+
+- **缺陷**：模板上架是对 `create` 已写入文档的**二次写**（`save_template` → `replace_one(upsert=True)`）。`hex32_db` 门面为「新建时避免 ObjectId」无脑给 replacement 注入随机 `_id`，整体替换时与库中原 `_id` 冲突 → MongoDB code 66（immutable field）→ 员工模板上架恒 500。修复：门面在 upsert 且 filter 无 `_id` 时先查现有文档——**存在则沿用原 `_id`（含历史 ObjectId 原样保留），真新建才生成 hex32**（admin-api/chat-api 两份门面同步，5 项回归测试）。这是 027 id-unification 门面的通用缺陷，非 053 专属，但首次在模板 publish 路径暴露。
+- **门禁 409 属预期（不修）**：SOP 模板无黄金测试集时 032 门禁 fail-closed 拒绝上架（`PublishBlocked` 409），符合 R-10 / FR-002「无测试集不得上架，不豁免」——不视为缺陷。
+- **可发现性修补**（`5334132c`）：此前 409 的前端提示只有 "Request failed with status code 409"，用户看不到后端 `detail` 的可执行指引。新增 `templateErrorReason()` 从 `response.data.detail/message` 提取业务原因，模板管理页错误提示统一改用——SOP 上架被拒时直接显示「请先创建黄金测试集再上架（032 口径，不豁免）」。
