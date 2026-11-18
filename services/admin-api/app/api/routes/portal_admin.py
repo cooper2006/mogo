@@ -52,6 +52,11 @@ PORTAL_REQUESTS_COLLECTION = "portal_requests"
 PERMISSION_GRANTS_COLLECTION = "permission_grants"
 GATE_EVENTS_COLLECTION = "gate_events"
 PORTAL_SETTINGS_COLLECTION = "portal_settings"
+#: 051 数字员工实体集合（与 chat-api ``app.employees.repository`` 同集合，
+#: 027 门面双后端口径：管理端与终端用户侧读同一份数据）。
+EMPLOYEE_COLLECTION = "employees"
+#: 终端用户集合（用于把申领单上的 requester_id 归一化为 ``end_users._id``）。
+END_USERS_COLLECTION = "end_users"
 
 STATUS_APPLIED = "applied"
 STATUS_APPROVED = "approved"
@@ -267,6 +272,63 @@ async def _revoke_asset_use(db: Any, *, tenant_id: str, user_id: str, asset_key:
         }
     )
     return bool(getattr(result, "deleted_count", 0))
+
+
+async def _resolve_end_user_id(db: Any, tenant_id: str, requester_id: str) -> str:
+    """把申领单上的 ``requester_id`` 归一化为 ``end_users._id``（hex32）。
+
+    037 运行时写入的 ``requester_id`` 是 ``ApiPrincipal.user_id``（= ``end_users._id``）；
+    历史 / 种子数据可能写的是 ``login_name`` 或邮箱——两种形态都要能解析，
+    否则加入 ``member_user_ids`` 后与 051 可见性判定（按 ``_id`` 比对）对不上，
+    用户会看到"已开通但仍不可选"。
+    """
+    raw = str(requester_id or "").strip()
+    if not raw:
+        return ""
+    doc = await db[END_USERS_COLLECTION].find_one(
+        {"tenant_id": tenant_id, "_id": raw}, {"_id": 1}
+    )
+    if doc:
+        return raw
+    doc = await db[END_USERS_COLLECTION].find_one(
+        {"tenant_id": tenant_id, "$or": [{"login_name": raw}, {"email": raw}]},
+        {"_id": 1},
+    )
+    return str((doc or {}).get("_id") or "")
+
+
+async def _grant_employee_membership(
+    db: Any, *, tenant_id: str, requester_id: str, asset_key: str
+) -> str:
+    """051 R-12：员工认领审批通过 = 开通（加入 ``member_user_ids``，即"我参与的"）。
+
+    037 的通用开通动作只写 ``permission_grants``；但员工是**个性化资产**，
+    其可见性口径为「创建者 ∪ ``member_user_ids``」（051 FR-005 / R-8）——
+    通用授权表不参与该判定。因此必须在审批开通时同步加入成员列表，
+    否则用户认领通过后依然看不到该员工（US3 链路在最后一步断开）。
+    """
+    user_id = await _resolve_end_user_id(db, tenant_id, requester_id)
+    if not user_id:
+        return ""
+    await db[EMPLOYEE_COLLECTION].update_one(
+        {"_id": asset_key, "tenant_id": tenant_id, "deleted_at": None},
+        {"$addToSet": {"member_user_ids": user_id}},
+    )
+    return user_id
+
+
+async def _revoke_employee_membership(
+    db: Any, *, tenant_id: str, requester_id: str, asset_key: str
+) -> bool:
+    """051 R-8：回收开通 = 移出 ``member_user_ids``（不追溯在途会话）。"""
+    user_id = await _resolve_end_user_id(db, tenant_id, requester_id)
+    if not user_id:
+        return False
+    result = await db[EMPLOYEE_COLLECTION].update_one(
+        {"_id": asset_key, "tenant_id": tenant_id},
+        {"$pull": {"member_user_ids": user_id}},
+    )
+    return bool(getattr(result, "modified_count", 0))
 
 
 async def _grant_ttl_days(db: Any, tenant_id: str) -> int:
@@ -617,6 +679,16 @@ async def _decide_approval_impl(
         asset_key=str(row.get("asset_key") or ""),
         granted_by=actor,
     )
+    # 051 R-12：员工是"个性化资产"，通用授权表不参与其可见性判定，
+    # 开通必须落到 employees.member_user_ids（"我参与的"），否则认领通过后仍不可选。
+    employee_member_id = ""
+    if str(row.get("asset_type") or "") == "employee":
+        employee_member_id = await _grant_employee_membership(
+            db,
+            tenant_id=tenant_id,
+            requester_id=str(row.get("requester_id") or ""),
+            asset_key=str(row.get("asset_key") or ""),
+        )
     granted_at = _now()
     ttl_days = await _grant_ttl_days(db, tenant_id)
     expires_at = granted_at + timedelta(days=ttl_days) if ttl_days > 0 else None
@@ -640,6 +712,7 @@ async def _decide_approval_impl(
             "request_id": row["request_id"],
             "requester_id": row.get("requester_id"),
             "code": grant["code"],
+            "employee_member_id": employee_member_id,
         },
     )
     granted_doc = {
@@ -680,6 +753,15 @@ async def revoke_request(
         user_id=str(row.get("requester_id") or ""),
         asset_key=str(row.get("asset_key") or ""),
     )
+    # 051 R-8：回收员工开通 = 移出 member_user_ids（在途会话不追溯）。
+    employee_member_removed = False
+    if str(row.get("asset_type") or "") == "employee":
+        employee_member_removed = await _revoke_employee_membership(
+            db,
+            tenant_id=tenant_id,
+            requester_id=str(row.get("requester_id") or ""),
+            asset_key=str(row.get("asset_key") or ""),
+        )
     reason = (payload.reason if payload else "") or ""
     modified = await _transition(
         db,
@@ -701,10 +783,16 @@ async def revoke_request(
             "asset_type": row.get("asset_type"),
             "asset_key": row.get("asset_key"),
             "removed": removed,
+            "employee_member_removed": employee_member_removed,
             "reason": reason,
         },
     )
-    return {"revoked": bool(removed or modified), "grant_removed": removed, "status": STATUS_REVOKED if modified else str(row.get("status") or "")}
+    return {
+        "revoked": bool(removed or modified or employee_member_removed),
+        "grant_removed": removed,
+        "employee_member_removed": employee_member_removed,
+        "status": STATUS_REVOKED if modified else str(row.get("status") or ""),
+    }
 
 
 # --- 索引（启动时由 app/main.py 调用）---------------------------------------

@@ -84,7 +84,7 @@ class FakeCollection:
         self.docs.append(dict(doc))
         return SimpleNamespace(inserted_id=doc.get("event_id"))
 
-    async def find_one(self, filt: dict) -> dict | None:
+    async def find_one(self, filt: dict, projection: dict | None = None) -> dict | None:
         for doc in self.docs:
             if _matches(doc, filt):
                 return dict(doc)
@@ -96,11 +96,21 @@ class FakeCollection:
     async def update_one(self, filt: dict, update: dict, upsert: bool = False) -> SimpleNamespace:
         set_doc = dict(update.get("$set") or {})
         unset = dict(update.get("$unset") or {})
+        add_to_set = dict(update.get("$addToSet") or {})
+        pull = dict(update.get("$pull") or {})
         for doc in self.docs:
             if _matches(doc, filt):
                 doc.update(set_doc)
                 for key in unset:
                     doc.pop(key, None)
+                for key, value in add_to_set.items():
+                    current = list(doc.get(key) or [])
+                    if value not in current:
+                        current.append(value)
+                    doc[key] = current
+                for key, value in pull.items():
+                    if key in doc:
+                        doc[key] = [item for item in (doc.get(key) or []) if item != value]
                 return SimpleNamespace(modified_count=1, matched_count=1)
         if upsert:
             new_doc = dict(set_doc)
@@ -551,3 +561,161 @@ def test_ensure_indexes_creates_portal_indexes():
     request_indexes = {i["name"]: i for i in db["portal_requests"].indexes}
     assert request_indexes["portal_request_key"]["unique"] is True
     assert {"keys": [("tenant_id", 1), ("status", 1), ("applied_at", -1)], "name": "portal_request_queue", "unique": False} in db["portal_requests"].indexes
+
+
+# ---------------------------------------------------------------------------
+# 051 R-12：员工认领审批通过 = 开通（加入 employees.member_user_ids）
+#
+# 员工是"个性化资产"：其可见性口径为「创建者 ∪ member_user_ids」
+# （051 FR-005 / R-8），037 的通用开通动作（写 permission_grants）
+# 不参与该判定——缺这一步，用户认领审批通过后仍然看不到该员工。
+# ---------------------------------------------------------------------------
+
+END_USER_ID = "01a1e784e4d724d96d066b4b8dffc083"
+
+
+def _seed_employee(db: FakeDB, *, key="emp-1", tenant=TENANT, members=None, status="active") -> None:
+    db["employees"].docs.append(
+        {
+            "_id": key,
+            "tenant_id": tenant,
+            "name": "合同审查助手",
+            "status": status,
+            "creator_id": OWNER,
+            "member_user_ids": list(members or []),
+            "deleted_at": None,
+        }
+    )
+
+
+def _seed_end_user(db: FakeDB, *, user_id=END_USER_ID, login_name="zhujunfeng", tenant=TENANT) -> None:
+    db["end_users"].docs.append(
+        {"_id": user_id, "tenant_id": tenant, "login_name": login_name, "email": "", "status": "active"}
+    )
+
+
+def test_decide_approve_grants_employee_membership(api):
+    """审批通过 → 员工 member_user_ids 含归一化后的 end_users._id。"""
+    client, db = api
+    _seed_employee(db)
+    _seed_end_user(db)
+    _seed_request(
+        db, request_id="req-emp", asset_type="employee", key="emp-1", requester=END_USER_ID
+    )
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    response = client.post("/api/portal/approvals/req-emp/decide", json={"approved": True})
+    assert response.status_code == 200
+    assert response.json()["status"] == "granted"
+
+    employee = db["employees"].docs[0]
+    assert employee["member_user_ids"] == [END_USER_ID]
+    # 通用授权表仍按 037 契约写入（两套口径并存，不互相替代）
+    assert db["permission_grants"].docs[0]["code"] == "asset:use:emp-1"
+
+
+def test_decide_approve_resolves_login_name_requester(api):
+    """requester_id 是 login_name（历史/种子数据）时也能归一化为 end_users._id。"""
+    client, db = api
+    _seed_employee(db)
+    _seed_end_user(db)
+    _seed_request(
+        db, request_id="req-emp", asset_type="employee", key="emp-1", requester="zhujunfeng"
+    )
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    assert client.post("/api/portal/approvals/req-emp/decide", json={"approved": True}).status_code == 200
+    assert db["employees"].docs[0]["member_user_ids"] == [END_USER_ID]
+
+
+def test_decide_approve_employee_membership_is_idempotent(api):
+    """重复开通不产生重复成员。"""
+    client, db = api
+    _seed_employee(db, members=[END_USER_ID])
+    _seed_end_user(db)
+    _seed_request(
+        db, request_id="req-emp", asset_type="employee", key="emp-1", requester=END_USER_ID
+    )
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    client.post("/api/portal/approvals/req-emp/decide", json={"approved": True})
+    assert db["employees"].docs[0]["member_user_ids"] == [END_USER_ID]
+
+
+def test_decide_approve_unknown_requester_does_not_grant_membership(api):
+    """端用户不存在 → 不写 member_user_ids（fail-closed，不挂脏成员）。"""
+    client, db = api
+    _seed_employee(db)
+    _seed_request(
+        db, request_id="req-emp", asset_type="employee", key="emp-1", requester="ghost-user"
+    )
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    assert client.post("/api/portal/approvals/req-emp/decide", json={"approved": True}).status_code == 200
+    assert db["employees"].docs[0]["member_user_ids"] == []
+
+
+def test_decide_approve_cross_tenant_end_user_is_not_granted(api):
+    """端用户属其他租户 → 不得加入本租户员工成员（跨租户 fail-closed）。"""
+    client, db = api
+    _seed_employee(db)
+    _seed_end_user(db, user_id="other-tenant-user", tenant=OTHER_TENANT)
+    _seed_request(
+        db,
+        request_id="req-emp",
+        asset_type="employee",
+        key="emp-1",
+        requester="other-tenant-user",
+    )
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    client.post("/api/portal/approvals/req-emp/decide", json={"approved": True})
+    assert db["employees"].docs[0]["member_user_ids"] == []
+
+
+def test_decide_approve_non_employee_asset_does_not_touch_employees(api):
+    """非 employee 类型的申领不受影响（skill 等仍只写通用授权表）。"""
+    client, db = api
+    _seed_skill(db)
+    _seed_end_user(db)
+    _seed_request(db, request_id="req-skill", asset_type="skill", key="skill-1", requester=END_USER_ID)
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    client.post("/api/portal/approvals/req-skill/decide", json={"approved": True})
+    assert db["employees"].docs == []
+
+
+def test_decide_reject_does_not_grant_membership(api):
+    """审批拒绝 → 不开通成员。"""
+    client, db = api
+    _seed_employee(db)
+    _seed_end_user(db)
+    _seed_request(
+        db, request_id="req-emp", asset_type="employee", key="emp-1", requester=END_USER_ID
+    )
+    client.holder["user"] = _user(APPROVER, role="平台管理员")
+
+    client.post("/api/portal/approvals/req-emp/decide", json={"approved": False, "reason": "范围不符"})
+    assert db["employees"].docs[0]["member_user_ids"] == []
+
+
+def test_revoke_removes_employee_membership(api):
+    """回收开通 → 移出 member_user_ids（051 R-8：在途会话不追溯）。"""
+    client, db = api
+    _seed_employee(db, members=[END_USER_ID])
+    _seed_end_user(db)
+    _seed_request(
+        db,
+        request_id="req-emp",
+        status="granted",
+        granted_at=_now(),
+        asset_type="employee",
+        key="emp-1",
+        requester=END_USER_ID,
+    )
+    client.holder["user"] = _user("platform", role="平台管理员")
+
+    response = client.post("/api/portal/requests/req-emp/revoke", json={"reason": "回收"})
+    assert response.status_code == 200
+    assert response.json()["employee_member_removed"] is True
+    assert db["employees"].docs[0]["member_user_ids"] == []
