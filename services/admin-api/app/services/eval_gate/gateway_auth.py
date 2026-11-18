@@ -86,8 +86,15 @@ def issue_model_gateway_token(
         "jti": uuid.uuid4().hex,
     }
     body = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    signature = hmac.new(_signing_key(_resolve_secret()), body, hashlib.sha256).digest()
-    return f"{_b64url(body)}.{_b64url(signature)}"
+    # chat-api ModelGatewayTokenService.verify 对 **b64url(payload)** 的 ASCII
+    # 字节算 HMAC（见 token.py: hmac.new(key, encoded.encode("ascii"))），不是对
+    # 原始 JSON bytes。此前这里签 body 本身，导致 chat-api 验签恒失败（401）——
+    # 032 评测网关调用从未真正走通。必须严格对齐 chat-api 的签名输入。
+    encoded = _b64url(body)
+    signature = hmac.new(
+        _signing_key(_resolve_secret()), encoded.encode("ascii"), hashlib.sha256
+    ).digest()
+    return f"{encoded}.{_b64url(signature)}"
 
 
 def build_generate_request(

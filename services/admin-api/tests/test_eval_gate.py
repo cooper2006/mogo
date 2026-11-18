@@ -551,7 +551,11 @@ def test_gateway_token_roundtrip_matches_chat_api_algorithm(monkeypatch):
         return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
 
     body = _pad(body_b64)
-    expected = hmac.new(hashlib.sha256(secret.encode()).digest(), body, hashlib.sha256).digest()
+    # chat-api ModelGatewayTokenService.verify 对 b64url(payload) 的 ASCII 字节
+    # 算 HMAC（token.py），不是原始 JSON bytes——必须按 chat-api 的真实算法验签。
+    expected = hmac.new(
+        hashlib.sha256(secret.encode()).digest(), body_b64.encode("ascii"), hashlib.sha256
+    ).digest()
     assert hmac.compare_digest(_pad(sig_b64), expected), "签名与 chat-api 侧算法不一致"
 
     claims = json.loads(body)
