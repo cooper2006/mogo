@@ -33,7 +33,18 @@ export default defineConfig({
         chunkSizeWarningLimit: 600,
         rollupOptions: {
             output: {
-                chunkFileNames: 'assets/[name]-[hash].js',
+                // 与 admin-web 保持一致：产物目录名不叫 `assets/`。
+                //
+                // 网关把 `/admin/<path>` 重写为 `/<path>` 后交给容器内 nginx，
+                // `try_files $uri $uri/` 会把「与产物目录同名的路径」当成静态目录
+                // 并 301 到 `<dir>/`，而该 301 的 Location 由容器内 nginx 生成，
+                // 丢失了网关端口（浏览器跳到 80 端口连接被拒）。改用 `static/`
+                // 后，任何 SPA 路由都不会再与静态产物目录重名。
+                chunkFileNames: 'static/[name]-[hash].js',
+                // 入口 chunk 默认走 `assets/`（Vite 的 entryFileNames 默认值），
+                // 必须一起改，否则入口 JS 仍落在 assets/ 目录。
+                entryFileNames: 'static/[name]-[hash].js',
+                assetFileNames: 'static/[name]-[hash][extname]',
                 manualChunks: {
                     'vendor-vue': ['vue'],
                     'vendor-ui': ['naive-ui', '@vicons/ionicons5'],

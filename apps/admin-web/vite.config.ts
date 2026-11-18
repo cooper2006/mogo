@@ -25,7 +25,21 @@ export default defineConfig(({ command }) => ({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        chunkFileNames: 'assets/[name]-[hash].js',
+        // 产物目录名必须与 SPA 路由路径错开。
+        //
+        // 网关 `location /admin/` 会把 `/admin/<path>` 重写为 `/<path>` 再交给本
+        // 容器的 nginx。若产物目录叫 `assets/`，SPA 路由 `/admin/assets`（资产中心）
+        // 重写后就是 `/assets` —— nginx 的 `try_files $uri $uri/` 会把它当成静态
+        // 目录并 301 到 `/assets/`，而这个 301 由**容器内** nginx 生成，Location
+        // 用的是容器 listen 端口（80）而不是网关端口，浏览器跟随后直接连 80 端口
+        // 被拒。改用 `static/` 后产物 URL 变为 `/admin/static/<file>`，与任何路由
+        // 路径都不冲突，SPA 路由直接 fallback 到 index.html。
+        chunkFileNames: 'static/[name]-[hash].js',
+        // 入口 chunk 默认走 `assets/`（Vite 的 entryFileNames 默认值），
+        // 必须一起改，否则入口 JS 仍落在 assets/ 目录，SPA 路由 /admin/assets
+        // 会再次被 nginx 当成静态目录 301。
+        entryFileNames: 'static/[name]-[hash].js',
+        assetFileNames: 'static/[name]-[hash][extname]',
         manualChunks: {
           'vendor-vue': ['vue', 'vue-router', 'pinia'],
           'vendor-ui': ['naive-ui'],
