@@ -121,9 +121,14 @@ const resultHintType = ref<'success' | 'info' | 'warning'>('info')
 
 const myRequest = computed(() => detail.value?.my_request || null)
 const assetTypeLabel = computed(() => {
-  if (props.assetType === 'skill') return t('portal.type.skill')
-  if (props.assetType === 'employee') return t('portal.type.employee')
-  return t('portal.type.capability')
+  const keys: Record<PortalAssetType, string> = {
+    skill: 'portal.type.skill',
+    employee: 'portal.type.employee',
+    capability_asset: 'portal.type.capability',
+    employee_template: 'portal.type.employee_template',
+    sop_template: 'portal.type.sop_template',
+  }
+  return t(keys[props.assetType] || 'portal.type.capability')
 })
 const effectScoreText = computed(() => {
   const score = detail.value?.item.effect?.effect_score

@@ -108,6 +108,40 @@
           <n-form-item :label="t('成员用户 ID')">
             <n-dynamic-tags v-model:value="form.member_user_ids" />
           </n-form-item>
+
+          <div v-if="!isCreate" class="section-head releases-head">
+            <div>
+              <div class="section-title">{{ t('发布快照') }}</div>
+              <div class="section-muted">{{ t('档案每次创建或变更都会留存只读快照，可回看历史版本。') }}</div>
+            </div>
+            <n-button size="small" secondary :loading="releasesLoading" @click="loadReleases">{{ t('刷新') }}</n-button>
+          </div>
+          <n-collapse v-if="!isCreate">
+            <n-collapse-item name="releases" :title="t('版本记录（共 {count} 个）', { count: releases.length })">
+              <n-spin :show="releasesLoading">
+                <n-empty v-if="!releases.length && !releasesLoading" :description="t('暂无发布快照')" size="small" />
+                <n-timeline v-else>
+                  <n-timeline-item
+                    v-for="release in releases"
+                    :key="`${release.version}-${release.digest}`"
+                    :type="release.version === releases[0]?.version ? 'success' : 'default'"
+                  >
+                    <template #header>
+                      <span>v{{ release.version }} · {{ releaseActionLabel(release.action) }}</span>
+                    </template>
+                    <div class="release-content">
+                      <div class="release-meta mg-text-3">
+                        {{ release.released_at ? formatAdminDateTime(release.released_at, '--') : '--' }}
+                        <span v-if="release.released_by"> · {{ release.released_by }}</span>
+                      </div>
+                      <div class="release-snapshot">{{ releaseSnapshotText(release) }}</div>
+                      <div v-if="release.digest" class="release-digest mg-text-3">digest: {{ release.digest.slice(0, 16) }}…</div>
+                    </div>
+                  </n-timeline-item>
+                </n-timeline>
+              </n-spin>
+            </n-collapse-item>
+          </n-collapse>
         </n-form>
       </template>
     </n-card>
@@ -117,19 +151,22 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useMessage } from 'naive-ui';
+import { useMessage, NCollapse, NCollapseItem, NTimeline, NTimelineItem } from 'naive-ui';
 import type { FormInst, FormRules } from 'naive-ui';
 import { t } from '@/composables/i18n';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
   createEmployee,
   getEmployee,
   getEmployeeCatalogResources,
+  listEmployeeReleases,
   updateEmployee,
   type EmployeeAccessMode,
   type EmployeeCapabilityKey,
   type EmployeeCatalogResources,
   type EmployeeItem,
   type EmployeeMemoryScope,
+  type EmployeeRelease,
   type EmployeeStatus,
 } from '@/api/employees';
 
@@ -162,6 +199,9 @@ const capabilityOptions: Array<{ key: EmployeeCapabilityKey; label: string }> = 
   { key: 'browser_automation', label: t('浏览器自动化') },
   { key: 'internal_knowledge', label: t('内部知识') },
 ];
+
+const releases = ref<EmployeeRelease[]>([]);
+const releasesLoading = ref(false);
 
 const resources = ref<EmployeeCatalogResources>({ tools: [], skills: [] });
 const toolOptions = computed(() => resources.value.tools.map((item) => ({ label: item.name, value: item.id })));
@@ -286,6 +326,19 @@ async function save() {
   }
 }
 
+async function loadReleases() {
+  if (isCreate.value) return;
+  releasesLoading.value = true;
+  try {
+    const page = await listEmployeeReleases(employeeId.value);
+    releases.value = page.items;
+  } catch {
+    releases.value = []; // 快照回看失败不阻断档案编辑主流程
+  } finally {
+    releasesLoading.value = false;
+  }
+}
+
 async function load() {
   loading.value = true;
   try {
@@ -293,12 +346,32 @@ async function load() {
     if (!isCreate.value) {
       const item = await getEmployee(employeeId.value);
       toForm(item);
+      await loadReleases();
     }
   } catch (error: any) {
     message.error(error?.response?.data?.detail || t('加载员工配置失败'));
   } finally {
     loading.value = false;
   }
+}
+
+function releaseActionLabel(action: string): string {
+  if (action === 'create') return t('发布');
+  if (action === 'update') return t('变更');
+  return action || '--';
+}
+
+function releaseSnapshotText(release: EmployeeRelease): string {
+  const snap = release.snapshot || {};
+  const caps = Object.entries(snap.capabilities || {})
+    .filter(([, enabled]) => enabled)
+    .map(([key]) => key)
+    .join(', ');
+  return [
+    `${t('名称')}: ${snap.name || '--'}`,
+    `${t('启用状态')}: ${snap.status || '--'}`,
+    `${t('能力开关')}: ${caps || '--'}`,
+  ].join(' · ');
 }
 
 onMounted(load);
@@ -381,5 +454,30 @@ onMounted(load);
   justify-content: flex-end;
   align-items: center;
   gap: 10px;
+}
+
+.releases-head {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mg-border);
+}
+
+.release-content {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.release-meta {
+  font-size: 12px;
+}
+
+.release-snapshot {
+  color: var(--mg-text-1);
+  margin: 2px 0;
+}
+
+.release-digest {
+  font-size: 12px;
+  font-family: monospace;
 }
 </style>

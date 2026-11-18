@@ -1526,6 +1526,14 @@ export const messages = {
   '资产审批': { 'zh-CN': '资产审批', 'en-US': 'Asset Approval' },
   // === 053 广场模板分发（员工/SOP 模板）===
   '模板管理': { 'zh-CN': '模板管理', 'en-US': 'Template Management' },
+  // === 045 P3 / 051 R-5：员工发布快照回看 ===
+  '发布快照': { 'zh-CN': '发布快照', 'en-US': 'Release Snapshots' },
+  '档案每次创建或变更都会留存只读快照，可回看历史版本。': { 'zh-CN': '档案每次创建或变更都会留存只读快照，可回看历史版本。', 'en-US': 'A read-only snapshot is kept on every create or update, so you can review past versions.' },
+  '版本记录（共 {count} 个）': { 'zh-CN': '版本记录（共 {count} 个）', 'en-US': 'Version history ({count})' },
+  '暂无发布快照': { 'zh-CN': '暂无发布快照', 'en-US': 'No release snapshots yet' },
+  '发布': { 'zh-CN': '发布', 'en-US': 'Created' },
+  '变更': { 'zh-CN': '变更', 'en-US': 'Updated' },
+
   // === 051 数字员工（B1 前端）===
   '数字员工': { 'zh-CN': '数字员工', 'en-US': 'Digital Employees' },
   '新建数字员工': { 'zh-CN': '新建数字员工', 'en-US': 'New Digital Employee' },

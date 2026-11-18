@@ -727,6 +727,8 @@ export const messages = {
   'portal.type.skill': { zh: '技能', en: 'Skill' },
   'portal.type.capability': { zh: '能力资产', en: 'Capability asset' },
   'portal.type.employee': { zh: '数字员工', en: 'Digital employee' },
+  'portal.type.employee_template': { zh: '员工模板', en: 'Employee template' },
+  'portal.type.sop_template': { zh: 'SOP 模板', en: 'SOP template' },
   'portal.search': { zh: '搜索', en: 'Search' },
   'portal.category.uncategorized': { zh: '未分类', en: 'Uncategorized' },
   'portal.low_quality': { zh: '低质量', en: 'Low quality' },

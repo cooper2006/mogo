@@ -73,6 +73,21 @@ export interface EmployeeListPage {
   total: number;
 }
 
+/** 045 P3 / 051 R-5：员工发布版本快照（GET /api/v1/employees/{id}/releases）。 */
+export interface EmployeeRelease {
+  version: number;
+  action: string;
+  digest: string;
+  released_at: string | null;
+  released_by: string;
+  snapshot: Record<string, any>;
+}
+
+export interface EmployeeReleasePage {
+  items: EmployeeRelease[];
+  total: number;
+}
+
 export async function listEmployees(): Promise<EmployeeListPage> {
   const { data } = await apiClient.get<EmployeeListPage>('/api/v1/employees');
   return data;
@@ -105,5 +120,13 @@ export async function deleteEmployee(id: string): Promise<{ success: boolean }> 
 
 export async function getEmployeeCatalogResources(): Promise<EmployeeCatalogResources> {
   const { data } = await apiClient.get<EmployeeCatalogResources>('/api/v1/employees/catalog/resources');
+  return data;
+}
+
+/** 员工发布快照版本序列（新→旧，档案变更可回看）。 */
+export async function listEmployeeReleases(id: string, limit = 50): Promise<EmployeeReleasePage> {
+  const { data } = await apiClient.get<EmployeeReleasePage>(`/api/v1/employees/${id}/releases`, {
+    params: { limit },
+  });
   return data;
 }

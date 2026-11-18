@@ -10,7 +10,12 @@ import { createApiClient } from './client'
 
 const api = createApiClient({ baseURL: '/askai-api/api', timeout: 30000 })
 
-export type PortalAssetType = 'skill' | 'capability_asset' | 'employee'
+export type PortalAssetType =
+  | 'skill'
+  | 'capability_asset'
+  | 'employee'
+  | 'employee_template'
+  | 'sop_template'
 
 /** 016 效果分摘要（无数据时后端返回 null，前端隐藏）。 */
 export interface PortalEffect {

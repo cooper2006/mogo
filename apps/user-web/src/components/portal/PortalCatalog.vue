@@ -55,7 +55,7 @@
                 <div class="card-head">
                   <strong>{{ item.name }}</strong>
                   <n-tag size="tiny" :bordered="false">
-                    {{ item.asset_type === 'skill' ? t('portal.type.skill') : item.asset_type === 'employee' ? t('portal.type.employee') : t('portal.type.capability') }}
+                    {{ catalogTypeLabel(item.asset_type) }}
                   </n-tag>
                 </div>
                 <p class="card-desc mg-text-3">{{ item.description || t('portal.no_description') }}</p>
@@ -141,7 +141,21 @@ const assetTypeOptions = [
   { label: t('portal.type.skill'), value: 'skill' },
   { label: t('portal.type.capability'), value: 'capability_asset' },
   { label: t('portal.type.employee'), value: 'employee' },
+  { label: t('portal.type.employee_template'), value: 'employee_template' },
+  { label: t('portal.type.sop_template'), value: 'sop_template' },
 ]
+
+/** 资产类型标签（含 053 模板两类）；未知类型回落能力资产标签。 */
+const TYPE_LABEL_KEYS: Record<PortalAssetType, string> = {
+  skill: 'portal.type.skill',
+  employee: 'portal.type.employee',
+  capability_asset: 'portal.type.capability',
+  employee_template: 'portal.type.employee_template',
+  sop_template: 'portal.type.sop_template',
+}
+function catalogTypeLabel(type: PortalAssetType): string {
+  return t(TYPE_LABEL_KEYS[type] || 'portal.type.capability')
+}
 
 /** 类型是本页面前端筛选（后端目录接口按资产类型混合返回）。 */
 const filteredItems = computed(() =>
