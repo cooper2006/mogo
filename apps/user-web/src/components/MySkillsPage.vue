@@ -14,7 +14,11 @@
     </div>
 
     <n-card class="list-card shell-card" :bordered="false" size="large">
-      <SkillViewTabs v-model="activeView" :pending-count="pendingShareCount" />
+      <div class="view-tabs">
+        <button type="button" :class="{ active: activeView === 'mine' }" @click="activeView = 'mine'; orgPage = 1">{{ t('skills.share.my_skills_tab') }}</button>
+        <button type="button" :class="{ active: activeView === 'shared' }" @click="activeView = 'shared'; orgPage = 1"><span>{{ t('skills.share.inbox_tab') }}<template v-if="pendingShareCount > 0"> <span class="pending-badge">{{ pendingShareCount > 99 ? '99+' : pendingShareCount }}</span></template></span></button>
+        <button type="button" :class="{ active: activeView === 'org' }" @click="activeView = 'org'; orgPage = 1; loadOrgRows()">{{ t('skills.org_tab') }}</button>
+      </div>
       <div v-if="activeView === 'mine'" class="list-filter-row">
         <div class="filter-toolbar">
           <n-space align="center" :size="10" class="filter-left">
@@ -137,12 +141,52 @@
           </div>
         </n-spin>
         <SharedWithMePanel
-          v-else
+          v-else-if="activeView === 'shared'"
           :active="activeView === 'shared'"
           :scope-key="`${tenantId}:${userId || ''}`"
           @count-change="handlePendingShareCount"
           @installed="handleReceivedInstalled"
         />
+        <div v-else-if="activeView === 'org'" class="list-body org-list-body">
+          <div class="list-filter-row">
+            <div class="filter-toolbar">
+              <n-space align="center" :size="10" class="filter-left">
+                <n-input v-model:value="orgFilters.keyword" clearable placeholder="搜索名称、描述…" class="keyword-input" />
+              </n-space>
+              <n-space :size="10" class="filter-right">
+                <n-button secondary @click="loadOrgRows">
+                  <template #icon>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                      <path d="M16 16h5v5" />
+                    </svg>
+                  </template>
+                  {{ t('ui.refresh') }}
+                </n-button>
+              </n-space>
+            </div>
+          </div>
+          <n-spin :show="orgLoading">
+            <div v-if="orgRows.length" class="skill-grid">
+              <button v-for="row in orgRows" :key="row.id" class="skill-card" type="button">
+                <div class="card-head">
+                  <div class="card-tags">
+                    <n-tag size="small" :bordered="false" type="info">{{ row.category || t('common.org_scope_label') }}</n-tag>
+                    <n-tag size="small" :bordered="false" type="success">{{ t('common.org_scope_label') }}</n-tag>
+                  </div>
+                </div>
+                <div class="card-title">{{ row.name }}</div>
+                <div class="card-desc">{{ row.description || t('skills.no_desc') }}</div>
+              </button>
+            </div>
+            <div v-else-if="!orgLoading" class="empty-shell">
+              <div class="empty-visual"><span>{{ t('skills.org_tab') }}</span></div>
+              <div class="empty-title">{{ t('skills.org_empty') }}</div>
+            </div>
+          </n-spin>
+        </div>
       </div>
     </n-card>
   </div>
@@ -261,7 +305,7 @@ import {
   type FormInst,
   type FormRules,
 } from 'naive-ui';
-import { createSkill, deleteSkill, fetchSkills, setSkillEnabled, updateSkill, type SkillItem, type SkillPayload, type SkillType } from '../api/skills';
+import { createSkill, deleteSkill, fetchOrgSkills, fetchSkills, setSkillEnabled, updateSkill, type OrgSkillItem, type SkillItem, type SkillPayload, type SkillType } from '../api/skills';
 import { t } from '../composables/i18n';
 import { formatAppDateTime, parseAppDate } from '../composables/appTimezone';
 import SkillZipInstaller from './skills/SkillZipInstaller.vue';
@@ -305,7 +349,28 @@ const feedbackSkill = ref<SkillItem | null>(null);
 const incomingShareToken = ref(
   typeof window === 'undefined' ? '' : new URL(window.location.href).searchParams.get('share') || '',
 );
-const activeView = ref<'mine' | 'shared'>('mine');
+const activeView = ref<'mine' | 'shared' | 'org'>('mine');
+
+// P2 045: 组织资源浏览视图状态（只读，不含操作控件）。
+const orgRows = ref<OrgSkillItem[]>([]);
+const orgLoading = ref(false);
+const orgFilters = ref({ keyword: '', category: '' });
+const orgPage = ref(1);
+const ORG_PAGE_SIZE = 20;
+
+async function loadOrgRows(silent = false) {
+  if (!props.tenantId) return;
+  if (!silent) orgLoading.value = true;
+  try {
+    const result = await fetchOrgSkills(orgFilters.value.keyword, orgFilters.value.category, orgPage.value, ORG_PAGE_SIZE);
+    orgRows.value = (result.items || []).sort((a, b) => a.name.localeCompare(b.name));
+  } catch (e: any) {
+    if (!silent) message.error(e?.response?.data?.detail || t('skills.org_loading_failed'));
+    orgRows.value = [];
+  } finally {
+    if (!silent) orgLoading.value = false;
+  }
+}
 
 function handlePendingShareCount(count: number) {
   emit('share-count-change', count);
@@ -596,6 +661,12 @@ watch(() => [props.userId, props.tenantId], () => {
 watch(() => props.pendingFeedbackCount, (next, previous) => {
   if (next === previous) return;
   void loadRows({ silent: true });
+});
+// P2: 组织资源视图切换时加载数据
+watch(activeView, (newVal) => {
+  if (newVal === 'org' && orgRows.value.length === 0) {
+    void loadOrgRows();
+  }
 });
 </script>
 
@@ -978,3 +1049,51 @@ watch(() => props.pendingFeedbackCount, (next, previous) => {
   }
 }
 </style>
+
+/* P2: 组织资源视图样式 */
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--mg-border);
+}
+.view-tabs button {
+  position: relative;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--mg-text-2);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.view-tabs button:hover {
+  color: var(--mg-text-1);
+  background: var(--mg-bg-subtle);
+}
+.view-tabs button.active {
+  color: var(--mg-brand);
+  background: var(--mg-brand-soft);
+}
+.org-list-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.pending-badge {
+  min-width: 18px;
+  height: 18px;
+  margin-left: 5px;
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--mg-danger-text);
+  font-size: 10px;
+  line-height: 1;
+}
