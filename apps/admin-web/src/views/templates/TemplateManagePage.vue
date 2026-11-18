@@ -4,7 +4,7 @@ import { t } from '@/composables/i18n';
 // 发布（032 门禁）、克隆入口；上架/下架统一走「资产上架」菜单（portal_listings 单源）。
 import { computed, h, onMounted, ref } from 'vue';
 import {
-  NCard, NButton, NTag, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, useMessage,
+  NCard, NButton, NTag, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NTooltip, useMessage,
 } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import {
@@ -63,10 +63,22 @@ const columns = [
     title: '操作', key: 'actions', width: 180,
     render: (row: TemplateSummary) => h(NSpace, null, {
       default: () => [
-        // 发布（032 门禁）留在本页；上架/下架统一走「资产上架」菜单。
-        row.state !== 'published'
-          ? h(NButton, { size: 'small', type: 'primary', onClick: () => onPublish(row) }, { default: () => t('发布') })
-          : null,
+        // 发布（032 门禁）留在本页，恒显入口：已发布时置灰并说明；
+        // 上架/下架统一走「资产上架」菜单。
+        h(NTooltip, null, {
+          trigger: () => h(
+            NButton,
+            {
+              size: 'small', type: 'primary',
+              disabled: row.state === 'published',
+              onClick: () => onPublish(row),
+            },
+            { default: () => t('发布') },
+          ),
+          default: () => (row.state === 'published'
+            ? t('已发布，无需重复发布；如需上架到门户请前往「资产上架」菜单')
+            : t('发布前需通过 032 评测门禁')),
+        }),
         row.state === 'published'
           ? h(NButton, { size: 'small', onClick: () => openClone(row) }, { default: () => t('克隆') })
           : null,
