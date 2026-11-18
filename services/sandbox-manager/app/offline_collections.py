@@ -55,7 +55,9 @@ def cache_files(root: Path) -> list[str]:
     kinds = ("pip", "npm", "pnpm", "pnpm-cache", "apt-archives", "apt-lists", "plugin-archives")
     return sorted(path.relative_to(root).as_posix()
                   for kind in kinds for path in (root / kind).rglob("*")
-                  if path.is_file() and not path.is_symlink() and path.name != "lock" and "partial" not in path.relative_to(root).parts)
+                  if path.is_file() and not path.is_symlink() and path.name != "lock"
+                  and "partial" not in path.relative_to(root).parts
+                  and "_logs" not in path.relative_to(root).parts)
 
 
 def record_plugin(root: Path, *, name: str, version: str, archive_digest: str = "",

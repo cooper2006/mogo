@@ -63,4 +63,11 @@ def retryable_failure(detail: str) -> bool:
         "name or service not known", "could not resolve", "network is unreachable",
         "eai_again", "econnreset", "econnrefused", "enotfound",
         "502 bad gateway", "503 service unavailable", "504 gateway timeout",
+        # TLS 校验失败按链路/注册源问题处理：换镜像源重试（如 npmjs 证书链
+        # 在本地网络不可验证时回退 npmmirror），而不是直接判死整个准备。
+        "unable_to_verify_leaf_signature", "unable to verify the first certificate",
+        "self_signed_cert", "self-signed certificate",
+        "certificate_verify_failed", "certificate verify failed",
+        "cert_has_expired", "certificate has expired",
+        "err_tls_cert_altname_invalid",
     ))

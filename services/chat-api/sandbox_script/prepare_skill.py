@@ -66,6 +66,21 @@ def ensure_cache_dirs(root: Path) -> bool:
         return False
 
 
+def apt_cache_options(root: Path) -> list[str]:
+    """062：apt .deb 缓存直落卷内 apt-archives。
+
+    基础镜像的 docker-clean 钩子只删默认路径 /var/cache/apt/archives/*.deb，
+    卷内文件不受影响；用命令行 -o 而非写 apt.conf.d——不改镜像配置、不进
+    commit 层，skill 运行容器（无卷挂载）的 apt 行为保持原样。
+    """
+    archives = root / "apt-archives"
+    (archives / "partial").mkdir(parents=True, exist_ok=True)
+    # apt 以 _apt 用户向 partial 下载；卷目录须可写（与 store 的 0o777 约定一致）。
+    archives.chmod(0o777)
+    (archives / "partial").chmod(0o777)
+    return ["-o", f"Dir::Cache::archives={archives}"]
+
+
 def main() -> None:
     root = package_root()
     cache_enabled = ensure_cache_dirs(root)
@@ -75,8 +90,14 @@ def main() -> None:
         packages = apt_packages(apt_file)
         if packages:
             configure_apt_mirror()
-            run("apt-get", "update")
-            run("apt-get", "install", "-y", "--no-install-recommends", *packages)
+            cache_options: list[str] = []
+            if cache_enabled:
+                try:
+                    cache_options = apt_cache_options(root)
+                except OSError:
+                    cache_options = []  # 离线收集是旁路，不阻断依赖安装
+            run("apt-get", *cache_options, "update")
+            run("apt-get", *cache_options, "install", "-y", "--no-install-recommends", *packages)
             # 062：apt lists 副本落卷（供导出复用），原目录仍删除——副本在卷内
             # 不进 commit 镜像层，镜像不膨胀；kind 'apt-lists' 被 export 识别。
             lists = Path("/var/lib/apt/lists")
@@ -87,13 +108,6 @@ def main() -> None:
                             if entry.is_file() and not entry.is_symlink():
                                 target = root / "apt-lists" / entry.relative_to(lists)
                                 target.parent.mkdir(parents=True, exist_ok=True)
-                                shutil.copy2(entry, target)
-                    # apt 下载的 .deb 缓存也落卷（若 apt 配置保留；默认清空则 no-op）。
-                    archives = Path("/var/cache/apt/archives")
-                    if archives.is_dir():
-                        for entry in archives.glob("*.deb"):
-                            target = root / "apt-archives" / entry.name
-                            if not target.exists():
                                 shutil.copy2(entry, target)
                 except OSError:
                     pass  # 离线收集是旁路，不阻断依赖安装

@@ -23,6 +23,21 @@ def test_export_import_reuses_package_files(tmp_path: Path) -> None:
     assert target.offline is False
 
 
+def test_export_excludes_npm_debug_logs(tmp_path: Path) -> None:
+    source = OfflinePackageStore(tmp_path / "source")
+    (source.root / "pip" / "example.whl").write_bytes(b"wheel")
+    logs = source.root / "npm" / "_logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "debug.log").write_text("npm error code UNABLE_TO_VERIFY_LEAF_SIGNATURE", encoding="utf-8")
+    archive = tmp_path / "packages.zip"
+    source.export_to(archive)
+    import zipfile
+    with zipfile.ZipFile(archive) as bundle:
+        names = set(bundle.namelist())
+    assert "pip/example.whl" in names
+    assert not any("_logs" in name for name in names)
+
+
 def test_import_rejects_modified_package(tmp_path: Path) -> None:
     source = OfflinePackageStore(tmp_path / "source")
     (source.root / "pip" / "example.whl").write_bytes(b"original")

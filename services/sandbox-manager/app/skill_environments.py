@@ -135,7 +135,8 @@ class SkillEnvironments:
         deadline = time.monotonic() + self._build_timeout()
         record_id: str | None = None
         try:
-            record_id = self.records.create(digest, self.engine.image_id(self.base_image) or "")
+            base_image_id = self.engine.image_id(self.base_image) or ""
+            record_id = self.records.create(digest, base_image_id)
             proxy_id = self.engine.find_compose_service(self.project, "sandbox-egress")
             network_id = self.engine.create_internal_network(f"mogo-deps-{lease}")
             self.engine.connect_network(network_id, proxy_id, ["sandbox-egress"])
@@ -146,6 +147,10 @@ class SkillEnvironments:
                 "http_proxy=http://sandbox-egress:3128",
                 "https_proxy=http://sandbox-egress:3128",
                 "PIP_DISABLE_PIP_VERSION_CHECK=1",
+                # Node 内置 Mozilla CA 库可能滞后于系统 CA 库（pip/apt 所用），
+                # 导致 npm 对正常 registry 证书链报 UNABLE_TO_VERIFY_LEAF_SIGNATURE。
+                # 与 pip 对齐：用系统 CA 库（Node >=22.15 支持，镜像为 node:24）。
+                "NODE_OPTIONS=--use-system-ca",
                 f"MOGO_SKILL_DEPENDENCY_STEP_TIMEOUT={self._step_timeout()}",
             ]
             # 062：缓存目录指向共享包源卷（卷内不进 commit 镜像层）。
@@ -155,6 +160,9 @@ class SkillEnvironments:
                     f"MOGO_OFFLINE_PACKAGE_ROOT={root}",
                     f"PIP_CACHE_DIR={root}/pip",
                     f"npm_config_cache={root}/npm",
+                    # npm 调试日志默认写 <cache>/_logs；改指容器临时目录，
+                    # 避免日志混入包源卷被当作包文件收集/导出。
+                    "npm_config_logs_dir=/tmp/mogo-npm-logs",
                 ])
                 # apt 的 Dir::Cache::archives 通过环境变量不可靠，prepare_skill.py
                 # 在成功后主动把 lists/archives 副本写进卷内对应目录。
@@ -206,14 +214,15 @@ class SkillEnvironments:
                     )
                     output_captured = True
                     if exit_code == 0:
-                        committed_id = self.engine.commit(container_id, "mogo-skill-deps", image.rsplit(":", 1)[1])
+                        self.engine.commit(container_id, "mogo-skill-deps", image.rsplit(":", 1)[1])
                         # 062 FR-004：成功写 kind=skill 离线包记录（旁路，失败不影响
-                        # 已成功的准备）。skill_root 用 host 侧路径读 declared 依赖。
+                        # 已成功的准备）。baseImageId 用基础脚本镜像 ID（与导出
+                        # manifest/import 身份校验同口径），而非派生 skill-deps 镜像。
                         if self.offline_volume:
                             try:
                                 record_offline_package(
                                     self.offline_root, digest=digest, record_id=record_id,
-                                    source=source.name, base_image_id=committed_id,
+                                    source=source.name, base_image_id=base_image_id,
                                     skill_root=self._skill_root(digest),
                                 )
                             except Exception:

@@ -286,6 +286,8 @@ def test_offline_package_volume_mounted_and_recorded(tmp_path: Path, monkeypatch
     env = engine.created["Env"]
     assert f"PIP_CACHE_DIR={offline_root}/pip" in env
     assert f"npm_config_cache={offline_root}/npm" in env
+    assert "npm_config_logs_dir=/tmp/mogo-npm-logs" in env
+    assert "NODE_OPTIONS=--use-system-ca" in env
 
     records = list((offline_root / "collections").glob("*.json"))
     assert len(records) == 1
@@ -293,7 +295,7 @@ def test_offline_package_volume_mounted_and_recorded(tmp_path: Path, monkeypatch
     row = json.loads(records[0].read_text(encoding="utf-8"))
     assert row["kind"] == "skill"
     assert row["digest"] == digest
-    assert row["baseImageId"] == "sha256:prepared"
+    assert row["baseImageId"] == "sha256:base"
     assert any("pip/cached.whl" in f for f in row["files"])
 
 

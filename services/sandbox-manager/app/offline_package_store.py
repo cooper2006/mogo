@@ -97,6 +97,8 @@ class OfflinePackageStore:
                     continue
                 if path.name == "lock" or "partial" in path.relative_to(self.root).parts:
                     continue
+                if "_logs" in path.relative_to(self.root).parts:
+                    continue
                 relative = path.relative_to(self.root).as_posix()
                 if selected_files is not None and relative not in selected_files:
                     continue

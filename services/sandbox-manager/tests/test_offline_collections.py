@@ -1,4 +1,16 @@
-from app.offline_collections import description, record_plugin
+from app.offline_collections import cache_files, description, record_plugin
+
+
+def test_cache_files_exclude_locks_partial_and_logs(tmp_path):
+    (tmp_path / "pip").mkdir()
+    (tmp_path / "pip" / "cached.whl").write_bytes(b"wheel")
+    (tmp_path / "npm" / "_logs").mkdir(parents=True)
+    (tmp_path / "npm" / "_logs" / "debug.log").write_text("npm error", encoding="utf-8")
+    (tmp_path / "npm" / "lock").write_text("", encoding="utf-8")
+    (tmp_path / "apt-archives" / "partial").mkdir(parents=True)
+    (tmp_path / "apt-archives" / "partial" / "half.deb").write_bytes(b"partial")
+    (tmp_path / "apt-archives" / "hello.deb").write_bytes(b"deb")
+    assert cache_files(tmp_path) == ["apt-archives/hello.deb", "pip/cached.whl"]
 
 
 def test_declared_python_ranges_are_preserved_without_accepting_remote_sources(tmp_path):

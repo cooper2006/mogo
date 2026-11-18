@@ -38,6 +38,14 @@ def test_only_transport_failures_trigger_fallback():
     assert not retryable_failure("package.json requires a package-lock.json")
 
 
+def test_tls_verification_failures_trigger_fallback():
+    assert retryable_failure("npm error code UNABLE_TO_VERIFY_LEAF_SIGNATURE")
+    assert retryable_failure("reason: unable to verify the first certificate")
+    assert retryable_failure("ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+    assert retryable_failure("npm error code SELF_SIGNED_CERT_IN_CHAIN")
+    assert retryable_failure("npm error code CERT_HAS_EXPIRED")
+
+
 def test_extra_attempts_are_bounded_and_follow_source_order(monkeypatch):
     monkeypatch.setenv("MOGO_DEPENDENCY_MIRROR", "cn")
     monkeypatch.setenv("MOGO_SKILL_DEPENDENCY_RETRIES", "9")
