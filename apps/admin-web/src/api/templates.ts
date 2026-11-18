@@ -30,6 +30,8 @@ export interface TemplateSummary {
   asset_type: TemplateAssetType;
   version: number;
   state: TemplateState;
+  /** 上架态：单一数据源 portal_listings.published，与资产上架页一致（非模板 state）。 */
+  listed?: boolean;
   category: string;
   description: string;
   owner_id: string;

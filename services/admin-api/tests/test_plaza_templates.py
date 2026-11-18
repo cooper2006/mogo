@@ -70,7 +70,13 @@ class _FakeCollection:
         self.docs: list[dict] = []
 
     def _match(self, doc: dict, scope: dict) -> bool:
-        return all(doc.get(k) == v for k, v in scope.items())
+        for k, v in scope.items():
+            if isinstance(v, dict) and "$in" in v:
+                if doc.get(k) not in v["$in"]:
+                    return False
+            elif doc.get(k) != v:
+                return False
+        return True
 
     async def find_one(self, scope: dict):
         return next((d for d in self.docs if self._match(d, scope)), None)
@@ -459,6 +465,8 @@ def test_management_list_includes_drafts(monkeypatch) -> None:
             return [draft]
 
     monkeypatch.setattr(template_routes, "_repo", lambda: _StubRepo())
+    # list_templates 现在批量读 portal_listings 取上架态，patch 掉避免连真库。
+    monkeypatch.setattr(template_routes, "get_db", lambda: _FakeDB())
     app = FastAPI()
     app.include_router(template_routes.router, prefix="/api/v1/templates")
     app.dependency_overrides[get_current_admin_user] = lambda: {
@@ -472,7 +480,47 @@ def test_management_list_includes_drafts(monkeypatch) -> None:
     assert captured["state"] is None
     assert captured["tenant_id"] == "tenant-a"
     assert resp.json()["data"]["items"][0]["state"] == "draft"
+    # 上架态来自 portal_listings（fake 无 listing 记录 → 未上架），与模板 state 无关。
+    assert resp.json()["data"]["items"][0]["listed"] is False
 
     resp = client.get("/api/v1/templates", params={"state": "published"})
     assert resp.status_code == 200
     assert captured["state"] == "published"
+
+
+def test_management_list_listed_comes_from_portal_listings(monkeypatch) -> None:
+    """上架态 listed 必须读 portal_listings.published，与模板 state 无关。"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api.deps import get_current_admin_user
+    from app.api.routes import templates as template_routes
+
+    tenant = "tenant-a"
+    listed_tpl = _make_employee_template(state="draft")       # 草稿但已上架（历史数据）
+    published_tpl = _make_sop_template(state="published")     # 已发布但未上架
+    rows = [listed_tpl, published_tpl]
+
+    class _StubRepo:
+        async def list_templates(self, *, tenant_id, asset_type=None, state=None):
+            return rows
+
+    db = _FakeDB()
+    # 只给 listed_tpl 写一条 active listing；published_tpl 无 listing。
+    db["portal_listings"].docs.append({
+        "tenant_id": tenant,
+        "asset_type": listed_tpl.asset_type,
+        "asset_key": listed_tpl.template_id,
+        "unpublished_at": None,
+    })
+    monkeypatch.setattr(template_routes, "_repo", lambda: _StubRepo())
+    monkeypatch.setattr(template_routes, "get_db", lambda: db)
+
+    app = FastAPI()
+    app.include_router(template_routes.router, prefix="/api/v1/templates")
+    app.dependency_overrides[get_current_admin_user] = lambda: {"tenant_id": tenant, "username": "op"}
+    resp = TestClient(app).get("/api/v1/templates")
+
+    assert resp.status_code == 200
+    items = {it["template_id"]: it for it in resp.json()["data"]["items"]}
+    assert items[listed_tpl.template_id]["listed"] is True     # draft 但 listed
+    assert items[published_tpl.template_id]["listed"] is False  # published 但未 listed

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 // 053-plaza-template-distribution —— 模板管理页（US1 / US2 / US3）。
-// 上架（032 门禁 + 001 审批接线）、克隆、版本升级入口；i18n 经 messages 表。
+// 发布（032 门禁）、克隆入口；上架/下架统一走「资产上架」菜单（portal_listings 单源）。
 import { computed, h, onMounted, ref } from 'vue';
 import {
   NCard, NButton, NTag, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, useMessage,
 } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import {
-  fetchTemplates, createTemplate, publishTemplate, unpublishTemplate,
-  cloneTemplate, upgradeTemplate, templateErrorReason,
+  fetchTemplates, createTemplate, publishTemplate,
+  cloneTemplate, templateErrorReason,
   type TemplateSummary, type TemplateAssetType,
 } from '@/api/templates';
 
@@ -29,10 +29,11 @@ const typeLabels: Record<string, string> = {
   sop_template: 'SOP 模板',
 };
 
+// 模板自身的发布态（与上架态 listed 分列展示）。
 const typeStateLabels: Record<string, string> = {
   draft: '草稿',
-  published: '已上架',
-  offline: '已下架',
+  published: '已发布',
+  offline: '已撤回',
 };
 
 const columns = [
@@ -40,23 +41,31 @@ const columns = [
   { title: '类型', key: 'asset_type', render: (row: TemplateSummary) => typeLabels[row.asset_type] || row.asset_type },
   { title: '版本', key: 'version', width: 80 },
   {
-    title: '状态', key: 'state', width: 100,
+    // 发布态 = 模板自身 state（032 门禁结果）。
+    title: '发布状态', key: 'state', width: 100,
     render: (row: TemplateSummary) => h(
       NTag,
       { size: 'small', type: row.state === 'published' ? 'success' : row.state === 'offline' ? 'warning' : 'default' },
       { default: () => (typeStateLabels[row.state] || row.state) },
     ),
   },
+  {
+    // 上架态 = portal_listings.published（单一数据源，与资产上架页一致）。
+    title: '上架状态', key: 'listed', width: 100,
+    render: (row: TemplateSummary) => h(
+      NTag,
+      { size: 'small', bordered: false, type: row.listed === true ? 'success' : 'default' },
+      { default: () => (row.listed === true ? t('已上架') : t('未上架')) },
+    ),
+  },
   { title: '描述', key: 'description', ellipsis: { tooltip: true } },
   {
-    title: '操作', key: 'actions', width: 220,
+    title: '操作', key: 'actions', width: 180,
     render: (row: TemplateSummary) => h(NSpace, null, {
       default: () => [
+        // 发布（032 门禁）留在本页；上架/下架统一走「资产上架」菜单。
         row.state !== 'published'
-          ? h(NButton, { size: 'small', type: 'primary', onClick: () => onPublish(row) }, { default: () => t('上架') })
-          : null,
-        row.state === 'published'
-          ? h(NButton, { size: 'small', type: 'warning', onClick: () => onUnpublish(row) }, { default: () => t('下架') })
+          ? h(NButton, { size: 'small', type: 'primary', onClick: () => onPublish(row) }, { default: () => t('发布') })
           : null,
         row.state === 'published'
           ? h(NButton, { size: 'small', onClick: () => openClone(row) }, { default: () => t('克隆') })
@@ -103,24 +112,15 @@ async function onCreate() {
   }
 }
 
-// 上架 / 下架
+// 发布（032 门禁）：只把模板 state draft→published，不写 portal_listings。
+// 上架 / 下架统一走「资产上架」菜单。
 async function onPublish(row: TemplateSummary) {
   try {
     await publishTemplate(row.template_id);
-    message.success('上架成功（门禁已通过）');
+    message.success('发布成功（门禁已通过），可在「资产上架」菜单上架到门户');
     await load();
   } catch (e) {
     // 409 门禁拦截的后端 detail 含可执行指引（如「请先创建黄金测试集再上架」）。
-    message.error(templateErrorReason(e));
-  }
-}
-
-async function onUnpublish(row: TemplateSummary) {
-  try {
-    await unpublishTemplate(row.template_id);
-    message.success('已下架（副本不受影响）');
-    await load();
-  } catch (e) {
     message.error(templateErrorReason(e));
   }
 }
@@ -158,7 +158,7 @@ onMounted(load);
   <div>
     <PageIntro
       :title="t('模板管理')"
-      description="员工 / SOP 模板上架（032 门禁）、克隆副本与版本升级。"
+      description="员工 / SOP 模板发布（032 门禁）与克隆副本；上架/下架统一在「资产上架」菜单操作。"
     />
     <NCard>
       <template #header>

@@ -114,6 +114,21 @@ async def list_templates(
     templates = await _repo().list_templates(
         tenant_id=tenant_id, asset_type=asset_type, state=state
     )
+    # 上架状态单一数据源 = portal_listings.published（045 §4.3 D3 / 037 R-6）。
+    # 一次批量查询避免 N+1；判定口径与 portal_admin._serialize_listing 一致：
+    # unpublished_at 为空/不存在 = 已上架。模板 state（发布态）与 listed 独立。
+    db = get_db()
+    listing_rows = await db["portal_listings"].find(
+        {
+            "tenant_id": tenant_id,
+            "asset_type": {"$in": list(TEMPLATE_ASSET_TYPES)},
+        }
+    ).to_list(length=1000)
+    listed_keys = {
+        (str(row.get("asset_type") or ""), str(row.get("asset_key") or ""))
+        for row in listing_rows
+        if not row.get("unpublished_at")
+    }
     items = [
         {
             "template_id": t.template_id,
@@ -121,6 +136,7 @@ async def list_templates(
             "asset_type": t.asset_type,
             "version": t.version,
             "state": t.state,
+            "listed": (t.asset_type, t.template_id) in listed_keys,
             "category": t.category,
             "description": t.description,
             "owner_id": t.owner_id,
