@@ -468,6 +468,107 @@ async def test_list_my_requests_is_tenant_isolated():
     assert other["items"] == []
 
 
+async def test_list_my_requests_resolves_asset_name():
+    """申领单列表把 asset_key 转义为资产名称（用户端「我的申领」展示用）。"""
+    db = FakeDB()
+    _seed(db, asset_type="skill", asset_key="skill-1")
+    await issue_request(db, tenant_id=TENANT, requester_id=REQUESTER, asset_type="skill", asset_key="skill-1")
+
+    page = await list_my_requests(db, tenant_id=TENANT, requester_id=REQUESTER)
+    assert page["items"][0]["asset_name"] == "周报生成"
+
+
+async def test_list_my_requests_resolves_employee_asset_name():
+    """数字员工（051）同样解析出名称——员工 asset_key 是 hex32 ID，用户不可读。"""
+    db = FakeDB()
+    db["employees"].docs.append(
+        {
+            "_id": "5105c3dbb8c6428bae600d60a355c9c8",
+            "tenant_id": TENANT,
+            "name": "合同审查助手",
+            "status": "active",
+            "created_by": OWNER,
+        }
+    )
+    db[PORTAL_LISTINGS_COLLECTION].docs.append(
+        {
+            "tenant_id": TENANT,
+            "asset_type": "employee",
+            "asset_key": "5105c3dbb8c6428bae600d60a355c9c8",
+            "category": "法务合规",
+            "published_by": "admin",
+            "published_at": _now(),
+        }
+    )
+    await issue_request(
+        db,
+        tenant_id=TENANT,
+        requester_id=REQUESTER,
+        asset_type="employee",
+        asset_key="5105c3dbb8c6428bae600d60a355c9c8",
+    )
+
+    page = await list_my_requests(db, tenant_id=TENANT, requester_id=REQUESTER)
+    assert page["items"][0]["asset_name"] == "合同审查助手"
+
+
+async def test_list_my_requests_asset_name_empty_when_asset_missing():
+    """资产已删除 / 解析不到时 asset_name 为空串（前端回落展示 asset_key）。"""
+    db = FakeDB()
+    db[PORTAL_REQUESTS_COLLECTION].docs.append(
+        {
+            "tenant_id": TENANT,
+            "requester_id": REQUESTER,
+            "request_id": "req-missing",
+            "asset_type": "employee",
+            "asset_key": "gone-employee-id",
+            "reason": "",
+            "status": "granted",
+            "approver_id": OWNER,
+            "applied_at": _now(),
+            "decided_at": _now(),
+            "decided_reason": "",
+            "granted_at": _now(),
+        }
+    )
+
+    page = await list_my_requests(db, tenant_id=TENANT, requester_id=REQUESTER)
+    assert page["items"][0]["asset_name"] == ""
+
+
+async def test_list_my_requests_asset_name_cross_tenant_not_leaked():
+    """跨租户资产的名称不得泄漏（同名 key 在别的租户）。"""
+    db = FakeDB()
+    db["employees"].docs.append(
+        {
+            "_id": "emp-x",
+            "tenant_id": OTHER_TENANT,
+            "name": "别的租户的员工",
+            "status": "active",
+            "created_by": OWNER,
+        }
+    )
+    db[PORTAL_REQUESTS_COLLECTION].docs.append(
+        {
+            "tenant_id": TENANT,
+            "requester_id": REQUESTER,
+            "request_id": "req-x",
+            "asset_type": "employee",
+            "asset_key": "emp-x",
+            "reason": "",
+            "status": "granted",
+            "approver_id": OWNER,
+            "applied_at": _now(),
+            "decided_at": _now(),
+            "decided_reason": "",
+            "granted_at": _now(),
+        }
+    )
+
+    page = await list_my_requests(db, tenant_id=TENANT, requester_id=REQUESTER)
+    assert page["items"][0]["asset_name"] == ""
+
+
 # ---------------------------------------------------------------------------
 # T025 目录聚合
 # ---------------------------------------------------------------------------

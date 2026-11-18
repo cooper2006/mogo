@@ -196,6 +196,103 @@ async def _asset_owner(db: Any, tenant_id: str, asset_type: str, asset_key: str)
     return ""
 
 
+async def _asset_names_map(
+    db: Any, tenant_id: str, rows: Iterable[dict[str, Any]]
+) -> dict[tuple[str, str], str]:
+    """批量解析申领单对应资产的**显示名**（``(asset_type, asset_key) → name``）。
+
+    「我的申领」列表需要把 ``asset_key``（hex32 / 内部 ID）转义成人可读名称，
+    否则用户看到的是一串无意义 ID。
+
+    与 :func:`list_catalog` 的差异（有意为之）：
+
+    * **不过滤可用性**——历史申领单对应的资产可能已下架 / 已停用 / 已软删除，
+      但名称仍应可读（可追溯性优先）；``list_catalog`` 只列 active 资产。
+    * **批量查**——按资产类型分组一次 ``$in`` 查询，避免 N+1。
+
+    跨租户不可见：所有查询都带租户条件（capability_assets 用 045 P3 兼容口径）。
+    """
+    grouped: dict[str, list[str]] = {}
+    for row in rows:
+        asset_type = str(row.get("asset_type") or "")
+        asset_key = str(row.get("asset_key") or "")
+        if asset_type and asset_key:
+            grouped.setdefault(asset_type, []).append(asset_key)
+
+    names: dict[tuple[str, str], str] = {}
+    if not grouped:
+        return names
+
+    async def _collect(asset_type: str, keys: list[str], collection: Any, id_field: str) -> None:
+        if not keys:
+            return
+        try:
+            found = await collection.find(
+                {id_field: {"$in": keys}, "tenant_id": tenant_id}
+            ).to_list(length=10_000)
+        except Exception:  # pragma: no cover - 名称解析失败不阻断列表主流程
+            logger.warning("portal asset name resolve failed: asset_type=%s", asset_type)
+            return
+        for doc in found:
+            key = str(doc.get(id_field) or "")
+            name = str(doc.get("name") or "").strip()
+            if key and name:
+                names[(asset_type, key)] = name
+
+    if "skill" in grouped:
+        await _collect("skill", grouped["skill"], db.skills, "_id")
+    if "capability_asset" in grouped:
+        # 045 P3（D8）：历史无 tenant_id 的行仅 default 租户可见（同 list_catalog 口径）。
+        scope: dict[str, Any]
+        if str(tenant_id or "") == "default":
+            scope = {
+                "$or": [
+                    {"tenant_id": "default"},
+                    {"tenant_id": {"$exists": False}},
+                    {"tenant_id": None},
+                    {"tenant_id": ""},
+                ]
+            }
+        else:
+            scope = {"tenant_id": tenant_id}
+        if grouped["capability_asset"]:
+            try:
+                found = await db["capability_assets"].find(
+                    {"asset_id": {"$in": grouped["capability_asset"]}, **scope}
+                ).to_list(length=10_000)
+            except Exception:  # pragma: no cover - 同上，名称解析失败不阻断列表
+                logger.warning("portal asset name resolve failed: asset_type=capability_asset")
+                found = []
+            for doc in found:
+                key = str(doc.get("asset_id") or "")
+                name = str(doc.get("name") or "").strip()
+                if key and name:
+                    names[("capability_asset", key)] = name
+    if "employee" in grouped:
+        await _collect("employee", grouped["employee"], db["employees"], "_id")
+    if "dag_definition" in grouped:
+        await _collect("dag_definition", grouped["dag_definition"], db["dag_definitions"], "orchestration_id")
+    if "employee_template" in grouped or "sop_template" in grouped:
+        template_keys = grouped.get("employee_template", []) + grouped.get("sop_template", [])
+        if template_keys:
+            try:
+                found = await db["asset_templates"].find(
+                    {"template_id": {"$in": template_keys}, "tenant_id": tenant_id}
+                ).to_list(length=10_000)
+            except Exception:  # pragma: no cover - 同上
+                logger.warning("portal asset name resolve failed: asset_type=template")
+                found = []
+            for doc in found:
+                key = str(doc.get("template_id") or "")
+                name = str(doc.get("name") or "").strip()
+                if not (key and name):
+                    continue
+                for asset_type in ("employee_template", "sop_template"):
+                    if key in grouped.get(asset_type, []):
+                        names[(asset_type, key)] = name
+    return names
+
+
 async def _appointable_admins(db: Any, tenant_id: str) -> list[dict[str, Any]]:
     """租户内持 ``portal:approve`` 的启用管理员（按 username 稳定排序）。"""
     try:
@@ -795,12 +892,19 @@ async def list_my_requests(
     rows = await db[PORTAL_REQUESTS_COLLECTION].find(query).to_list(length=10_000)
     rows.sort(key=lambda r: str(r.get("applied_at") or ""), reverse=True)
 
+    # 资产显示名（把 asset_key 转义为名称；解析不到时前端回落 asset_key）。
+    asset_names = await _asset_names_map(db, tenant_id, rows)
+
     items: list[dict[str, Any]] = []
     for row in rows:
+        asset_type = str(row.get("asset_type") or "")
+        asset_key = str(row.get("asset_key") or "")
         item = {
             "request_id": row.get("request_id"),
             "asset_type": row.get("asset_type"),
             "asset_key": row.get("asset_key"),
+            # 资产名称（037 契约补充字段）：用户端「我的申领」列表展示用。
+            "asset_name": asset_names.get((asset_type, asset_key), ""),
             "reason": row.get("reason") or "",
             "status": row.get("status"),
             "approver_id": row.get("approver_id") or "",

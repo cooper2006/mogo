@@ -182,23 +182,11 @@ export const appRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/tools/ToolEditPage.vue'),
         meta: { title: '编辑工具连接', hideInMenu: true },
       },
+      // 051 决策 #2：数字员工归入「资产中心」二级菜单，旧路径保留重定向（书签兼容）
       {
         path: '/employees',
-        name: 'Employees',
-        component: () => import('@/views/employees/EmployeeManagePage.vue'),
-        meta: { title: '数字员工', icon: SkillsManagerIcon },
-      },
-      {
-        path: '/employees/create',
-        name: 'EmployeeCreate',
-        component: () => import('@/views/employees/EmployeeEditPage.vue'),
-        meta: { title: '新建数字员工', hideInMenu: true },
-      },
-      {
-        path: '/employees/edit/:id',
-        name: 'EmployeeEdit',
-        component: () => import('@/views/employees/EmployeeEditPage.vue'),
-        meta: { title: '编辑数字员工', hideInMenu: true },
+        redirect: '/assets/employees',
+        meta: { hideInMenu: true },
       },
       {
         path: '/models',
@@ -326,6 +314,25 @@ export const appRoutes: RouteRecordRaw[] = [
             name: 'AssetApprovals',
             component: () => import('@/views/portal/PortalApprovalPage.vue'),
             meta: { title: '资产审批' },
+          },
+          {
+            // 051: 数字员工归入资产中心（原独立一级菜单，现并入资产中心二级）
+            path: '/employees',
+            name: 'Employees',
+            component: () => import('@/views/employees/EmployeeManagePage.vue'),
+            meta: { title: '数字员工', icon: SkillsManagerIcon },
+          },
+          {
+            path: '/employees/create',
+            name: 'EmployeeCreate',
+            component: () => import('@/views/employees/EmployeeEditPage.vue'),
+            meta: { title: '新建数字员工', hideInMenu: true },
+          },
+          {
+            path: '/employees/edit/:id',
+            name: 'EmployeeEdit',
+            component: () => import('@/views/employees/EmployeeEditPage.vue'),
+            meta: { title: '编辑数字员工', hideInMenu: true },
           },
         ],
       },
