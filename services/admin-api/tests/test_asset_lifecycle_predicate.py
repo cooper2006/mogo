@@ -9,7 +9,8 @@ import pytest
 from app.api.routes.portal_admin import _is_active_asset as predicate
 
 # 契约用例表：(row, asset_type, expected)
-# 覆盖 platform/package skill、capability_asset、employee、dag_definition，
+# 覆盖 platform/package skill、capability_asset、employee、dag_definition、
+# employee_template/sop_template（045 P3：053 模板单源化），
 # 以及 Q5 关键：enabled=False 不影响上架判定。
 CASES = [
     ({"authoring_mode": "platform", "publication_status": "published"}, "skill", True),
@@ -22,6 +23,10 @@ CASES = [
     ({"status": "active"}, "employee", True),
     ({"status": "active", "deleted_at": "2026-01-01"}, "employee", False),
     ({"status": "published"}, "dag_definition", True),
+    ({"state": "published"}, "employee_template", True),  # 045 P3：053 模板单源化
+    ({"state": "draft"}, "employee_template", False),
+    ({"state": "published"}, "sop_template", True),  # 045 P3：053 模板单源化
+    ({"state": "offline"}, "sop_template", False),
     ({}, "skill", False),
     (None, "skill", False),
 ]

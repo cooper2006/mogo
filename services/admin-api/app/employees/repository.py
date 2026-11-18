@@ -13,6 +13,7 @@ import uuid
 from app.core.db import get_db
 
 EMPLOYEE_COLLECTION = "employees"
+EMPLOYEE_RELEASES_COLLECTION = "employee_releases"
 AUDIT_COLLECTION = "gate_events"
 
 CAPABILITY_KEYS: tuple[str, ...] = (
@@ -66,6 +67,67 @@ class EmployeeRepository:
         await self.db[EMPLOYEE_COLLECTION].create_index(
             [("tenant_id", 1), ("status", 1)], name="employee_tenant_status"
         )
+        # 045 P3：员工发布快照版本序列（可回看验收）。
+        await self.db[EMPLOYEE_RELEASES_COLLECTION].create_index(
+            [("tenant_id", 1), ("employee_id", 1), ("version", -1)],
+            name="employee_release_version",
+        )
+
+    # --- 045 P3：员工发布版本快照（设计稿 §4.2 employee 行；051 R-5）-----------
+
+    async def _release_snapshot(
+        self, tenant_id: str, employee_id: str, doc: dict[str, Any], *, actor: str, action: str
+    ) -> int | None:
+        """档案创建/变更后写不可变版本快照（失败不阻断主流程，日志可发现）。"""
+        try:
+            import hashlib
+            import json as _json
+
+            previous = await self.db[EMPLOYEE_RELEASES_COLLECTION].find_one(
+                {"tenant_id": tenant_id, "employee_id": employee_id},
+                sort=[("version", -1)],
+            )
+            version = int((previous or {}).get("version") or 0) + 1
+            snapshot = dict(doc)
+            # digest 对稳定 JSON 计算（datetime 由 default=str 归一）。
+            digest = hashlib.sha256(
+                _json.dumps(snapshot, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")
+            ).hexdigest()
+            await self.db[EMPLOYEE_RELEASES_COLLECTION].insert_one({
+                "tenant_id": tenant_id,
+                "employee_id": employee_id,
+                "version": version,
+                "action": action,
+                "snapshot": dict(doc),
+                "digest": digest,
+                "released_at": utcnow(),
+                "released_by": str(actor or ""),
+            })
+            return version
+        except Exception as exc:  # pragma: no cover - 快照失败不阻断档案主流程
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "employee release snapshot failed (%s/%s): %s", tenant_id, employee_id, exc
+            )
+            return None
+
+    async def list_releases(self, tenant_id: str, employee_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        """版本序列（新→旧），供「档案变更有版本可回看」验收。"""
+        rows = await self.db[EMPLOYEE_RELEASES_COLLECTION].find(
+            {"tenant_id": tenant_id, "employee_id": str(employee_id)}
+        ).sort("version", -1).to_list(length=max(1, min(int(limit or 50), 200)))
+        items = []
+        for row in rows:
+            items.append({
+                "version": int(row.get("version") or 0),
+                "action": str(row.get("action") or ""),
+                "digest": str(row.get("digest") or ""),
+                "released_at": row.get("released_at"),
+                "released_by": str(row.get("released_by") or ""),
+                "snapshot": dict(row.get("snapshot") or {}),
+            })
+        return items
 
     async def get(self, tenant_id: str, employee_id: str) -> dict[str, Any] | None:
         row = await self.db[EMPLOYEE_COLLECTION].find_one(
@@ -109,6 +171,8 @@ class EmployeeRepository:
             "_id": uuid.uuid4().hex,
         }
         await self.db[EMPLOYEE_COLLECTION].insert_one(doc)
+        # 045 P3：创建即 v1 发布快照。
+        await self._release_snapshot(tenant_id, str(doc.get("_id")), doc, actor=actor, action="create")
         return dict(doc)
 
     async def update(
@@ -145,7 +209,11 @@ class EmployeeRepository:
             add_tenant_scope({"_id": employee_id, "deleted_at": None}, tenant_id),
             {"$set": patch},
         )
-        return await self.get(tenant_id, employee_id)
+        updated = await self.get(tenant_id, employee_id)
+        # 045 P3：档案变更即新版本快照（可回看验收）。
+        if updated:
+            await self._release_snapshot(tenant_id, employee_id, updated, actor=actor, action="update")
+        return updated
 
     async def set_status(
         self, tenant_id: str, employee_id: str, status: str, actor: str

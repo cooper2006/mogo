@@ -26,6 +26,15 @@ from .model import (
 )
 from .repository import TemplateRepository
 
+# 045 P3（D1 单源化）：模板上架收敛到 portal_listings，asset_type 沿用
+# registry.TEMPLATE_ASSET_TYPES 坐标。过渡期双写——asset_templates.state
+# 的 published 标记保留（兼容既有读者），portal_listings 为分发面权威。
+TEMPLATE_PORTAL_ASSET_TYPES: dict[str, str] = {
+    EMPLOYEE_TEMPLATE: "employee_template",
+    SOP_TEMPLATE: "sop_template",
+}
+PORTAL_LISTINGS_COLLECTION = "portal_listings"
+
 
 class PublishBlocked(RuntimeError):
     """上架门禁阻断（携带原因与门禁详情，供 API 层返回）。"""
@@ -114,6 +123,68 @@ async def run_publish_gate(template: AssetTemplate) -> dict[str, Any]:
     raise PublishBlocked(f"不支持的模板类型：{template.asset_type!r}", status_code=400)
 
 
+async def _upsert_portal_listing(template: AssetTemplate, *, actor: str) -> None:
+    """045 P3 双写：模板发布成功即写 portal_listings（分发面单源）。
+
+    asset_type 用 045 统一坐标（employee_template / sop_template），
+    asset_key = template_id。失败不阻断发布主流程（过渡期双写，
+    state 标记仍是兼容权威；缺口由日志可发现）。
+    """
+    asset_type = TEMPLATE_PORTAL_ASSET_TYPES.get(template.asset_type)
+    if not asset_type:
+        return
+    try:
+        db = get_db()
+        await db[PORTAL_LISTINGS_COLLECTION].update_one(
+            {"tenant_id": template.tenant_id, "asset_type": asset_type, "asset_key": template.template_id},
+            {
+                "$set": {
+                    "tenant_id": template.tenant_id,
+                    "asset_type": asset_type,
+                    "asset_key": template.template_id,
+                    "category": str(template.asset_type or ""),
+                    "published_by": str(actor or ""),
+                    "published_at": utcnow(),
+                    "version": template.version,
+                },
+                "$unset": {"unpublished_at": ""},
+            },
+            upsert=True,
+        )
+    except Exception as exc:  # pragma: no cover - 双写失败不阻断发布
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "template portal_listing dual-write failed (%s/%s): %s",
+            template.asset_type, template.template_id, exc,
+        )
+
+
+async def _unpublish_portal_listing(template: AssetTemplate, *, actor: str) -> None:
+    """045 P3 双写：模板下架时同步标记 portal_listings.unpublished_at。"""
+    asset_type = TEMPLATE_PORTAL_ASSET_TYPES.get(template.asset_type)
+    if not asset_type:
+        return
+    try:
+        db = get_db()
+        await db[PORTAL_LISTINGS_COLLECTION].update_one(
+            {
+                "tenant_id": template.tenant_id,
+                "asset_type": asset_type,
+                "asset_key": template.template_id,
+                "$or": [{"unpublished_at": None}, {"unpublished_at": {"$exists": False}}],
+            },
+            {"$set": {"unpublished_at": utcnow(), "unpublished_by": str(actor or "")}},
+        )
+    except Exception as exc:  # pragma: no cover - 双写失败不阻断下架
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "template portal_listing unpublish dual-write failed (%s/%s): %s",
+            template.asset_type, template.template_id, exc,
+        )
+
+
 async def publish_template(
     template: AssetTemplate,
     *,
@@ -123,11 +194,13 @@ async def publish_template(
     """上架：跑门禁 → 记录版本快照 → 标记 published → 审计。
 
     门禁失败抛 ``PublishBlocked``（fail-closed，不静默上架）。
+    045 P3：发布成功后双写 portal_listings（过渡期双写，终态单源）。
     """
     repo = repo or TemplateRepository()
     gate_report = await run_publish_gate(template)
     template.publish(gate_report=gate_report)
     await repo.save_template(template)
+    await _upsert_portal_listing(template, actor=actor)
     await repo.audit(
         tenant_id=template.tenant_id,
         actor=actor,
@@ -147,6 +220,7 @@ async def unpublish_template(
     repo = repo or TemplateRepository()
     template.unpublish()
     await repo.save_template(template)
+    await _unpublish_portal_listing(template, actor=actor)
     await repo.audit(
         tenant_id=template.tenant_id,
         actor=actor,

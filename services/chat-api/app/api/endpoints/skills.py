@@ -2018,6 +2018,27 @@ async def list_selectable_skills(
         org_skills = []
     policy = await MongoEmployeePolicyResolver().resolve(resolved_tenant_id, user_id)
 
+    # 045 P3（D5 消费面接线 / 036 FR-014）：L1 实验级个人技能 owner-only。
+    # 与 admin-api ``trust_rating.skill_visibility.hidden_l1_skill_ids`` 同一谓词：
+    # trust_ratings 中 level==L1 且 owner 不是当前用户的 skill keys 不可见。
+    # 组织技能（Q2）不走 L1 裁剪——组织资产 L1 仅作用门户目录面。
+    hidden_l1_keys: set[str] = set()
+    try:
+        from app.core.db import get_db as _get_db
+        _db = _get_db()
+        l1_rows = await _db["trust_ratings"].find(
+            {"tenant_id": resolved_tenant_id, "asset_type": "skill", "level": "L1"}
+        ).to_list(length=10000)
+        for _row in l1_rows:
+            _owner = str(_row.get("owner_id") or _row.get("created_by") or "")
+            if not _owner or _owner != str(user_id or ""):
+                _key = str(_row.get("asset_key") or "")
+                if _key:
+                    hidden_l1_keys.add(_key)
+    except Exception as exc:
+        log_print(f"[api.endpoints.skills.list_selectable_skills] L1 filter suppressed {type(exc).__name__}: {exc}", flush=True)
+        hidden_l1_keys = set()
+
     items: List[Dict[str, Any]] = []
     seen: set[str] = set()
     for skill in list(user_skills or []) + list(org_skills or []):
@@ -2027,6 +2048,8 @@ async def list_selectable_skills(
             continue
         skill_id = str(skill.get("id") or skill.get("_id") or "").strip()
         if _skill_source_scope(skill) == "organization" and not policy.allows_skill(skill_id):
+            continue
+        if _skill_source_scope(skill) != "organization" and skill_id in hidden_l1_keys:
             continue
         if not skill_id or skill_id in seen:
             continue

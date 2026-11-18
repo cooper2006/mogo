@@ -5,6 +5,7 @@
 * ``GET    /api/v1/employees``                    列表（租户隔离，含软删除过滤）
 * ``POST   /api/v1/employees``                    创建（CRUD 全审计 → 001 审计流）
 * ``GET    /api/v1/employees/{id}``               详情
+* ``GET    /api/v1/employees/{id}/releases``      发布版本序列（045 P3 快照可回看）
 * ``PUT    /api/v1/employees/{id}``               更新档案
 * ``PATCH  /api/v1/employees/{id}/status``        启停 / 归档
 * ``DELETE /api/v1/employees/{id}``               软删除（FR-010：历史会话保留溯源）
@@ -111,6 +112,25 @@ async def get_employee(employee_id: str, current_user: dict = Depends(get_curren
     if not row:
         raise HTTPException(status_code=404, detail="员工不存在")
     return EmployeeRepository.serialize(row)
+
+
+@router.get("/{employee_id}/releases")
+async def list_employee_releases(
+    employee_id: str,
+    limit: int = 50,
+    current_user: dict = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """员工发布版本序列（045 P3：档案创建/变更快照，新→旧，可回看）。
+
+    快照集合 ``employee_releases``：``{tenant_id, employee_id, version, action,
+    snapshot, digest, released_at, released_by}``，不可变追加。
+    """
+    tenant_id = _tenant_id(current_user)
+    repo = _repo()
+    if not await repo.get(tenant_id, employee_id):
+        raise HTTPException(status_code=404, detail="员工不存在")
+    items = await repo.list_releases(tenant_id, employee_id, limit=limit)
+    return {"items": items, "total": len(items)}
 
 
 @router.post("", status_code=201)

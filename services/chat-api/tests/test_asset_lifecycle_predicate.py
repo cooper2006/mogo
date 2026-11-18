@@ -20,6 +20,10 @@ CASES = [
     ({"status": "active"}, "employee", True),
     ({"status": "active", "deleted_at": "2026-01-01"}, "employee", False),
     ({"status": "published"}, "dag_definition", True),
+    ({"state": "published"}, "employee_template", True),  # 045 P3：053 模板单源化
+    ({"state": "draft"}, "employee_template", False),
+    ({"state": "published"}, "sop_template", True),  # 045 P3：053 模板单源化
+    ({"state": "offline"}, "sop_template", False),
     ({}, "skill", False),
     (None, "skill", False),
 ]

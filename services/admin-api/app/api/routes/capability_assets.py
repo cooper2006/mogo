@@ -202,10 +202,23 @@ async def list_capabilities_admin(
     * 鉴权：admin JWT（``get_current_admin_user``），不依赖 ``backend_service_token``；
     * 数据：直接读 018 ``capability_assets`` 集合，返回完整文档（含 ``kind`` /
       ``last_seen_at`` / ``updated_at``），支持 ``kind`` / ``state`` 过滤；
-    * 不过滤 ``tenant_id``（018 集合共享，方案 §2 已注明限制）。
+    * 045 P3（D8 租户化）：按当前用户租户过滤；历史无 ``tenant_id`` 的行
+      仅 ``default`` 租户可见（employees repository `_scope` 同口径）。
     """
     db = get_db()
-    query: dict[str, Any] = {}
+    tenant_id = str(current_user.get("tenant_id") or "default")
+    if tenant_id == "default":
+        tenant_scope: dict[str, Any] = {
+            "$or": [
+                {"tenant_id": "default"},
+                {"tenant_id": {"$exists": False}},
+                {"tenant_id": None},
+                {"tenant_id": ""},
+            ]
+        }
+    else:
+        tenant_scope = {"tenant_id": tenant_id}
+    query: dict[str, Any] = {**tenant_scope}
     if kind:
         query["kind"] = kind
     if state:

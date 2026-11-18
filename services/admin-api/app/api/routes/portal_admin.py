@@ -123,7 +123,19 @@ def _db() -> Any:
 async def _asset_row(db: Any, tenant_id: str, asset_type: str, asset_key: str) -> dict[str, Any] | None:
     """读取资产文档（跨租户一律不可见）。"""
     if asset_type == "capability_asset":
-        row = await db["capability_assets"].find_one({"asset_id": asset_key})
+        # 045 P3（D8 租户化）：历史无 tenant_id 的行仅 default 租户可见。
+        if tenant_id == "default":
+            cap_query: dict[str, Any] = {
+                "$or": [
+                    {"tenant_id": "default"},
+                    {"tenant_id": {"$exists": False}},
+                    {"tenant_id": None},
+                    {"tenant_id": ""},
+                ]
+            }
+        else:
+            cap_query = {"tenant_id": tenant_id}
+        row = await db["capability_assets"].find_one({"asset_id": asset_key, **cap_query})
     elif asset_type == "employee":
         row = await db["employees"].find_one({"_id": asset_key, "tenant_id": tenant_id})
     elif asset_type == "dag_definition":
@@ -155,6 +167,9 @@ def _is_active_asset(row: dict[str, Any], asset_type: str) -> bool:
         return str(row.get("status") or "") == "active" and not row.get("deleted_at")
     if asset_type == "dag_definition":
         return str(row.get("status") or "") == "published"
+    if asset_type in ("employee_template", "sop_template"):
+        # 045 P3：053 模板单源化——state==published 即发布（版本快照在 publish() 落 versions）。
+        return str(row.get("state") or "") == "published"
     if asset_type == "skill":
         if str(row.get("authoring_mode") or "") == "platform":
             return str(row.get("publication_status") or "") == "published"

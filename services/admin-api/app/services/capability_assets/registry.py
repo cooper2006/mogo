@@ -228,6 +228,10 @@ COLLECTION = "capability_assets"
 def _asset_to_row(asset: CapabilityAsset) -> dict[str, Any]:
     return {
         "asset_id": asset.asset_id,
+        # 045 P3（D8 租户化）：018 注册走 service-token 端点，无租户上下文，
+        # 落 "default"；多租户推广时由注册调用方显式传入。读侧兼容历史无
+        # tenant_id 的行（employees repository `_scope` 同口径）。
+        "tenant_id": "default",
         # Cross-service read aliases: chat-api (012 AgentCard generation, FR-12)
         # reads this collection with `key` / `display_name` / `status`; writing
         # both spellings keeps the shared collection readable from either side

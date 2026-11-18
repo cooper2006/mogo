@@ -21,8 +21,16 @@ from typing import Any
 
 from app.core.db import get_db
 
-#: 目录支持的资产类型（051 起含 employee；053 起含 dag_definition：SOP 模板副本）。
-CATALOG_ASSET_TYPES: tuple[str, ...] = ("skill", "capability_asset", "employee", "dag_definition")
+#: 目录支持的资产类型（051 起含 employee；053 起含 dag_definition：SOP 模板副本；
+#: 045 P3 起含广场模板本体 employee_template / sop_template——上架单源化双写）。
+CATALOG_ASSET_TYPES: tuple[str, ...] = (
+    "skill",
+    "capability_asset",
+    "employee",
+    "dag_definition",
+    "employee_template",
+    "sop_template",
+)
 
 PORTAL_LISTINGS_COLLECTION = "portal_listings"
 
@@ -32,8 +40,10 @@ QUALITY_METRICS_COLLECTION = "skill_quality_metrics"
 #: 036 评级集合（可选；未就绪时读不到，评级字段缺席）。
 TRUST_RATINGS_COLLECTION = "trust_ratings"
 
-#: 036 就绪后开启的软裁剪开关（默认关闭，保证 037 不依赖 036）。
-PORTAL_L1_FILTER_ENABLED = False
+#: 036 软裁剪开关（045 P3：默认开启——L1 不进公共门户目录，037 决策 5 /
+#: 设计稿 §4.4 建议值）。036 未就绪（无评级记录）时 ``_is_l1_asset`` 不命中，
+#: 不裁剪，保持双向不阻塞。
+PORTAL_L1_FILTER_ENABLED = True
 
 #: 单次目录列表最大页大小。
 MAX_PAGE_SIZE = 100
@@ -57,7 +67,9 @@ def is_published(row: dict[str, Any], asset_type: str) -> bool:
       package（Q3 安装即发布）：有新快照时要求 published，历史无版本数据兼容放行；
     * ``capability_asset``：``state == active``（018 注册=发布）；
     * ``employee``：``status == active`` 且未软删除；
-    * ``dag_definition``：``status == published``。
+    * ``dag_definition``：``status == published``；
+    * ``employee_template``/``sop_template``：``state == published``（053 版本快照即发布态，
+      045 P3 上架双写 portal_listings 后由本谓词统一判定）。
     """
     if not row:
         return False
@@ -67,6 +79,9 @@ def is_published(row: dict[str, Any], asset_type: str) -> bool:
         return str(row.get("status") or "") == "active" and not row.get("deleted_at")
     if asset_type == "dag_definition":
         return str(row.get("status") or "") == "published"
+    if asset_type in ("employee_template", "sop_template"):
+        # 053 模板：state==published 即发布（版本快照在 publish() 内落 versions）。
+        return str(row.get("state") or "") == "published"
     if asset_type == "skill":
         if str(row.get("authoring_mode") or "") == "platform":
             return str(row.get("publication_status") or "") == "published"
@@ -222,6 +237,24 @@ def _project_asset(
     }
 
 
+def _capability_tenant_scope(tenant_id: str) -> dict[str, Any]:
+    """045 P3（D8 租户化）：capability_assets 读侧租户兼容过滤。
+
+    历史无 ``tenant_id`` 的行仅 ``default`` 租户可见（与 admin-api
+    ``portal_admin._asset_row`` / employees repository `_scope` 同口径）。
+    """
+    if str(tenant_id or "") == "default":
+        return {
+            "$or": [
+                {"tenant_id": "default"},
+                {"tenant_id": {"$exists": False}},
+                {"tenant_id": None},
+                {"tenant_id": ""},
+            ]
+        }
+    return {"tenant_id": tenant_id}
+
+
 async def get_asset_basics(
     tenant_id: str,
     asset_type: str,
@@ -231,11 +264,15 @@ async def get_asset_basics(
     """读取单个资产的基础字段（目录卡片 / 详情共用）。"""
     db = _get_db(db)
     if asset_type == "capability_asset":
-        row = await db["capability_assets"].find_one({"asset_id": asset_key})
+        row = await db["capability_assets"].find_one(
+            {"asset_id": asset_key, **_capability_tenant_scope(tenant_id)}
+        )
     elif asset_type == "employee":
         row = await db["employees"].find_one({"_id": asset_key, "tenant_id": tenant_id})
     elif asset_type == "dag_definition":
         row = await db["dag_definitions"].find_one({"orchestration_id": asset_key, "tenant_id": tenant_id})
+    elif asset_type in ("employee_template", "sop_template"):
+        row = await db["asset_templates"].find_one({"template_id": asset_key, "tenant_id": tenant_id})
     else:
         row = await db.skills.find_one({"_id": asset_key, "tenant_id": tenant_id})
 
@@ -296,10 +333,14 @@ async def list_catalog(
     cap_keys = [l["asset_key"] for l in listings if l.get("asset_type") == "capability_asset"]
     employee_keys = [l["asset_key"] for l in listings if l.get("asset_type") == "employee"]
     dag_keys = [l["asset_key"] for l in listings if l.get("asset_type") == "dag_definition"]
+    template_keys = [
+        l["asset_key"] for l in listings if l.get("asset_type") in ("employee_template", "sop_template")
+    ]
     skills: dict[str, dict[str, Any]] = {}
     caps: dict[str, dict[str, Any]] = {}
     employees: dict[str, dict[str, Any]] = {}
     dags: dict[str, dict[str, Any]] = {}
+    templates: dict[str, dict[str, Any]] = {}
     if skill_keys:
         for row in await db.skills.find(
             {"_id": {"$in": skill_keys}, "tenant_id": tenant_id}
@@ -307,7 +348,7 @@ async def list_catalog(
             skills[str(row.get("_id"))] = row
     if cap_keys:
         for row in await db["capability_assets"].find(
-            {"asset_id": {"$in": cap_keys}}
+            {"asset_id": {"$in": cap_keys}, **_capability_tenant_scope(tenant_id)}
         ).to_list(length=10_000):
             caps[str(row.get("asset_id"))] = row
     if employee_keys:
@@ -320,15 +361,26 @@ async def list_catalog(
             {"orchestration_id": {"$in": dag_keys}, "tenant_id": tenant_id}
         ).to_list(length=10_000):
             dags[str(row.get("orchestration_id"))] = row
+    if template_keys:
+        for row in await db["asset_templates"].find(
+            {"template_id": {"$in": template_keys}, "tenant_id": tenant_id}
+        ).to_list(length=10_000):
+            templates[str(row.get("template_id"))] = row
 
     effects = await _effect_summaries(db, tenant_id, skill_keys)
     # 评级按 (asset_type, asset_key) 维度区分（同一 key 可能同时是 skill 与能力资产）。
+    template_keys_by_type: dict[str, list[str]] = {}
+    for l in listings:
+        if l.get("asset_type") in ("employee_template", "sop_template"):
+            template_keys_by_type.setdefault(str(l.get("asset_type")), []).append(l["asset_key"])
     ratings_by_type: dict[tuple[str, str], dict[str, Any]] = {}
     for asset_type, keys in (
         ("skill", skill_keys),
         ("capability_asset", cap_keys),
         ("employee", employee_keys),
         ("dag_definition", dag_keys),
+        ("employee_template", template_keys_by_type.get("employee_template", [])),
+        ("sop_template", template_keys_by_type.get("sop_template", [])),
     ):
         ratings_by_type.update(
             {(asset_type, key): doc for key, doc in (await _rating_docs(db, tenant_id, asset_type, keys)).items()}
@@ -340,7 +392,9 @@ async def list_catalog(
         asset_key = listing.get("asset_key")
         row = skills.get(asset_key) if asset_type == "skill" else (
             employees.get(asset_key) if asset_type == "employee" else (
-                dags.get(asset_key) if asset_type == "dag_definition" else caps.get(asset_key)
+                dags.get(asset_key) if asset_type == "dag_definition" else (
+                    templates.get(asset_key) if asset_type in ("employee_template", "sop_template") else caps.get(asset_key)
+                )
             )
         )
         if not row or not is_active_asset(row, asset_type):
