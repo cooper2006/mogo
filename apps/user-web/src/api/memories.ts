@@ -89,12 +89,42 @@ export interface MemoryItem {
   pending_department_id?: string;
   invalidated?: boolean;
   invalidated_reason?: string;
-  created_at?: string;
-  updated_at?: string;
-  last_accessed_at?: string;
+  /**
+   * 时间戳。后端统一返回 **Unix 秒**（float）——memory store 的读路径会把
+   * 库里的 float 与 MongoDB date 两种表示都归一化成 epoch 秒。
+   * 注意：epoch **秒** 不能直接喂给 `new Date()`，那会被当成毫秒而落到 1970 年。
+   * 用 `toMemoryDate()` 转换。
+   */
+  created_at?: number;
+  updated_at?: number;
+  last_accessed_at?: number;
   provenance?: Record<string, unknown>;
   retrieval_trace?: unknown[];
   audit?: unknown[];
+}
+
+/**
+ * 把记忆时间戳转成 `Date`。
+ *
+ * 后端给的是 Unix **秒**。`new Date(1794895200)` 会把秒当毫秒，解析成
+ * 1970-01-21 —— 「即将衰减」等基于时间的判断会全部误判为「早已过期」。
+ * 这里按秒还原；非数字或缺失一律返回 null，由调用方走兜底展示。
+ */
+export function toMemoryDate(value: number | string | null | undefined): Date | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  // 兼容毫秒级历史值：阈值取 1e11（约公元 5138 年的秒级上限）。
+  const ms = num > 1e11 ? num : num * 1000;
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** 时间戳转本地可读文本；无效值返回兜底文案。 */
+export function formatMemoryTime(value: number | string | null | undefined, fallback = '-'): string {
+  const date = toMemoryDate(value);
+  if (!date) return fallback;
+  return date.toLocaleString();
 }
 
 /** { code, message, data } 解包；兼容个别裸返回端点。 */

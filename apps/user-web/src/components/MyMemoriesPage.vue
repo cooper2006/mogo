@@ -45,7 +45,7 @@
             <div class="card-meta">
               <span v-if="row.project_id">{{ t('项目') }}：{{ projectName(row) }}</span>
               <span v-else-if="row.department_id">{{ t('部门') }}：{{ row.department_id }}</span>
-              <span>{{ row.created_at || '-' }}</span>
+              <span>{{ formatMemoryTime(row.created_at) }}</span>
             </div>
             <div class="card-actions">
               <n-button size="tiny" quaternary @click="openDetail(row)">{{ t('详情') }}</n-button>
@@ -136,6 +136,8 @@ import {
   resolveProjectName,
   memoryErrorText,
   normalizeMemoryError,
+  toMemoryDate,
+  formatMemoryTime,
 } from '../api/memories'
 
 // App.vue 传入当前用户 id，用于区分「我的」与「共享给我」（§7.3）。
@@ -206,17 +208,19 @@ const visibleRows = computed(() => {
   return base.filter((row) => matchKeyword(row, filters.keyword))
 })
 
-function isThisMonth(value?: string): boolean {
-  if (!value) return false
-  const d = new Date(value)
+function isThisMonth(value?: number | string): boolean {
+  const d = toMemoryDate(value)
+  if (!d) return false
   const now = new Date()
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
 }
 function nearDecay(row: MemoryItem): boolean {
   // 近似：最近命中超过 23 天未更新，接近 §9.5 默认 30 天衰减窗口。
-  const ref = row.last_accessed_at || row.created_at
+  // 时间戳是 Unix 秒，必须先转成 Date —— 直接 new Date(秒) 会被当成毫秒，
+  // 解析成 1970 年，导致每条记忆都被误判为「即将衰减」。
+  const ref = toMemoryDate(row.last_accessed_at ?? row.created_at)
   if (!ref) return false
-  return Date.now() - new Date(ref).getTime() > 23 * 24 * 3600 * 1000
+  return Date.now() - ref.getTime() > 23 * 24 * 3600 * 1000
 }
 const metrics = computed(() => [
   { label: t('我的记忆'), value: mine.value.length, note: t('个人 + 我创建的共享范围') },
