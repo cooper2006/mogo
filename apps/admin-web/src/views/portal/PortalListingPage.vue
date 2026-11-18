@@ -26,6 +26,7 @@ import {
   type PortalListing,
 } from '@/api/portal';
 import { useAssetCatalog, type CatalogCategory } from '@/composables/useAssetCatalog';
+import { assetTypeLabel } from '@/api/assetTypes';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -48,7 +49,8 @@ const form = ref({
   category: '',
 });
 
-/** 资产类别下拉 4 项（FR-4）+ 数字员工（051 决策 #2）。 */
+/** 资产类别下拉 4 项（FR-4）+ 数字员工（051 决策 #2）。模板两类由 053 发布
+ * 自动双写上架（045 P3）、编排无管理端目录入口——清单中照常展示/下架。 */
 const categoryOptions = computed(() => [
   { label: t('技能'), value: 'skill' },
   { label: t('MCP 能力'), value: 'mcp' },
@@ -211,8 +213,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     width: 110,
     render: (row) =>
       h(NTag, { size: 'small', bordered: false }, {
-        default: () =>
-          row.asset_type === 'skill' ? t('技能') : row.asset_type === 'employee' ? t('数字员工') : t('能力资产'),
+        default: () => assetTypeLabel(row.asset_type),
       }),
   },
   { title: t('分类'), key: 'category', width: 130 },
@@ -221,9 +222,10 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     key: 'level',
     width: 110,
     render: (row) => {
-      const asset = catalog.byKey.value.get(`${row.asset_type}:${row.asset_key}`);
-      return asset?.level
-        ? h(NTag, { size: 'small', bordered: false, type: 'info' }, { default: () => asset.level })
+      // 评级单一数据源 trust_ratings，覆盖 045 全部六类（目录仅含三类，勿经 byKey）。
+      const level = catalog.ratingByKey.value.get(`${row.asset_type}:${row.asset_key}`)?.level;
+      return level
+        ? h(NTag, { size: 'small', bordered: false, type: 'info' }, { default: () => level })
         : h('span', { class: 'mg-caption' }, '--');
     },
   },

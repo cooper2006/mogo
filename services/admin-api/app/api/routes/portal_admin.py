@@ -40,6 +40,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_current_admin_user
 from app.core.db import get_db
 from app.governance.rbac_model import has_permission
+from app.services.asset_types import CATALOG_ASSET_TYPES
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ PORTAL_STATUSES = (STATUS_APPLIED, STATUS_APPROVED, STATUS_REJECTED, STATUS_GRAN
 #: 审批队列里可见的状态（待办）。
 QUEUE_STATUSES = (STATUS_APPLIED, STATUS_APPROVED)
 
-CATALOG_ASSET_TYPES = ("skill", "capability_asset", "employee", "dag_definition")
+# 资产类型单一口径见 app/services/asset_types.py（045 §4.2 六类，与 chat-api 目录对齐）。
 
 PORTAL_READ = "portal:read"
 PORTAL_MANAGE = "portal:manage"
@@ -145,6 +146,10 @@ async def _asset_row(db: Any, tenant_id: str, asset_type: str, asset_key: str) -
         row = await db["employees"].find_one({"_id": asset_key, "tenant_id": tenant_id})
     elif asset_type == "dag_definition":
         row = await db["dag_definitions"].find_one({"orchestration_id": asset_key, "tenant_id": tenant_id})
+    elif asset_type in ("employee_template", "sop_template"):
+        # 045 P3：模板发布双写 portal_listings（asset_key=template_id），管理端
+        # 清单/下架需能解析模板本体，否则名称回落 key、active 恒 false。
+        row = await db["asset_templates"].find_one({"template_id": asset_key, "tenant_id": tenant_id})
     elif asset_type == "skill":
         row = await db.skills.find_one({"_id": asset_key, "tenant_id": tenant_id})
     else:

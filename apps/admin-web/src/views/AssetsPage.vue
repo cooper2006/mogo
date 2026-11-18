@@ -8,6 +8,7 @@ import { fetchCapabilities, fetchEmployeeAssets, type CapabilityAsset, type Asse
 import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
 import { fetchPortalListings, fetchPortalApprovals, type PortalListing, type PortalApprovalItem } from '../api/portal';
+import { assetTypeLabel } from '../api/assetTypes';
 
 // 045 资产中心（FR-1/2/3/4/5）—— admin-web 统一资产视图。
 // 后端补 `GET /api/v1/capabilities/list`（批次1，018），其余四块复用既有 admin
@@ -211,7 +212,7 @@ onMounted(loadAll);
           <div class="asset-main">
             <div class="asset-name">{{ row.name }}</div>
             <div class="asset-meta mg-caption">
-              <span>{{ row.assetType === 'skill' ? '技能' : row.assetType === 'employee' ? '数字员工' : '能力资产' }}</span>
+              <span>{{ assetTypeLabel(row.assetType) }}</span>
               <span aria-hidden="true">·</span>
               <span>{{ row.category }}</span>
               <span aria-hidden="true">·</span>

@@ -282,6 +282,20 @@ def test_publish_capability_asset_requires_active_state(api):
     assert client.post("/api/portal/listings", json={"asset_type": "capability_asset", "asset_key": "cap-1"}).status_code == 201
 
 
+def test_publish_template_listing_resolves_name_and_active(api):
+    """045 P3：模板发布双写 portal_listings；管理端上架/清单须解析模板本体。"""
+    client, db = api
+    client.holder["user"] = _user("platform", role="平台管理员")
+    db["asset_templates"].docs.append(
+        {"template_id": "tpl-1", "tenant_id": TENANT, "name": "员工入职模板",
+         "asset_type": "employee_template", "state": "published", "owner_id": OWNER}
+    )
+    assert client.post("/api/portal/listings", json={"asset_type": "employee_template", "asset_key": "tpl-1"}).status_code == 201
+    items = client.get("/api/portal/listings", params={"published_only": "false"}).json()["items"]
+    assert items[0]["name"] == "员工入职模板"
+    assert items[0]["is_active_asset"] is True
+
+
 # ---------------------------------------------------------------------------
 # T027 下架（即时生效 + 不撤销存量授权）
 # ---------------------------------------------------------------------------
@@ -540,8 +554,11 @@ def test_collection_and_status_constants_match_chat_api():
     assert portal_admin.PORTAL_REQUESTS_COLLECTION == "portal_requests"
     assert portal_admin.PERMISSION_GRANTS_COLLECTION == "permission_grants"
     assert portal_admin.GATE_EVENTS_COLLECTION == "gate_events"
-    # 051 决策 #2：资产坐标扩 employee（数字员工档案）；053 US3 扩 dag_definition（SOP 模板副本）。
-    assert portal_admin.CATALOG_ASSET_TYPES == ("skill", "capability_asset", "employee", "dag_definition")
+    # 045 §4.2 统一六类（051 employee、053 dag_definition/广场模板两类），与
+    # chat-api services/portal/listings.py::CATALOG_ASSET_TYPES 同集合。
+    assert portal_admin.CATALOG_ASSET_TYPES == (
+        "skill", "capability_asset", "employee", "dag_definition", "employee_template", "sop_template",
+    )
     assert portal_admin.PORTAL_STATUSES == (
         "applied",
         "approved",

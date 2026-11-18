@@ -1,7 +1,9 @@
 """036 trust rating (L1-L4) — pure logic + persistence.
 
-An *asset* (``skill`` / ``agent`` / ``workflow``) carries a single asset-level
-trust rating (spec 已定决策 #5). Ratings are stored in ``trust_ratings`` keyed by
+An *asset* carries a single asset-level trust rating. Coordinates use the 045
+canonical asset types (see :mod:`app.services.asset_types`); pre-045 ``agent`` /
+``workflow`` rows stay accepted for backward compatibility (spec 已定决策 #5).
+Ratings are stored in ``trust_ratings`` keyed by
 ``(tenant_id, asset_type, asset_key)`` (软键关联, spec 已定决策 #6) and are the
 input to two downstream policies:
 
@@ -26,6 +28,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
+from app.services.asset_types import CATALOG_ASSET_TYPES, LEGACY_RATING_ASSET_TYPES
 from app.services.eval_gate import RUNS_COLLECTION  # 032 contract (read-only)
 from app.services.skill_market.quality_metrics import (
     MIN_EFFECT_SAMPLES,
@@ -42,8 +45,10 @@ TRUST_LEVELS: tuple[str, ...] = ("L1", "L2", "L3", "L4")
 #: An asset with no rating yet starts here (已定决策 #1).
 DEFAULT_TRUST_LEVEL = "L1"
 
-#: Asset kinds a rating can be attached to (已定决策 #5; 051 决策 #2 起含 employee)。
-ASSET_TYPES: tuple[str, ...] = ("skill", "agent", "workflow", "employee")
+#: Asset kinds a rating can be attached to: the 045 canonical catalog types
+#: (same coordinates as portal listings / asset center) plus legacy agent /
+#: workflow rows written before the unified lifecycle (已定决策 #5; 051 决策 #2).
+ASSET_TYPES: tuple[str, ...] = CATALOG_ASSET_TYPES + LEGACY_RATING_ASSET_TYPES
 
 #: Autonomy levels the gate recognizes (001) — needed for ``min``.
 _AUTONOMY_ORDER: tuple[str, ...] = ("L1", "L2", "L3", "L4", "L5")

@@ -141,15 +141,17 @@ const assetTypeOptions = [
   { label: t('portal.type.skill'), value: 'skill' },
   { label: t('portal.type.capability'), value: 'capability_asset' },
   { label: t('portal.type.employee'), value: 'employee' },
+  { label: t('portal.type.dag'), value: 'dag_definition' },
   { label: t('portal.type.employee_template'), value: 'employee_template' },
   { label: t('portal.type.sop_template'), value: 'sop_template' },
 ]
 
-/** 资产类型标签（含 053 模板两类）；未知类型回落能力资产标签。 */
+/** 资产类型标签（045 六类统一坐标）；未知类型回落能力资产标签。 */
 const TYPE_LABEL_KEYS: Record<PortalAssetType, string> = {
   skill: 'portal.type.skill',
   employee: 'portal.type.employee',
   capability_asset: 'portal.type.capability',
+  dag_definition: 'portal.type.dag',
   employee_template: 'portal.type.employee_template',
   sop_template: 'portal.type.sop_template',
 }

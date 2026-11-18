@@ -1524,6 +1524,12 @@ export const messages = {
   '资产中心': { 'zh-CN': '资产中心', 'en-US': 'Asset Center' },
   '资产上架': { 'zh-CN': '资产上架', 'en-US': 'Asset Publishing' },
   '资产审批': { 'zh-CN': '资产审批', 'en-US': 'Asset Approval' },
+  // === 045 §4.2 资产类型统一标签（单一口径见 api/assetTypes.ts）===
+  '技能': { 'zh-CN': '技能', 'en-US': 'Skill' },
+  '能力资产': { 'zh-CN': '能力资产', 'en-US': 'Capability asset' },
+  '编排': { 'zh-CN': '编排', 'en-US': 'Orchestration' },
+  '员工模板': { 'zh-CN': '员工模板', 'en-US': 'Employee template' },
+  'SOP 模板': { 'zh-CN': 'SOP 模板', 'en-US': 'SOP template' },
   // === 053 广场模板分发（员工/SOP 模板）===
   '模板管理': { 'zh-CN': '模板管理', 'en-US': 'Template Management' },
   // === 045 P3 / 051 R-5：员工发布快照回看 ===

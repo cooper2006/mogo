@@ -136,6 +136,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useMessage, NButton, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import { fetchPortalApprovals, type PortalApprovalItem } from '@/api/portal';
+import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
 import { t } from '@/composables/i18n';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
@@ -198,12 +199,17 @@ const rowKey = (row: TrustRating) => `${row.asset_type}:${row.asset_key}`;
 
 const LEVELS: TrustLevel[] = ['L1', 'L2', 'L3', 'L4'];
 
-const assetTypeOptions = computed(() => [
-  { label: t('Skill'), value: 'skill' },
-  { label: t('Agent'), value: 'agent' },
-  { label: t('工作流'), value: 'workflow' },
-  { label: t('数字员工'), value: 'employee' },
-]);
+/** 045 统一六类；旧 agent/workflow 仅当存在存量评级行时才出现在筛选里。 */
+const assetTypeOptions = computed(() => {
+  const options = ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value: value as TrustAssetType }));
+  const legacyPresent = new Set(
+    rows.value.filter((row) => row.asset_type === 'agent' || row.asset_type === 'workflow').map((row) => row.asset_type),
+  );
+  for (const value of legacyPresent) {
+    options.push({ label: assetTypeLabel(value), value });
+  }
+  return options;
+});
 
 const levelOptions = computed(() => LEVELS.map((level) => ({ label: level, value: level })));
 
@@ -225,10 +231,7 @@ function levelTagType(level: string): 'default' | 'info' | 'warning' | 'success'
 }
 
 function assetTypeText(type: TrustAssetType): string {
-  if (type === 'skill') return t('Skill');
-  if (type === 'agent') return t('Agent');
-  if (type === 'employee') return t('数字员工');
-  return t('工作流');
+  return assetTypeLabel(type);
 }
 
 /** 045 FR-10：资产类型徽标配色。 */
@@ -238,13 +241,14 @@ function assetTypeTagType(type: TrustAssetType): 'info' | 'success' | 'warning' 
   return 'warning';
 }
 
-/** 资产显示名：技能取技能名，员工取员工档案名（051 决策 #2）。 */
+/** 资产显示名：技能取技能名；其余先查资产中心目录，再回落上架清单名（后端解析）。 */
 function assetDisplayName(row: TrustRating): string {
+  const key = `${row.asset_type}:${row.asset_key}`;
   let name = '';
   if (row.asset_type === 'skill') {
     name = skillNames.value[row.asset_key] ?? '';
-  } else if (row.asset_type === 'employee') {
-    name = catalog.byKey.value.get(`employee:${row.asset_key}`)?.name ?? '';
+  } else {
+    name = catalog.byKey.value.get(key)?.name || catalog.listingByKey.value.get(key)?.name || '';
   }
   return name ? `${name}（${row.asset_key}）` : row.asset_key;
 }
@@ -332,12 +336,12 @@ const columns: DataTableColumns<TrustRating> = [
     key: 'listed',
     width: 100,
     render: (row) => {
-      // 门户上架覆盖 skill / capability_asset / employee（051 数字员工并入资产中心）；
-      // agent / workflow 无门户入口。
-      if (!['skill', 'employee'].includes(row.asset_type)) {
+      // 上架态单一数据源 portal_listings.published，覆盖 045 全部六类；
+      // 旧 agent/workflow 无门户坐标，显示 —。
+      if (row.asset_type === 'agent' || row.asset_type === 'workflow') {
         return h('span', { class: 'mg-caption' }, '—');
       }
-      const listed = catalog.byKey.value.get(`${row.asset_type}:${row.asset_key}`)?.listed ?? false;
+      const listed = catalog.listingByKey.value.get(`${row.asset_type}:${row.asset_key}`)?.published === true;
       return h(
         NTag,
         { size: 'small', bordered: false, type: listed ? 'success' : 'default' },
@@ -397,10 +401,14 @@ const pagination = { pageSize: 12 };
 // #8e8e93 / 8px），避免无宽列被挤成竖向逐字排列。数值 = 各列 width 之和。
 const trustTableScrollX = 1600;
 
-/** 「管理」入口：技能跳技能配置页，其余跳资产中心。 */
+/** 「管理」入口：技能跳技能配置页，模板跳模板管理页，其余跳资产中心。 */
 function manageAsset(row: TrustRating): void {
   if (row.asset_type === 'skill') {
     router.push({ path: `/skills/${encodeURIComponent(row.asset_key)}/config` });
+    return;
+  }
+  if (row.asset_type === 'employee_template' || row.asset_type === 'sop_template') {
+    router.push({ path: '/assets/templates' });
     return;
   }
   router.push({ path: '/assets', query: { asset_type: row.asset_type, asset_key: row.asset_key } });
@@ -408,9 +416,9 @@ function manageAsset(row: TrustRating): void {
 
 async function loadList() {
   try {
-    // 045 互链：仅对合法 TrustAssetType 设置 API 过滤；capability_asset 等取全部后客户端过滤
+    // 045 互链：六类统一坐标（含 capability_asset）均可走 API 过滤；旧类型兼容。
     const qType = queryAssetFocus().type;
-    if (qType && ['skill', 'agent', 'workflow', 'employee'].includes(qType)) {
+    if (qType && ([...ASSET_TYPES, 'agent', 'workflow'] as string[]).includes(qType)) {
       filters.value.assetType = qType as TrustAssetType;
     } else {
       filters.value.assetType = null;

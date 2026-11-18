@@ -28,6 +28,7 @@ import {
   type PortalRequestStatus,
 } from '@/api/portal';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
+import { assetTypeLabel } from '@/api/assetTypes';
 
 const message = useMessage();
 const route = useRoute();
@@ -95,11 +96,22 @@ const appliedGroups = computed<AppliedGroup[]>(() => {
 
 /** 卡片对应的资产中心视图（评级 / 上架）。 */
 function groupAsset(group: AppliedGroup) {
-  return catalog.byKey.value.get(`${group.type}:${group.key}`);
+  const key = `${group.type}:${group.key}`;
+  const asset = catalog.byKey.value.get(key);
+  if (asset) return asset;
+  // 编排/模板等目录外类型：评级/上架态仍读单一数据源（045 六类同口径）。
+  const rating = catalog.ratingByKey.value.get(key);
+  const listing = catalog.listingByKey.value.get(key);
+  if (!rating && !listing) return undefined;
+  return { level: rating?.level ?? null, listed: listing?.published === true };
 }
 
-/** 卡片点击跳资产中心对应资产。 */
+/** 卡片点击跳资产中心对应资产（模板跳模板管理页）。 */
 function goAsset(group: AppliedGroup) {
+  if (group.type === 'employee_template' || group.type === 'sop_template') {
+    router.push({ path: '/assets/templates' });
+    return;
+  }
   router.push({ path: '/assets', query: { asset_type: group.type, asset_key: group.key } });
 }
 
@@ -318,7 +330,7 @@ onMounted(() => {
         >
           <div class="applied-head">
             <strong>{{ group.name }}</strong>
-            <NTag size="small" :bordered="false">{{ group.type === 'skill' ? t('技能') : group.type === 'employee' ? t('数字员工') : t('能力资产') }}</NTag>
+            <NTag size="small" :bordered="false">{{ assetTypeLabel(group.type) }}</NTag>
             <NTag v-if="groupAsset(group)" size="small" :bordered="false">
               {{ groupAsset(group)?.level || t('未评级') }}
             </NTag>

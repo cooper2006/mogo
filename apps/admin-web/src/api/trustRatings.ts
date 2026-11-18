@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import type { AssetType, LegacyTrustAssetType } from './assetTypes';
 
 // 036 trust-rating (L1–L4 资产评级) admin client. 与 traffic-allocations.ts
 // 同一 apiClient 约定；后端 `/api/v1/trust-ratings` 端点统一返回
@@ -9,9 +10,10 @@ export type TrustLevel = 'L1' | 'L2' | 'L3' | 'L4';
  * 可评级资产类型。
  *
  * 与后端 `services/admin-api/app/services/trust_rating/ratings.py::ASSET_TYPES`
- * 对齐（skill / agent / workflow / employee）；051 决策 #2 起数字员工纳入评级。
+ * 对齐：045 六类统一坐标（api/assetTypes.ts 单一口径）+ 旧 agent/workflow
+ * 存量行兼容（仅展示，不再产生新资产）。
  */
-export type TrustAssetType = 'skill' | 'agent' | 'workflow' | 'employee';
+export type TrustAssetType = AssetType | LegacyTrustAssetType;
 
 /** 后端 `trust_ratings` 集合文档（`_view` 直接返回原始文档，字段为 snake_case）。 */
 export interface TrustRating {

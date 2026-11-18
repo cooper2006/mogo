@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import type { AssetType } from './assetTypes';
 
 /**
  * 037 统一门户 —— 管理侧 API 客户端（上架 / 下架 / 审批队列 / 批准拒绝 / 回收）。
@@ -10,11 +11,11 @@ import { apiClient } from './client';
 /**
  * 门户资产类型。
  *
- * 与 admin-api `portal_admin.py::CATALOG_ASSET_TYPES` 对齐：
- * skill / capability_asset / employee / dag_definition。
- * 051 决策 #2 起数字员工（`asset_type=employee`）同样可上架门户供用户认领。
+ * 与 admin-api `app/services/asset_types.py::CATALOG_ASSET_TYPES` 对齐：
+ * 045 §4.2 六类统一坐标（单一口径见 api/assetTypes.ts）。模板两类由 053
+ * 发布流程双写上架（045 P3），编排为 SOP 模板副本等 dag_definitions 资产。
  */
-export type PortalAssetType = 'skill' | 'capability_asset' | 'employee' | 'dag_definition';
+export type PortalAssetType = AssetType;
 
 export interface PortalListing {
   asset_type: PortalAssetType;

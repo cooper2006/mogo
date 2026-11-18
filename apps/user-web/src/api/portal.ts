@@ -10,10 +10,12 @@ import { createApiClient } from './client'
 
 const api = createApiClient({ baseURL: '/askai-api/api', timeout: 30000 })
 
+/** 045 §4.2 六类统一坐标（与 chat-api services/portal/listings.py::CATALOG_ASSET_TYPES 对齐）。 */
 export type PortalAssetType =
   | 'skill'
   | 'capability_asset'
   | 'employee'
+  | 'dag_definition'
   | 'employee_template'
   | 'sop_template'
 

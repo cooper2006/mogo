@@ -22,10 +22,11 @@ import { fetchTrustRatings, type TrustRating } from '@/api/trustRatings'
 import { fetchPortalListings, type PortalListing } from '@/api/portal'
 
 /**
- * 资产中心统一坐标的资产类型。
+ * 资产中心统一坐标的资产类型（中心页展示范围）。
  *
- * 045 定义 skill / capability_asset 两类；051 决策 #2 起数字员工以
- * `asset_type=employee` 并入同一坐标系（评级 / 上架 / 申领 / 在用 四徽标语义沿用）。
+ * 045 全量六类存储类型的单一口径见 `@/api/assetTypes`；资产中心当前展示
+ * skill / capability_asset / employee 三类（051 决策 #2 数字员工并入），
+ * 编排/模板的上架与评级在资产上架 / 资产评级页按同一坐标系管理。
  */
 export type CatalogAssetType = 'skill' | 'capability_asset' | 'employee'
 

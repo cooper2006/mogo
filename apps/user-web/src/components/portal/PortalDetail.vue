@@ -125,6 +125,7 @@ const assetTypeLabel = computed(() => {
     skill: 'portal.type.skill',
     employee: 'portal.type.employee',
     capability_asset: 'portal.type.capability',
+    dag_definition: 'portal.type.dag',
     employee_template: 'portal.type.employee_template',
     sop_template: 'portal.type.sop_template',
   }

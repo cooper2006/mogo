@@ -256,6 +256,35 @@ def test_new_skill_rating_defaults_to_l1():
     assert len(events) == 1
 
 
+def test_canonical_catalog_types_are_ratable():
+    """045 统一口径：评级与上架/资产中心共用同一 asset_type 坐标系。"""
+    for asset_type in ("capability_asset", "dag_definition", "employee_template", "sop_template"):
+        db = MemoryDb()
+        doc = run(ensure_rating(db, tenant_id="t1", asset_type=asset_type, asset_key="a1", created_by="alice"))
+        assert doc["asset_type"] == asset_type and doc["level"] == "L1"
+        listed = run(list_ratings(db, tenant_id="t1", asset_type=asset_type))
+        assert [r["asset_key"] for r in listed] == ["a1"]
+
+
+def test_legacy_agent_workflow_ratings_stay_accepted():
+    """045 前的 agent/workflow 旧评级行保持可读可改（不迁移、不孤儿化）。"""
+    for asset_type in ("agent", "workflow"):
+        db = MemoryDb()
+        doc = run(ensure_rating(db, tenant_id="t1", asset_type=asset_type, asset_key="old1", created_by="alice"))
+        assert doc["asset_type"] == asset_type
+        assert run(get_rating(db, tenant_id="t1", asset_type=asset_type, asset_key="old1"))["level"] == "L1"
+
+
+def test_unknown_asset_type_rejected():
+    db = MemoryDb()
+    raised = False
+    try:
+        run(ensure_rating(db, tenant_id="t1", asset_type="nope", asset_key="x", created_by="alice"))
+    except ValueError:
+        raised = True
+    assert raised
+
+
 def test_record_change_promote_audits_before_after():
     db = MemoryDb()
     run(ensure_rating(db, tenant_id="t1", asset_type="skill", asset_key="s1", created_by="alice"))
