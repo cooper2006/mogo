@@ -174,11 +174,11 @@ function enabledCapabilities(row: EmployeeItem): string[] {
 }
 
 function goCreate() {
-  router.push('/employees/create');
+  router.push('/assets/employees/create');
 }
 
 function goEdit(id: string) {
-  router.push(`/employees/edit/${id}`);
+  router.push(`/assets/employees/edit/${id}`);
 }
 
 /** 该员工是否已上架门户。 */

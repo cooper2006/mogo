@@ -254,7 +254,7 @@ function statusLabel(status: EmployeeStatus): string {
 }
 
 function backToList() {
-  router.push('/employees');
+  router.push('/assets/employees');
 }
 
 function parseModelSettings(text: string): Record<string, any> {
