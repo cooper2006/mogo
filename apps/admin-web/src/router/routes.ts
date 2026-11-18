@@ -155,14 +155,7 @@ export const appRoutes: RouteRecordRaw[] = [
             component: () => import('@/views/hooks/HookRulesPage.vue'),
             meta: { title: '钩子规则', icon: HookRulesIcon },
           },
-          {
-            // 053: 广场模板分发现归入「资源中心」二级菜单（原在资产中心）。
-            // 用绝对路径保留 /assets/templates 既有 URL、书签，以及 055 菜单配置里的节点 key。
-            path: '/assets/templates',
-            name: 'AssetTemplates',
-            component: () => import('@/views/templates/TemplateManagePage.vue'),
-            meta: { title: '模板管理' },
-          },
+          // 053: 模板管理已归入「资产中心」二级菜单（见下方 /assets children）。
         ],
       },
       {
@@ -336,6 +329,15 @@ export const appRoutes: RouteRecordRaw[] = [
             name: 'EmployeeEdit',
             component: () => import('@/views/employees/EmployeeEditPage.vue'),
             meta: { title: '编辑数字员工', hideInMenu: true },
+          },
+          {
+            // 053: 模板管理归入「资产中心」二级菜单（原在资源中心）。
+            // 相对路径在 /assets 父路由下得到 /assets/templates——URL、书签与
+            // 055 菜单配置里的节点 key 均不变，只调整菜单层级。
+            path: 'templates',
+            name: 'AssetTemplates',
+            component: () => import('@/views/templates/TemplateManagePage.vue'),
+            meta: { title: '模板管理' },
           },
         ],
       },
