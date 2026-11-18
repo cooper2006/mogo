@@ -29,7 +29,7 @@ from app.services.external_tools import external_tool_service
 import re as _re
 
 
-router = APIRouter(prefix="/v1", tags=["org-resources"])
+router = APIRouter(tags=["org-resources"])
 
 
 class OrgListItem(BaseModel):
