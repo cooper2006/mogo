@@ -1240,6 +1240,18 @@ export const messages = {
   'skills.share.error.skill_share_installing': { zh: '该 Skill 正在安装，请稍候', en: 'This Skill is already being installed' },
   'skills.share.error.skill_publish_required': { zh: '请先发布 Skill，再进行分享', en: 'Publish the Skill before sharing it' },
 
+  // 045 P2: 组织资源视图（organization resource catalog）
+  'skills.org_tab': { zh: '组织 Skills', en: 'Org Skills' },
+  'skills.org_empty': { zh: '暂无组织提供的 Skill，请联系管理员上架。', en: 'No organization-provided Skills available.' },
+  'skills.org_loading_failed': { zh: '加载组织 Skills 失败', en: 'Failed to load organization Skills' },
+  'skills.org_version': { zh: 'v{version}', en: 'v{version}' },
+  'tools.org_tab': { zh: '组织工具', en: 'Org Tools' },
+  'tools.org_empty': { zh: '暂无组织提供的工具，请联系管理员上架。', en: 'No organization-provided tools available.' },
+  'tools.org_loading_failed': { zh: '加载组织工具失败', en: 'Failed to load organization tools' },
+  'common.org_catalog': { zh: '组织目录', en: 'Org Catalog' },
+  'common.org_scope_label': { zh: '组织提供', en: 'Organization' },
+  'common.personal_scope_label': { zh: '个人', en: 'Personal' },
+
   // PPT Editor
   'ppt.editor.title': { zh: '实时预览', en: 'Live Preview' },
   'ppt.editor.bold': { zh: '加粗', en: 'Bold' },

@@ -562,3 +562,22 @@ export async function enrichSkillDraft(payload: any): Promise<SkillDraftEnrichme
   const res = await api.post('/skills/enrich_draft', payload)
   return dataOf<SkillDraftEnrichment>(res)
 }
+
+// P2 组织资源视图（045 design §5）
+export interface OrgSkillItem {
+  id: string
+  name: string
+  description: string
+  category: string
+  tags: string[]
+  sourceScope: 'personal' | 'organization'
+  skillVersion?: string
+}
+
+export async function fetchOrgSkills(keyword = '', category = '', page = 1, pageSize = 20): Promise<{ items: OrgSkillItem[]; total: number }> {
+  const res = await api.get('/organization-skills/catalog', {
+    params: { keyword, category, page, pageSize },
+    timeout: 15000,
+  })
+  return dataOf<{ items: OrgSkillItem[]; total: number }>(res) || { items: [], total: 0 }
+}
