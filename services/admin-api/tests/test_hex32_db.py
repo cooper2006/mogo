@@ -13,6 +13,7 @@ from app.core.hex32_db import (
     _ensure_insert_id,
     _ensure_replacement,
     _ensure_upsert_update,
+    _needs_existing_id_lookup,
     _prepare_bulk,
 )
 
@@ -23,6 +24,12 @@ class FakeCollection:
     def __init__(self, name: str = "coll") -> None:
         self.name = name
         self.calls: list[tuple] = []
+        # 供 replace_one(upsert) 的「沿用现有 _id」查库逻辑使用；None = 文档不存在。
+        self.find_one_result: dict | None = None
+
+    def find_one(self, flt, projection=None):
+        self.calls.append(("find_one", flt, projection))
+        return self.find_one_result
 
     def insert_one(self, doc, *args, **kwargs):
         self.calls.append(("insert_one", doc))
@@ -174,3 +181,59 @@ def test_no_objectid_is_ever_generated():
 
 
 HEX32_SAMPLE = "3522820df01b484fa94a9706a5adea25"
+
+
+# --- replace_one(upsert=True) 沿用现有 _id（code 66 回归）-------------------
+
+
+def test_replace_upsert_needs_lookup_only_without_derived_id():
+    # filter 带 _id → 直接派生，无需查库
+    assert not _needs_existing_id_lookup({"status": "ok"}, {"_id": "singleton"})
+    # replacement 已带 _id → 无需查库
+    assert not _needs_existing_id_lookup({"_id": "x"}, {"k": "v"})
+    # 业务键 filter 且 replacement 无 _id → 需要查库沿用现有 _id
+    assert _needs_existing_id_lookup({"status": "ok"}, {"template_id": "tpl_1", "tenant_id": "default"})
+
+
+def test_replace_upsert_existing_document_reuses_original_id():
+    """文档已存在（含历史 ObjectId）时必须沿用原 _id，否则 MongoDB code 66。"""
+    original_id = "01a1e97c4cc857dcb7af741ac86aa642"
+    coll = FakeCollection()
+    coll.find_one_result = {"_id": original_id}
+    facade = SyncHex32Collection(coll)
+    replacement = {"template_id": "tpl_1", "name": "x"}
+    facade.replace_one({"template_id": "tpl_1", "tenant_id": "default"}, replacement, upsert=True)
+    assert replacement["_id"] == original_id
+
+
+def test_replace_upsert_existing_objectid_is_preserved():
+    """历史 ObjectId 原样沿用，不被 hex32 生成覆盖。"""
+    oid = ObjectId()
+    coll = FakeCollection()
+    coll.find_one_result = {"_id": oid}
+    facade = SyncHex32Collection(coll)
+    replacement = {"name": "x"}
+    facade.replace_one({"template_id": "tpl_1"}, replacement, upsert=True)
+    assert replacement["_id"] == oid
+
+
+def test_replace_upsert_missing_document_generates_hex32():
+    """真新建（文档不存在）时仍生成 hex32 _id，ObjectId 不会出现。"""
+    coll = FakeCollection()
+    coll.find_one_result = None
+    facade = SyncHex32Collection(coll)
+    replacement = {"name": "x"}
+    facade.replace_one({"template_id": "tpl_1"}, replacement, upsert=True)
+    assert HEX32_RE.match(replacement["_id"])
+    assert not isinstance(replacement["_id"], ObjectId)
+
+
+def test_find_one_and_replace_upsert_existing_reuses_id():
+    """find_one_and_replace 同样走沿用逻辑。"""
+    original_id = "01a1e97c4cc857dcb7af741ac86aa642"
+    coll = FakeCollection()
+    coll.find_one_result = {"_id": original_id}
+    facade = SyncHex32Collection(coll)
+    replacement = {"name": "x"}
+    facade.find_one_and_replace({"template_id": "tpl_1"}, replacement, upsert=True)
+    assert replacement["_id"] == original_id

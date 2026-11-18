@@ -59,6 +59,21 @@ def _ensure_replacement(doc: Any, flt: Any) -> None:
     doc["_id"] = derived if derived is not None else new_backend_id()
 
 
+def _needs_existing_id_lookup(replacement: Any, flt: Any) -> bool:
+    """``replace`` 类 upsert 是否需要先查库取现有 ``_id``。
+
+    ``replace_one`` 是整体替换：文档已存在时 replacement 携带的 ``_id``
+    必须等于库中原值，否则 MongoDB 抛 code 66（immutable field _id）。
+    仅当 replacement 无 ``_id`` 且 filter 也无法派生 ``_id`` 时需要查库：
+    存在则沿用原 ``_id``（含历史 ObjectId，原样保留），真新建才生成 hex32。
+    """
+    return (
+        isinstance(replacement, dict)
+        and "_id" not in replacement
+        and _derived_id_from_filter(flt) is None
+    )
+
+
 def _ensure_upsert_update(update: Any, flt: Any) -> None:
     if not isinstance(update, dict):
         return
@@ -124,7 +139,15 @@ class AsyncHex32Collection(_CollectionBase):
 
     async def replace_one(self, flt: Any, replacement: Any, *args: Any, **kwargs: Any) -> Any:
         if kwargs.get("upsert"):
-            _ensure_replacement(replacement, flt)
+            if _needs_existing_id_lookup(replacement, flt):
+                existing = await self._coll.find_one(flt, {"_id": 1})
+                if existing is not None and existing.get("_id") is not None:
+                    # 文档已存在：沿用原 _id（整体替换不得改动不可变字段）。
+                    replacement["_id"] = existing["_id"]
+                else:
+                    _ensure_replacement(replacement, flt)
+            else:
+                _ensure_replacement(replacement, flt)
         return await self._coll.replace_one(flt, replacement, *args, **kwargs)
 
     async def update_one(self, flt: Any, update: Any, *args: Any, **kwargs: Any) -> Any:
@@ -144,7 +167,14 @@ class AsyncHex32Collection(_CollectionBase):
 
     async def find_one_and_replace(self, flt: Any, replacement: Any, *args: Any, **kwargs: Any) -> Any:
         if kwargs.get("upsert"):
-            _ensure_replacement(replacement, flt)
+            if _needs_existing_id_lookup(replacement, flt):
+                existing = await self._coll.find_one(flt, {"_id": 1})
+                if existing is not None and existing.get("_id") is not None:
+                    replacement["_id"] = existing["_id"]
+                else:
+                    _ensure_replacement(replacement, flt)
+            else:
+                _ensure_replacement(replacement, flt)
         return await self._coll.find_one_and_replace(flt, replacement, *args, **kwargs)
 
     async def bulk_write(self, requests: Any, *args: Any, **kwargs: Any) -> Any:
@@ -166,7 +196,14 @@ class SyncHex32Collection(_CollectionBase):
 
     def replace_one(self, flt: Any, replacement: Any, *args: Any, **kwargs: Any) -> Any:
         if kwargs.get("upsert"):
-            _ensure_replacement(replacement, flt)
+            if _needs_existing_id_lookup(replacement, flt):
+                existing = self._coll.find_one(flt, {"_id": 1})
+                if existing is not None and existing.get("_id") is not None:
+                    replacement["_id"] = existing["_id"]
+                else:
+                    _ensure_replacement(replacement, flt)
+            else:
+                _ensure_replacement(replacement, flt)
         return self._coll.replace_one(flt, replacement, *args, **kwargs)
 
     def update_one(self, flt: Any, update: Any, *args: Any, **kwargs: Any) -> Any:
@@ -186,7 +223,14 @@ class SyncHex32Collection(_CollectionBase):
 
     def find_one_and_replace(self, flt: Any, replacement: Any, *args: Any, **kwargs: Any) -> Any:
         if kwargs.get("upsert"):
-            _ensure_replacement(replacement, flt)
+            if _needs_existing_id_lookup(replacement, flt):
+                existing = self._coll.find_one(flt, {"_id": 1})
+                if existing is not None and existing.get("_id") is not None:
+                    replacement["_id"] = existing["_id"]
+                else:
+                    _ensure_replacement(replacement, flt)
+            else:
+                _ensure_replacement(replacement, flt)
         return self._coll.find_one_and_replace(flt, replacement, *args, **kwargs)
 
     def bulk_write(self, requests: Any, *args: Any, **kwargs: Any) -> Any:
