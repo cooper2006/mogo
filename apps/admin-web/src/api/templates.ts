@@ -1,4 +1,21 @@
+import axios from 'axios';
 import { apiClient } from './client';
+
+/**
+ * 把后端业务错误的原因提升为 Error.message，供页面直接 message.error 展示。
+ *
+ * 025 ErrorResponse 约定：409 门禁拦截（PublishBlocked / CloneError）在
+ * `response.data.detail` 给出中文可执行指引（如「请先创建黄金测试集再上架」）。
+ * axios 默认 message 只有 "Request failed with status code 409"，用户看不到原因。
+ */
+export function templateErrorReason(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const body = error.response?.data as { detail?: unknown; message?: unknown } | undefined;
+    if (typeof body?.detail === 'string' && body.detail.trim()) return body.detail.trim();
+    if (typeof body?.message === 'string' && body.message.trim()) return body.message.trim();
+  }
+  return error instanceof Error ? error.message : String(error);
+}
 
 // 053-plaza-template-distribution —— 模板管理 / 广场查询 / 克隆 / 升级 API。
 // 后端 `GET /api/v1/templates`（admin JWT）返回 `{code, message, data}` 信封，

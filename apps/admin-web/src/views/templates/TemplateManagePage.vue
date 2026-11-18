@@ -9,7 +9,7 @@ import {
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchTemplates, createTemplate, publishTemplate, unpublishTemplate,
-  cloneTemplate, upgradeTemplate,
+  cloneTemplate, upgradeTemplate, templateErrorReason,
   type TemplateSummary, type TemplateAssetType,
 } from '@/api/templates';
 
@@ -73,7 +73,7 @@ async function load() {
     const res = await fetchTemplates(assetType.value === 'all' ? {} : { asset_type: assetType.value });
     templates.value = res.items;
   } catch (e) {
-    error.value = String((e as Error).message || e);
+    error.value = templateErrorReason(e);
   } finally {
     loading.value = false;
   }
@@ -99,7 +99,7 @@ async function onCreate() {
     showCreate.value = false;
     await load();
   } catch (e) {
-    message.error(String((e as Error).message || e));
+    message.error(templateErrorReason(e));
   }
 }
 
@@ -110,7 +110,8 @@ async function onPublish(row: TemplateSummary) {
     message.success('上架成功（门禁已通过）');
     await load();
   } catch (e) {
-    message.error(String((e as Error).message || e));
+    // 409 门禁拦截的后端 detail 含可执行指引（如「请先创建黄金测试集再上架」）。
+    message.error(templateErrorReason(e));
   }
 }
 
@@ -120,7 +121,7 @@ async function onUnpublish(row: TemplateSummary) {
     message.success('已下架（副本不受影响）');
     await load();
   } catch (e) {
-    message.error(String((e as Error).message || e));
+    message.error(templateErrorReason(e));
   }
 }
 
@@ -146,7 +147,7 @@ async function onClone() {
     showClone.value = false;
     await load();
   } catch (e) {
-    message.error(String((e as Error).message || e));
+    message.error(templateErrorReason(e));
   }
 }
 
