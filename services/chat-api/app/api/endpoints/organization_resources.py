@@ -49,7 +49,7 @@ class OrgListItem(BaseModel):
 # Auth helpers (mirrors ``knowledge_sources._current_scope``)
 # ---------------------------------------------------------------------------
 
-def _parse_authorization(authorization: Optional[str]) -> Dict[str, Any]:
+async def _parse_authorization(authorization: Optional[str]) -> Dict[str, Any]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="missing_bearer_token")
     token = authorization[7:].strip()
@@ -57,8 +57,14 @@ def _parse_authorization(authorization: Optional[str]) -> Dict[str, Any]:
         raise HTTPException(status_code=401, detail="empty_token")
     try:
         from app.services.end_user_session import resolve_session_user
-        resolved = resolve_session_user(token)
+        # ``resolve_session_user`` 是 async：必须 await，否则拿到的是协程对象，
+        # 后续 ``.get("user")`` 会抛 AttributeError 并以 500 暴露给前端。
+        # 同时它内部自行做 Bearer 提取，因此这里传原始 header 而非裸 token。
+        resolved = await resolve_session_user(authorization)
         return resolved  # dict with 'user' sub-field
+    except HTTPException:
+        # 会话层已给出 401 语义（invalid_token / session_expired 等），原样透传。
+        raise
     except Exception as exc:
         raise HTTPException(status_code=401, detail=f"invalid_session:{exc}") from exc
 
@@ -66,7 +72,7 @@ def _parse_authorization(authorization: Optional[str]) -> Dict[str, Any]:
 async def _tenant_and_user(
     authorization: Optional[str],
 ) -> tuple[str, str]:
-    resolved = _parse_authorization(authorization)
+    resolved = await _parse_authorization(authorization)
     user_id = str(resolved.get("user", {}).get("_id") or "")
     tenant_id = resolve_tenant_id(
         resolved.get("tenant_id") or resolved.get("user", {}).get("tenant_id"),
