@@ -16,6 +16,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import time
 import uuid
 from typing import Any
@@ -32,13 +33,26 @@ MIN_SECRET_LENGTH = 16
 
 
 def _resolve_secret() -> str:
-    """共享密钥：优先网关专用变量，回落到两服务共享的 JWT secret。"""
-    secret = str(settings.dsh_model_gateway_signing_secret or settings.jwt_secret or "")
+    """共享密钥：与 chat-api 严格同源，避免两端签名不一致导致 401。
+
+    chat-api 侧读的是进程 env 里的**裸名** ``DSH_MODEL_GATEWAY_SIGNING_SECRET``
+    （compose 的 bootstrap 写入共享卷、entrypoint source 注入），而 admin-api 的
+    pydantic settings 带 ``ASKAI_ADMIN_`` 前缀，读不到该裸名。若只用带前缀字段，
+    admin-api 会回落到自己的 JWT secret，与 chat-api 不一致 → 网关验签 401。
+    因此裸名 env 优先（与 chat-api 同源），再回落带前缀字段与 JWT secret。
+    """
+    secret = str(
+        os.getenv("DSH_MODEL_GATEWAY_SIGNING_SECRET", "")
+        or settings.dsh_model_gateway_signing_secret
+        or settings.jwt_secret
+        or ""
+    )
     if len(secret) < MIN_SECRET_LENGTH:
         raise RuntimeError(
             "模型网关签名密钥缺失或过短（至少 %d 字符）：请配置 "
-            "ASKAI_ADMIN_DSH_MODEL_GATEWAY_SIGNING_SECRET，或与 chat-api 共享 "
-            "ASKAI_ADMIN_JWT_SECRET" % MIN_SECRET_LENGTH
+            "DSH_MODEL_GATEWAY_SIGNING_SECRET（与 chat-api 共享），或 "
+            "ASKAI_ADMIN_DSH_MODEL_GATEWAY_SIGNING_SECRET / ASKAI_ADMIN_JWT_SECRET"
+            % MIN_SECRET_LENGTH
         )
     return secret
 

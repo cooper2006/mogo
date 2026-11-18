@@ -23,6 +23,7 @@ import pytest
 from app.services import eval_gate as eval_gate_module
 from app.services.eval_gate.executor import _assemble_ndjson
 from app.services.eval_gate.gate import EvalGateBlocked, run_gate
+from app.services.eval_gate.gateway_auth import _resolve_secret
 from app.services.eval_gate.judges import (
     aggregate,
     citation_supported,
@@ -634,3 +635,21 @@ def test_call_gateway_blocking_sends_bearer_token_only(monkeypatch):
     assert claims["model_instance_id"] == payload["modelInstanceId"]
     assert claims["tenant_id"] == "t1"
     assert captured["timeout"] == 7
+
+
+def test_resolve_secret_prefers_shared_bare_env(monkeypatch):
+    """模型网关签名密钥须优先裸名 env —— 与 chat-api 同源，否则验签 401。
+
+    回归：admin-api settings 带 ASKAI_ADMIN_ 前缀，读不到共享卷注入的裸名
+    DSH_MODEL_GATEWAY_SIGNING_SECRET，曾回落到自己的 JWT secret 导致评测网关 401。
+    """
+    monkeypatch.setenv("DSH_MODEL_GATEWAY_SIGNING_SECRET", "shared-bare-secret-" + "x" * 30)
+    assert _resolve_secret() == "shared-bare-secret-" + "x" * 30
+
+
+def test_resolve_secret_falls_back_when_bare_env_absent(monkeypatch):
+    """裸名 env 缺省时仍回落 settings 字段（本地开发 / 单租户外部部署）。"""
+    monkeypatch.delenv("DSH_MODEL_GATEWAY_SIGNING_SECRET", raising=False)
+    from app.core.config import settings
+    secret = _resolve_secret()
+    assert len(secret) >= 16
