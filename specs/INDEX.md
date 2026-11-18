@@ -609,3 +609,19 @@
 **5 项决策口径**（用户全采纳建议值）：Q1 信息全量浏览+执行面严格裁剪 · Q2 L1 裁剪仅门户目录面 · Q3 package 安装即发布 · Q4 各「我的 X」页加组织导航 · Q5 enabled 与上架正交。
 
 **特性数**：仍为 **60**（001–061 既有，无新增目录）；本轮只追加落地更正节与 INDEX 登记，tasks 勾选数不变（代码落地分期另计）。
+
+## 十一、2026-11-18 spec 反向刷新·第二轮（P2/P3 落地确认 + 当日缺陷修复回填）
+
+> **性质**：延续第十节口径——**不新增特性**（特性数仍为 **60**）。第十节截止后当日又落地 14 个代码提交（`581ba8e3`…`f89ef6ff`）：045 P2/P3 代码、六类存储类型坐标四面统一、051 R-12 开通动作与发布快照落地、记忆时间戳契约、网关 301 缺陷修复等，本轮把已落地事实反向写回 spec 层。只增「落地更正」节，不重写原 FR/SC 正文；第十节中登记为「方向/建议」的条目（P3 单源化、快照缺口、L1 开关）本轮逐项确认落地。
+
+| 编号 | 特性 | 本轮刷新内容 | 对应提交 |
+|---|---|---|---|
+| 017 | three-scope-memory | 落地更正：记忆时间戳契约——后端统一 Unix 秒 float + naive datetime 按 UTC 墙钟归一化（`_epoch_float`），前端 `created_at` 类型改 number、按秒解析兼容毫秒历史值；修 `/memories` 500 与「即将衰减/本月沉淀」指标失真 | `298cb32a` `65def0bd` |
+| 024 | deployment-hardening | 落地更正：网关反代重定向契约——SPA 产物目录与路由命名空间隔离（`assets/`→`static/`，Vite 三处文件名模式同步）、网关 `proxy_redirect` 改写上游绝对 Location（admin 侧补回 `/admin` 前缀）、三份网关配置同步 + TLS 等价守卫、部署顺序（前端先上、网关最后 restart） | `c1eb660d` |
+| 036 | trust-rating | 落地更正：评级 `ASSET_TYPES` 扩为六类存储类型（单一常量源 `asset_types.py`）+ legacy agent/workflow 存量行兼容（不迁移不删除，仅存量行时出现筛选）；capability_asset 评级闭环修复（400→200）；**更正**「不改 036 ASSET_TYPES」口径 | `6a5485a1` `f89ef6ff` |
+| 037 | unified-portal | 落地更正：目录/申领面六类落地确认 + L1 开关已置 True + 我的申领 `asset_name` 下发契约（批量解析、与 admin 口径对齐、有意不过滤可用性）+ 上架态刷新契约 | `6a5485a1` `2c9ebd1d` `bce82fa2` `df63a73f` |
+| 045 | asset-center | 落地更正二则：① **六类存储类型坐标成为四面唯一顶层分类口径**（FR-4 五类展示细分废止为分类轴、kind 细分降级行内信息、单一口径源双端对拍）；② 组织资源端点落地 + 认证解析契约（async/await、原始 header、HTTPException 透传）+ P3 落地确认 + 上架态刷新 + 数字员工菜单并入资产中心（相对路径契约） | `581ba8e3` `df63a73f` `86070a78` `298cb32a` `6420818e` `6a5485a1` `f89ef6ff` `bce82fa2` |
+| 051 | digital-employee-profile | 落地更正：R-12 开通动作落地（审批通过 `$addToSet member_user_ids` / 回收 `$pull`；**requester_id 归一化契约**——两级解析为 `end_users._id`）+ `employee_releases` 发布快照落地（v1/bump+digest + releases 端点 + 编辑页只读时间轴）+ 上架入口五页补齐 | `c34f700c` `df63a73f` `f198c3b9` `a43e367f` |
+| 053 | plaza-template-distribution | 落地更正：portal_listings 单源化 P3 已落地确认（`CATALOG_ASSET_TYPES` 含模板两类、`_asset_row` 模板分支）+ user-web 门户目录/详情/申领前端闭环 | `df63a73f` `f198c3b9` |
+
+**本轮刷新未改变的项**：特性数仍为 **60**（无新增/删除目录）；只增「落地更正」节，不重写原 FR/SC 正文；tasks 勾选数不变。评级页 CSS 高度链修复（`10297b2b` / `147dc451`）为纯展示层缺陷、不涉及规格口径，未单列 spec 条目。

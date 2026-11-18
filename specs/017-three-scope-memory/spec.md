@@ -291,3 +291,12 @@ P0 = 前置 / 不修不可用；P1 = 目标态核心；P2 = 治理增强。标�
 - `end_user_org_relations` 三处写入方不写 `status`，030 读取带该过滤；017 跟随 049 `member-candidates` 不带过滤的已验证写法（N3），数据修复为可选项、不作阻塞。
 - 042 配额「直接成员」与 017 部门可见性用途不同，文档标注差异，不擅改配额口径。
 - 技术实现细节（算法、字段、迁移脚本步骤、接口载荷、双端组件）由设计文档与 `plan.md` 承载；任务拆分与验收勾选见 `tasks.md`。
+
+## 落地更正：记忆时间戳契约——Unix 秒 + UTC 墙钟归一化（2026-11-18，`298cb32a` / `65def0bd`）
+
+**背景**：`/memories` 列表 500——`_row_to_memory` 用 `float(row.get("created_at"))` 强转，而库中 `seed_mem_*` 等历史数据以 MongoDB **date** 类型落库，`float(datetime)` 抛 `TypeError`。连带暴露前端契约失配：后端实际返回 Unix 秒，user-web 却把 `created_at` 直接喂 `new Date()`（按毫秒解析）→ 时间显示为原始数字「1794895200」、`nearDecay()` 恒真（「即将衰减」4 → 实际 0）、`isThisMonth()` 恒假（「本月沉淀」0 → 实际 3）。
+
+**固化契约（不重写正文，补字段级口径）**：
+- **后端**：记忆时间字段对外 MUST 统一为 **Unix 秒（float）**。落库/读出归一化统一走 `_epoch_float()`：datetime 按 **UTC 墙钟**解释——pymongo 以 `tz_aware=False` 读取，直接 `.timestamp()` 会按主机本地时区引入偏移，故与 `app.security.session_timeout.epoch_seconds` 同口径处理 naive datetime。
+- **前端**：`created_at` 类型契约 MUST 为 `number`（原声明 `string` 与后端实际返回不符）；解析统一走 `toMemoryDate()` / `formatMemoryTime()`（按秒还原，**兼容毫秒级历史值**）。
+- **兼容性**：库中 date 型历史数据不改库，读出时归一化——存量行零迁移；新增回归测试 9 例（`tests/memory/test_store_datetime_timestamps.py`），实测「即将衰减」「本月沉淀」两项指标修复前后 4→0 / 0→3。

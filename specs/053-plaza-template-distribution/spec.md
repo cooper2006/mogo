@@ -183,3 +183,11 @@
 - 053 模板现走独立机制（门禁→版本快照→published 标记），**未走 `portal_listings`**（D1）。统一生命周期要求上架走 `portal_listings` 单源：`CATALOG_ASSET_TYPES` 纳入 `employee_template`/`sop_template`，模板上架写 `portal_listings`。
 - **过渡期双写**（模板自带 published 标记 + portal_listings），**终态单源**（portal_listings.published 为权威）。发布（门禁+快照）维持现状，是上架前置。
 - P3 实现；验收见设计稿 §8 P3——053 模板在门户目录可见可申领。
+
+## 落地更正：单源化 P3 已落地 + 门户申领前端闭环（2026-11-18，`df63a73f` / `f198c3b9` / `6a5485a1` / `f89ef6ff`）
+
+对上节登记的「方向」确认落地，并补登记申领前端：
+- **`CATALOG_ASSET_TYPES` 已纳入模板两类**（`df63a73f`）：模板发布**双写** `portal_listings`（过渡期口径如上节）；`portal_admin._asset_row` 补模板分支（`asset_templates`/`template_id` 坐标解析），管理端清单/上架/审批对模板的名称解析、可用性判定与六类坐标对齐（修复前模板行名称回落 key、徽标错显「能力资产」、可用性恒 false）。
+- **类型坐标统一**：模板两类进入四面统一的六类存储类型坐标系（见 045 spec 落地更正）——资产中心可筛选、上架页类别下拉含「员工模板/SOP 模板」、评级可评、门户可按类型筛选。
+- **门户申领前端闭环**（`f198c3b9`）：user-web `PortalAssetType` 扩模板两类；`PortalCatalog` 类型筛选加两类 + `catalogTypeLabel()` 映射（未知回落能力资产）；`PortalDetail` 标签同口径；i18n 补 `portal.type.employee_template`/`sop_template` 中英 key。后端目录/详情/申领三端点本就支持两类（`CATALOG_ASSET_TYPES`），本条补的是前端入口。
+- **验收确认**：053 模板在门户目录可见、详情可申领（设计稿 §8 P3 判据达成）；管理端「员工模板」类别下可列出并上架模板资产（tpl_… 坐标）。

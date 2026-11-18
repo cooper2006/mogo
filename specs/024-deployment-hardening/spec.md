@@ -297,3 +297,14 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 全仓 `MOVO_` → `MOGO_` 前缀统一（78 个文件，覆盖服务、部署、脚本与文档），并修正 `docker-compose.yml` 中 sandbox token 清理的陈旧删除块。相关约定同步落到 `deploy/cli/backup.sh`（`MOGO_VOLUME_SUFFIXES`）与 `deploy/cli/base-images.sh`（`MOGO_BASE_IMAGE_DOCKERFILES`）。`SANDBOX_COMPOSE_PROJECT` 的默认值由 `movo` 改为 `mogo`，使 compose project 名与仓库/镜像命名空间一致——避免同机并存两套栈时互相覆盖卷与容器。
 
 **假设条款同步**：本文 Assumptions 首条「10 个命名卷，卷前缀 `movo_`」中的卷前缀默认值在 `327fe093`（`fix(deploy): 修复合并遗留缺陷与 observability 配置`）已由 `movo` 改为 `mogo`，本轮 `8e431460` 统一的是**环境变量名**（`MOVO_VOLUME_PREFIX` → `MOGO_VOLUME_PREFIX`），**变量名与默认值均为 `MOGO_` / `mogo`**。本条为该 Asumption 的事实更正——存量 `movo_*` 卷仍留在宿主机上，属历史遗留，升级后新卷使用 `mogo_*` 前缀。
+
+## 落地更正：网关反代重定向契约——静态目录命名空间隔离（2026-11-18，`c1eb660d`）
+
+**背景（缺陷形态）**：直连 `http://<host>:3000/admin/assets` 返回 301 且 `Location` 丢端口（`http://127.0.0.1/assets/`），浏览器跟随后连 80 被拒。根因两层叠加：① admin-web / user-web 的 Vite 产物目录叫 `assets/`，网关 `location /admin/` 把 `/admin/assets` 重写为 `/assets` 后，容器内 nginx `try_files $uri $uri/` 把「与静态产物目录同名的路径」当目录自动 301——**SPA 前端路由命名空间与静态产物目录撞名**（资产中心路由 `/assets` 是触发者，同类风险覆盖任何与路由同名的顶层目录）；② 该 301 由容器内 nginx 生成，Location 用容器 `listen 80` 拼绝对 URL，网关自身 `absolute_redirect off` 管不到上游透传的重定向。
+
+**固化契约（对应网关/静态资源类 FR，不重写正文）**：
+1. **产物目录命名空间隔离**：SPA 静态产物目录 MUST NOT 与任何前端路由顶层段同名。Vite 产物目录 `assets/` → `static/`，且 `chunkFileNames` / **`entryFileNames`** / `assetFileNames` **三处必须同步**——`entryFileNames` 默认仍落 `assets/`，只改前两处会残留 `dist/assets/index-*.js`、撞名依旧（本次构建实测踩到）。构建变量（`VITE_BASE_PATH=/admin/` 等）MUST 与 Dockerfile ARG 一致。
+2. **网关必须改写上游绝对 Location**：`location /admin/` 与 `location /` 各加 `proxy_redirect ~^https?://[^/]+(/.*)$ ...`——admin 侧替换值 `/admin$1` 同时**补回被网关剥掉的 `/admin` 前缀**；根侧 `$1` 保路径。受控实验（假上游返回绝对 Location）验证两条规则各自生效。
+3. **网关配置多副本同步**：实际生效配置由 `.env` 的 `MOGO_NGINX_CONF` 指向（当前 `deploy/docker/nginx.conf`，HTTP 侧）；`deploy/nginx/nginx.conf`（TLS 主配置）与 `deploy/docker/nginx-https.conf`（TLS 模板）MUST 同步修改，后两者受回归守卫 `test_tls_configs_are_semantically_equivalent`（去注释后完全相等）约束。**改网关配置前必须确认实际生效的是哪一份**，只改 TLS 主配置不会生效（本次实测踩到）。
+4. **部署顺序**：涉及 proxy_redirect 变更时 MUST **前端先上线、网关最后 restart**——顺序反了会与旧前端产物（仍落 `assets/`）的 301 形成重定向循环。
+5. **验收口径**：`/admin/assets` 直达 200（原 301）、`/admin/assets/` 200（原 403）、`/admin` 302 `Location: /admin/`（相对、端口保留）、静态资源全部 `/admin/static/*` / `/static/*` 200；浏览器实测页面完整渲染。

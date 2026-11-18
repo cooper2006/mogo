@@ -220,3 +220,12 @@
 - **Q5**：`enabled` 与上架正交，**不是上架前置**；上架只看资产面（published/active），禁用资产可上架但带「已停用」徽标、运行时拒绝调用（修 D2）。
 - **决策 #5（L1）**：`PORTAL_L1_FILTER_ENABLED` 默认建议改为开启；036 未就绪（无评级记录）时不裁剪，双向不阻塞。组织资产（无个人 owner）的 L1 裁剪仅作用**门户目录面**，组织资源浏览面按「组织提供」展示带 L1 徽标（Q2）。
 - **`CATALOG_ASSET_TYPES` 扩展**：纳入 053 的 `employee_template`/`sop_template`，模板上架收敛到 `portal_listings` 单源（P3，过渡双写）。
+
+## 落地更正：目录/申领面落地确认 + asset_name 下发契约（2026-11-18，`6a5485a1` / `f89ef6ff` / `2c9ebd1d` / `bce82fa2` / `df63a73f`）
+
+对上节登记的方向逐项确认落地，并新增一条契约：
+- **类型面六类落地**：`PortalAssetType` 与后端 `CATALOG_ASSET_TYPES` 同为六类（含 `dag_definition` 与 053 两类模板）；user-web 门户目录类型筛选、详情标签、admin 上架页类别下拉四面一致（`6a5485a1` / `f89ef6ff`）；编排与模板可自助上架（写 `portal_listings`）。
+- **L1 开关已生效**：`PORTAL_L1_FILTER_ENABLED=True`（上节「建议开启」已落地，`df63a73f`）；036 无评级记录时不裁剪、双向不阻塞；`/skills/selectable` 个人技能 L1 owner-only，组织技能按 Q2 不裁。
+- **我的申领 asset_name 下发（新增契约）**：chat-api `list_my_requests()` 返回项 MUST 含 `asset_name`——`requests._asset_names_map()` 按资产类型分组**批量解析**名称（skill / capability_asset / employee / dag_definition / 模板），避免 N+1；解析不到为空串、前端回落 `asset_key`（`2c9ebd1d`）。与 admin-api `list_approvals` 的 `asset_name` **口径对齐**（此前两端点不一致）。
+- **有意差异（可追溯性优先）**：申领列表的名称解析**不过滤资产可用性**——历史单对应资产可能已下架/停用/软删除，名称仍应可读；这与 `list_catalog`（只列可用资产）是刻意分开的两个口径。全部名称查询带租户条件（跨租户不泄漏，契约测试覆盖）。
+- **上架态即时性（R-6 消费侧）**：admin 上架/下架操作后 MUST 同步刷新统一目录缓存源（`bce82fa2`，详见 045 spec 落地更正），保证「下架后可再上架」——R-6「每次直读 MongoDB」的判据在服务端成立，此条补的是**前端目录源**与上架操作的一致性。

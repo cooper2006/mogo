@@ -200,3 +200,13 @@ admin-web 的技能/资产列表展示评级徽标（L1–L4 四色），资产�
 - **执行点现状**：admin-api 列表已接 L1 裁剪（`skills.py` `hidden_l1_skill_ids`/`assert_skill_visible` + `skill_visibility.py`）；chat-api `/skills/selectable` 与运行时技能目录**零 trust 过滤**（D5，P3 补同一谓词）；门户 `PORTAL_L1_FILTER_ENABLED=False` 默认关（P3 建议默认开，036 未就绪无评级记录时不裁剪，双向不阻塞）。
 - **组织资产 L1（Q2 决策）**：管理员安装的组织资产（无个人 owner）默认 L1 与「组织提供」语义冲突——**L1 裁剪仅作用门户目录面**（037 决策 5）；组织资源浏览面按「组织提供」展示并带 L1 徽标，不因默认 L1 隐藏。
 - 036 评级门禁在统一谓词 `is_usable` 中仍是执行面交集的一环（fail-closed），本条不改变评级模型本身。
+
+## 落地更正：评级 ASSET_TYPES 扩展为六类存储类型 + legacy 兼容（2026-11-18，`6a5485a1` / `f89ef6ff`）
+
+**更正本文 FR 与 045 spec「不改 036 ASSET_TYPES」口径**：`trust_ratings` 的 `ASSET_TYPES` 由四类（skill / agent / workflow / employee，旧口径）扩展为**六类存储类型坐标系**（skill / capability_asset / employee / dag_definition / employee_template / sop_template），单一常量源收敛到 `services/admin-api/app/services/asset_types.py`，`ratings.ASSET_TYPES` 引用同源。
+
+- **修复的能力缺口**：capability_asset 此前无法评级（评级端点拒绝 + 资产中心评级徽标对 capability_asset 恒空 + 互链聚焦落空）；扩展后六类均可评级，资产中心 → 评级页互链（`?asset_type=…&asset_key=…`）自动打开变更弹层（实测 API `POST /changes` 400 → 200）。
+- **legacy 兼容（agent / workflow）**：存量评级行（dev DB 各 1 行）**保留接受、不迁移、不删除**——后端仍接受这两类写入；前端评级页筛选仅当存量行存在时出现 Agent/工作流选项；legacy 行上架列显示「—」（六类坐标系之外不参与上架 join）。若未来清空存量行，筛选项自动消失，无需改代码。
+- **skill 标签本地化**：评级行类型标签统一走 `assetTypeLabel` 单一口径（修复前 skill 行显示英文 "Skill"）。
+- **上架列全类型同源**：评级页「上架」列读 `listingByKey`（`portal_listings.published`）覆盖全类型，不再仅 skill。
+- **门禁链不变**：评级模型、L1–L4 × R0–R4 矩阵、双人复核、降级扫描均零改动——本条只扩展类型枚举与展示面。

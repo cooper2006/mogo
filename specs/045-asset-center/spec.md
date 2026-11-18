@@ -131,3 +131,25 @@
 - **修 D3（徽标冒充上架态）**：资产中心四类徽标（评级/上架/申领/在用）全部读**后端统一 join**——上架 = `portal_listings.published`（**不再用 `isSkillListed` 读 `publication_status` 冒充**），评级 = `trust_ratings`，申领 = `permission_grants` 计数；技能与能力资产**同列同源**，前端不再自算上架态。
 - **修 D4**：`useAssetCatalog.ts` 的 `isSkillActive`（要求 enabled）只用于「运行时可用性」提示，不再作为上架判定；目录行显示「已停用」徽标由后端统一返回。
 - **验收衔接**：设计稿 §8 P1——同一技能在资产中心/门户上架页/后端 API 三处「已上架」判定一致。
+
+## 落地更正：六类存储类型坐标成为四面唯一顶层分类口径（2026-11-18，`6a5485a1` / `f89ef6ff`）
+
+**背景**：用户报告四个面的资产分类数目不一致（资产中心 5 种 / 资产上架 5 种 / 资产评级 8 种 / 用户端门户 6 种）。取证结论：chat-api 目录后端六类（skill / capability_asset / employee / dag_definition / employee_template / sop_template）为权威口径（设计稿 §4.2）；资产中心与上架页沿用 FR-4 的**展示细分**（技能/MCP能力/工具/连接器/数字员工）作顶层分类，导致编排（dag_definition）与两类模板既不能筛选也不能上架；评级页 8 = 六类 + 存量 agent/workflow（legacy，设计内）。
+
+**更正 FR-4 口径（不重写正文）**：
+- **顶层分类 MUST 用六类存储类型坐标系**，展示细分（MCP 能力/工具/连接器等 kind 细分）**降级为行内信息**（`capabilityKindLabel`），不再充当分类轴。单一口径源：后端 `services/admin-api/app/services/asset_types.py`（六类常量 + `LEGACY_RATING_ASSET_TYPES`）+ 前端 `apps/admin-web/src/api/assetTypes.ts`（`AssetType` 六类 + `assetTypeLabel`），两侧对拍。
+- 资产中心（AssetsPage）筛选/统计、资产上架页（PortalListingPage）类别下拉、资产评级页（TrustRatingPage）筛选、用户端门户（PortalCatalog）类型筛选**四面一致为六类**；legacy agent/workflow 仅在 `trust_ratings` 存量行存在时出现于评级筛选（不迁移、不删除、不孤儿化）。
+- capability 行 `category` 从 kind 细分映射改为**存储类型恒等**；`PortalAssetType`/`TrustAssetType`/`CatalogAssetType` 与 `AssetType` 恒等（不再维护多套映射函数）。
+- **新增后端端点** `GET /api/v1/capabilities/list/dag_definition`（`capability_assets.py`）：列 `dag_definitions`，`orchestration_id` 为 asset_key，`status=published` 为 active（与 `portal_admin._is_active_asset` / chat-api `is_active_asset` 同口径），name 回落 orchestration_id（与 chat-api `_project_asset` 一致），带租户隔离；契约测试 4 项（鉴权 / 租户隔离 / 名称回落 / state 过滤）。编排资产自此进入资产中心与上架页，**可自助上架**（上架写 `portal_listings`，037 口径）。
+- **验收**：四面筛选同为六类；员工模板（tpl_…）可从上架页按「员工模板」类别列出并上架；评级页对 capability_asset 可评级并可从资产中心互链定位（修复前 400）。
+
+**更正本文 Assumptions「不改 036 ASSET_TYPES」**：本期已扩展 036 `ASSET_TYPES` 为六类（见 036 spec 落地更正），评级 join 坐标 `(asset_type, asset_key)` 不变。
+
+## 落地更正：组织资源端点落地 + 认证解析契约 + 菜单结构变更（2026-11-18，`581ba8e3` / `df63a73f` / `86070a78` / `298cb32a` / `6420818e` / `bce82fa2`）
+
+- **组织资源三端点落地**（设计稿 §5，P2）：`chat-api` `organization-skills/tools/models` catalog 三个端点 + `/models/available-by-org`，session JWT 认证（`_tenant_and_user` helper）、租户隔离、跨租户 fail-closed；user-web MySkillsPage/MyToolsPage 组织视图 tab（Q4）。落地时修复两处接线缺陷：① `APIRouter(prefix="/v1")` 与挂载 `prefix="/api/v1"` 叠加产生 `/api/v1/v1/...`（`86070a78`，修复后 4 端点按 `/api/v1/...` 注册、未认证 401）；② `_parse_authorization` 同步函数调用 async `resolve_session_user` 未 `await` 且传入已剥离 `Bearer ` 前缀的裸 token，三端点全 500（`298cb32a`）。
+- **认证解析契约（025 消费侧）**：`_parse_authorization` MUST 为 async 且 `await` 会话解析；MUST 传**原始 Authorization header**（`resolve_session_user` 内部自做 Bearer 提取）；会话层 `HTTPException`（如 `session_expired`）MUST 原样透传，MUST NOT 被 `except Exception` 吞掉重包成 `invalid_session:*` 丢失 401 语义。
+- **P3 落地**（`df63a73f`）：053 模板双写 `portal_listings`（`CATALOG_ASSET_TYPES` 纳入模板两类）；`capability_assets` 租户化（写侧 `tenant_id=default`，admin/chat 读侧兼容过滤）；`PORTAL_L1_FILTER_ENABLED=True` + `/skills/selectable` 个人技能 L1 owner-only（组织技能按 Q2 不裁）；`employee_releases` 版本快照（详见 051 spec 落地更正）。验收：谓词契约 16/16 双侧一致、目录六类型、L1 开关与租户 scope 两口径实测通过。
+- **上架态刷新契约**：上架/下架操作后 MUST 同步刷新统一目录源（`useAssetCatalog.load()`），否则目录 `listed` 停留旧值导致「下架后无法再次上架」（`bce82fa2`，影响全部资产类型）；`load()` 采用 inflight Promise 复用（`if (loading) return` 会跳过刷新）。
+- **菜单结构变更**：数字员工从一级菜单并入「资产中心」二级菜单（`6420818e`）；子路由 MUST 用**相对路径**（Vue Router 4 以 `/` 开头的子路由是绝对路径、忽略父前缀，`f87f1de2`）；旧路径 `/employees` 保留 redirect 兼容书签。
+- **SPA 静态产物目录**：Vite 产物目录 `assets/` → `static/`（三处文件名模式同步），消除与资产中心路由 `/assets` 的撞名——网关侧配套更正见 024 spec 落地更正「网关反代重定向契约」。

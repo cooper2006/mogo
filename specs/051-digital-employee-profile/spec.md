@@ -212,3 +212,12 @@ FR-002 的「员工白名单 ∩ 006 岗位策略」交集门禁（`turn_admissi
 来源设计稿 §4.2/§6/§5。登记两项口径（不重写 FR-001/R-5 正文）：
 - **员工发布版本快照缺口**：员工当前无发布快照（仅 `status=active`，`portal_admin._is_active_asset` 无快照校验），是统一生命周期的唯一缺口。P3 新增 `employee_releases` 版本序列；R-5 已有会话级档案物化可复用为快照基础。档案创建/变更触发发布快照，上架 `asset_type=employee`，`is_listable` 要求 active 且未删除。
 - **员工不进组织资源浏览面**：员工是个性化资产，维持 049「我的 ∪ 我参与的」+ 门户认领（051 US3）口径；P2 组织资源视图（技能/工具/模型）不含员工。
+
+## 落地更正：R-12 开通动作落地 + 发布快照落地 + 上架入口补齐（2026-11-18，`c34f700c` / `df63a73f` / `f198c3b9` / `a43e367f`）
+
+对上节「快照缺口」登记逐项落地，并固化 R-12 的实现形态：
+- **R-12 开通动作落地**（`c34f700c`）：employee 类型申领审批通过 → `$addToSet` 加入 `employees.member_user_ids`（幂等去重）；回收 → `$pull` 移出（R-8：在途会话不追溯）。**修复的真缺陷**：原 `_grant_asset_use()` 只写 `permission_grants`（`asset:use:<key>`），而员工可见性只看 `member_user_ids` → 「审批通过仍不可见」，US3 链路在最后一步断开。非 employee 类型（skill / capability_asset / dag_definition）不受影响；端用户不存在或属其他租户 → 不写成员（跨租户 fail-closed）。契约测试 8 例（开通 / 幂等 / 未知用户 / 跨租户 / 非 employee / 拒绝不开通 / 回收移除）。
+- **requester_id 归一化契约**：申领单 `requester_id` MUST 归一化为 `end_users._id`（hex32）再入列 `member_user_ids`——037 运行时写的是 `ApiPrincipal.user_id`（=`_id`），但历史/种子数据写 `login_name`，直接入列会与可见性判定（按 `_id` 比对）失配 → 「已开通仍不可选」。实现为 `_resolve_end_user_id()`：按 `_id` → `login_name`/`email` 两级解析（R-8 fail-closed 语义不变）。审计 detail 增记 `employee_member_id` / `employee_member_removed`。
+- **发布快照落地**（`df63a73f` + `f198c3b9`）：`employee_releases` 版本序列——创建 = v1，档案变更 = 版本 bump + 内容 digest；`GET /employees/{id}/releases` 只读回看端点；admin-web 员工编辑页（非新建态）「发布快照」折叠区（版本/动作/时间/发布人/snapshot 摘要/digest 前缀时间轴，加载失败不阻断编辑主流程）。首期为**只读回看**，无一键恢复（上节快照基础口径兑现；与 R-15 `profile_version` 溯源互补）。
+- **上架入口补齐**（`a43e367f`）：后端 `portal_admin.CATALOG_ASSET_TYPES` 本已含 `employee`、`GET /capabilities/list/employee` 端点就绪，缺口全在前端——admin-web 五页（资产中心 / 上架页 / 审批页 / 评级页 / 员工管理页）补齐 employee 类型展示与上架/下架入口；员工管理页卡片带上架/下架按钮 + 「已上架」徽标。
+- **菜单归属**：数字员工管理并入「资产中心」二级菜单（`6420818e` / `f87f1de2`，路由细节见 045 spec 落地更正）。
