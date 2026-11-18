@@ -602,6 +602,17 @@ onMounted(() => {
   flex-direction: column;
 }
 
+/* naive-ui 的 n-card 内容区默认 display:block，使 .table-shell 的 flex:1 失效，
+   高度链在此断开：.n-data-table（flex-height 虚拟表格）拿不到确定高度，
+   内部滚动容器 .n-data-table__body 高度塌缩为 0 且 overflow:hidden，
+   数据行被整体裁掉——页面表现为「表头可见、表格无数据行」。
+   这里显式把高度与 flex 布局透传给内容区，与其它列表页保持一致。 */
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .list-filter-row {
   display: flex;
   align-items: center;
