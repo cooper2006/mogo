@@ -122,22 +122,3 @@ export async function fetchOrgTools(keyword = '', page = 1, pageSize = 20): Prom
   })
   return dataOf<{ items: OrgToolItem[]; total: number }>(res) || { items: [], total: 0 }
 }
-
-// P2 组织资源视图（045 design §5）
-export interface OrgToolItem {
-  id: string
-  name: string
-  description: string
-  category: string
-  tags: string[]
-  sourceScope: string
-  toolState?: string
-}
-
-export async function fetchOrgTools(keyword = '', page = 1, pageSize = 20): Promise<{ items: OrgToolItem[]; total: number }> {
-  const res = await api.get('/organization-tools/catalog', {
-    params: { keyword, page, pageSize },
-    timeout: 15000,
-  })
-  return dataOf<{ items: OrgToolItem[]; total: number }>(res) || { items: [], total: 0 }
-}

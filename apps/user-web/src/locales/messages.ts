@@ -1251,6 +1251,10 @@ export const messages = {
   'common.org_catalog': { zh: '组织目录', en: 'Org Catalog' },
   'common.org_scope_label': { zh: '组织提供', en: 'Organization' },
   'common.personal_scope_label': { zh: '个人', en: 'Personal' },
+  'common.org_filter_keyword': { zh: '搜索名称、描述或 URL', en: 'Search name, description, or URL' },
+  'common.org_refresh': { zh: '刷新', en: 'Refresh' },
+  'common.no_results_in_org': { zh: '组织目录中没有匹配的结果', en: 'No matching results in org catalog' },
+  'common.loading_org_data': { zh: '正在加载组织资源…', en: 'Loading organization resources…' },
 
   // PPT Editor
   'ppt.editor.title': { zh: '实时预览', en: 'Live Preview' },

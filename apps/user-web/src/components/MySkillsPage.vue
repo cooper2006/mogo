@@ -154,7 +154,7 @@
                 <n-input v-model:value="orgFilters.keyword" clearable placeholder="搜索名称、描述…" class="keyword-input" />
               </n-space>
               <n-space :size="10" class="filter-right">
-                <n-button secondary @click="loadOrgRows">
+                <n-button secondary @click="loadOrgRows()">
                   <template #icon>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -1048,7 +1048,6 @@ watch(activeView, (newVal) => {
     width: 100%;
   }
 }
-</style>
 
 /* P2: 组织资源视图样式 */
 .view-tabs {
@@ -1097,3 +1096,4 @@ watch(activeView, (newVal) => {
   font-size: 10px;
   line-height: 1;
 }
+</style>

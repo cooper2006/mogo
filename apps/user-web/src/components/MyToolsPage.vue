@@ -15,7 +15,11 @@
       </div>
 
       <n-card class="list-card shell-card" :bordered="false" size="large">
-        <div class="list-filter-row">
+        <div class="view-tabs">
+          <button type="button" :class="{ active: activeView === 'mine' }" @click="activeView = 'mine'; orgPage = 1">{{ t('app.sidebar.tools') }}</button>
+          <button type="button" :class="{ active: activeView === 'org' }" @click="activeView = 'org'; orgPage = 1; loadOrgRows()">{{ t('tools.org_tab') }}</button>
+        </div>
+        <div v-if="activeView === 'mine'" class="list-filter-row">
           <div class="filter-toolbar">
             <n-space align="center" :size="10" class="filter-left">
               <n-input v-model:value="filters.keyword" clearable :placeholder="t('搜索名称、描述或 URL')" class="keyword-input" />
@@ -40,7 +44,7 @@
         </div>
 
         <div class="list-body">
-          <n-spin :show="loading">
+          <n-spin v-if="activeView === 'mine'" :show="loading">
             <div v-if="filteredRows.length" class="tool-grid">
               <button v-for="row in filteredRows" :key="row.id" class="tool-card" type="button" @click="openEdit(row)">
                 <div class="card-head">
@@ -104,6 +108,51 @@
               </n-space>
             </div>
           </n-spin>
+
+          <div v-else-if="activeView === 'org'" class="list-body org-list-body">
+            <div class="list-filter-row">
+              <div class="filter-toolbar">
+                <n-space align="center" :size="10" class="filter-left">
+                  <n-input v-model:value="orgFilters.keyword" clearable :placeholder="t('common.org_filter_keyword')" class="keyword-input" />
+                </n-space>
+                <n-space :size="10" class="filter-right">
+                  <n-button secondary @click="loadOrgRows()">
+                    <template #icon><n-icon><RefreshOutline /></n-icon></template>
+                    {{ t('common.org_refresh') }}
+                  </n-button>
+                </n-space>
+              </div>
+            </div>
+            <n-spin :show="orgLoading">
+              <div v-if="orgRows.length" class="tool-grid">
+                <div v-for="row in orgRows" :key="row.id" class="tool-card">
+                  <div class="card-head">
+                    <div class="card-tags">
+                      <n-tag size="small" :bordered="false" type="info">{{ row.category || t('common.org_scope_label') }}</n-tag>
+                      <n-tag size="small" :bordered="false" type="success">{{ t('common.org_scope_label') }}</n-tag>
+                    </div>
+                  </div>
+                  <div class="card-title">{{ row.name || t('未命名工具') }}</div>
+                  <div class="card-desc">{{ row.description || t('未填写工具说明') }}</div>
+                  <div class="tag-row">
+                    <n-tag v-for="tag in row.tags" :key="tag" size="small" :bordered="false" class="tool-tag">{{ tag }}</n-tag>
+                    <span v-if="!row.tags.length" class="no-tag">{{ t('无标签') }}</span>
+                  </div>
+                  <div class="card-footrow">
+                    <span class="card-footnote">{{ t('common.org_catalog') }}</span>
+                  </div>
+                </div>
+              </div>
+              <div v-else-if="!orgLoading" class="empty-shell">
+                <div class="empty-visual">
+                  <span>API</span>
+                  <span>MCP</span>
+                  <span>HTTP</span>
+                </div>
+                <div class="empty-title">{{ t('tools.org_empty') }}</div>
+              </div>
+            </n-spin>
+          </div>
         </div>
       </n-card>
     </template>
@@ -459,6 +508,7 @@ import {
   createTool,
   deleteTool,
   discoverMcpTools,
+  fetchOrgTools,
   fetchTools,
   generateToolDescription,
   patchTool,
@@ -466,6 +516,7 @@ import {
   testDraftTool,
   updateTool,
   type ExternalToolItem,
+  type OrgToolItem,
   type ToolPayload,
   type ToolType,
 } from '../api/tools'
@@ -607,6 +658,29 @@ const message = useMessage()
 
 const rows = ref<ExternalToolItem[]>([])
 const loading = ref(false)
+
+// P2 045: 组织资源浏览视图状态（只读，不含操作控件）。
+const activeView = ref<'mine' | 'org'>('mine');
+const orgRows = ref<OrgToolItem[]>([]);
+const orgLoading = ref(false);
+const orgFilters = ref({ keyword: '' });
+const orgPage = ref(1);
+const ORG_PAGE_SIZE = 20;
+
+async function loadOrgRows(silent = false) {
+  if (!silent) orgLoading.value = true;
+  try {
+    const result = await fetchOrgTools(orgFilters.value.keyword, orgPage.value, ORG_PAGE_SIZE);
+    orgRows.value = (result.items || []).sort((a, b) => a.name.localeCompare(b.name));
+  } catch (e: any) {
+    if (!silent) message.error(e?.response?.data?.detail || t('tools.org_loading_failed'));
+    orgRows.value = [];
+  } finally {
+    if (!silent) orgLoading.value = false;
+  }
+}
+
+
 const saving = ref(false)
 const deleting = ref(false)
 const statusUpdating = ref(false)
@@ -1535,6 +1609,22 @@ onMounted(loadRows)
 watch(() => [props.userId, props.tenantId], () => {
   void loadRows()
 })
+// P2 045: 切换到组织视图时按需加载（首次进入 tab 已有 @click 触发，此处兜底）。
+watch(activeView, (newVal) => {
+  if (newVal === 'org' && orgRows.value.length === 0) {
+    void loadOrgRows();
+  }
+});
+// P2 045: 组织视图关键字搜索防抖。
+let orgKeywordTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => orgFilters.value.keyword, () => {
+  if (activeView.value !== 'org') return;
+  if (orgKeywordTimer) clearTimeout(orgKeywordTimer);
+  orgKeywordTimer = setTimeout(() => {
+    orgPage.value = 1;
+    void loadOrgRows();
+  }, 350);
+});
 </script>
 
 <style scoped>
@@ -2153,5 +2243,43 @@ watch(() => [props.userId, props.tenantId], () => {
   .keyword-input {
     width: 100%;
   }
+}
+
+/* P2 045: 组织资源视图样式 */
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--mg-border);
+}
+.view-tabs button {
+  position: relative;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--mg-text-2);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.view-tabs button:hover {
+  color: var(--mg-text-1);
+  background: var(--mg-bg-subtle);
+}
+.view-tabs button.active {
+  color: var(--mg-brand);
+  background: var(--mg-brand-soft);
+}
+.org-list-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tool-tag {
+  max-width: 100%;
 }
 </style>
