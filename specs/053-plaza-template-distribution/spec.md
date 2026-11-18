@@ -197,3 +197,11 @@
 - **缺陷**：模板上架是对 `create` 已写入文档的**二次写**（`save_template` → `replace_one(upsert=True)`）。`hex32_db` 门面为「新建时避免 ObjectId」无脑给 replacement 注入随机 `_id`，整体替换时与库中原 `_id` 冲突 → MongoDB code 66（immutable field）→ 员工模板上架恒 500。修复：门面在 upsert 且 filter 无 `_id` 时先查现有文档——**存在则沿用原 `_id`（含历史 ObjectId 原样保留），真新建才生成 hex32**（admin-api/chat-api 两份门面同步，5 项回归测试）。这是 027 id-unification 门面的通用缺陷，非 053 专属，但首次在模板 publish 路径暴露。
 - **门禁 409 属预期（不修）**：SOP 模板无黄金测试集时 032 门禁 fail-closed 拒绝上架（`PublishBlocked` 409），符合 R-10 / FR-002「无测试集不得上架，不豁免」——不视为缺陷。
 - **可发现性修补**（`5334132c`）：此前 409 的前端提示只有 "Request failed with status code 409"，用户看不到后端 `detail` 的可执行指引。新增 `templateErrorReason()` 从 `response.data.detail/message` 提取业务原因，模板管理页错误提示统一改用——SOP 上架被拒时直接显示「请先创建黄金测试集再上架（032 口径，不豁免）」。
+
+## 落地更正：032 评测网关链路修复 + SOP 模板实测上架（2026-11-18，`bc97dec7` / `dfea0c49`）
+
+对「门禁 409 属预期」的进一步闭环——按用户选择「补真实评测链路」让 SOP 模板真正通过门禁，取证中发现两处**阻断 032 评测从未走通**的既有缺陷（非 053 专属，但首在模板 publish 暴露）：
+- **网关 token 签名算法漂移**（`dfea0c49`）：admin-api `issue_model_gateway_token` 对原始 JSON bytes 算 HMAC，chat-api `ModelGatewayTokenService.verify` 对 b64url(payload) 的 ASCII 字节算 HMAC——签名输入不同，token 恒 401。修为对 encoded 做 HMAC，与 chat-api 严格对齐；既存自验单测用同样错误算法、从未发现漂移，一并修正为按 chat-api 真实算法验签。
+- **签名密钥读取源不一致**（`bc97dec7`）：admin-api settings 带 `ASKAI_ADMIN_` 前缀读不到共享卷裸名 `DSH_MODEL_GATEWAY_SIGNING_SECRET`，回落自身 JWT secret → 验签不一致。`_resolve_secret` 改为优先裸名 env（与 chat-api 同源）+ 2 单测。
+- **评测模型配置**：compose admin-api environment 增 `ASKAI_ADMIN_EVAL_GATE_PROFILE_VERSION` / `..._MODEL_INSTANCE_ID`（读 `.env` 的 `MOGO_EVAL_GATE_*`，环境特定 id 不硬编码入库），否则网关 400 model_configuration_invalid。
+- **真实上架验证（非绕过）**：补 skill 评测载体 1 条 + 经 `test_sets.create_case` 建 5 条黄金用例（032 阈值 min_cases=5、三项 ≥0.6 未调松）→ 真实 API 重放 publish 耗时 65s、5 用例真实调 LLM、`gate_report.passed=true` / `task_success=1.0` / `runId=01a1edfe…`，`skill_eval_runs` 落库 case_count=5，模板 state=draft→published。浏览器确认「合同审查标准作业流程」显示已上架。

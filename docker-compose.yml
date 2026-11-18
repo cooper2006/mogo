@@ -1030,6 +1030,11 @@ services:
       ASKAI_ADMIN_KNOWLEDGE_LOCAL_STORAGE_DIR: /data/knowledge-documents
       ASKAI_ADMIN_ADMIN_STATIC_DIR: /data/admin-static
       ASKAI_ADMIN_CORS_ORIGINS: '["http://localhost:${MOGO_PORT:-3000}"]'
+      # 032-eval-gate：模板/技能发布评测走 chat-api 模型网关所需的模型配置。
+      # 必须是该租户下 published 的 profile 版本与 active 的模型实例 id，
+      # 否则网关返回 400 model_configuration_invalid（默认 eval-gate/default 无效）。
+      ASKAI_ADMIN_EVAL_GATE_PROFILE_VERSION: ${MOGO_EVAL_GATE_PROFILE_VERSION:-}
+      ASKAI_ADMIN_EVAL_GATE_MODEL_INSTANCE_ID: ${MOGO_EVAL_GATE_MODEL_INSTANCE_ID:-}
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
       - knowledge-storage:/data/knowledge-documents
