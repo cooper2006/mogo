@@ -281,6 +281,7 @@ from app.api.endpoints import (
     im_gateway,
     knowledge_graph,
     knowledge_sources,
+    organization_resources,
     memory,
     models,
     orchestrations,
@@ -337,6 +338,7 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(debug.router, prefix="/api/v1")
 app.include_router(documents.router, prefix="/api/v1")
 app.include_router(knowledge_sources.router, prefix="/api/v1")
+app.include_router(organization_resources.router, prefix="/api/v1")
 app.include_router(external_tools.router, prefix="/api/v1")
 app.include_router(models.router, prefix="/api/v1")
 app.include_router(projects.router, prefix="/api/v1")
