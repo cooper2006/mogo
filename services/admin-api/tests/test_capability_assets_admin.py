@@ -161,3 +161,77 @@ def test_admin_list_no_results(api: TestClient) -> None:
     assert response.status_code == 200
     assert body["data"]["total"] == 0
     assert body["data"]["items"] == []
+
+
+# ── 045 资产中心：编排资产列表（GET /capabilities/list/dag_definition）──────
+
+
+def _seed_dag(
+    db: FakeDB,
+    *,
+    orchestration_id: str,
+    name: str = "",
+    status: str = "published",
+    tenant_id: str = TENANT,
+) -> None:
+    db["dag_definitions"].docs.append(
+        {
+            "orchestration_id": orchestration_id,
+            "name": name,
+            "tenant_id": tenant_id,
+            "user_id": "admin",
+            "version": "1",
+            "status": status,
+            "document": {"orchestration": {"id": orchestration_id, "version": "1"}},
+            "created_at": None,
+            "updated_at": None,
+        }
+    )
+
+
+@pytest.fixture()
+def dag_api(monkeypatch) -> TestClient:
+    db = FakeDB()
+    _seed_dag(db, orchestration_id="dag-1", name="合同审查编排", status="published")
+    _seed_dag(db, orchestration_id="dag-2", status="draft")
+    _seed_dag(db, orchestration_id="dag-3", tenant_id="other-tenant")
+    monkeypatch.setattr(capability_assets, "get_db", lambda: db)
+    return TestClient(_build_app(override_auth=True, db=db))
+
+
+def test_dag_list_requires_auth() -> None:
+    """无 bearer token → 401（admin JWT 鉴权生效）。"""
+    client = TestClient(_build_app(override_auth=False))
+    response = client.get("/capabilities/list/dag_definition")
+    assert response.status_code == 401
+
+
+def test_dag_list_returns_items(dag_api: TestClient) -> None:
+    """租户隔离（跨租户不可见）+ 统一坐标字段（asset_type/asset_key/name/state）。"""
+    response = dag_api.get("/capabilities/list/dag_definition")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["code"] == 0
+    assert body["data"]["total"] == 2
+    items = body["data"]["items"]
+    assert {i["asset_key"] for i in items} == {"dag-1", "dag-2"}
+    sample = next(i for i in items if i["asset_key"] == "dag-1")
+    assert sample["asset_type"] == "dag_definition"
+    assert sample["name"] == "合同审查编排"
+    assert sample["state"] == "published"
+
+
+def test_dag_list_name_falls_back_to_key(dag_api: TestClient) -> None:
+    """无独立 name 的编排回落 orchestration_id（与 chat-api _project_asset 同口径）。"""
+    response = dag_api.get("/capabilities/list/dag_definition")
+    sample = next(
+        i for i in response.json()["data"]["items"] if i["asset_key"] == "dag-2"
+    )
+    assert sample["name"] == "dag-2"
+
+
+def test_dag_list_state_filter(dag_api: TestClient) -> None:
+    response = dag_api.get("/capabilities/list/dag_definition", params={"state": "published"})
+    body = response.json()
+    assert body["data"]["total"] == 1
+    assert body["data"]["items"][0]["asset_key"] == "dag-1"

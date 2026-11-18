@@ -279,4 +279,41 @@ async def list_employee_assets_admin(
     return {"code": 0, "message": "ok", "data": {"items": items, "total": len(items)}}
 
 
+@admin_router.get("/list/dag_definition")
+async def list_dag_assets_admin(
+    state: Optional[str] = None,
+    current_user: dict[str, Any] = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """045 资产中心：编排资产列表（asset_type=dag_definition）。
+
+    编排 = SOP 模板克隆副本等落 ``dag_definitions`` 集合的资产（045 P3），
+    ``orchestration_id`` 为 asset_key。active 判定 ``status == published``，
+    与 admin-api ``portal_admin._is_active_asset`` / chat-api
+    ``listings.is_active_asset`` 同口径。名称回落编排 ID（编排文档无独立
+    name 字段，与 chat-api ``_project_asset`` 的回落行为一致）。
+    """
+    db = get_db()
+    tenant_id = str(current_user.get("tenant_id") or "default")
+    query: dict[str, Any] = {"tenant_id": tenant_id}
+    if state:
+        query["status"] = state
+    rows = await db["dag_definitions"].find(query).sort("created_at", 1).to_list(length=1000)
+    items = []
+    for row in rows:
+        orchestration_id = str(row.get("orchestration_id") or "")
+        items.append({
+            "asset_type": "dag_definition",
+            "asset_key": orchestration_id,
+            "name": str(row.get("name") or "") or orchestration_id,
+            "state": str(row.get("status") or ""),
+            "kind": "dag_definition",
+            "owner_role": str(row.get("owner_role") or ""),
+            "owner": str(row.get("user_id") or ""),
+            "created_by": str(row.get("user_id") or ""),
+            "updated_at": row.get("updated_at"),
+            "deleted_at": None,
+        })
+    return {"code": 0, "message": "ok", "data": {"items": items, "total": len(items)}}
+
+
 __all__ = ["router", "admin_router"]

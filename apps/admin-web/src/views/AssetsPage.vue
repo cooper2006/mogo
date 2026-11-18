@@ -4,22 +4,26 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { NCard, NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
 import PageIntro from '../components/PageIntro.vue';
-import { fetchCapabilities, fetchEmployeeAssets, type CapabilityAsset, type AssetCategory, type EmployeeAsset } from '../api/capabilities';
+import { fetchCapabilities, fetchEmployeeAssets, fetchDagAssets, type CapabilityAsset, type EmployeeAsset, type DagAsset } from '../api/capabilities';
+import { fetchTemplates, type TemplateSummary } from '../api/templates';
 import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
 import { fetchPortalListings, fetchPortalApprovals, type PortalListing, type PortalApprovalItem } from '../api/portal';
-import { assetTypeLabel } from '../api/assetTypes';
+import { ASSET_TYPES, assetTypeLabel, type AssetType } from '../api/assetTypes';
 
 // 045 资产中心（FR-1/2/3/4/5）—— admin-web 统一资产视图。
-// 后端补 `GET /api/v1/capabilities/list`（批次1，018），其余四块复用既有 admin
-// 接口（skills / trust-ratings / portal-admin），五块数据由前端 join 成统一资产列表。
+// 后端补 `GET /api/v1/capabilities/list`（批次1，018），其余复用既有 admin
+// 接口（templates / dags / skills / trust-ratings / portal-admin），前端 join
+// 成统一资产列表。045 统一口径（2026-11-18）：资产中心 / 评级 / 上架 / 用户端
+// 门户四面共用同一六类存储类型坐标系；mcp/tool/connector 是能力资产的展示
+// 细分（kind 字段），不作为顶层分类。
 
 interface AssetRow {
   key: string;                       // `${asset_type}:${asset_key}`，与上架/评级/申领同源
-  assetType: 'skill' | 'capability_asset' | 'employee';
+  assetType: AssetType;
   assetKey: string;
   name: string;
-  category: AssetCategory | 'employee'; // skill / mcp / tool / connector（FR-4）+ employee（051）
+  kind: string;                      // 能力资产细分（mcp/tool/connector）；其余=资产类型
   level: string | null;              // 可信评级 L1–L4
   listed: boolean;                   // 是否上架门户（FR-3）
   grantCount: number;                // 已授权 grant 次数（FR-5）
@@ -30,23 +34,10 @@ const router = useRouter();
 const loading = ref(true);
 const error = ref('');
 const rows = ref<AssetRow[]>([]);
-const assetCategory = ref<AssetCategory | 'employee' | 'all'>('all');
+const assetCategory = ref<AssetType | 'all'>('all');
 
-/** 类型下拉 4 项（FR-4）+ 数字员工（051 决策 #2），key 与 category 同值。 */
-const categoryOptions = [
-  { label: '技能', value: 'skill' },
-  { label: 'MCP 能力', value: 'mcp' },
-  { label: '工具', value: 'tool' },
-  { label: '连接器', value: 'connector' },
-  { label: '数字员工', value: 'employee' },
-];
-
-/** 类别映射（§3.2）：能力资产 kind → category；技能统一归 skill。 */
-function mapCapabilityCategory(kind: string): AssetCategory {
-  if (kind === 'mcp') return 'mcp';
-  if (kind === 'connector') return 'connector';
-  return 'tool'; // rest / tool / 未知统一归 tool
-}
+/** 类型下拉 = 六类存储类型（四面统一口径，标签取 assetTypes 单一口径）。 */
+const categoryOptions = ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value }));
 
 /* 045 统一生命周期（2026-11-18）：上架态单一数据源 = portal_listings.published，
  * 技能与能力资产同列同源（修 D3）。发布态（publication_status）与上架正交，
@@ -57,10 +48,12 @@ async function loadAll() {
   loading.value = true;
   error.value = '';
   try {
-    // 五块并发：能力资产（新接口）+ 数字员工（051）+ 技能 + 评级 + 上架 + 申领（复用）。
-    const [caps, emps, skills, ratings, listings, requests] = await Promise.all([
+    // 七块并发：能力资产 + 数字员工 + 编排 + 模板 + 技能 + 评级 + 上架 + 申领。
+    const [caps, emps, dags, tpls, skills, ratings, listings, requests] = await Promise.all([
       fetchCapabilities().catch(() => [] as CapabilityAsset[]),
       fetchEmployeeAssets().catch(() => [] as EmployeeAsset[]),
+      fetchDagAssets().catch(() => [] as DagAsset[]),
+      fetchTemplates().catch(() => ({ items: [] as TemplateSummary[], total: 0 })),
       fetchSkills().catch(() => [] as SkillItem[]),
       fetchTrustRatings().catch(() => [] as TrustRating[]),
       fetchPortalListings().catch(() => [] as PortalListing[]),
@@ -99,7 +92,7 @@ async function loadAll() {
         assetType: 'skill',
         assetKey: s.id,
         name: s.name,
-        category: 'skill',
+        kind: s.lifecycle?.authoringMode ?? 'package',
         level: ratingMap.get(key)?.level ?? null,
         // 045 修 D3：上架态读 portal_listings.published，与能力资产同源。
         listed: listingMap.get(key)?.published === true,
@@ -114,7 +107,8 @@ async function loadAll() {
         assetType: 'capability_asset',
         assetKey: c.asset_id,
         name: c.name,
-        category: mapCapabilityCategory(c.kind),
+        // mcp/tool/connector 展示细分保留在 kind，分类坐标用存储类型。
+        kind: c.kind,
         level: ratingMap.get(key)?.level ?? null,
         // 045：published=false（已下架）不再误判为已上架。
         listed: listingMap.get(key)?.published === true,
@@ -130,7 +124,37 @@ async function loadAll() {
         assetType: 'employee',
         assetKey: e.asset_key,
         name: e.name,
-        category: 'employee',
+        kind: 'employee',
+        level: ratingMap.get(key)?.level ?? null,
+        listed: listingMap.get(key)?.published === true,
+        grantCount: grantMap.get(key)?.length ?? 0,
+        recentGrant: grantMap.get(key)?.[0] ?? null,
+      });
+    });
+    // 045 统一口径：编排（SOP 模板克隆副本）并入统一坐标。
+    dags.forEach((d) => {
+      const key = `dag_definition:${d.asset_key}`;
+      next.push({
+        key,
+        assetType: 'dag_definition',
+        assetKey: d.asset_key,
+        name: d.name,
+        kind: 'dag_definition',
+        level: ratingMap.get(key)?.level ?? null,
+        listed: listingMap.get(key)?.published === true,
+        grantCount: grantMap.get(key)?.length ?? 0,
+        recentGrant: grantMap.get(key)?.[0] ?? null,
+      });
+    });
+    // 045 P3：广场模板（员工模板 / SOP 模板）并入统一坐标。
+    tpls.items.forEach((tpl) => {
+      const key = `${tpl.asset_type}:${tpl.template_id}`;
+      next.push({
+        key,
+        assetType: tpl.asset_type,
+        assetKey: tpl.template_id,
+        name: tpl.name,
+        kind: tpl.asset_type,
         level: ratingMap.get(key)?.level ?? null,
         listed: listingMap.get(key)?.published === true,
         grantCount: grantMap.get(key)?.length ?? 0,
@@ -146,13 +170,13 @@ async function loadAll() {
 }
 
 const filteredRows = computed(() =>
-  assetCategory.value === 'all' ? rows.value : rows.value.filter((r) => r.category === assetCategory.value),
+  assetCategory.value === 'all' ? rows.value : rows.value.filter((r) => r.assetType === assetCategory.value),
 );
 
 const categorySummary = computed(() => {
-  const base = { skill: 0, mcp: 0, tool: 0, connector: 0, employee: 0 };
+  const base = Object.fromEntries(ASSET_TYPES.map((tp) => [tp, 0])) as Record<AssetType, number>;
   rows.value.forEach((r) => {
-    base[r.category] += 1;
+    base[r.assetType] += 1;
   });
   return base;
 });
@@ -184,8 +208,10 @@ onMounted(loadAll);
             style="width: 160px"
           />
         </div>
-        <div class="summary-line mg-text-2">{{ t('技能') }}<strong>{{ categorySummary.skill }}</strong>
-          · MCP <strong>{{ categorySummary.mcp }}</strong>{{ t('· 工具') }}<strong>{{ categorySummary.tool }}</strong>{{ t('· 连接器') }}<strong>{{ categorySummary.connector }}</strong>{{ t('· 数字员工') }}<strong>{{ categorySummary.employee }}</strong>
+        <div class="summary-line mg-text-2">
+          <template v-for="(tp, idx) in ASSET_TYPES" :key="tp">
+            <span v-if="idx > 0"> · </span>{{ assetTypeLabel(tp) }}<strong>{{ categorySummary[tp] }}</strong>
+          </template>
         </div>
         <NButton size="small" :loading="loading" @click="loadAll">{{ t('刷新') }}</NButton>
       </div>
@@ -214,7 +240,7 @@ onMounted(loadAll);
             <div class="asset-meta mg-caption">
               <span>{{ assetTypeLabel(row.assetType) }}</span>
               <span aria-hidden="true">·</span>
-              <span>{{ row.category }}</span>
+              <span>{{ row.kind }}</span>
               <span aria-hidden="true">·</span>
               <span>已授权 {{ row.grantCount }} 次</span>
             </div>

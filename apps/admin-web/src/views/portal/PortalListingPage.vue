@@ -26,7 +26,7 @@ import {
   type PortalListing,
 } from '@/api/portal';
 import { useAssetCatalog, type CatalogCategory } from '@/composables/useAssetCatalog';
-import { assetTypeLabel } from '@/api/assetTypes';
+import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -49,21 +49,15 @@ const form = ref({
   category: '',
 });
 
-/** 资产类别下拉 4 项（FR-4）+ 数字员工（051 决策 #2）。模板两类由 053 发布
- * 自动双写上架（045 P3）、编排无管理端目录入口——清单中照常展示/下架。 */
-const categoryOptions = computed(() => [
-  { label: t('技能'), value: 'skill' },
-  { label: t('MCP 能力'), value: 'mcp' },
-  { label: t('工具'), value: 'tool' },
-  { label: t('连接器'), value: 'connector' },
-  { label: t('数字员工'), value: 'employee' },
-]);
+/** 资产类别下拉 = 六类存储类型（四面统一口径，与用户端门户 / 资产评级一致）。
+ * 旧 mcp/tool/connector 是能力资产细分，不再作为类别，仅保留兼容映射。 */
+const categoryOptions = computed(() =>
+  ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value: value as CatalogCategory })),
+);
 
-/** 资产类别 → 后端 asset_type。 */
+/** 资产类别 = 存储资产类型（六类统一坐标，恒等映射）。 */
 function assetTypeForCategory(category: CatalogCategory): PortalAssetType {
-  if (category === 'skill') return 'skill';
-  if (category === 'employee') return 'employee';
-  return 'capability_asset';
+  return category;
 }
 
 /** 当前类别下已登记资产的下拉项。 */

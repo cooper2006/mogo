@@ -13,37 +13,37 @@ import { computed, ref } from 'vue'
 import {
   fetchCapabilities,
   fetchEmployeeAssets,
+  fetchDagAssets,
   type CapabilityAsset,
-  type AssetCategory,
   type EmployeeAsset,
+  type DagAsset,
 } from '@/api/capabilities'
+import { fetchTemplates, type TemplateSummary } from '@/api/templates'
 import { fetchSkills, type SkillItem } from '@/api/skills'
 import { fetchTrustRatings, type TrustRating } from '@/api/trustRatings'
 import { fetchPortalListings, type PortalListing } from '@/api/portal'
+import { ASSET_TYPES, type AssetType } from '@/api/assetTypes'
 
 /**
  * 资产中心统一坐标的资产类型（中心页展示范围）。
  *
- * 045 全量六类存储类型的单一口径见 `@/api/assetTypes`；资产中心当前展示
- * skill / capability_asset / employee 三类（051 决策 #2 数字员工并入），
- * 编排/模板的上架与评级在资产上架 / 资产评级页按同一坐标系管理。
+ * 045 统一口径（2026-11-18）：资产中心 / 资产评级 / 资产上架 / 用户端门户
+ * 四个面共用同一**六类存储类型坐标系**（`@/api/assetTypes` 的 ASSET_TYPES）。
+ * mcp / tool / connector 是 capability_asset 的展示细分（kind 字段），不是
+ * 资产类型，不再作为顶层分类。
  */
-export type CatalogAssetType = 'skill' | 'capability_asset' | 'employee'
+export type CatalogAssetType = AssetType
 
-/**
- * 资产目录的展示类别。
- *
- * skill / mcp / tool / connector 是 045 FR-4 的四类资产类别；`employee`
- * 是 051 并入的数字员工类别（独立资产类型，非能力资产 kind）。
- */
-export type CatalogCategory = AssetCategory | 'employee'
+/** 资产目录类别 = 存储资产类型（四面统一口径）。 */
+export type CatalogCategory = AssetType
 
-/** 统一资产行（§3.2）：skill / mcp / tool / connector 四类 + employee。 */
+/** 统一资产行：六类存储类型（skill / capability_asset / employee / dag_definition / employee_template / sop_template）。 */
 export interface CatalogAsset {
   key: string
   assetType: CatalogAssetType
   assetKey: string
   name: string
+  /** 类别 = 存储资产类型（四面统一口径）；mcp/tool/connector 细分在 kind 字段。 */
   category: CatalogCategory
   kind: string
   state: string
@@ -60,11 +60,11 @@ export interface CatalogAsset {
   endpoint?: string
 }
 
-/** 能力资产 kind → 资产类别（§3.2）：rest / tool / 未知统一归 tool。 */
-export function mapCapabilityCategory(kind: string): AssetCategory {
-  if (kind === 'mcp') return 'mcp'
-  if (kind === 'connector') return 'connector'
-  return 'tool'
+/** 能力资产 kind → 展示细分文案（MCP / 工具 / 连接器），仅作行内信息，不作分类坐标。 */
+export function capabilityKindLabel(kind: string): string {
+  if (kind === 'mcp') return 'MCP 能力'
+  if (kind === 'connector') return '连接器'
+  return '工具'
 }
 
 /** 技能运行时可用性（含 enabled 急停）。仅用于「已停用」提示，不参与上架判定。 */
@@ -98,6 +98,8 @@ export function isSkillListed(skill: SkillItem): boolean {
 export function useAssetCatalog() {
   const capabilities = ref<CapabilityAsset[]>([])
   const employees = ref<EmployeeAsset[]>([])
+  const dags = ref<DagAsset[]>([])
+  const templates = ref<TemplateSummary[]>([])
   const skills = ref<SkillItem[]>([])
   const ratings = ref<TrustRating[]>([])
   const listings = ref<PortalListing[]>([])
@@ -112,15 +114,19 @@ export function useAssetCatalog() {
     error.value = ''
     inflight = (async () => {
       try {
-        const [caps, emps, sks, rat, lst] = await Promise.all([
+        const [caps, emps, dgs, tpls, sks, rat, lst] = await Promise.all([
           fetchCapabilities().catch(() => [] as CapabilityAsset[]),
           fetchEmployeeAssets().catch(() => [] as EmployeeAsset[]),
+          fetchDagAssets().catch(() => [] as DagAsset[]),
+          fetchTemplates().catch(() => ({ items: [] as TemplateSummary[], total: 0 })),
           fetchSkills().catch(() => [] as SkillItem[]),
           fetchTrustRatings().catch(() => [] as TrustRating[]),
           fetchPortalListings({ publishedOnly: false }).catch(() => [] as PortalListing[]),
         ])
         capabilities.value = caps
         employees.value = emps
+        dags.value = dgs
+        templates.value = tpls.items
         skills.value = sks
         ratings.value = rat
         listings.value = lst
@@ -180,7 +186,8 @@ export function useAssetCatalog() {
         assetType: 'capability_asset',
         assetKey: c.asset_id,
         name: c.name,
-        category: mapCapabilityCategory(c.kind),
+        // 统一坐标：类别 = 存储资产类型；mcp/tool/connector 细分保留在 kind 字段。
+        category: 'capability_asset',
         kind: c.kind,
         state: c.state,
         active: c.state === 'active',
@@ -215,6 +222,48 @@ export function useAssetCatalog() {
         owner: e.owner || e.owner_role || e.created_by,
       })
     })
+    // 045 统一口径：编排（dag_definitions，SOP 模板克隆副本）并入统一坐标。
+    // active = status == published（与 admin-api / chat-api is_active_asset 同口径）。
+    dags.value.forEach((d) => {
+      const key = `dag_definition:${d.asset_key}`
+      const l = listingByKey.value.get(key)
+      const r = ratingByKey.value.get(key)
+      next.push({
+        key,
+        assetType: 'dag_definition',
+        assetKey: d.asset_key,
+        name: d.name,
+        category: 'dag_definition',
+        kind: 'dag_definition',
+        state: d.state,
+        active: d.state === 'published' && !d.deleted_at,
+        listed: l?.published === true,
+        published: d.state === 'published' && !d.deleted_at,
+        level: r?.level ?? null,
+        owner: d.owner || d.owner_role || d.created_by,
+      })
+    })
+    // 045 P3：广场模板（employee_template / sop_template）并入统一坐标。
+    // active = state == published（053 模板单源化，与 is_active_asset 同口径）。
+    templates.value.forEach((tpl) => {
+      const key = `${tpl.asset_type}:${tpl.template_id}`
+      const l = listingByKey.value.get(key)
+      const r = ratingByKey.value.get(key)
+      next.push({
+        key,
+        assetType: tpl.asset_type,
+        assetKey: tpl.template_id,
+        name: tpl.name,
+        category: tpl.asset_type,
+        kind: tpl.asset_type,
+        state: tpl.state,
+        active: tpl.state === 'published',
+        listed: l?.published === true,
+        published: tpl.state === 'published',
+        level: r?.level ?? null,
+        owner: tpl.owner_id,
+      })
+    })
     return next
   })
 
@@ -228,6 +277,8 @@ export function useAssetCatalog() {
   return {
     capabilities,
     employees,
+    dags,
+    templates,
     skills,
     ratings,
     listings,

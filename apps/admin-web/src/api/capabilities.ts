@@ -74,6 +74,29 @@ export async function fetchEmployeeAssets(): Promise<EmployeeAsset[]> {
   return data.data.items;
 }
 
+/** 编排资产（asset_type=dag_definition）：SOP 模板克隆副本等 dag_definitions 资产。 */
+export interface DagAsset {
+  asset_type: 'dag_definition';
+  asset_key: string;
+  name: string;
+  state: string;
+  kind: string;
+  owner_role: string;
+  owner: string;
+  created_by: string;
+  updated_at: string | null;
+  deleted_at: string | null;
+}
+
+/**
+ * `GET /api/v1/capabilities/list/dag_definition` → DagAsset[]。
+ * 供资产中心 / 门户上架页按统一坐标 join 编排资产。
+ */
+export async function fetchDagAssets(): Promise<DagAsset[]> {
+  const { data } = await apiClient.get<ApiEnvelope<{ items: DagAsset[] }>>('/api/v1/capabilities/list/dag_definition');
+  return data.data.items;
+}
+
 /**
  * `GET /api/v1/capabilities/list` → CapabilityAsset[]。
  * 支持 `kind` / `state` 过滤（FR-1）。后端返回 `{code, message, data}` 信封，
