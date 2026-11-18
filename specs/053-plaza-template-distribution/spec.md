@@ -205,3 +205,11 @@
 - **签名密钥读取源不一致**（`bc97dec7`）：admin-api settings 带 `ASKAI_ADMIN_` 前缀读不到共享卷裸名 `DSH_MODEL_GATEWAY_SIGNING_SECRET`，回落自身 JWT secret → 验签不一致。`_resolve_secret` 改为优先裸名 env（与 chat-api 同源）+ 2 单测。
 - **评测模型配置**：compose admin-api environment 增 `ASKAI_ADMIN_EVAL_GATE_PROFILE_VERSION` / `..._MODEL_INSTANCE_ID`（读 `.env` 的 `MOGO_EVAL_GATE_*`，环境特定 id 不硬编码入库），否则网关 400 model_configuration_invalid。
 - **真实上架验证（非绕过）**：补 skill 评测载体 1 条 + 经 `test_sets.create_case` 建 5 条黄金用例（032 阈值 min_cases=5、三项 ≥0.6 未调松）→ 真实 API 重放 publish 耗时 65s、5 用例真实调 LLM、`gate_report.passed=true` / `task_success=1.0` / `runId=01a1edfe…`，`skill_eval_runs` 落库 case_count=5，模板 state=draft→published。浏览器确认「合同审查标准作业流程」显示已上架。
+
+## 落地更正：发布/上架职责分离 + 上架态单一数据源（2026-11-18，`99456a11`）
+
+**更正「过渡期双写」口径（提前收敛到 045 终态单源，不重写原条款）**：
+- **模板发布不再双写 portal_listings**：`publish_template` / `unpublish_template` 删除对 `portal_listings` 的写操作，只管 032 门禁 → 版本快照 → `asset_templates.state` → 审计。模板页的「发布」只让模板进入「可用」(state=published)，**不等于上架**。
+- **上架/下架统一由 037/045 资产上架菜单负责**（`portal_admin.publish_listing` / `unpublish_listing`），与所有其他资产类型同路径。模板页 UI 不再出现上架/下架按钮，仅保留「发布」（draft/offline 态）与「克隆」（published 态）。
+- **上架态 MUST 取 portal_listings.published**（045 §4.3 D3 单一数据源）：`list_templates` 新增 `listed` 字段，一次批量读 `portal_listings`（`$in` 两类模板），`unpublished_at` 空=已上架，与 `portal_admin._serialize_listing` 同口径。模板列表的「上架状态」列读 `listed`，「发布状态」列读 `state`——两者独立（实测：下架后 state 仍 published、listed=false）。这纠正了此前用模板 `state==published` 冒充上架态的口径。
+- **可上架前置不变**：`_is_active_asset` 对模板仍要求 `state==published`，故新模板必须先「发布」(过门禁) 才能在资产上架页上架——链路不断。
