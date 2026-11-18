@@ -604,9 +604,9 @@ onMounted(() => {
 
 /* naive-ui 的 n-card 内容区默认 display:block，使 .table-shell 的 flex:1 失效，
    高度链在此断开：.n-data-table（flex-height 虚拟表格）拿不到确定高度，
-   内部滚动容器 .n-data-table__body 高度塌缩为 0 且 overflow:hidden，
+   内部滚动容器 .n-data-table-base-table-body 高度塌缩为 0 且 overflow:hidden，
    数据行被整体裁掉——页面表现为「表头可见、表格无数据行」。
-   这里显式把高度与 flex 布局透传给内容区，与其它列表页保持一致。 */
+   这里显式把高度与 flex 布局逐层透传，与其它列表页保持一致。 */
 .list-card :deep(.n-card__content) {
   height: 100%;
   display: flex;
@@ -633,14 +633,30 @@ onMounted(() => {
 .table-shell {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .table-spin {
   height: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* n-spin 的内容包裹层同样是 block，需透传高度才能把空间送到表格。 */
+.table-spin :deep(.n-spin-content) {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .trust-table {
   height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 .key-cell {
