@@ -317,19 +317,22 @@ export const appRoutes: RouteRecordRaw[] = [
           },
           {
             // 051: 数字员工归入资产中心（原独立一级菜单，现并入资产中心二级）
-            path: '/employees',
+            // 路径用**相对**写法（与同级 ratings / listings / approvals 一致）：
+            // Vue Router 4 中以 `/` 开头的绝对路径会忽略父路由前缀，
+            // 实际 URL 仍是 /employees，与页面内 push 的 /assets/employees 不匹配。
+            path: 'employees',
             name: 'Employees',
             component: () => import('@/views/employees/EmployeeManagePage.vue'),
             meta: { title: '数字员工', icon: SkillsManagerIcon },
           },
           {
-            path: '/employees/create',
+            path: 'employees/create',
             name: 'EmployeeCreate',
             component: () => import('@/views/employees/EmployeeEditPage.vue'),
             meta: { title: '新建数字员工', hideInMenu: true },
           },
           {
-            path: '/employees/edit/:id',
+            path: 'employees/edit/:id',
             name: 'EmployeeEdit',
             component: () => import('@/views/employees/EmployeeEditPage.vue'),
             meta: { title: '编辑数字员工', hideInMenu: true },
