@@ -25,8 +25,7 @@ import {
   type PortalAssetType,
   type PortalListing,
 } from '@/api/portal';
-import type { AssetCategory } from '@/api/capabilities';
-import { useAssetCatalog } from '@/composables/useAssetCatalog';
+import { useAssetCatalog, type CatalogCategory } from '@/composables/useAssetCatalog';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -42,24 +41,27 @@ const showUnpublished = ref(false);
 const publishing = ref(false);
 
 const form = ref({
-  // 资产类别（FR-4 四类）：skill / mcp / tool / connector
-  assetCategory: 'skill' as AssetCategory,
+  // 资产类别（FR-4 四类）+ 051 数字员工（asset_type=employee）
+  assetCategory: 'skill' as CatalogCategory,
   assetKey: '',
   // 门户分类（可选，缺省 uncategorized）
   category: '',
 });
 
-/** 资产类别下拉 4 项（FR-4）。 */
-const categoryOptions = [
+/** 资产类别下拉 4 项（FR-4）+ 数字员工（051 决策 #2）。 */
+const categoryOptions = computed(() => [
   { label: t('技能'), value: 'skill' },
   { label: t('MCP 能力'), value: 'mcp' },
   { label: t('工具'), value: 'tool' },
   { label: t('连接器'), value: 'connector' },
-];
+  { label: t('数字员工'), value: 'employee' },
+]);
 
 /** 资产类别 → 后端 asset_type。 */
-function assetTypeForCategory(category: AssetCategory): PortalAssetType {
-  return category === 'skill' ? 'skill' : 'capability_asset';
+function assetTypeForCategory(category: CatalogCategory): PortalAssetType {
+  if (category === 'skill') return 'skill';
+  if (category === 'employee') return 'employee';
+  return 'capability_asset';
 }
 
 /** 当前类别下已登记资产的下拉项。 */
@@ -134,7 +136,7 @@ onMounted(async () => {
   await load();
 });
 
-function onCategoryChange(value: AssetCategory) {
+function onCategoryChange(value: CatalogCategory) {
   form.value.assetCategory = value;
   form.value.assetKey = '';
 }
@@ -200,7 +202,11 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     title: t('类型'),
     key: 'asset_type',
     width: 110,
-    render: (row) => h(NTag, { size: 'small', bordered: false }, { default: () => (row.asset_type === 'skill' ? t('技能') : t('能力资产')) }),
+    render: (row) =>
+      h(NTag, { size: 'small', bordered: false }, {
+        default: () =>
+          row.asset_type === 'skill' ? t('技能') : row.asset_type === 'employee' ? t('数字员工') : t('能力资产'),
+      }),
   },
   { title: t('分类'), key: 'category', width: 130 },
   {

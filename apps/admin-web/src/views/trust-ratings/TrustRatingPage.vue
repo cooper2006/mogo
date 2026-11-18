@@ -202,6 +202,7 @@ const assetTypeOptions = computed(() => [
   { label: t('Skill'), value: 'skill' },
   { label: t('Agent'), value: 'agent' },
   { label: t('工作流'), value: 'workflow' },
+  { label: t('数字员工'), value: 'employee' },
 ]);
 
 const levelOptions = computed(() => LEVELS.map((level) => ({ label: level, value: level })));
@@ -226,6 +227,7 @@ function levelTagType(level: string): 'default' | 'info' | 'warning' | 'success'
 function assetTypeText(type: TrustAssetType): string {
   if (type === 'skill') return t('Skill');
   if (type === 'agent') return t('Agent');
+  if (type === 'employee') return t('数字员工');
   return t('工作流');
 }
 
@@ -236,8 +238,14 @@ function assetTypeTagType(type: TrustAssetType): 'info' | 'success' | 'warning' 
   return 'warning';
 }
 
+/** 资产显示名：技能取技能名，员工取员工档案名（051 决策 #2）。 */
 function assetDisplayName(row: TrustRating): string {
-  const name = row.asset_type === 'skill' ? skillNames.value[row.asset_key] : '';
+  let name = '';
+  if (row.asset_type === 'skill') {
+    name = skillNames.value[row.asset_key] ?? '';
+  } else if (row.asset_type === 'employee') {
+    name = catalog.byKey.value.get(`employee:${row.asset_key}`)?.name ?? '';
+  }
   return name ? `${name}（${row.asset_key}）` : row.asset_key;
 }
 
@@ -324,9 +332,12 @@ const columns: DataTableColumns<TrustRating> = [
     key: 'listed',
     width: 100,
     render: (row) => {
-      // 门户上架仅覆盖 skill / capability_asset；agent / workflow 无门户入口。
-      if (row.asset_type !== 'skill') return h('span', { class: 'mg-caption' }, '—');
-      const listed = catalog.byKey.value.get(`skill:${row.asset_key}`)?.listed ?? false;
+      // 门户上架覆盖 skill / capability_asset / employee（051 数字员工并入资产中心）；
+      // agent / workflow 无门户入口。
+      if (!['skill', 'employee'].includes(row.asset_type)) {
+        return h('span', { class: 'mg-caption' }, '—');
+      }
+      const listed = catalog.byKey.value.get(`${row.asset_type}:${row.asset_key}`)?.listed ?? false;
       return h(
         NTag,
         { size: 'small', bordered: false, type: listed ? 'success' : 'default' },
@@ -399,7 +410,7 @@ async function loadList() {
   try {
     // 045 互链：仅对合法 TrustAssetType 设置 API 过滤；capability_asset 等取全部后客户端过滤
     const qType = queryAssetFocus().type;
-    if (qType && ['skill', 'agent', 'workflow'].includes(qType)) {
+    if (qType && ['skill', 'agent', 'workflow', 'employee'].includes(qType)) {
       filters.value.assetType = qType as TrustAssetType;
     } else {
       filters.value.assetType = null;

@@ -44,6 +44,37 @@ interface ApiEnvelope<T> {
 export type AssetCategory = 'skill' | 'mcp' | 'tool' | 'connector';
 
 /**
+ * 051 决策 #2：数字员工纳入 045 资产中心，`asset_type=employee`。
+ *
+ * 后端 `GET /api/v1/capabilities/list/employee`（admin-api
+ * `app/api/routes/capability_assets.py::list_employee_assets_admin`）按
+ * `(asset_type, asset_key)` 统一坐标返回员工行：``asset_key`` 即
+ * ``employees._id``，与 037 门户上架/认领的 ``asset_key`` 同源。
+ */
+export interface EmployeeAsset {
+  asset_type: 'employee';
+  asset_key: string;
+  name: string;
+  /** 员工状态（active / disabled / archived），对应门户上架的可发布判定。 */
+  state: string;
+  kind: string;
+  owner_role: string;
+  owner: string;
+  created_by: string;
+  updated_at: string | null;
+  deleted_at: string | null;
+}
+
+/**
+ * `GET /api/v1/capabilities/list/employee` → EmployeeAsset[]。
+ * 供资产中心 / 门户上架页按统一坐标 join 员工资产。
+ */
+export async function fetchEmployeeAssets(): Promise<EmployeeAsset[]> {
+  const { data } = await apiClient.get<ApiEnvelope<{ items: EmployeeAsset[] }>>('/api/v1/capabilities/list/employee');
+  return data.data.items;
+}
+
+/**
  * `GET /api/v1/capabilities/list` → CapabilityAsset[]。
  * 支持 `kind` / `state` 过滤（FR-1）。后端返回 `{code, message, data}` 信封，
  * 与 trust-ratings 同一约定，因此解包 `data.data.items`。

@@ -10,20 +10,40 @@
  * `active` 仅表示运行时可用性（含 enabled 急停），不再参与上架判定。
  */
 import { computed, ref } from 'vue'
-import { fetchCapabilities, type CapabilityAsset, type AssetCategory } from '@/api/capabilities'
+import {
+  fetchCapabilities,
+  fetchEmployeeAssets,
+  type CapabilityAsset,
+  type AssetCategory,
+  type EmployeeAsset,
+} from '@/api/capabilities'
 import { fetchSkills, type SkillItem } from '@/api/skills'
 import { fetchTrustRatings, type TrustRating } from '@/api/trustRatings'
 import { fetchPortalListings, type PortalListing } from '@/api/portal'
 
-export type CatalogAssetType = 'skill' | 'capability_asset'
+/**
+ * 资产中心统一坐标的资产类型。
+ *
+ * 045 定义 skill / capability_asset 两类；051 决策 #2 起数字员工以
+ * `asset_type=employee` 并入同一坐标系（评级 / 上架 / 申领 / 在用 四徽标语义沿用）。
+ */
+export type CatalogAssetType = 'skill' | 'capability_asset' | 'employee'
 
-/** 统一资产行（§3.2）：skill / mcp / tool / connector 四类。 */
+/**
+ * 资产目录的展示类别。
+ *
+ * skill / mcp / tool / connector 是 045 FR-4 的四类资产类别；`employee`
+ * 是 051 并入的数字员工类别（独立资产类型，非能力资产 kind）。
+ */
+export type CatalogCategory = AssetCategory | 'employee'
+
+/** 统一资产行（§3.2）：skill / mcp / tool / connector 四类 + employee。 */
 export interface CatalogAsset {
   key: string
   assetType: CatalogAssetType
   assetKey: string
   name: string
-  category: AssetCategory
+  category: CatalogCategory
   kind: string
   state: string
   /** 运行时可用性（技能含 enabled 急停；能力资产按 state）。不代表上架态。 */
@@ -76,6 +96,7 @@ export function isSkillListed(skill: SkillItem): boolean {
 
 export function useAssetCatalog() {
   const capabilities = ref<CapabilityAsset[]>([])
+  const employees = ref<EmployeeAsset[]>([])
   const skills = ref<SkillItem[]>([])
   const ratings = ref<TrustRating[]>([])
   const listings = ref<PortalListing[]>([])
@@ -87,13 +108,15 @@ export function useAssetCatalog() {
     loading.value = true
     error.value = ''
     try {
-      const [caps, sks, rat, lst] = await Promise.all([
+      const [caps, emps, sks, rat, lst] = await Promise.all([
         fetchCapabilities().catch(() => [] as CapabilityAsset[]),
+        fetchEmployeeAssets().catch(() => [] as EmployeeAsset[]),
         fetchSkills().catch(() => [] as SkillItem[]),
         fetchTrustRatings().catch(() => [] as TrustRating[]),
         fetchPortalListings({ publishedOnly: false }).catch(() => [] as PortalListing[]),
       ])
       capabilities.value = caps
+      employees.value = emps
       skills.value = sks
       ratings.value = rat
       listings.value = lst
@@ -161,6 +184,30 @@ export function useAssetCatalog() {
         endpoint: c.endpoint,
       })
     })
+    // 051 决策 #2：数字员工并入资产中心统一坐标（asset_type=employee）。
+    // 上架态同样读 portal_listings.published——与技能 / 能力资产同源同语义。
+    employees.value.forEach((e) => {
+      const key = `employee:${e.asset_key}`
+      const l = listingByKey.value.get(key)
+      const r = ratingByKey.value.get(key)
+      const deleted = Boolean(e.deleted_at)
+      next.push({
+        key,
+        assetType: 'employee',
+        assetKey: e.asset_key,
+        name: e.name,
+        category: 'employee',
+        kind: 'employee',
+        state: e.state,
+        // 可用性判定与 admin-api `portal_admin._is_active_asset` 对齐：
+        // status == active 且未软删除。
+        active: e.state === 'active' && !deleted,
+        listed: l?.published === true,
+        published: e.state === 'active' && !deleted,
+        level: r?.level ?? null,
+        owner: e.owner || e.owner_role || e.created_by,
+      })
+    })
     return next
   })
 
@@ -173,6 +220,7 @@ export function useAssetCatalog() {
 
   return {
     capabilities,
+    employees,
     skills,
     ratings,
     listings,

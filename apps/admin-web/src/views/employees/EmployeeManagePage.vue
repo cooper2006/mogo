@@ -21,6 +21,7 @@
                   {{ statusLabel(row.status) }}
                 </n-tag>
                 <n-space align="center" :size="8">
+                  <n-tag v-if="isListed(row)" type="info" size="small" :bordered="false">{{ t('已上架') }}</n-tag>
                   <span class="status-switch-label">{{ row.status === 'active' ? t('启用') : t('停用') }}</span>
                   <n-switch
                     :value="row.status === 'active'"
@@ -43,6 +44,9 @@
               <div class="card-footrow">
                 <div class="card-footnote">{{ t('成员 {count} · {time}', { count: row.memberUserIds.length, time: formatAdminDateTime(row.updatedAt, t('暂无记录')) }) }}</div>
                 <n-space :size="6">
+                  <n-button size="small" tertiary :loading="publishingId === row.id" @click.stop="toggleListing(row)">
+                    {{ isListed(row) ? t('下架') : t('上架') }}
+                  </n-button>
                   <n-button size="small" tertiary @click.stop="goEdit(row.id)">{{ t('编辑') }}</n-button>
                   <n-button size="small" tertiary type="error" :disabled="row.status === 'archived'" @click.stop="askRemove(row)">{{ t('删除') }}</n-button>
                 </n-space>
@@ -103,6 +107,12 @@ import {
   type EmployeeItem,
   type EmployeeStatus,
 } from '@/api/employees';
+import {
+  fetchPortalListings,
+  publishPortalListing,
+  unpublishPortalListing,
+  type PortalListing,
+} from '@/api/portal';
 
 const CAPABILITY_LABELS: Record<EmployeeCapabilityKey, string> = {
   content_generation: t('内容生成'),
@@ -124,6 +134,10 @@ const statusConfirmVisible = ref(false);
 const pendingStatusRow = ref<EmployeeItem | null>(null);
 const pendingStatusValue = ref(false);
 const pendingStatusText = ref('');
+
+/** 门户上架态：员工以 `asset_type=employee` + `asset_key=employees._id` 登记。 */
+const listings = ref<PortalListing[]>([]);
+const publishingId = ref('');
 
 const filters = ref({
   keyword: '',
@@ -165,6 +179,50 @@ function goCreate() {
 
 function goEdit(id: string) {
   router.push(`/employees/edit/${id}`);
+}
+
+/** 该员工是否已上架门户。 */
+function isListed(row: EmployeeItem): boolean {
+  return listings.value.some(
+    (l) => l.asset_type === 'employee' && l.asset_key === row.id && l.published === true,
+  );
+}
+
+/** 上架 / 下架员工（037 门户；员工开通走认领审批链，管理员可直接上架目录）。 */
+async function toggleListing(row: EmployeeItem) {
+  if (publishingId.value) return;
+  publishingId.value = row.id;
+  try {
+    if (isListed(row)) {
+      await unpublishPortalListing('employee', row.id);
+      message.success(t('已下架'));
+    } else {
+      if (row.status !== 'active') {
+        message.warning(t('该员工当前不可用，无法上架'));
+        return;
+      }
+      await publishPortalListing({ assetType: 'employee', assetKey: row.id, category: '' });
+      message.success(t('上架成功，门户目录即时生效'));
+    }
+    await loadListings();
+  } catch (error: any) {
+    const status = error?.response?.status;
+    const detail = error?.response?.data?.detail;
+    if (status === 404) message.error(t('资产不存在'));
+    else if (status === 409) message.error(t('资产当前不可用（未发布 / 非 active），无法上架'));
+    else if (status === 403) message.error(t('无权上架该资产（仅 owner 或门户管理员）'));
+    else message.error(detail || t('上架失败'));
+  } finally {
+    publishingId.value = '';
+  }
+}
+
+async function loadListings() {
+  try {
+    listings.value = await fetchPortalListings({ publishedOnly: false });
+  } catch {
+    listings.value = [];
+  }
 }
 
 async function loadRows() {
@@ -231,7 +289,9 @@ async function confirmRemove() {
   return true;
 }
 
-onMounted(loadRows);
+onMounted(async () => {
+  await Promise.all([loadRows(), loadListings()]);
+});
 </script>
 
 <style scoped>

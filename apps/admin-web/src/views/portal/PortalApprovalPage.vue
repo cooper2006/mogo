@@ -318,7 +318,7 @@ onMounted(() => {
         >
           <div class="applied-head">
             <strong>{{ group.name }}</strong>
-            <NTag size="small" :bordered="false">{{ group.type === 'skill' ? t('技能') : t('能力资产') }}</NTag>
+            <NTag size="small" :bordered="false">{{ group.type === 'skill' ? t('技能') : group.type === 'employee' ? t('数字员工') : t('能力资产') }}</NTag>
             <NTag v-if="groupAsset(group)" size="small" :bordered="false">
               {{ groupAsset(group)?.level || t('未评级') }}
             </NTag>

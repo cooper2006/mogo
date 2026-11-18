@@ -429,6 +429,7 @@ export const legacyMessages: Record<string, LabelMap> = {
   // 模板硬编码中文（check_web_i18n_keys 加固后暴露的既存项）
   '· 工具': { 'zh-CN': '· 工具', 'en-US': '· Tools' },
   '· 连接器': { 'zh-CN': '· 连接器', 'en-US': '· Connectors' },
+  '· 数字员工': { 'zh-CN': '· 数字员工', 'en-US': '· Digital Employees' },
   '上架': { 'zh-CN': '上架', 'en-US': 'List' },
   '下架': { 'zh-CN': '下架', 'en-US': 'Unlist' },
   '中文名（留空用默认）': { 'zh-CN': '中文名（留空用默认）', 'en-US': 'Chinese name (leave blank for default)' },
@@ -913,6 +914,7 @@ export const legacyMessages: Record<string, LabelMap> = {
   '下架后该资产将从门户目录消失，但已开通的授权不会被撤销（需单独回收）。': { 'zh-CN': '下架后该资产将从门户目录消失，但已开通的授权不会被撤销（需单独回收）。', 'en-US': 'Unlisting removes the asset from the portal catalog, but existing authorizations aren\'t revoked (revoke them separately).' },
   '确认下架': { 'zh-CN': '确认下架', 'en-US': 'Confirm unlist' },
   '已下架': { 'zh-CN': '已下架', 'en-US': 'Unlisted' },
+  '该员工当前不可用，无法上架': { 'zh-CN': '该员工当前不可用，无法上架', 'en-US': 'This employee is currently unavailable and cannot be listed' },
   '下架失败': { 'zh-CN': '下架失败', 'en-US': 'Failed to unlist' },
   '分类': { 'zh-CN': '分类', 'en-US': 'Category' },
   '信任评级': { 'zh-CN': '信任评级', 'en-US': 'Trust rating' },

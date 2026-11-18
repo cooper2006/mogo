@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { NCard, NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
 import PageIntro from '../components/PageIntro.vue';
-import { fetchCapabilities, type CapabilityAsset, type AssetCategory } from '../api/capabilities';
+import { fetchCapabilities, fetchEmployeeAssets, type CapabilityAsset, type AssetCategory, type EmployeeAsset } from '../api/capabilities';
 import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
 import { fetchPortalListings, fetchPortalApprovals, type PortalListing, type PortalApprovalItem } from '../api/portal';
@@ -15,10 +15,10 @@ import { fetchPortalListings, fetchPortalApprovals, type PortalListing, type Por
 
 interface AssetRow {
   key: string;                       // `${asset_type}:${asset_key}`，与上架/评级/申领同源
-  assetType: 'skill' | 'capability_asset';
+  assetType: 'skill' | 'capability_asset' | 'employee';
   assetKey: string;
   name: string;
-  category: AssetCategory;           // skill / mcp / tool / connector（FR-4）
+  category: AssetCategory | 'employee'; // skill / mcp / tool / connector（FR-4）+ employee（051）
   level: string | null;              // 可信评级 L1–L4
   listed: boolean;                   // 是否上架门户（FR-3）
   grantCount: number;                // 已授权 grant 次数（FR-5）
@@ -29,14 +29,15 @@ const router = useRouter();
 const loading = ref(true);
 const error = ref('');
 const rows = ref<AssetRow[]>([]);
-const assetCategory = ref<AssetCategory | 'all'>('all');
+const assetCategory = ref<AssetCategory | 'employee' | 'all'>('all');
 
-/** 类型下拉 4 项（FR-4），key 与 category 同值，label 与 §3.2 类别一致。 */
+/** 类型下拉 4 项（FR-4）+ 数字员工（051 决策 #2），key 与 category 同值。 */
 const categoryOptions = [
   { label: '技能', value: 'skill' },
   { label: 'MCP 能力', value: 'mcp' },
   { label: '工具', value: 'tool' },
   { label: '连接器', value: 'connector' },
+  { label: '数字员工', value: 'employee' },
 ];
 
 /** 类别映射（§3.2）：能力资产 kind → category；技能统一归 skill。 */
@@ -55,9 +56,10 @@ async function loadAll() {
   loading.value = true;
   error.value = '';
   try {
-    // 五块并发：能力资产（新接口）+ 技能 + 评级 + 上架 + 申领（复用）。
-    const [caps, skills, ratings, listings, requests] = await Promise.all([
+    // 五块并发：能力资产（新接口）+ 数字员工（051）+ 技能 + 评级 + 上架 + 申领（复用）。
+    const [caps, emps, skills, ratings, listings, requests] = await Promise.all([
       fetchCapabilities().catch(() => [] as CapabilityAsset[]),
+      fetchEmployeeAssets().catch(() => [] as EmployeeAsset[]),
       fetchSkills().catch(() => [] as SkillItem[]),
       fetchTrustRatings().catch(() => [] as TrustRating[]),
       fetchPortalListings().catch(() => [] as PortalListing[]),
@@ -119,6 +121,21 @@ async function loadAll() {
         recentGrant: grantMap.get(key)?.[0] ?? null,
       });
     });
+    // 051 决策 #2：数字员工并入资产中心同一坐标系（asset_type=employee）。
+    emps.forEach((e) => {
+      const key = `employee:${e.asset_key}`;
+      next.push({
+        key,
+        assetType: 'employee',
+        assetKey: e.asset_key,
+        name: e.name,
+        category: 'employee',
+        level: ratingMap.get(key)?.level ?? null,
+        listed: listingMap.get(key)?.published === true,
+        grantCount: grantMap.get(key)?.length ?? 0,
+        recentGrant: grantMap.get(key)?.[0] ?? null,
+      });
+    });
     rows.value = next;
   } catch {
     error.value = '资产中心数据加载失败';
@@ -132,7 +149,7 @@ const filteredRows = computed(() =>
 );
 
 const categorySummary = computed(() => {
-  const base = { skill: 0, mcp: 0, tool: 0, connector: 0 };
+  const base = { skill: 0, mcp: 0, tool: 0, connector: 0, employee: 0 };
   rows.value.forEach((r) => {
     base[r.category] += 1;
   });
@@ -167,7 +184,7 @@ onMounted(loadAll);
           />
         </div>
         <div class="summary-line mg-text-2">{{ t('技能') }}<strong>{{ categorySummary.skill }}</strong>
-          · MCP <strong>{{ categorySummary.mcp }}</strong>{{ t('· 工具') }}<strong>{{ categorySummary.tool }}</strong>{{ t('· 连接器') }}<strong>{{ categorySummary.connector }}</strong>
+          · MCP <strong>{{ categorySummary.mcp }}</strong>{{ t('· 工具') }}<strong>{{ categorySummary.tool }}</strong>{{ t('· 连接器') }}<strong>{{ categorySummary.connector }}</strong>{{ t('· 数字员工') }}<strong>{{ categorySummary.employee }}</strong>
         </div>
         <NButton size="small" :loading="loading" @click="loadAll">{{ t('刷新') }}</NButton>
       </div>
@@ -194,7 +211,7 @@ onMounted(loadAll);
           <div class="asset-main">
             <div class="asset-name">{{ row.name }}</div>
             <div class="asset-meta mg-caption">
-              <span>{{ row.assetType === 'skill' ? '技能' : '能力资产' }}</span>
+              <span>{{ row.assetType === 'skill' ? '技能' : row.assetType === 'employee' ? '数字员工' : '能力资产' }}</span>
               <span aria-hidden="true">·</span>
               <span>{{ row.category }}</span>
               <span aria-hidden="true">·</span>

@@ -5,7 +5,13 @@ import { apiClient } from './client';
 // `{code, message, data}` 信封，因此这里解包 `data.data`。
 
 export type TrustLevel = 'L1' | 'L2' | 'L3' | 'L4';
-export type TrustAssetType = 'skill' | 'agent' | 'workflow';
+/**
+ * 可评级资产类型。
+ *
+ * 与后端 `services/admin-api/app/services/trust_rating/ratings.py::ASSET_TYPES`
+ * 对齐（skill / agent / workflow / employee）；051 决策 #2 起数字员工纳入评级。
+ */
+export type TrustAssetType = 'skill' | 'agent' | 'workflow' | 'employee';
 
 /** 后端 `trust_ratings` 集合文档（`_view` 直接返回原始文档，字段为 snake_case）。 */
 export interface TrustRating {

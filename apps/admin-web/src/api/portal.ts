@@ -7,7 +7,14 @@ import { apiClient } from './client';
  * 终端用户侧（浏览 / 申领）在 user-web ``src/api/portal.ts``，走 chat-api。
  */
 
-export type PortalAssetType = 'skill' | 'capability_asset';
+/**
+ * 门户资产类型。
+ *
+ * 与 admin-api `portal_admin.py::CATALOG_ASSET_TYPES` 对齐：
+ * skill / capability_asset / employee / dag_definition。
+ * 051 决策 #2 起数字员工（`asset_type=employee`）同样可上架门户供用户认领。
+ */
+export type PortalAssetType = 'skill' | 'capability_asset' | 'employee' | 'dag_definition';
 
 export interface PortalListing {
   asset_type: PortalAssetType;
