@@ -107,6 +107,13 @@ function goAssetCenter() {
   router.push('/assets');
 }
 
+/**
+ * 刷新已上架列表 + 资产目录。
+ *
+ * 资产目录的 `listed` 单一数据源是 `portal_listings.published`（§5 修 D3），
+ * 上架 / 下架后必须一并刷新 catalog，否则下架的资产仍标记为「已上架」，
+ * 再次上架会被 `publishDisabledReason` 拦死（按钮禁用）。
+ */
 async function load() {
   loading.value = true;
   errorMsg.value = '';
@@ -117,6 +124,7 @@ async function load() {
   } finally {
     loading.value = false;
   }
+  await catalog.load();
 }
 
 /** 资产中心互链：按 asset_type/asset_key 预选资产类别与资产。 */
@@ -131,9 +139,8 @@ function applyQuerySelection() {
 }
 
 onMounted(async () => {
-  await catalog.load();
-  applyQuerySelection();
   await load();
+  applyQuerySelection();
 });
 
 function onCategoryChange(value: CatalogCategory) {

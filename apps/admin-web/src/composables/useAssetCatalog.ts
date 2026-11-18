@@ -102,29 +102,35 @@ export function useAssetCatalog() {
   const listings = ref<PortalListing[]>([])
   const loading = ref(false)
   const error = ref('')
+  /** 在途加载句柄——并发调用时复用同一 Promise，避免读到半新半旧的数据。 */
+  let inflight: Promise<void> | null = null
 
   async function load(): Promise<void> {
-    if (loading.value) return
+    if (inflight) return inflight
     loading.value = true
     error.value = ''
-    try {
-      const [caps, emps, sks, rat, lst] = await Promise.all([
-        fetchCapabilities().catch(() => [] as CapabilityAsset[]),
-        fetchEmployeeAssets().catch(() => [] as EmployeeAsset[]),
-        fetchSkills().catch(() => [] as SkillItem[]),
-        fetchTrustRatings().catch(() => [] as TrustRating[]),
-        fetchPortalListings({ publishedOnly: false }).catch(() => [] as PortalListing[]),
-      ])
-      capabilities.value = caps
-      employees.value = emps
-      skills.value = sks
-      ratings.value = rat
-      listings.value = lst
-    } catch (e: any) {
-      error.value = e?.response?.data?.detail || String(e)
-    } finally {
-      loading.value = false
-    }
+    inflight = (async () => {
+      try {
+        const [caps, emps, sks, rat, lst] = await Promise.all([
+          fetchCapabilities().catch(() => [] as CapabilityAsset[]),
+          fetchEmployeeAssets().catch(() => [] as EmployeeAsset[]),
+          fetchSkills().catch(() => [] as SkillItem[]),
+          fetchTrustRatings().catch(() => [] as TrustRating[]),
+          fetchPortalListings({ publishedOnly: false }).catch(() => [] as PortalListing[]),
+        ])
+        capabilities.value = caps
+        employees.value = emps
+        skills.value = sks
+        ratings.value = rat
+        listings.value = lst
+      } catch (e: any) {
+        error.value = e?.response?.data?.detail || String(e)
+      } finally {
+        loading.value = false
+        inflight = null
+      }
+    })()
+    return inflight
   }
 
   /** 评级 map：key = `${asset_type}:${asset_key}`。 */
