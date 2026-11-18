@@ -141,3 +141,11 @@ Skill 可被更新（新 ZIP/新版本）与在组织内分享；更新与分享
 **背景**：9b65e501 删除 `EffectiveEmployeePolicy.allows_skill`/`allows_external_tool` 及授权字段，但合并 7140ef24 恢复了旧调用方而 `position_policy.py` 留在删减态——存在启用的组织 Skill 时 `/skills/selectable` 抛 `AttributeError` → 500，用户端技能选择器中组织技能整体不可见。
 
 **修复**：详见 006 spec「落地更正：EffectiveEmployeePolicy skill/tool 授权恢复」（同一提交）。修复后经网关实测 `GET /api/v1/skills/selectable` 返回 200，组织技能出现在可选列表。
+
+## 落地更正：统一资产生命周期口径（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §4/§6（用户 2026-11-18 批准全量落地，Q3/Q5 采纳建议值）。**只追加口径，不重写 FR/US 正文**：
+- **发布（publish）** 口径收窄为「把资产内容冻结为不可变版本快照（digest+version），是上架的必要前置，不改变可见性」。技能 platform 的 032 评测门禁 + `organization_skill_releases` 快照维持现状。
+- **package（ZIP）安装即发布**（Q3）：安装成功自动产出 1.0.0 快照（包 digest 即版本 digest）；废除 `publication_status="package"` 特值，`authoring_mode=package` 保留为来源标记。此前「package 无发布步骤」的缺口至此补齐。
+- **`enabled` 语义收窄为运行时急停开关**（Q5），与发布/上架正交：禁用不影响发布态与上架记录，但运行时拒绝调用、目录带「已停用」徽标。**上架判定不再看 enabled**（修 D2 前后端不一致）。
+- 统一谓词 `is_published`/`is_listable`/`is_usable`（设计稿 §4.1）为跨服务单一契约；`is_listable = is_published ∧ active ∧ 租户匹配 ∧ 036 裁剪`，**不含 enabled**。

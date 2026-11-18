@@ -193,3 +193,10 @@ admin-web 的技能/资产列表展示评级徽标（L1–L4 四色），资产�
 - 不改变 018 资产状态机语义与 offline 审批路径（仅复用 `set_state` 做 deprecated 迁移）。
 - 不新建审批表（复用 `gate_approvals` 扩展）。
 - 不做跨租户评级共享或评级市场（评级是租户内治理数据）。
+
+## 落地更正：执行点清单更新 + 组织资产 L1 语义（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §4.4/§6（D5/Q2）。**更正 R-6（"admin-api 未接线"已过期）**并登记新口径：
+- **执行点现状**：admin-api 列表已接 L1 裁剪（`skills.py` `hidden_l1_skill_ids`/`assert_skill_visible` + `skill_visibility.py`）；chat-api `/skills/selectable` 与运行时技能目录**零 trust 过滤**（D5，P3 补同一谓词）；门户 `PORTAL_L1_FILTER_ENABLED=False` 默认关（P3 建议默认开，036 未就绪无评级记录时不裁剪，双向不阻塞）。
+- **组织资产 L1（Q2 决策）**：管理员安装的组织资产（无个人 owner）默认 L1 与「组织提供」语义冲突——**L1 裁剪仅作用门户目录面**（037 决策 5）；组织资源浏览面按「组织提供」展示并带 L1 徽标，不因默认 L1 隐藏。
+- 036 评级门禁在统一谓词 `is_usable` 中仍是执行面交集的一环（fail-closed），本条不改变评级模型本身。

@@ -108,3 +108,11 @@
 **口径**：本授权与 037 resource_access 是**交集**（运行时目录先按 `allowed_organization_ids` 过滤，再按 `policy.allows_skill`），恢复不放大权限（051 R-4）。DB 字段名核对一致（`position_roles.skill_access_mode`/`skill_ids`、`end_user_capability_overrides.allow_skill_ids` 等）。
 
 **验证**：`test_position_role_governance.py` 恢复被删断言与两个测试（多角色并集/deny 优先、org_skill 别名），8 项全过；chat-api 重建后经网关实测 `GET /api/v1/skills/selectable` 返回 200，组织技能可见。
+
+## 落地更正：策略语义「可见」→「可用」+ 组织资源浏览面例外（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §5.4/§6（Q1 采纳建议值）。**只追加口径，不重写 US3/FR-5 正文**：
+- US3/FR-5 中 `skillAccessMode`/`toolAccessMode` 的语义由「可见面」收窄为**可用性判定**：策略回答「能不能调用」，不再承诺「看不看得见元数据」。
+- **浏览面例外**：组织资源视图（P2）允许租户成员浏览组织提供资源的**元数据**（名称/描述/版本/评级/使用态），**不按 006 selected 裁剪**——否则普通用户回到「看不到组织提供了什么」的原点（G2 落空）。这是本设计唯一放宽，且**只放宽信息可见、不放宽调用可用**。
+- 安全边界：浏览面只暴露元数据，**不含配置、凭证、契约细节**；跨租户 404；L1 个人资产不进组织浏览面（其只查组织侧集合，天然排除）。
+- 执行面 fail-closed 一字不改：`is_usable = enabled ∧ 006 allows_* ∧ (需申领)grant ∧ 036 评级 ∧ 051 边界`，任一拒绝即拒绝。

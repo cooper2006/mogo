@@ -50,14 +50,14 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def is_active_asset(row: dict[str, Any], asset_type: str) -> bool:
-    """判定资产是否满足「目录可见」的 active 语义。
+def is_published(row: dict[str, Any], asset_type: str) -> bool:
+    """统一资产生命周期谓词（045 设计 §4.1，2026-11-18）：存在不可变发布态。
 
-    * ``skill``：文档存在；platform 治理的技能要求 ``publication_status == published``
-      （016/018 治理后的 active 资产口径），用户自有技能按存在即视为可用；
-    * ``capability_asset``：``state == "active"``（018 FR-6）；
-    * ``employee``（051）：``status == "active"`` 且未软删除；
-    * ``dag_definition``（053）：``status == "published"``（010 集合可装载口径）。
+    * ``skill`` platform：``publication_status == published``；
+      package（Q3 安装即发布）：有新快照时要求 published，历史无版本数据兼容放行；
+    * ``capability_asset``：``state == active``（018 注册=发布）；
+    * ``employee``：``status == active`` 且未软删除；
+    * ``dag_definition``：``status == published``。
     """
     if not row:
         return False
@@ -70,8 +70,21 @@ def is_active_asset(row: dict[str, Any], asset_type: str) -> bool:
     if asset_type == "skill":
         if str(row.get("authoring_mode") or "") == "platform":
             return str(row.get("publication_status") or "") == "published"
+        # package：Q3 安装即发布，新快照要求 published；历史 package 无 published_version
+        # 时兼容放行（迁移前不突然不可上架）。
+        if row.get("published_version") or str(row.get("publication_status") or "") == "package":
+            return str(row.get("publication_status") or "") in ("published", "package")
         return True
     return False
+
+
+def is_active_asset(row: dict[str, Any], asset_type: str) -> bool:
+    """兼容别名：目录 active 语义 = 统一谓词 is_published。
+
+    045/037：上架判定只看资产面（published/active），**不含 enabled**（Q5 正交）。
+    `enabled` 是运行时急停，仅影响 is_usable，不影响上架可见性。
+    """
+    return is_published(row, asset_type)
 
 
 def _as_float(value: Any) -> float | None:

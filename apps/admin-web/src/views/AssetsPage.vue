@@ -46,14 +46,10 @@ function mapCapabilityCategory(kind: string): AssetCategory {
   return 'tool'; // rest / tool / 未知统一归 tool
 }
 
-/** 上架标志判定（§3.2）：技能按 authoring_mode，能力资产按 portal_listings 存在。 */
-function isSkillListed(skill: SkillItem): boolean {
-  const lifecycle = skill.lifecycle;
-  if (lifecycle?.authoringMode === 'platform') {
-    return lifecycle?.publicationStatus === 'published';
-  }
-  return true; // package / community 走 enabled，这里简化为已上架
-}
+/* 045 统一生命周期（2026-11-18）：上架态单一数据源 = portal_listings.published，
+ * 技能与能力资产同列同源（修 D3）。发布态（publication_status）与上架正交，
+ * 不再用发布态冒充上架态；下架记录 published=false 也不算已上架（修 listingMap.has 误判）。
+ */
 
 async function loadAll() {
   loading.value = true;
@@ -102,7 +98,8 @@ async function loadAll() {
         name: s.name,
         category: 'skill',
         level: ratingMap.get(key)?.level ?? null,
-        listed: isSkillListed(s),
+        // 045 修 D3：上架态读 portal_listings.published，与能力资产同源。
+        listed: listingMap.get(key)?.published === true,
         grantCount: grantMap.get(key)?.length ?? 0,
         recentGrant: grantMap.get(key)?.[0] ?? null,
       });
@@ -116,7 +113,8 @@ async function loadAll() {
         name: c.name,
         category: mapCapabilityCategory(c.kind),
         level: ratingMap.get(key)?.level ?? null,
-        listed: listingMap.has(key),
+        // 045：published=false（已下架）不再误判为已上架。
+        listed: listingMap.get(key)?.published === true,
         grantCount: grantMap.get(key)?.length ?? 0,
         recentGrant: grantMap.get(key)?.[0] ?? null,
       });

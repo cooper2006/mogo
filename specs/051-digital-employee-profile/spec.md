@@ -207,3 +207,8 @@
 ## 落地更正：员工边界 ∩ 岗位策略交集执行链恢复（2026-11-17，`c5372538`）
 
 FR-002 的「员工白名单 ∩ 006 岗位策略」交集门禁（`turn_admission.py`：先 `enforce_employee_skill_boundary`，再 `policy.allows_skill`，任一拒绝即拒绝）依赖 `EffectiveEmployeePolicy.allows_skill`——该方法在 9b65e501 被删、合并 7140ef24 恢复调用方时未随之恢复，选用 Skill 时交集执行抛 `AttributeError`。`c5372538` 恢复（详见 006 spec「落地更正：EffectiveEmployeePolicy skill/tool 授权恢复」），交集语义不变；迁移完成无角色 → selected 空集全拒绝，与 R-14 空白名单 fail-closed 一致；恢复不放大权限（R-4 原则）。
+## 落地更正：员工发布快照缺口登记 + 组织浏览面排除（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §4.2/§6/§5。登记两项口径（不重写 FR-001/R-5 正文）：
+- **员工发布版本快照缺口**：员工当前无发布快照（仅 `status=active`，`portal_admin._is_active_asset` 无快照校验），是统一生命周期的唯一缺口。P3 新增 `employee_releases` 版本序列；R-5 已有会话级档案物化可复用为快照基础。档案创建/变更触发发布快照，上架 `asset_type=employee`，`is_listable` 要求 active 且未删除。
+- **员工不进组织资源浏览面**：员工是个性化资产，维持 049「我的 ∪ 我参与的」+ 门户认领（051 US3）口径；P2 组织资源视图（技能/工具/模型）不含员工。

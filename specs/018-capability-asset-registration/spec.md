@@ -84,3 +84,9 @@
 ## Further Details
 - 技术实现（能力扫描、契约 schema、注册中心）由 plan.md 承载
 - 契约 schema 与扫描范围需 clarify
+
+## 落地更正：注册=发布对齐 + tenant_id 多租户前置（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §4.2/§6（D8）。**只追加口径**：
+- **注册即发布**：能力资产（rest/mcp/tool/connector）注册时按 FR-3/FR-5 生成不可变契约版本快照，等同统一生命周期的「发布」；连接器模板安装自动注册即自动发布（现状已如此，spec 表述对齐）。active 字段统一为 `state=active`，上架 `asset_type=capability_asset`。
+- **`capability_assets` 补 `tenant_id`**（D8）：045 Assumptions 明示的单租户限制在统一生命周期推向多租户前必须解除。P3 加字段 + 所有查询按 tenant 过滤；历史文档回填默认租户（迁移另立任务，本条登记口径）。

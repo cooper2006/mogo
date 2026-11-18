@@ -215,11 +215,27 @@ class SkillLifecycleService:
 
     @staticmethod
     def lifecycle_view(row: dict[str, Any]) -> dict[str, Any]:
+        """Expose normalized lifecycle info for any skill (platform or package)."""
+        authoring_mode = str(row.get("authoring_mode") or "")
+        # Package-installed skills carry explicit authoring_mode + published fields;
+        # legacy / platform skills without them fall back to type-based inference.
+        if authoring_mode == "package":
+            return {
+                "authoringMode": "package",
+                "publicationStatus": str(row.get("publication_status") or "published"),
+                "publishedVersion": str(row.get("published_version") or row.get("package_version") or ""),
+                "publishedReleaseId": str(row.get("published_release_id") or ""),
+                "draftRevision": int(row.get("draft_revision") or 0),
+                "hasUnpublishedChanges": bool(row.get("has_unpublished_changes", False)),
+            }
         platform = SkillLifecycleService.is_platform_skill(row)
-        published_version = str(row.get("published_version") or ("1.0.0" if platform and row.get("publication_status") != "draft" else ""))
+        pub_status = str(row.get("publication_status") or "")
+        published_version = str(
+            row.get("published_version") or ("1.0.0" if platform and pub_status not in ("draft", "package") else "")
+        )
         return {
             "authoringMode": "platform" if platform else "package",
-            "publicationStatus": str(row.get("publication_status") or ("published" if published_version else "package")),
+            "publicationStatus": pub_status or ("published" if published_version else "package"),
             "publishedVersion": published_version or str(row.get("package_version") or ""),
             "publishedReleaseId": str(row.get("published_release_id") or ""),
             "draftRevision": int(row.get("draft_revision") or 0),

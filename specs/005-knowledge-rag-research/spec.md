@@ -133,3 +133,7 @@ admin-web 知识文档上传的 `accept` 白名单此前缺 `.html` / `.markdown
 - relearn 前置校验 `processing_document_id`/`active_document_id`，无版本时直接返回 409 与「请重新上传」指引。
 
 **口径**：下游**业务状态码**（409 文档不可用等）MUST 透传给前端，MUST NOT 一律包成 500；`detail` 保持**字符串形态**——前端直接 `message.error(detail)` 渲染，对象会变成 `[object Object]`。本条同时登记于 025（错误契约）。验证：新增 chat-api 12 项回归，修复前红 4 项、修复后全绿。
+
+## 落地更正：组织资源视图范式推广（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+FR-12（组织知识只读清单，`d4c0b099`）被确认为**可复用的「组织资源视图」范式**，设计稿 §5 将其推广到技能/工具/模型（P2 实现）。范式四要素：① 只读清单端点、终端用户会话鉴权、租户取自会话；② 查组织侧集合（`scope≠personal`/`visibility=organization`）经访问策略过滤；③ 前端在既有「我的 X」页加「组织 X」导航 + 列表 + 详情预览；④ **写操作仍限个人视图，组织侧只读**。知识为首个实例，其余资源按同一范式补齐（不反向修改 FR-12 正文；本条记录范式声明）。

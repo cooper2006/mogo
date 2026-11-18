@@ -51,6 +51,12 @@ class SkillPackageInstaller:
                         {"$set": {"source": source}},
                     )
                 current = {**current, "package_source": source}
+            # 045 Q3: ensure publish fields are set even on duplicate install.
+            # Legacy package docs may lack them; bring them into the unified predicate.
+            await collection.update_one(
+                {"_id": current["_id"], **owner_query},
+                {"$set": {"authoring_mode": "package", "publication_status": "published", "published_version": package.version}},
+            )
             return self._result(
                 current, package, duplicate=True, updated=False, package_source=package_source,
             )
@@ -99,6 +105,12 @@ class SkillPackageInstaller:
             "package_children": [dict(item) for item in package.children],
             "package_source": dict(package_source or {}),
             "source_kind": "zip",
+            # 045 Q3: package install = auto-publish. All package skills start
+            # with authoring_mode=package, publication_status=published so they
+            # participate in the unified lifecycle predicate immediately.
+            "authoring_mode": "package",
+            "publication_status": "published",
+            "published_version": package.version,
             "updated_at": now,
         }
         if current:

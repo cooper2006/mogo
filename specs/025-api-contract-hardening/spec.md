@@ -276,3 +276,11 @@ OpenAPI 定义从源码自动生成、与实测一致、CI 校验阻断；版本
 **条款**：跨服务调用收到下游**业务状态响应**（带业务 detail 的 4xx）时，调用方 MUST 保留状态码透传给自身消费方，MUST NOT 一律包成 500；错误 `detail` MUST 保持**字符串形态**（前端直接 `message.error(detail)` 渲染，对象会变成 `[object Object]`）。
 
 **实现**：`KnowledgeLifecycleError`（保留 status_code/detail）+ `_raise` 透传 + relearn 无文档版本前置校验返回 409 与重新上传指引。详见 005 spec「落地更正：个人知识 relearn 错误透传」。
+
+## 落地更正：组织资源清单端点契约组（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §5/§6（D7）。P2 新增的三个组织资源只读端点（`GET /organization-skills/catalog`、`GET /external-tools/organization`、`GET /models/available` 只读视图）适用本 spec 既有契约纪律，追加约定：
+- **认证**：终端用户会话 JWT；租户 ID **只取自会话**，不读客户端自报值（与 025 既有 049 口径一致）。
+- **查询/过滤**：只查组织侧集合（skill `visibility=organization` / tool `scope=organization` active / model 租户级）；跨租户 fail-closed 404，不泄露存在性。
+- **响应边界**：只回元数据（名称/描述/版本/评级/使用态），**凭证、配置、契约细节永不出现**；`detail` 保持字符串形态（沿用本 spec 既有错误契约条款）。
+- **使用态三态**：`可用`/`需申领`/`未开放`，为信息提示，**不授予任何权限**。

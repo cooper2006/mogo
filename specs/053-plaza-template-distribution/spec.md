@@ -177,3 +177,9 @@
 - 不做跨租户模板市场（租户内广场）。
 - 不做模板付费/计量分发（community 版无计费口径）。
 - 不拷贝 StaffDeck（AGPL-3.0）代码与素材。
+## 落地更正：上架机制收敛 portal_listings 单源（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §4.2/§6（D1）。**登记上架机制变更方向，不重写原条款**：
+- 053 模板现走独立机制（门禁→版本快照→published 标记），**未走 `portal_listings`**（D1）。统一生命周期要求上架走 `portal_listings` 单源：`CATALOG_ASSET_TYPES` 纳入 `employee_template`/`sop_template`，模板上架写 `portal_listings`。
+- **过渡期双写**（模板自带 published 标记 + portal_listings），**终态单源**（portal_listings.published 为权威）。发布（门禁+快照）维持现状，是上架前置。
+- P3 实现；验收见设计稿 §8 P3——053 模板在门户目录可见可申领。

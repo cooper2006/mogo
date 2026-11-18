@@ -123,3 +123,11 @@
 ## 验收状态
 
 （实施阶段回填）
+
+## 落地更正：统一生命周期 + 徽标单一数据源（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
+
+来源设计稿 §4.3/§6（D3/D4/Q5）。**更正 §10.2 口径，不重写 FR-14 正文**：
+- **§10.2「platform 看 publication_status / community 看 enabled」口径废止**，替换为统一谓词 `is_published`/`is_listable`/`is_usable`（§4.1）。`enabled` 仅运行时急停，与发布/上架正交。
+- **修 D3（徽标冒充上架态）**：资产中心四类徽标（评级/上架/申领/在用）全部读**后端统一 join**——上架 = `portal_listings.published`（**不再用 `isSkillListed` 读 `publication_status` 冒充**），评级 = `trust_ratings`，申领 = `permission_grants` 计数；技能与能力资产**同列同源**，前端不再自算上架态。
+- **修 D4**：`useAssetCatalog.ts` 的 `isSkillActive`（要求 enabled）只用于「运行时可用性」提示，不再作为上架判定；目录行显示「已停用」徽标由后端统一返回。
+- **验收衔接**：设计稿 §8 P1——同一技能在资产中心/门户上架页/后端 API 三处「已上架」判定一致。

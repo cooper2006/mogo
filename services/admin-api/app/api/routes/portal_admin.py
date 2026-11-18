@@ -141,7 +141,12 @@ async def _asset_row(db: Any, tenant_id: str, asset_type: str, asset_key: str) -
 
 
 def _is_active_asset(row: dict[str, Any], asset_type: str) -> bool:
-    """与 chat-api ``services/portal/listings.py:is_active_asset`` 同口径。"""
+    """统一资产生命周期谓词（045 设计 §4.1，2026-11-18）。
+
+    与 chat-api ``services/portal/listings.py::is_published`` 同口径（契约测试锁定）：
+    发布/active 判定只看资产面，**不含 enabled**（Q5 正交——禁用资产仍可上架，
+    带「已停用」徽标、运行时拒绝调用）。
+    """
     if not row:
         return False
     if asset_type == "capability_asset":
@@ -153,6 +158,9 @@ def _is_active_asset(row: dict[str, Any], asset_type: str) -> bool:
     if asset_type == "skill":
         if str(row.get("authoring_mode") or "") == "platform":
             return str(row.get("publication_status") or "") == "published"
+        # package：Q3 安装即发布；新快照要求 published，历史无版本数据兼容放行。
+        if row.get("published_version") or str(row.get("publication_status") or "") == "package":
+            return str(row.get("publication_status") or "") in ("published", "package")
         return True
     return False
 

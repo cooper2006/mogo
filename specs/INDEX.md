@@ -587,3 +587,25 @@
 | 062 | offline-package-auto-collection（离线包自动收集与导出解堵） | spec / plan / tasks / checklist / quickstart 五件套 | FR-001..008 · SC-001..006 · 用户方案 A（导出解堵）+ B（自动收集接线）+ C（环境对齐） | Draft（待实现） |
 
 **要点**：A 导出按 store 内容条件校验镜像 + admin-api 透传下游 4xx（承接 025 状态码透传硬约束）；B 准备容器/插件运行时挂共享包源卷、pip/npm/apt 缓存落卷不进镜像层、成功写 `kind=skill` 记录；C 沙箱镜像 tag 从统一版本变量派生消除 `8ecaf61e` 滞后于 `ba636c34` 的环境漂移。**特性数**：磁盘新增 062 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 062 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。
+
+## 十、2026-11-18 统一资产生命周期与组织资源可见性（设计稿全量落地·spec 反向刷新）
+
+> **性质**：`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md` 经用户 2026-11-18 批准**全量落地**（specs 修订 + P1+P2+P3 代码），§9 五项开放问题全部采纳「本设计取」建议值。本节只登记 **spec 反向刷新**；不新增特性目录（特性数仍 60），只向 11 个 spec 追加「落地更正」节，不重写原 FR/SC 正文。代码落地按设计稿 §8 分期推进。
+
+| 编号 | 特性 | 落地更正要点 | 来源 |
+|---|---|---|---|
+| 004 | skillhub-lifecycle | 发布口径收窄；package 安装即发布（废 `publication_status="package"`）；enabled 收窄为运行时急停、上架不看 enabled；统一谓词 | 设计 §3/§4（Q3/Q5） |
+| 005 | knowledge-rag-research | FR-12 组织知识清单确立为「组织资源视图范式」（四要素），推广技能/工具/模型 | 设计 §5 |
+| 006 | position-rbac-admin | 策略语义「可见→可用」；组织资源浏览面例外（仅元数据、过 006 不裁剪）；执行面 fail-closed 不变 | 设计 §5.4（Q1） |
+| 018 | capability-asset-registration | 注册=发布对齐；`capability_assets` 补 tenant_id（多租户前置） | 设计 §4.2（D8） |
+| 025 | api-contract-hardening | 新增组织资源清单端点契约组（认证/查询/响应/元数据边界/使用态三态） | 设计 §5（D7） |
+| 036 | trust-rating | R-6「admin-api 未接线」更正；chat-api 消费面零过滤登记；组织资产 L1 仅裁门户目录面 | 设计 §4.4（D5/Q2） |
+| 037 | unified-portal | 决策#2「上架即发布」→ 发布是上架前置两段独立；L1 开关默认建议开；CATALOG_ASSET_TYPES 扩展 053 模板 | 设计 §3/§4（D1/Q2/Q5） |
+| 041 | connector-market | 「代码尚未开工」更正为已实现（列证据）；注册=发布对齐 | 设计 §1.1（D6） |
+| 045 | asset-center | §10.2 口径废止改统一谓词；徽标单一数据源（上架读 `portal_listings.published`，修 D3/D4） | 设计 §4.3（D3/D4） |
+| 051 | digital-employee-profile | 员工发布快照缺口登记（P3 新增 employee_releases）；员工不进组织资源浏览面 | 设计 §4.2/§5 |
+| 053 | plaza-template-distribution | 上架收敛 `portal_listings` 单源（过渡双写→终态单源） | 设计 §4.2（D1） |
+
+**5 项决策口径**（用户全采纳建议值）：Q1 信息全量浏览+执行面严格裁剪 · Q2 L1 裁剪仅门户目录面 · Q3 package 安装即发布 · Q4 各「我的 X」页加组织导航 · Q5 enabled 与上架正交。
+
+**特性数**：仍为 **60**（001–061 既有，无新增目录）；本轮只追加落地更正节与 INDEX 登记，tasks 勾选数不变（代码落地分期另计）。

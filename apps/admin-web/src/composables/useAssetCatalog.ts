@@ -4,7 +4,10 @@
  * SkillsPage / PortalApprovalPage 复用（§5 方案 B）。
  *
  * 与 `AssetsPage.vue` 的 join 逻辑保持同源：统一 key = `${asset_type}:${asset_key}`。
- * 技能按 `lifecycle.authoring_mode` 判定上架态，能力资产按 `portal_listings` 判定。
+ *
+ * 045/统一生命周期（2026-11-18）：上架态**单一数据源** = `portal_listings.published`，
+ * 技能与能力资产同列同源（修 D3：此前技能用 publication_status 冒充上架态）。
+ * `active` 仅表示运行时可用性（含 enabled 急停），不再参与上架判定。
  */
 import { computed, ref } from 'vue'
 import { fetchCapabilities, type CapabilityAsset, type AssetCategory } from '@/api/capabilities'
@@ -23,10 +26,12 @@ export interface CatalogAsset {
   category: AssetCategory
   kind: string
   state: string
-  /** 资产是否处于可上架的可用态（技能按 lifecycle + enabled，能力资产按 state）。 */
+  /** 运行时可用性（技能含 enabled 急停；能力资产按 state）。不代表上架态。 */
   active: boolean
-  /** 是否已上架门户。 */
+  /** 是否已上架门户——唯一数据源 portal_listings.published（技能/能力资产同源）。 */
   listed: boolean
+  /** 发布态（技能 = publication_status；能力资产 = state）。与上架正交。 */
+  published: boolean
   /** 036 信任评级 L1–L4；未评级为 null。 */
   level: string | null
   /** 资产 owner：技能取评级 owner_id，能力资产取 owner_role。 */
@@ -41,7 +46,7 @@ export function mapCapabilityCategory(kind: string): AssetCategory {
   return 'tool'
 }
 
-/** 技能是否可上架（platform 需已发布，package / community 视为已发布）。 */
+/** 技能运行时可用性（含 enabled 急停）。仅用于「已停用」提示，不参与上架判定。 */
 export function isSkillActive(skill: SkillItem): boolean {
   if (!skill.enabled) return false
   const lifecycle = skill.lifecycle
@@ -51,13 +56,22 @@ export function isSkillActive(skill: SkillItem): boolean {
   return true
 }
 
-/** 技能是否已上架门户（对齐 AssetsPage `isSkillListed`）。 */
-export function isSkillListed(skill: SkillItem): boolean {
+/** 技能发布态（供 displayed state 用）。上架态请读 portal_listings.published。 */
+export function isSkillPublished(skill: SkillItem): boolean {
   const lifecycle = skill.lifecycle
   if (lifecycle?.authoringMode === 'platform') {
     return lifecycle.publicationStatus === 'published'
   }
   return true
+}
+
+/**
+ * 技能是否已上架门户（045 修 D3：仅兼容导出，**不再作为 listed 数据源**）。
+ * 统一 listed 由 `assets` computed 读 `portal_listings.published` 得出。
+ * @deprecated 上架态请读 `portal_listings`，勿再用发布态冒充。
+ */
+export function isSkillListed(skill: SkillItem): boolean {
+  return isSkillPublished(skill)
 }
 
 export function useAssetCatalog() {
@@ -110,6 +124,7 @@ export function useAssetCatalog() {
     skills.value.forEach((s) => {
       const key = `skill:${s.id}`
       const r = ratingByKey.value.get(key)
+      const l = listingByKey.value.get(key)
       next.push({
         key,
         assetType: 'skill',
@@ -119,7 +134,9 @@ export function useAssetCatalog() {
         kind: s.lifecycle?.authoringMode ?? 'package',
         state: s.lifecycle?.publicationStatus ?? '',
         active: isSkillActive(s),
-        listed: isSkillListed(s),
+        // 045 修 D3：上架态读 portal_listings（与能力资产同源），不再用发布态冒充。
+        listed: l?.published === true,
+        published: isSkillPublished(s),
         level: r?.level ?? null,
         owner: r?.owner_id ?? '',
       })
@@ -138,6 +155,7 @@ export function useAssetCatalog() {
         state: c.state,
         active: c.state === 'active',
         listed: l?.published === true,
+        published: c.state === 'active',
         level: r?.level ?? null,
         owner: c.owner_role,
         endpoint: c.endpoint,

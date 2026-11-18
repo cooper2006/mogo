@@ -66,6 +66,9 @@
                   <n-tag v-if="row.lifecycle?.authoringMode === 'platform'" size="small" :bordered="false" :type="row.lifecycle.publicationStatus === 'draft' || row.lifecycle.hasUnpublishedChanges ? 'warning' : 'success'">
                     {{ row.lifecycle.publicationStatus === 'draft' ? t('草稿') : row.lifecycle.hasUnpublishedChanges ? t('有未发布修改') : `v${row.lifecycle.publishedVersion}` }}
                   </n-tag>
+                  <n-tag v-else-if="row.lifecycle?.authoringMode === 'package' && row.lifecycle.publicationStatus !== 'published'" size="small" :bordered="false" type="info">
+                    {{ row.lifecycle.publicationStatus === 'package' ? t('已安装') : t(row.lifecycle.publicationStatus || '') }}
+                  </n-tag>
                   <n-tag
                     v-if="skillTrustLevels[row.id]"
                     size="small"
