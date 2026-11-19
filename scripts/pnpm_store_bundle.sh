@@ -246,7 +246,8 @@ supportedArchitectures:
     - glibc
 YAML
     log "fetch: ${svc}（全量依赖，linux/amd64 + linux/arm64）"
-    env "${proxy_env[@]}" pnpm fetch --store-dir "${store_abs}" --dir "${stage}" \
+    # bash 3.2（macOS 自带）下 set -u 遇空数组会报 unbound variable，用 + 展开兜底
+    env ${proxy_env[@]+"${proxy_env[@]}"} pnpm fetch --store-dir "${store_abs}" --dir "${stage}" \
       || die "fetch 失败: ${svc}"
   done
   write_manifest 'pnpm-fetch:multiarch(linux/amd64+linux/arm64)'
