@@ -104,27 +104,49 @@ if [ "${DSH_WEB_MODE:-0}" = "1" ]; then
 
     const proxy = http.createServer((req, res) => {
       // 解析原始 URL，仅在没有 token 且没有 cookie 时追加 token
-      // （dsh browser-trust fence 要求 GET / 时必须有 ?token=，已有 cookie 则无需）
+      // （dsh browser-trust fence 要求 GET / 时必须有 ?token=，已有 cookie 则无需）。
+      // 注意：cookie 只做存在性检查——dsh 每次启动换发新 token，浏览器持有的
+      // 旧实例 dsh-auth cookie 会抑制这里的补 token，但 dsh 已不认它而回 401。
+      // 因此裸 / 请求另设 401 兜底：带 token 重试一次，让旧 cookie 自愈。
       let path = req.url;
       const hasToken = path.includes("token=");
       const hasCookie = req.headers["cookie"] && req.headers["cookie"].indexOf("dsh-auth-") !== -1;
-      if (token && !hasToken && !hasCookie && (path === "/" || path === "")) {
+      const bareRoot = path === "/" || path === "";
+      if (token && !hasToken && !hasCookie && bareRoot) {
         const sep = path.includes("?") ? "&" : "?";
         path = path + sep + "token=" + token;
       }
-      const opts = {
-        hostname: targetHost,
-        port: targetPort,
-        path: path,
-        method: req.method,
-        headers: req.headers
+      const canRetry = token && bareRoot && !path.includes("token=") &&
+        (req.method === "GET" || req.method === "HEAD");
+      // 重试后旧 socket 的迟到 error 不得再动 res（否则二次 writeHead 抛错）。
+      let current = null;
+      const forward = (p, retried) => {
+        const upstream = http.request({
+          hostname: targetHost,
+          port: targetPort,
+          path: p,
+          method: req.method,
+          headers: req.headers
+        }, (upRes) => {
+          if (!retried && canRetry && upRes.statusCode === 401) {
+            upRes.resume();
+            const sep = p.includes("?") ? "&" : "?";
+            forward(p + sep + "token=" + token, true);
+            return;
+          }
+          res.writeHead(upRes.statusCode, upRes.headers);
+          upRes.pipe(res);
+        });
+        current = upstream;
+        upstream.on("error", () => {
+          if (current !== upstream) return;
+          if (!res.headersSent) { res.writeHead(502); res.end("Bad Gateway"); }
+          else res.destroy();
+        });
+        if (req.method === "GET" || req.method === "HEAD") upstream.end();
+        else req.pipe(upstream);
       };
-      const upstream = http.request(opts, (upRes) => {
-        res.writeHead(upRes.statusCode, upRes.headers);
-        upRes.pipe(res);
-      });
-      upstream.on("error", (e) => { res.writeHead(502); res.end("Bad Gateway"); });
-      req.pipe(upstream);
+      forward(path, false);
     });
     // WebSocket 转发：dsh Web GUI 通过 /api/remote.mux 的 WebSocket 做远程
     // 控制。没有 upgrade 监听器时，Node 会在升级握手到达时直接销毁 socket，
@@ -134,57 +156,73 @@ if [ "${DSH_WEB_MODE:-0}" = "1" ]; then
     proxy.on("upgrade", (req, clientSocket, head) => {
       // 与普通请求一致的 token 补丁：浏览器对 WebSocket 也带同样的 cookie，
       // 已有 cookie 时无需追加；仅无 token 无 cookie 的裸 GET / 才补 token。
+      // 401 兜底重试与 HTTP 路径同因（旧实例 cookie 抑制补 token 但已失效）。
       let wsPath = req.url;
       const hasToken = wsPath.includes("token=");
       const hasCookie = req.headers["cookie"] && req.headers["cookie"].indexOf("dsh-auth-") !== -1;
-      if (token && !hasToken && !hasCookie && (wsPath === "/" || wsPath === "")) {
+      const bareRoot = wsPath === "/" || wsPath === "";
+      if (token && !hasToken && !hasCookie && bareRoot) {
         const sep = wsPath.includes("?") ? "&" : "?";
         wsPath = wsPath + sep + "token=" + token;
       }
-      const upstream = http.request({
-        hostname: targetHost,
-        port: targetPort,
-        path: wsPath,
-        method: req.method,
-        headers: req.headers,
-      });
-      upstream.on("upgrade", (upRes, upstreamSocket, upstreamHead) => {
-        // 把服务端 101 响应头回写给浏览器，再打通双向流。
-        clientSocket.write(
-          "HTTP/1.1 101 Switching Protocols\r\n" +
-          Object.entries(upRes.headers)
-            .map(([k, v]) => k + ": " + v)
-            .join("\r\n") +
-          "\r\n\r\n"
-        );
-        if (upstreamHead && upstreamHead.length) upstreamSocket.unshift(upstreamHead);
-        if (head && head.length) clientSocket.unshift(head);
-        upstreamSocket.pipe(clientSocket);
-        clientSocket.pipe(upstreamSocket);
-        const onError = () => { try { clientSocket.destroy(); } catch {} try { upstreamSocket.destroy(); } catch {} };
-        upstreamSocket.on("error", onError);
-        clientSocket.on("error", onError);
-      });
-      upstream.on("response", (upRes) => {
-        // 非升级响应（如鉴权 401）：原样回写，避免浏览器端连接悬空。
-        const chunks = [];
-        upRes.on("data", (c) => chunks.push(c));
-        upRes.on("end", () => {
-          try {
-            clientSocket.write(
-              "HTTP/1.1 " + upRes.statusCode + " " + (upRes.statusMessage || "") + "\r\n" +
-              Object.entries(upRes.headers).map(([k, v]) => k + ": " + (Array.isArray(v) ? v.join(", ") : v)).join("\r\n") +
-              "\r\n\r\n" + Buffer.concat(chunks).toString("binary")
-            );
-            clientSocket.end();
-          } catch {}
+      const canRetry = token && bareRoot && !wsPath.includes("token=");
+      // 与 HTTP 路径同因：重试后旧 socket 的迟到 error 不得销毁 clientSocket。
+      let current = null;
+      const attempt = (p, retried) => {
+        const upstream = http.request({
+          hostname: targetHost,
+          port: targetPort,
+          path: p,
+          method: req.method,
+          headers: req.headers,
         });
-      });
-      upstream.on("error", () => { try { clientSocket.destroy(); } catch {} });
-      // http.request 会按 {method, path, headers} 自动发出请求行与头（已含
-      // Upgrade/Connection/Sec-WebSocket-*），无需手动写 socket。升级请求无
-      // body，调用 end() 真正发出握手。
-      upstream.end();
+        current = upstream;
+        upstream.on("upgrade", (upRes, upstreamSocket, upstreamHead) => {
+          // 把服务端 101 响应头回写给浏览器，再打通双向流。
+          clientSocket.write(
+            "HTTP/1.1 101 Switching Protocols\r\n" +
+            Object.entries(upRes.headers)
+              .map(([k, v]) => k + ": " + v)
+              .join("\r\n") +
+            "\r\n\r\n"
+          );
+          if (upstreamHead && upstreamHead.length) upstreamSocket.unshift(upstreamHead);
+          if (head && head.length) clientSocket.unshift(head);
+          upstreamSocket.pipe(clientSocket);
+          clientSocket.pipe(upstreamSocket);
+          const onError = () => { try { clientSocket.destroy(); } catch {} try { upstreamSocket.destroy(); } catch {} };
+          upstreamSocket.on("error", onError);
+          clientSocket.on("error", onError);
+        });
+        upstream.on("response", (upRes) => {
+          // 非升级响应（如鉴权 401）：裸 / 首次 401 带 token 重试一次；
+          // 其余原样回写，避免浏览器端连接悬空。
+          if (!retried && canRetry && upRes.statusCode === 401) {
+            upRes.resume();
+            const sep = p.includes("?") ? "&" : "?";
+            attempt(p + sep + "token=" + token, true);
+            return;
+          }
+          const chunks = [];
+          upRes.on("data", (c) => chunks.push(c));
+          upRes.on("end", () => {
+            try {
+              clientSocket.write(
+                "HTTP/1.1 " + upRes.statusCode + " " + (upRes.statusMessage || "") + "\r\n" +
+                Object.entries(upRes.headers).map(([k, v]) => k + ": " + (Array.isArray(v) ? v.join(", ") : v)).join("\r\n") +
+                "\r\n\r\n" + Buffer.concat(chunks).toString("binary")
+              );
+              clientSocket.end();
+            } catch {}
+          });
+        });
+        upstream.on("error", () => { if (current === upstream) { try { clientSocket.destroy(); } catch {} } });
+        // http.request 会按 {method, path, headers} 自动发出请求行与头（已含
+        // Upgrade/Connection/Sec-WebSocket-*），无需手动写 socket。升级请求无
+        // body，调用 end() 真正发出握手。
+        upstream.end();
+      };
+      attempt(wsPath, false);
     });
     proxy.listen(port, "0.0.0.0", () =>
       console.log("[askai-dsh-runtime] HTTP reverse proxy listening on 0.0.0.0:" + port + " -> " + targetHost + ":" + targetPort)
