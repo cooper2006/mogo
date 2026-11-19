@@ -18,6 +18,7 @@ from app.services.capability_assets.registry import (
     ASSET_STATES,
     COLLECTION,
     AssetError,
+    CapabilityAsset,
     PersistedCapabilityRegistry,
 )
 
@@ -315,6 +316,225 @@ async def list_dag_assets_admin(
             "deleted_at": None,
         })
     return {"code": 0, "message": "ok", "data": {"items": items, "total": len(items)}}
+
+
+# --- Admin 写接口：注册 / 编辑能力资产（US2 / FR-3 / FR-5 / FR-6）------------
+
+
+@admin_router.post("/register")
+async def register_capability(
+    payload: dict[str, Any],
+    current_user: dict[str, Any] = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Admin-writable capability asset registration (US2 / FR-3)."""
+    from app.core.db import get_db
+    from app.core.ids import generate_hex32_id
+    from datetime import datetime, timezone
+    from app.services.capability_assets.contract import normalize_contract
+    from app.position_roles.constants import AUDIT_COLLECTION
+
+    endpoint = str(payload.get("endpoint") or "").strip()
+    method = str(payload.get("method") or "POST").upper().strip()
+    kind = str(payload.get("kind") or "rest").lower().strip()
+    name = str(payload.get("name") or endpoint or "capability").strip()
+    tenant_id = str(current_user.get("tenant_id") or "default")
+    actor = str(current_user.get("user_id") or "admin")
+
+    if not endpoint:
+        raise HTTPException(status_code=400, detail="endpoint required")
+    if kind not in {"rest", "mcp", "tool", "connector"}:
+        raise HTTPException(status_code=400, detail=f"invalid kind: {kind!r}")
+
+    asset_id = str(payload.get("asset_id") or generate_hex32_id())
+    contract_doc = payload.get("contract", {})
+    normalized_contract = normalize_contract(contract_doc)
+
+    asset = CapabilityAsset(
+        asset_id=asset_id,
+        name=name,
+        endpoint=endpoint,
+        method=str(method),
+        kind=kind,
+        state=str(payload.get("state") or "active"),
+        owner_role=str(payload.get("owner_role") or ""),
+        a2a_exposed=bool(payload.get("a2a_exposed") or False),
+        contract=normalized_contract,
+    )
+
+    db = get_db()
+    row = {
+        "asset_id": asset.asset_id,
+        "key": asset.asset_id,
+        "display_name": asset.name,
+        "name": asset.name,
+        "endpoint": asset.endpoint,
+        "method": asset.method,
+        "kind": asset.kind,
+        "version": str(asset.version),
+        "state": asset.state,
+        "status": asset.state,
+        "owner_role": asset.owner_role,
+        "owner": asset.owner_role,
+        "a2a_exposed": bool(asset.a2a_exposed),
+        "contract": asset.contract.as_dict(),
+        "versions": list(asset.versions),
+        "updated_at": datetime.now(timezone.utc),
+        "tenant_id": tenant_id,
+    }
+    await db[COLLECTION].replace_one(
+        {"asset_id": asset.asset_id, "tenant_id": tenant_id}, row, upsert=True
+    )
+
+    # audit log
+    try:
+        await db[AUDIT_COLLECTION].insert_one({
+            "_id": generate_hex32_id(),
+            "tenant_id": tenant_id,
+            "actor": actor,
+            "action": "capability.register",
+            "target_type": "capability_asset",
+            "target_id": asset.asset_id,
+            "details": {"name": name, "kind": kind, "endpoint": endpoint, "method": method},
+            "created_at": datetime.now(timezone.utc),
+        })
+    except Exception:
+        pass
+
+    return {"code": 0, "message": "registered", "data": asset.as_dict()}
+
+
+@admin_router.patch("/{asset_id}")
+async def edit_capability(
+    asset_id: str,
+    payload: dict[str, Any],
+    current_user: dict[str, Any] = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Edit an existing capability asset (FR-5 / FR-6)."""
+    from app.core.db import get_db
+    from app.core.ids import generate_hex32_id
+    from datetime import datetime, timezone
+    from app.services.capability_assets.contract import normalize_contract
+    from app.position_roles.constants import AUDIT_COLLECTION
+
+    db = get_db()
+    tenant_id = str(current_user.get("tenant_id") or "default")
+    actor = str(current_user.get("user_id") or "admin")
+
+    query = {"asset_id": asset_id, "tenant_id": tenant_id}
+    row = await db[COLLECTION].find_one(query)
+    if row is None:
+        raise HTTPException(status_code=404, detail="capability_not_found")
+
+    # rebuild CapabilityAsset from DB row
+    old_contract_raw = row.get("contract", {})
+    old_contract = normalize_contract(old_contract_raw) if old_contract_raw else None
+
+    asset = CapabilityAsset(
+        asset_id=str(row.get("asset_id") or ""),
+        name=str(row.get("name") or row.get("display_name") or ""),
+        contract=old_contract or normalize_contract(None),
+        version=int(row.get("version") or 1),
+        owner_role=str(row.get("owner_role") or ""),
+        state=str(row.get("state") or "active"),
+        endpoint=str(row.get("endpoint") or ""),
+        method=str(row.get("method") or ""),
+        kind=str(row.get("kind") or "rest"),
+        a2a_exposed=bool(row.get("a2a_exposed") or False),
+        versions=list(row.get("versions") or []),
+    )
+
+    changes: dict[str, Any] = {}
+
+    if "name" in payload:
+        old_val = asset.name
+        asset.name = str(payload["name"]).strip() or old_val
+        changes["name"] = {"before": old_val, "after": asset.name}
+
+    if "kind" in payload:
+        k = str(payload["kind"]).lower().strip()
+        if k not in {"rest", "mcp", "tool", "connector"}:
+            raise HTTPException(status_code=400, detail=f"invalid kind: {k!r}")
+        asset.kind = k
+        changes["kind"] = k
+
+    if "endpoint" in payload:
+        asset.endpoint = str(payload["endpoint"]).strip()
+        changes["endpoint"] = asset.endpoint
+
+    if "method" in payload:
+        asset.method = str(payload["method"]).upper().strip() or "POST"
+        changes["method"] = asset.method
+
+    if "owner_role" in payload:
+        asset.owner_role = str(payload["owner_role"]).strip()
+        changes["owner_role"] = asset.owner_role
+
+    if "state" in payload:
+        new_state = str(payload["state"]).lower().strip()
+        if new_state not in ASSET_STATES:
+            raise HTTPException(status_code=400, detail=f"invalid state: {new_state!r}")
+        if new_state == "offline" and current_user.get("role") != "full_access_admin":
+            raise HTTPException(status_code=403, detail="offline requires full_access_admin role")
+        asset.state = new_state
+        changes["state"] = new_state
+
+    if "a2a_exposed" in payload:
+        asset.a2a_exposed = bool(payload["a2a_exposed"])
+        changes["a2a_exposed"] = asset.a2a_exposed
+
+    if "contract" in payload:
+        c = payload["contract"]
+        old_c = asset.contract.as_dict()
+        new_c = normalize_contract(c).as_dict()
+        asset.contract = normalize_contract(c)
+        if old_c != new_c:
+            asset.update_contract({"input": new_c.get("input",{}), "output": new_c.get("output",{}), "errors": new_c.get("errors",{}), "sla": new_c.get("sla",{})})
+        changes["contract"] = True
+
+    if changes:
+        await db[COLLECTION].replace_one(query, {
+            **{k: v for k, v in _asset_to_row(asset, tenant_id=tenant_id).items()},
+        })
+
+    # audit
+    try:
+        await db[AUDIT_COLLECTION].insert_one({
+            "_id": generate_hex32_id(),
+            "tenant_id": tenant_id,
+            "actor": actor,
+            "action": "capability.edit",
+            "target_type": "capability_asset",
+            "target_id": asset.asset_id,
+            "details": changes,
+            "created_at": datetime.now(timezone.utc),
+        })
+    except Exception:
+        pass
+
+    return {"code": 0, "message": "updated", "data": asset.as_dict()}
+
+
+def _asset_to_row(asset: CapabilityAsset, *, tenant_id: str = "default") -> dict[str, Any]:
+    from datetime import datetime, timezone
+    return {
+        "asset_id": asset.asset_id,
+        "key": asset.asset_id,
+        "display_name": asset.name,
+        "name": asset.name,
+        "endpoint": asset.endpoint,
+        "method": asset.method,
+        "kind": asset.kind,
+        "version": str(asset.version),
+        "state": asset.state,
+        "status": asset.state,
+        "owner_role": asset.owner_role,
+        "owner": asset.owner_role,
+        "a2a_exposed": bool(asset.a2a_exposed),
+        "contract": asset.contract.as_dict(),
+        "versions": list(asset.versions),
+        "updated_at": datetime.now(timezone.utc),
+        "tenant_id": tenant_id,
+    }
 
 
 __all__ = ["router", "admin_router"]

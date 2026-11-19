@@ -1655,4 +1655,63 @@ export const messages = {
   '初始': { 'zh-CN': '初始', 'en-US': 'Initial' },
   '人工升级': { 'zh-CN': '人工升级', 'en-US': 'Manual Promote' },
   '人工降级': { 'zh-CN': '人工降级', 'en-US': 'Manual Demote' },
+  // === 018 能力资产注册（FR-3 / US2）===
+  '新建能力资产': { 'zh-CN': '新建能力资产', 'en-US': 'New Capability Asset' },
+  '手动注册': { 'zh-CN': '手动注册', 'en-US': 'Manual Register' },
+  '注册能力资产': { 'zh-CN': '注册能力资产', 'en-US': 'Register Capability Asset' },
+  '资产名称': { 'zh-CN': '资产名称', 'en-US': 'Asset Name' },
+  '端点 URL': { 'zh-CN': '端点 URL', 'en-US': 'Endpoint URL' },
+  'HTTP 方法': { 'zh-CN': 'HTTP Method', 'en-US': 'HTTP Method' },
+  '责任人角色': { 'zh-CN': '责任人角色', 'en-US': 'Owner Role' },
+  '暴露给 A2A': { 'zh-CN': '暴露给 A2A', 'en-US': 'Expose to A2A' },
+  '输入契约 (JSON)': { 'zh-CN': '输入契约 (JSON)', 'en-US': 'Input Contract (JSON)' },
+  '输出契约 (JSON)': { 'zh-CN': '输出契约 (JSON)', 'en-US': 'Output Contract (JSON)' },
+  '错误定义 (JSON)': { 'zh-CN': '错误定义 (JSON)', 'en-US': 'Error Definitions (JSON)' },
+  'SLA 承诺 (JSON)': { 'zh-CN': 'SLA 承诺 (JSON)', 'en-US': 'SLA Commitments (JSON)' },
+  '契约说明': { 'zh-CN': '契约说明', 'en-US': 'Contract Description' },
+  '契约四段：input / output / errors / sla（均为空对象 {} 即可）': {
+    'zh-CN': '契约四段：input / output / errors / sla（均为空对象 {} 即可）',
+    'en-US': 'Four contract sections: input / output / errors / sla (empty object {} is fine)',
+  },
+  '注册成功': { 'zh-CN': '注册成功', 'en-US': 'Registered successfully' },
+  '注册失败': { 'zh-CN': '注册失败', 'en-US': 'Registration failed' },
+  '填写完整的资产信息，包括名称、端点、方法和契约定义。': {
+    'zh-CN': '填写完整的资产信息，包括名称、端点、方法和契约定义。',
+    'en-US': 'Fill in complete asset info including name, endpoint, method, and contract definition.',
+  },
+  // === 通用对话框 / 验证键 ===
+  '提示': { 'zh-CN': '提示', 'en-US': 'Tip' },
+  '注册': { 'zh-CN': '注册', 'en-US': 'Register' },
+  '端点URL不能为空': { 'zh-CN': '端点URL不能为空', 'en-US': 'Endpoint URL is required' },
+  '资产名称不能为空': { 'zh-CN': '资产名称不能为空', 'en-US': 'Asset name is required' },
+  '例如 https://api.example.com/v1/resource': {
+    'zh-CN': '例如 https://api.example.com/v1/resource',
+    'en-US': 'e.g. https://api.example.com/v1/resource',
+  },
+  '例：财务主管、运营总监': {
+    'zh-CN': '例：财务主管、运营总监',
+    'en-US': 'e.g. Finance Director, Operations Manager',
+  },
+  '暴露给A2A网关（AgentCard）': {
+    'zh-CN': '暴露给A2A网关（AgentCard）',
+    'en-US': 'Expose to A2A Gateway (AgentCard)',
+  },
+  '手动注册适用于无法自动发现的非标准能力。已注册的同端点将覆盖更新。': {
+    'zh-CN': '手动注册适用于无法自动发现的非标准能力。已注册的同端点将覆盖更新。',
+    'en-US': 'Manual registration applies to non-standard capabilities that cannot be auto-discovered. Duplicate endpoints will be overwritten.',
+  },
+  '请输入资产名称': {
+    'zh-CN': '请输入资产名称',
+    'en-US': 'Please enter asset name',
+  },
+  'HTTP方法': { 'zh-CN': 'HTTP方法', 'en-US': 'HTTP Method' },
+  '端点URL': { 'zh-CN': '端点URL', 'en-US': 'Endpoint URL' },
+  '契约定义（四段JSON，可留空）': {
+    'zh-CN': '契约定义（四段JSON，可留空）',
+    'en-US': 'Contract Definition (four-section JSON, optional)',
+  },
+  '契约四段：input / output / errors / sla（均为空对象即可）': {
+    'zh-CN': '契约四段：input / output / errors / sla（均为空对象即可）',
+    'en-US': 'Four contract sections: input / output / errors / sla (empty object {} is fine)',
+  },
 } as const;

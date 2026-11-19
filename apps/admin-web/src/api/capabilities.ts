@@ -110,3 +110,55 @@ export async function fetchCapabilities(
   });
   return data.data.items;
 }
+
+// --- 018/045：admin JWT 鉴权的写接口（注册 / 编辑）---------------------------
+
+export interface CapabilityRegisterPayload {
+  name: string;
+  endpoint: string;
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD' | 'OPTIONS';
+  kind?: CapabilityKind;
+  owner_role?: string;
+  a2a_exposed?: boolean;
+  state?: CapabilityState;
+  contract?: {
+    input?: Record<string, unknown>;
+    output?: Record<string, unknown>;
+    errors?: Record<string, unknown>;
+    sla?: Record<string, unknown>;
+  };
+}
+
+/**
+ * `POST /api/v1/capabilities/register` — admin JWT 鉴权，用于手动注册能力资产。
+ */
+export async function registerCapability(payload: CapabilityRegisterPayload): Promise<CapabilityAsset> {
+  const { data } = await apiClient.post<ApiEnvelope<CapabilityAsset>>(
+    '/api/v1/capabilities/register',
+    payload,
+  );
+  return data.data;
+}
+
+/**
+ * `PATCH /api/v1/capabilities/:asset_id` — 更新已有资产（名称、契约、状态等）。
+ */
+export async function patchCapability(
+  assetId: string,
+  payload: Partial<{
+    name: string;
+    endpoint: string;
+    method: string;
+    kind: CapabilityKind;
+    owner_role: string;
+    a2a_exposed: boolean;
+    state: CapabilityState;
+    contract: CapabilityAsset['contract'];
+  }>,
+): Promise<CapabilityAsset> {
+  const { data } = await apiClient.patch<ApiEnvelope<CapabilityAsset>>(
+    `/api/v1/capabilities/${encodeURIComponent(assetId)}`,
+    payload,
+  );
+  return data.data;
+}

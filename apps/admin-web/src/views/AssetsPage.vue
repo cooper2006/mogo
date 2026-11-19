@@ -10,6 +10,7 @@ import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
 import { fetchPortalListings, fetchPortalApprovals, type PortalListing, type PortalApprovalItem } from '../api/portal';
 import { ASSET_TYPES, assetTypeLabel, type AssetType } from '../api/assetTypes';
+import RegisterCapabilityDialog from '../views/capabilities/RegisterCapabilityDialog.vue';
 
 // 045 资产中心（FR-1/2/3/4/5）—— admin-web 统一资产视图。
 // 后端补 `GET /api/v1/capabilities/list`（批次1，018），其余复用既有 admin
@@ -35,6 +36,7 @@ const loading = ref(true);
 const error = ref('');
 const rows = ref<AssetRow[]>([]);
 const assetCategory = ref<AssetType | 'all'>('all');
+const showRegister = ref(false);
 
 /** 类型下拉 = 六类存储类型（四面统一口径，标签取 assetTypes 单一口径）。 */
 const categoryOptions = ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value }));
@@ -214,6 +216,7 @@ onMounted(loadAll);
           </template>
         </div>
         <NButton size="small" :loading="loading" @click="loadAll">{{ t('刷新') }}</NButton>
+        <NButton type="primary" size="small" @click="showRegister = true">{{ t('新建能力资产') }}</NButton>
       </div>
     </NAffix>
 
@@ -262,6 +265,7 @@ onMounted(loadAll);
       </NCard>
     </div>
   </div>
+  <RegisterCapabilityDialog v-model:show="showRegister" @registered="loadAll" />
 </template>
 
 <style scoped>
