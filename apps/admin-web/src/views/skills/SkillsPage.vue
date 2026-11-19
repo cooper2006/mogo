@@ -50,7 +50,7 @@
             <button
               v-for="row in filteredRows"
               :key="row.id"
-              class="skill-card"
+              class="mg-grid-card skill-card"
               :class="{ 'skill-card-disabled': !row.enabled }"
               type="button"
               @click="openSkill(row)"
@@ -740,12 +740,6 @@ onMounted(() => {
 .skill-card {
   min-height: 188px;
   padding: 14px;
-  border: 1px solid rgba(28, 45, 82, 0.08);
-  border-radius: 8px;
-  background: var(--mg-bg-surface);
-  box-shadow:
-    0 8px 18px rgba(15, 31, 69, 0.06),
-    0 1px 2px rgba(15, 31, 69, 0.04);
   display: flex;
   flex-direction: column;
   gap: 10px;

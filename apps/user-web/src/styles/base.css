@@ -329,3 +329,14 @@ body,
   height: 15px;
   flex-shrink: 0;
 }
+
+/* ===== 网格卡片统一容器（2026-11-19；admin/user 两侧同源） ===== */
+.mg-grid-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
+  background: var(--mg-bg-surface);
+  box-shadow: var(--mg-shadow-sm);
+}

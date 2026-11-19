@@ -91,7 +91,7 @@
       <div class="list-body">
         <n-spin :show="loading">
           <div v-if="filteredRows.length" class="tool-grid">
-            <div v-for="row in filteredRows" :key="row.id" class="tool-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
+            <div v-for="row in filteredRows" :key="row.id" class="mg-grid-card tool-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
               <div class="card-head">
                 <n-tag :type="row.type === 'mcp' ? 'info' : 'success'" size="small" :bordered="false">
                   {{ row.type === 'mcp' ? t('MCP 服务') : t('HTTP 工具') }}
@@ -124,7 +124,7 @@
 
               <div class="card-footrow">
                 <div class="card-footnote">{{ t('最近测试：') }}{{ formatAdminDateTime(row.lastTestAt, row.lastTestMessage || t('暂无记录')) }}</div>
-                <n-button size="small" tertiary type="error" @click.stop="askRemove(row)">{{ t('删除') }}</n-button>
+                <TableActionButtons :actions="[{ label: t('删除'), icon: 'delete', tone: 'error', onClick: () => askRemove(row) }]" />
               </div>
             </div>
           </div>
@@ -178,6 +178,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
+import TableActionButtons from '@/components/TableActionButtons.vue';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { deleteTool, fetchTools, patchTool, type ExternalToolItem, type TestStatus, type ToolStatus, type ToolType } from '@/api/tools';
@@ -500,12 +501,6 @@ onMounted(loadRows);
 .tool-card {
   min-height: 188px;
   padding: 14px;
-  border: 1px solid rgba(28, 45, 82, 0.08);
-  border-radius: 8px;
-  background: var(--mg-bg-surface);
-  box-shadow:
-    0 8px 18px rgba(15, 31, 69, 0.06),
-    0 1px 2px rgba(15, 31, 69, 0.04);
   display: flex;
   flex-direction: column;
   gap: 10px;

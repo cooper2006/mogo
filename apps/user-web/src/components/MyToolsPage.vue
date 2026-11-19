@@ -46,7 +46,7 @@
         <div class="list-body">
           <n-spin v-if="activeView === 'mine'" :show="loading">
             <div v-if="filteredRows.length" class="tool-grid">
-              <button v-for="row in filteredRows" :key="row.id" class="tool-card" type="button" @click="openEdit(row)">
+              <button v-for="row in filteredRows" :key="row.id" class="mg-grid-card tool-card" type="button" @click="openEdit(row)">
                 <div class="card-head">
                   <div class="card-tags">
                     <n-tag :type="row.type === 'mcp' ? 'info' : 'success'" size="small" :bordered="false">
@@ -79,10 +79,7 @@
                       size="small"
                       @update:value="(value: boolean) => toggleStatus(row, value)"
                     />
-                    <n-button class="delete-btn" size="small" tertiary type="error" @click.stop="askDelete(row)">
-                      <template #icon><n-icon><TrashOutline /></n-icon></template>
-                      {{ t('删除') }}
-                    </n-button>
+                    <TableActionButtons :actions="[{ label: t('删除'), icon: 'delete', tone: 'error', onClick: () => askDelete(row) }]" />
                   </n-space>
                 </div>
               </button>
@@ -522,6 +519,7 @@ import {
 } from '../api/tools'
 import { formatAppShortDateTime, parseAppDate } from '../composables/appTimezone'
 import { enabledMcpToolNames, mcpActivationError, nextMcpToolSelection, toolStatusConfirmText } from '../utils/toolActivation'
+import TableActionButtons from './TableActionButtons.vue'
 
 type SchemaType = 'String' | 'Integer' | 'Number' | 'Boolean' | 'Object' | 'Array' | 'ArrayObject'
 type ParamLocation = 'Header' | 'Query' | 'Body' | 'Path'
@@ -2070,10 +2068,6 @@ watch(() => orgFilters.value.keyword, () => {
 .tool-card {
   min-height: 188px;
   padding: 14px;
-  border: 1px solid rgba(28, 45, 82, 0.08);
-  border-radius: 8px;
-  background: var(--mg-bg-surface);
-  box-shadow: 0 8px 18px rgba(15, 31, 69, 0.06), 0 1px 2px rgba(15, 31, 69, 0.04);
   display: flex;
   flex-direction: column;
   gap: 10px;

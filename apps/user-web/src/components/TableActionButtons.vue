@@ -1,5 +1,5 @@
 <template>
-  <span class="mg-table-actions">
+  <span class="mg-table-actions" @click.stop>
     <n-button
       v-for="action in actions"
       :key="action.label"

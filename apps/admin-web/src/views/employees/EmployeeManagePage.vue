@@ -15,7 +15,7 @@
       <div class="list-body">
         <n-spin :show="loading">
           <div v-if="filteredRows.length" class="employee-grid">
-            <div v-for="row in filteredRows" :key="row.id" class="employee-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
+            <div v-for="row in filteredRows" :key="row.id" class="employee-card mg-grid-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
               <div class="card-head">
                 <n-tag :type="row.status === 'active' ? 'success' : row.status === 'disabled' ? 'warning' : 'default'" size="small" :bordered="false">
                   {{ statusLabel(row.status) }}
@@ -43,13 +43,7 @@
 
               <div class="card-footrow">
                 <div class="card-footnote">{{ t('成员 {count} · {time}', { count: row.memberUserIds.length, time: formatAdminDateTime(row.updatedAt, t('暂无记录')) }) }}</div>
-                <n-space :size="6">
-                  <n-button size="small" tertiary :loading="publishingId === row.id" @click.stop="toggleListing(row)">
-                    {{ isListed(row) ? t('下架') : t('上架') }}
-                  </n-button>
-                  <n-button size="small" tertiary @click.stop="goEdit(row.id)">{{ t('编辑') }}</n-button>
-                  <n-button size="small" tertiary type="error" :disabled="row.status === 'archived'" @click.stop="askRemove(row)">{{ t('删除') }}</n-button>
-                </n-space>
+                <TableActionButtons :actions="cardActions(row)" />
               </div>
             </div>
           </div>
@@ -97,6 +91,8 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
+import TableActionButtons from '@/components/TableActionButtons.vue';
+import type { TableAction } from '@/utils/tableActions';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -186,6 +182,21 @@ function isListed(row: EmployeeItem): boolean {
   return listings.value.some(
     (l) => l.asset_type === 'employee' && l.asset_key === row.id && l.published === true,
   );
+}
+
+/** 卡片操作按钮（统一样式：浅灰药丸 + 线性图标 + 语义色）。 */
+function cardActions(row: EmployeeItem): TableAction[] {
+  return [
+    {
+      label: isListed(row) ? t('下架') : t('上架'),
+      icon: isListed(row) ? 'offline' : 'publish',
+      tone: isListed(row) ? 'warning' : 'default',
+      loading: publishingId.value === row.id,
+      onClick: () => toggleListing(row),
+    },
+    { label: t('编辑'), icon: 'edit', onClick: () => goEdit(row.id) },
+    { label: t('删除'), icon: 'delete', tone: 'error', disabled: row.status === 'archived', onClick: () => askRemove(row) },
+  ];
 }
 
 /** 上架 / 下架员工（037 门户；员工开通走认领审批链，管理员可直接上架目录）。 */
@@ -363,12 +374,6 @@ onMounted(async () => {
 .employee-card {
   min-height: 188px;
   padding: 14px;
-  border: 1px solid rgba(28, 45, 82, 0.08);
-  border-radius: 8px;
-  background: var(--mg-bg-surface);
-  box-shadow:
-    0 8px 18px rgba(15, 31, 69, 0.06),
-    0 1px 2px rgba(15, 31, 69, 0.04);
   display: flex;
   flex-direction: column;
   gap: 10px;
