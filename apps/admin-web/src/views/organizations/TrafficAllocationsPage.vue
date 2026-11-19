@@ -221,6 +221,7 @@
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NButton, NPagination, NProgress, NSpace, NSpin, NTimeline, NTimelineItem, useMessage, type DataTableColumns } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import { t } from '@/composables/i18n';
 import { formatAdminShortDateTime } from '@/composables/adminTimezone';
 import {
@@ -487,8 +488,8 @@ const columns: DataTableColumns<UserAllocationItem> = [
     key: 'actions',
     width: 120,
     render(row) {
-      return h(NSpace, { size: 8 }, () => [
-        h(NButton, { size: 'small', tertiary: true, onClick: () => openEditor(row) }, () => t('设置个人额度')),
+      return actionSpace([
+        { label: t('设置个人额度'), icon: 'manage', onClick: () => openEditor(row) },
       ]);
     },
   },

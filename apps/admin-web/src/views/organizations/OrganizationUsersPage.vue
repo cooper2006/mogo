@@ -391,6 +391,7 @@
 <script setup lang="ts">
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import { NTag, useDialog, useMessage } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
@@ -659,58 +660,15 @@ const columns = computed<DataTableColumns<DirectoryUserItem>>(() => {
       title: t('操作'),
       key: 'actions',
       width: 360,
-      render: (row) =>
-        h('div', { class: 'action-row' }, [
-          h(
-            'button',
-            {
-              class: 'action-link',
-              onClick: () => openEditUser(row),
-            },
-            t('编辑'),
-          ),
-          h(
-            'button',
-            {
-              class: 'action-link',
-              onClick: () => openCapabilityOverride(row),
-            },
-            t('临时授权'),
-          ),
-          h(
-            'button',
-            {
-              class: 'action-link',
-              onClick: () => openOntologyPermission(row),
-            },
-            t('本体数据权限'),
-          ),
-          row.status === 'active'
-            ? h(
-                'button',
-                {
-                  class: 'action-link danger',
-                  onClick: () => disableUserRow(row),
-                },
-                t('停用'),
-              )
-            : h(
-                'button',
-                {
-                  class: 'action-link',
-                  onClick: () => enableUserRow(row),
-                },
-                t('启用'),
-              ),
-          h(
-            'button',
-            {
-              class: 'action-link danger',
-              onClick: () => deleteUserRow(row),
-            },
-            t('删除'),
-          ),
-        ]),
+      render: (row) => actionSpace([
+        { label: t('编辑'), icon: 'edit', onClick: () => openEditUser(row) },
+        { label: t('临时授权'), icon: 'approve', onClick: () => openCapabilityOverride(row) },
+        { label: t('本体数据权限'), icon: 'manage', onClick: () => openOntologyPermission(row) },
+        row.status === 'active'
+          ? { label: t('停用'), icon: 'offline', tone: 'warning', onClick: () => disableUserRow(row) }
+          : { label: t('启用'), icon: 'restore', tone: 'success', onClick: () => enableUserRow(row) },
+        { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => deleteUserRow(row) },
+      ]),
     },
   ];
 });
@@ -747,25 +705,10 @@ const fieldColumns = computed<DataTableColumns<UserFieldDef>>(() => [
     title: t('操作'),
     key: 'actions',
     width: 160,
-    render: (row) =>
-      h('div', { class: 'action-row' }, [
-        h(
-          'button',
-          {
-            class: 'action-link',
-            onClick: () => openEditField(row),
-          },
-          t('编辑'),
-        ),
-        h(
-          'button',
-          {
-            class: 'action-link danger',
-            onClick: () => removeField(row),
-          },
-          t('删除'),
-        ),
-      ]),
+    render: (row) => actionSpace([
+      { label: t('编辑'), icon: 'edit', onClick: () => openEditField(row) },
+      { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => removeField(row) },
+    ]),
   },
 ]);
 

@@ -7,6 +7,7 @@
 import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import MemoryDetailDrawer from './MemoryDetailDrawer.vue';
@@ -103,15 +104,18 @@ const columns: DataTableColumns<MemoryItem> = [
     } },
   { title: t('创建时间'), key: 'created_at', width: 170, render: (row) => formatAdminDateTime(row.created_at, '-') },
   {
-    title: t('操作'), key: 'actions', width: 260,
-    render: (row) => h(NSpace, { size: 4, wrap: false }, { default: () => [
-      h(NButton, { text: true, type: 'primary', size: 'tiny', onClick: () => openDetail(row) }, { default: () => t('详情') }),
-      h(NButton, { text: true, type: 'primary', size: 'tiny', onClick: () => openApproval(row) }, { default: () => t('提升审批') }),
-      row.archived || row.status === 'archived'
-        ? h(NButton, { text: true, size: 'tiny', onClick: () => runAction(() => restoreAdminMemory(row.memory_id, t('恢复')), t('已恢复')) }, { default: () => t('恢复') })
-        : h(NButton, { text: true, size: 'tiny', onClick: () => runAction(() => archiveAdminMemory(row.memory_id, t('归档')), t('已归档')) }, { default: () => t('归档') }),
-      h(NButton, { text: true, type: 'error', size: 'tiny', onClick: () => askDelete(row) }, { default: () => t('删除') }),
-    ] }),
+    title: t('操作'), key: 'actions', width: 300,
+    render: (row) => {
+      const archived = row.archived || row.status === 'archived';
+      return actionSpace([
+        { label: t('详情'), icon: 'detail', tone: 'primary', onClick: () => openDetail(row) },
+        { label: t('提升审批'), icon: 'approve', tone: 'primary', onClick: () => openApproval(row) },
+        archived
+          ? { label: t('恢复'), icon: 'restore', onClick: () => runAction(() => restoreAdminMemory(row.memory_id, t('恢复')), t('已恢复')) }
+          : { label: t('归档'), icon: 'archive', onClick: () => runAction(() => archiveAdminMemory(row.memory_id, t('归档')), t('已归档')) },
+        { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => askDelete(row) },
+      ]);
+    },
   },
 ];
 

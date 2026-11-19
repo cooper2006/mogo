@@ -16,6 +16,7 @@ import {
   NTag,
   type DataTableColumns,
 } from 'naive-ui';
+import { actionButton } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -214,13 +215,13 @@ const columns = computed<DataTableColumns<EgressRule>>(() => [
     key: 'actions',
     width: 130,
     render: (row) =>
-      h(NSpace, { size: 8 }, () => [
-        h(NButton, { size: 'small', onClick: () => openEdit(row) }, () => '编辑'),
+      h(NSpace, { size: 6, class: 'mg-table-actions' }, () => [
+        actionButton({ label: '编辑', icon: 'edit', onClick: () => openEdit(row) }),
         h(
           NPopconfirm,
           { onPositiveClick: () => remove(row) },
           {
-            trigger: () => h(NButton, { size: 'small', type: 'error' }, () => '删除'),
+            trigger: () => actionButton({ label: '删除', icon: 'delete', tone: 'error' }),
             default: () => `确认删除条目 ${row.match_domain}？`,
           },
         ),

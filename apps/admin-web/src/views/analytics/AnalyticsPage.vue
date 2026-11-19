@@ -256,6 +256,7 @@
 <script setup lang="ts">
 import type { DataTableColumns } from 'naive-ui';
 import { NButton, NTag, NTimeline, NTimelineItem, useMessage } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime, formatAdminTime } from '@/composables/adminTimezone';
@@ -559,36 +560,9 @@ const drawerColumns = computed<DataTableColumns<TokenStatsItem>>(() => [
     key: 'actions',
     width: 150,
     fixed: 'right',
-    render: (row) =>
-      h(
-        NButton,
-        {
-          size: 'small',
-          type: 'primary',
-          ghost: true,
-          onClick: () => showPayloadDetails(row),
-        },
-        {
-          default: () => t('查看内容'),
-          icon: () => h(
-            'svg',
-            {
-              xmlns: 'http://www.w3.org/2000/svg',
-              viewBox: '0 0 24 24',
-              fill: 'none',
-              stroke: 'currentColor',
-              strokeWidth: '2',
-              strokeLinecap: 'round',
-              strokeLinejoin: 'round',
-              style: { width: '14px', height: '14px' }
-            },
-            [
-              h('path', { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }),
-              h('circle', { cx: '12', cy: '12', r: '3' }),
-            ]
-          )
-        }
-      ),
+    render: (row) => actionSpace([
+      { label: t('查看内容'), icon: 'preview', tone: 'primary', onClick: () => showPayloadDetails(row) },
+    ]),
   },
 ]);
 
@@ -705,100 +679,12 @@ const columns = computed<DataTableColumns<TokenStatsItem>>(() => [
     fixed: 'right',
     render: (row) => {
       const isMulti = row.calls && row.calls > 1;
-      if (isMulti) {
-        return h('div', { style: { display: 'flex', gap: '6px' } }, [
-          h(
-            NButton,
-            {
-              size: 'small',
-              type: 'primary',
-              ghost: true,
-              onClick: () => showTraceDetails(row),
-            },
-            {
-              default: () => t('调用详情'),
-              icon: () => h(
-                'svg',
-                {
-                  xmlns: 'http://www.w3.org/2000/svg',
-                  viewBox: '0 0 24 24',
-                  fill: 'none',
-                  stroke: 'currentColor',
-                  strokeWidth: '2',
-                  strokeLinecap: 'round',
-                  strokeLinejoin: 'round',
-                  style: { width: '14px', height: '14px' }
-                },
-                [
-                  h('line', { x1: '8', y1: '6', x2: '21', y2: '6' }),
-                  h('line', { x1: '8', y1: '12', x2: '21', y2: '12' }),
-                  h('line', { x1: '8', y1: '18', x2: '21', y2: '18' }),
-                  h('line', { x1: '3', y1: '6', x2: '3.01', y2: '6' }),
-                  h('line', { x1: '3', y1: '12', x2: '3.01', y2: '12' }),
-                  h('line', { x1: '3', y1: '18', x2: '3.01', y2: '18' }),
-                ]
-              )
-            }
-          ),
-          h(
-            NButton,
-            {
-              size: 'small',
-              onClick: () => showPayloadDetails(row),
-            },
-            {
-              default: () => t('查看内容'),
-              icon: () => h(
-                'svg',
-                {
-                  xmlns: 'http://www.w3.org/2000/svg',
-                  viewBox: '0 0 24 24',
-                  fill: 'none',
-                  stroke: 'currentColor',
-                  strokeWidth: '2',
-                  strokeLinecap: 'round',
-                  strokeLinejoin: 'round',
-                  style: { width: '14px', height: '14px' }
-                },
-                [
-                  h('path', { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }),
-                  h('circle', { cx: '12', cy: '12', r: '3' }),
-                ]
-              )
-            }
-          ),
-        ]);
-      } else {
-        return h(
-          NButton,
-          {
-            size: 'small',
-            type: 'primary',
-            ghost: true,
-            onClick: () => showPayloadDetails(row),
-          },
-          {
-            default: () => t('查看内容'),
-            icon: () => h(
-              'svg',
-              {
-                xmlns: 'http://www.w3.org/2000/svg',
-                viewBox: '0 0 24 24',
-                fill: 'none',
-                stroke: 'currentColor',
-                strokeWidth: '2',
-                strokeLinecap: 'round',
-                strokeLinejoin: 'round',
-                style: { width: '14px', height: '14px' }
-              },
-              [
-                h('path', { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }),
-                h('circle', { cx: '12', cy: '12', r: '3' }),
-              ]
-            )
-          }
-        );
-      }
+      return actionSpace(isMulti ? [
+        { label: t('调用详情'), icon: 'manage', tone: 'primary', onClick: () => showTraceDetails(row) },
+        { label: t('查看内容'), icon: 'preview', onClick: () => showPayloadDetails(row) },
+      ] : [
+        { label: t('查看内容'), icon: 'preview', tone: 'primary', onClick: () => showPayloadDetails(row) },
+      ]);
     },
   },
 ]);

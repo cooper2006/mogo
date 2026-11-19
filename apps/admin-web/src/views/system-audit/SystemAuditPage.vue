@@ -2,6 +2,7 @@
 import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NTag, type DataTableColumns } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import AuditDetailDrawer from './AuditDetailDrawer.vue';
 import { fetchSystemAuditLogs, fetchSystemAuditOverview, type AuditCategory, type SystemAuditLog, type SystemAuditOverview } from '@/api/systemAudit';
@@ -66,7 +67,7 @@ const columns: DataTableColumns<SystemAuditLog> = [
   { title: t('操作者 / 员工'), key: 'actor', width: 160, ellipsis: { tooltip: true } },
   { title: t('对象'), key: 'target', ellipsis: { tooltip: true } },
   { title: t('结果'), key: 'result', width: 90, render: row => h(NTag, { bordered: false, type: row.result === 'success' ? 'success' : 'error' }, { default: () => row.result === 'success' ? t('成功') : t('失败') }) },
-  { title: t('操作'), key: 'detail', width: 80, render: row => h(NButton, { text: true, type: 'primary', onClick: () => openDetail(row) }, { default: () => t('详情') }) },
+  { title: t('操作'), key: 'detail', width: 100, render: row => actionSpace([{ label: t('详情'), icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]) },
 ];
 
 async function load() {

@@ -3,6 +3,7 @@ import { t } from '@/composables/i18n';
 import { h, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { NAlert, NCard, NDataTable, NEmpty, NSpin, NTag, NSpace } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import {
   fetchApprovalTodos,
   type ApprovalSourceType,
@@ -57,7 +58,7 @@ const columns = [
     title: '操作',
     key: 'actions',
     render: (row: ApprovalTodo) =>
-      h(NSpace, { size: 4 }, { default: () => [h('a', { onClick: () => openDetail(row) }, '查看')] }),
+      actionSpace([{ label: '查看', icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]),
   },
 ];
 

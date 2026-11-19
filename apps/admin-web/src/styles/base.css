@@ -502,3 +502,23 @@ a:hover {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ===== 表格操作列统一样式（2026-11-19；admin/user 两侧同源） ===== */
+.mg-table-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.mg-action-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1;
+}
+.mg-action-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}

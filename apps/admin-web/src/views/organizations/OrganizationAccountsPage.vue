@@ -169,6 +169,7 @@
 <script setup lang="ts">
 import type { DataTableColumns } from 'naive-ui';
 import { useMessage } from 'naive-ui';
+import { actionSpace, actionButton, type TableAction } from '../../utils/tableActions';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import axios from 'axios';
 import { t, translateSourceText } from '@/composables/i18n';
@@ -306,25 +307,10 @@ const groupColumns = computed<DataTableColumns<AccountGroupItem>>(() => [
     title: t('legacy.actions'),
     key: 'actions',
     width: 160,
-    render: (row) =>
-      h('div', { class: 'action-row' }, [
-        h(
-          'button',
-          {
-            class: 'action-link',
-            onClick: () => openEditGroup(row),
-          },
-          t('legacy.edit'),
-        ),
-        h(
-          'button',
-          {
-            class: 'action-link danger',
-            onClick: () => removeGroup(row),
-          },
-          t('legacy.delete'),
-        ),
-      ]),
+    render: (row) => actionSpace([
+      { label: t('legacy.edit'), icon: 'edit', onClick: () => openEditGroup(row) },
+      { label: t('legacy.delete'), icon: 'delete', tone: 'error', onClick: () => removeGroup(row) },
+    ]),
   },
 ]);
 
@@ -352,27 +338,16 @@ const accountColumns = computed<DataTableColumns<AccountItem>>(() => [
     title: t('legacy.actions'),
     key: 'actions',
     width: 220,
-    render: (row) =>
-      h('div', { class: 'action-row' }, [
-        h(
-          'button',
-          {
-            class: 'action-link',
-            onClick: () => openEditAccount(row),
-          },
-          t('legacy.edit'),
-        ),
-        row.isProtected
-          ? h('span', { class: 'builtin-tag' }, t('legacy.built_in'))
-          : h(
-              'button',
-              {
-                class: 'action-link danger',
-                onClick: () => removeAccount(row),
-              },
-              t('legacy.delete'),
-            ),
-      ]),
+    render: (row) => {
+      const actions: TableAction[] = [{ label: t('legacy.edit'), icon: 'edit', onClick: () => openEditAccount(row) }];
+      if (!row.isProtected) {
+        actions.push({ label: t('legacy.delete'), icon: 'delete', tone: 'error', onClick: () => removeAccount(row) });
+      }
+      return h('span', { class: 'mg-table-actions' }, [
+        ...actions.map(actionButton),
+        ...(row.isProtected ? [h('span', { class: 'builtin-tag' }, t('legacy.built_in'))] : []),
+      ]);
+    },
   },
 ]);
 

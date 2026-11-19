@@ -134,6 +134,7 @@
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage, NButton, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import { fetchPortalApprovals, type PortalApprovalItem } from '@/api/portal';
 import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
@@ -386,10 +387,10 @@ const columns: DataTableColumns<TrustRating> = [
     key: 'actions',
     width: 240,
     render(row) {
-      return h(NSpace, { size: 8 }, () => [
-        h(NButton, { size: 'small', tertiary: true, onClick: () => openChange(row) }, () => t('变更')),
-        h(NButton, { size: 'small', tertiary: true, loading: recomputingIds.value.has(`${row.asset_type}:${row.asset_key}`), onClick: () => recomputeRow(row) }, () => t('重新计算')),
-        h(NButton, { size: 'small', tertiary: true, onClick: () => manageAsset(row) }, () => t('管理')),
+      return actionSpace([
+        { label: t('变更'), icon: 'change', onClick: () => openChange(row) },
+        { label: t('重新计算'), icon: 'recalculate', loading: recomputingIds.value.has(`${row.asset_type}:${row.asset_key}`), onClick: () => recomputeRow(row) },
+        { label: t('管理'), icon: 'manage', onClick: () => manageAsset(row) },
       ]);
     },
   },

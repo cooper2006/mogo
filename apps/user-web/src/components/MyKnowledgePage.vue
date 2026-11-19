@@ -35,10 +35,7 @@
                   </div>
                   <time>{{ formatTime(item.updatedAt) }}</time>
                   <div class="row-actions" @click.stop>
-                    <n-button v-if="view==='mine'&&item.status==='failed'&&!item.activeDocumentId" text type="primary" @click="startReupload(item)"><template #icon><n-icon><CloudUploadOutline /></n-icon></template>{{ t('knowledge.reupload') }}</n-button>
-                    <n-button v-if="view==='mine'" text @click="showMoveKnowledge(item)"><template #icon><n-icon><MoveOutline /></n-icon></template>{{ t('knowledge.move') }}</n-button>
-                    <n-button v-if="view==='mine'" text type="error" @click="remove(item)"><template #icon><n-icon><TrashOutline /></n-icon></template>{{ t('knowledge.delete') }}</n-button>
-                    <n-button v-if="view==='shared'&&item.accessStatus==='deleted'" text type="error" @click="dismissDeleted(item)"><template #icon><n-icon><TrashOutline /></n-icon></template>{{ t('knowledge.dismiss_deleted') }}</n-button>
+                    <TableActionButtons :actions="rowActions(item)" />
                   </div>
                 </article>
               </div>
@@ -71,6 +68,8 @@ import KnowledgeDirectoryMoveDialog from './knowledge/KnowledgeDirectoryMoveDial
 import KnowledgeResourceMoveDialog from './knowledge/KnowledgeResourceMoveDialog.vue'
 import KnowledgeUploadDialog from './knowledge/KnowledgeUploadDialog.vue'
 import KnowledgeDetail from './knowledge/KnowledgeDetail.vue'
+import TableActionButtons from './TableActionButtons.vue'
+import type { TableAction } from '../utils/tableActions'
 import KnowledgeLearningStatus from './knowledge/KnowledgeLearningStatus.vue'
 import { isKnowledgeProcessingStatus } from './knowledge/knowledgeStatus'
 const props=defineProps<{sharedUnreadCount:number;unreadCount:number}>()
@@ -103,6 +102,22 @@ async function removeDirectory(item:KnowledgeDirectory){try{await deleteKnowledg
 function open(item:PersonalKnowledge){if(view.value==='org'){void openOrgPreview(item.id);return}selected.value=item;detailOpen.value=true}
 async function openOrgPreview(documentId:string){try{const blob=await fetchKnowledgeSourcePreview(documentId);const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{message.error(t('knowledge.org_preview_failed'))}}
 async function handleDetailChanged(){await loadResources();emit('viewed')}
+// 操作列统一为浅灰药丸图标按钮（与 admin-web 表格标准一致）。
+function rowActions(item: PersonalKnowledge): TableAction[] {
+  if (view.value === 'shared' && item.accessStatus === 'deleted') {
+    return [{ label: t('knowledge.dismiss_deleted'), icon: 'delete', tone: 'error', onClick: () => dismissDeleted(item) }]
+  }
+  if (view.value !== 'mine') return []
+  const actions: TableAction[] = []
+  if (item.status === 'failed' && !item.activeDocumentId) {
+    actions.push({ label: t('knowledge.reupload'), icon: 'publish', tone: 'primary', onClick: () => startReupload(item) })
+  }
+  actions.push(
+    { label: t('knowledge.move'), icon: 'move', onClick: () => showMoveKnowledge(item) },
+    { label: t('knowledge.delete'), icon: 'delete', tone: 'error', onClick: () => remove(item) },
+  )
+  return actions
+}
 function retryFromStatus(item:PersonalKnowledge){if(view.value!=='mine'||item.status!=='failed'||!item.activeDocumentId)return;dialog.warning({title:t('knowledge.relearn_title'),content:t('knowledge.relearn_confirm',{name:item.name}),positiveText:t('knowledge.relearn'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{try{await relearnPersonalKnowledge(item.id);message.success(t('knowledge.relearn_submitted'));await loadResources()}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.relearn_failed'))}}})}
 // 无文档版本无法 relearn（409）——走替换上传入口，选择新文件后重新学习。
 function startReupload(item:PersonalKnowledge){if(view.value!=='mine'||item.status!=='failed'||item.activeDocumentId)return;reuploadTarget.value=item;reuploadPicker.value?.click()}

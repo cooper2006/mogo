@@ -3,6 +3,7 @@ import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NButton, NCard, NDataTable, NInput, NInputNumber, NSelect, NSpace, NTag, NEmpty, useMessage, type DataTableColumns } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchProjectsWithUsage,
@@ -127,14 +128,10 @@ function createColumns(): DataTableColumns<ProjectWithUsage> {
     {
       title: t('操作'), key: 'actions', width: 160,
       render(row) {
-        return h(NSpace, { size: 4 }, {
-          default: () => [
-            h(NButton, { size: 'tiny', onClick: () => openEdit(row) }, { default: () => t('编辑额度') }),
-            row.quotaTokens
-              ? h(NButton, { size: 'tiny', type: 'error', ghost: true, onClick: () => removeQuota(row) }, { default: () => t('清除') })
-              : null,
-          ],
-        });
+        return actionSpace([
+          { label: t('编辑额度'), icon: 'edit', onClick: () => openEdit(row) },
+          ...(row.quotaTokens ? [{ label: t('清除'), icon: 'delete', tone: 'error' as const, onClick: () => removeQuota(row) }] : []),
+        ]);
       },
     },
   ];

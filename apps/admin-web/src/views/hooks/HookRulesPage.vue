@@ -2,6 +2,7 @@
 import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   createHookRule,
@@ -142,9 +143,10 @@ const columns: DataTableColumns<HookRule> = [
   {
     title: '操作',
     key: 'actions',
-    width: 90,
-    render: (row) =>
-      h(NButton, { size: 'small', type: 'error', onClick: () => remove(row) }, () => t('删除')),
+    width: 110,
+    render: (row) => actionSpace([
+      { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => remove(row) },
+    ]),
   },
 ];
 

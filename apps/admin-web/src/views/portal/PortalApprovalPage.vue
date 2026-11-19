@@ -19,6 +19,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
+import { actionSpace, type TableAction } from '../../utils/tableActions';
 import {
   decidePortalApproval,
   fetchPortalApprovals,
@@ -269,16 +270,16 @@ const columns: DataTableColumns<PortalApprovalItem> = [
     key: 'actions',
     width: 200,
     render: (row) => {
-      const actions: VNodeChild[] = [];
+      const actions: TableAction[] = [];
       if (row.status === 'applied' && row.can_decide) {
-        actions.push(h(NButton, { size: 'tiny', type: 'primary', quaternary: true, onClick: () => openModal(row, 'approve') }, { default: () => t('批准') }));
-        actions.push(h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => openModal(row, 'reject') }, { default: () => t('拒绝') }));
+        actions.push({ label: t('批准'), icon: 'approve', tone: 'primary', onClick: () => openModal(row, 'approve') });
+        actions.push({ label: t('拒绝'), icon: 'delete', tone: 'error', onClick: () => openModal(row, 'reject') });
       } else if (row.status === 'granted') {
-        actions.push(h(NButton, { size: 'tiny', type: 'warning', quaternary: true, onClick: () => openModal(row, 'revoke') }, { default: () => t('回收') }));
+        actions.push({ label: t('回收'), icon: 'change', tone: 'warning', onClick: () => openModal(row, 'revoke') });
       } else if (row.status === 'applied') {
-        actions.push(h('span', { class: 'mg-caption' }, t('不可审批（本人或权限不足）')));
+        return h('span', { class: 'mg-caption' }, t('不可审批（本人或权限不足）'));
       }
-      return h(NSpace, { size: 4 }, { default: () => actions });
+      return actionSpace(actions);
     },
   },
 ];

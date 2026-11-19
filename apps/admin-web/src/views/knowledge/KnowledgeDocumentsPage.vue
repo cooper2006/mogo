@@ -438,6 +438,7 @@ import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmount
 import { useRouter } from 'vue-router';
 import type { DataTableColumns, DataTableRowKey, SelectOption, TreeOption } from 'naive-ui';
 import { NButton, NDropdown, NInputGroup, NProgress, NSpace, NTag, useDialog, useMessage } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import axios from 'axios';
 import adminProductUiExtension from '@mogo-admin-product-extension';
 import FileIcon from '@/components/FileIcon.vue';
@@ -690,16 +691,10 @@ const columns = computed<DataTableColumns<KnowledgeDocumentItem>>(() => [
     key: 'actions',
     width: 250,
     render(row) {
-      return h(NSpace, { size: 6 }, {
-        default: () => [
-          h(NButton, { size: 'small', tertiary: true, onClick: () => openDetail(row) }, {
-            default: () => actionContent('preview', t('预览')),
-          }),
-          h(NButton, { size: 'small', tertiary: true, type: 'error', onClick: () => confirmDelete(row) }, {
-            default: () => actionContent('delete', t('删除')),
-          }),
-        ],
-      });
+      return actionSpace([
+        { label: t('预览'), icon: 'preview', onClick: () => openDetail(row) },
+        { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => confirmDelete(row) },
+      ]);
     },
   },
 ]);
@@ -710,55 +705,6 @@ function rowKey(row: KnowledgeDocumentItem) {
 
 function handleCheckedRowKeys(keys: DataTableRowKey[]) {
   selectedDocumentKeys.value = keys;
-}
-
-function actionContent(type: 'preview' | 'delete', label: string) {
-  return h(
-    'span',
-    {
-      class: 'action-button-content',
-      style: {
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '5px',
-      },
-    },
-    [iconSvg(type), h('span', label)],
-  );
-}
-
-function iconSvg(type: 'preview' | 'delete') {
-  const paths = {
-    preview: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
-    delete: ['M3 6h18', 'M8 6V4h8v2', 'M6 6l1 16h10l1-16', 'M10 11v6', 'M14 11v6'],
-  };
-  return h('span', {
-    class: 'button-icon',
-    'aria-hidden': 'true',
-    style: {
-      display: 'inline-flex',
-      width: '15px',
-      height: '15px',
-      flexShrink: '0',
-    },
-  }, [
-    h(
-      'svg',
-      {
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        'stroke-width': '2',
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        style: {
-          width: '15px',
-          height: '15px',
-        },
-      },
-      paths[type].map((d) => h('path', { d })),
-    ),
-  ]);
 }
 
 function statusTagType(value: string) {

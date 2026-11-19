@@ -17,6 +17,7 @@ import {
   useMessage,
   type DataTableColumns,
 } from 'naive-ui';
+import { actionSpace } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchPortalListings,
@@ -261,7 +262,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     width: 110,
     render: (row) =>
       row.published
-        ? h(NButton, { size: 'tiny', quaternary: true, type: 'warning', onClick: () => confirmUnpublish(row) }, { default: () => t('下架') })
+        ? actionSpace([{ label: t('下架'), icon: 'offline', tone: 'warning', onClick: () => confirmUnpublish(row) }])
         : null,
   },
 ]);

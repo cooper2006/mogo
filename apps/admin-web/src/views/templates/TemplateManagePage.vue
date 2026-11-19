@@ -6,6 +6,7 @@ import { computed, h, onMounted, ref } from 'vue';
 import {
   NCard, NButton, NTag, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NTooltip, useMessage,
 } from 'naive-ui';
+import { actionButton } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchTemplates, createTemplate, publishTemplate,
@@ -66,21 +67,17 @@ const columns = [
         // 发布（032 门禁）留在本页，恒显入口：已发布时置灰并说明；
         // 上架/下架统一走「资产上架」菜单。
         h(NTooltip, null, {
-          trigger: () => h(
-            NButton,
-            {
-              size: 'small', type: 'primary',
-              disabled: row.state === 'published',
-              onClick: () => onPublish(row),
-            },
-            { default: () => t('发布') },
-          ),
+          trigger: () => actionButton({
+            label: t('发布'), icon: 'publish', tone: 'primary',
+            disabled: row.state === 'published',
+            onClick: () => onPublish(row),
+          }),
           default: () => (row.state === 'published'
             ? t('已发布，无需重复发布；如需上架到门户请前往「资产上架」菜单')
             : t('发布前需通过 032 评测门禁')),
         }),
         row.state === 'published'
-          ? h(NButton, { size: 'small', onClick: () => openClone(row) }, { default: () => t('克隆') })
+          ? actionButton({ label: t('克隆'), icon: 'clone', onClick: () => openClone(row) })
           : null,
       ],
     }),
