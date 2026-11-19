@@ -33,8 +33,8 @@ const provider = computed(() => props.providers.find((item) => item.id === props
 </template>
 
 <style scoped>
-.model-group-card { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px; min-height: 220px; padding: 16px; margin: 0 6px 8px 0; border: 1px solid var(--mg-border-strong); border-radius: 10px; background: var(--mg-bg-surface); box-shadow: 0 4px 12px rgba(35, 75, 150, .06); }
-.model-group-card::before, .model-group-card::after { content: ''; position: absolute; inset: 5px -5px -5px 5px; z-index: -1; border: 1px solid var(--mg-border); border-radius: 10px; background: var(--mg-brand-soft); }
+.model-group-card { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px; min-height: 220px; padding: 16px; margin: 0 6px 8px 0; border: 1px solid var(--mg-border-strong); border-radius: var(--mg-radius-md); background: var(--mg-bg-surface); box-shadow: 0 4px 12px rgba(35, 75, 150, .06); }
+.model-group-card::before, .model-group-card::after { content: ''; position: absolute; inset: 5px -5px -5px 5px; z-index: -1; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); background: var(--mg-brand-soft); }
 .model-group-card::after { inset: 10px -10px -10px 10px; z-index: -2; background: var(--mg-brand-soft); }
 .model-group-card.is-disabled { border-color: var(--mg-border-strong); }
 .model-group-card.is-disabled::before, .model-group-card.is-disabled::after { border-color: var(--mg-border); background: var(--mg-neutral-bg); }

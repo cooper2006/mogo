@@ -344,16 +344,16 @@ onMounted(load)
 </template>
 
 <style scoped>
-.topic-page { display: grid; gap: 14px; }
+.topic-page { display: grid; gap: var(--mg-space-4); }
 .topic-header, .topic-section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .topic-title { color: var(--mg-text-1); font-size: 22px; font-weight: 700; }
 .topic-save-actions { display: flex; align-items: center; gap: 10px; }.topic-save-actions small { color: var(--mg-warning-text); font-size: 12px; }
 .topic-subtitle, .topic-section-head p { margin: 3px 0 0; color: var(--mg-text-3); font-size: 12px; line-height: 1.45; }
-.topic-controls { gap: 14px; }
+.topic-controls { gap: var(--mg-space-4); }
 .topic-enable { display: flex; align-items: center; gap: 12px; min-width: 220px; }.topic-enable > div { display: grid; gap: 2px; }.topic-enable strong { color: var(--mg-text-2); font-size: 13px; }.topic-enable small { color: var(--mg-text-3); font-size: 11px; }
 .topic-workspace { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr); gap: 16px; align-items: start; }
 .topic-side { display: grid; gap: 16px; min-width: 0; align-content: start; }
-.topic-pane { display: grid; gap: 14px; min-width: 0; padding: 18px; border: 1px solid var(--mg-border); border-radius: 11px; background: var(--mg-bg-surface); }
+.topic-pane { display: grid; gap: var(--mg-space-4); min-width: 0; padding: var(--mg-space-5); border: 1px solid var(--mg-border); border-radius: 11px; background: var(--mg-bg-surface); }
 .topic-section-head h2 { margin: 0; color: var(--mg-text-1); font-size: 16px; }
 .topic-test :deep(.n-input), .topic-test :deep(.n-alert) { width: 100%; }
 .topic-test-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.topic-test-actions span { color: var(--mg-text-3); font-size: 11px; line-height: 1.4; }

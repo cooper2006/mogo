@@ -563,7 +563,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
 .settings-title { color: var(--mg-text-1); font-size: 20px; font-weight: 700; }
 .settings-subtitle, .summary { margin-top: 6px; color: var(--mg-text-3); font-size: 13px; }
 .group-list { display: grid; gap: 14px; }
-.entry-group { overflow: hidden; border: 1px solid var(--mg-border); border-radius: 14px; background: var(--mg-bg-surface); }
+.entry-group { overflow: hidden; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); }
 .group-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--mg-border); background: var(--mg-bg-surface); flex-wrap: wrap; }
 .group-title { display: flex; min-width: 220px; flex: 1; align-items: center; gap: 10px; }
 .group-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -586,7 +586,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
 .entry-icon-trigger { flex: 0 0 auto; }
 .entry-group-select { width: 150px; }
 .icon-picker-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.icon-option { position: relative; display: flex; min-height: 70px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--mg-border); border-radius: 10px; color: var(--mg-text-2); background: var(--mg-bg-surface); cursor: pointer; }
+.icon-option { position: relative; display: flex; min-height: 70px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); color: var(--mg-text-2); background: var(--mg-bg-surface); cursor: pointer; }
 .icon-option:hover { border-color: var(--mg-brand); color: var(--mg-brand); background: var(--mg-brand-soft); }
 .icon-option :deep(svg) { width: 24px; height: 24px; }
 .icon-option small { overflow: hidden; max-width: 100%; padding: 0 4px; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

@@ -4089,7 +4089,7 @@ onBeforeUnmount(() => {
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: var(--mg-scrollbar-thumb);
-  border-radius: 10px;
+  border-radius: var(--mg-radius-md);
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: var(--mg-scrollbar-thumb-hover);

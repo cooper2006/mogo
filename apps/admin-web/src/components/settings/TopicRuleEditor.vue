@@ -64,7 +64,7 @@ function updateSynonyms(index: number, value: string) {
 .topic-rule-body { display: grid; gap: 12px; }
 .topic-rule-top { display: grid; grid-template-columns: minmax(0, 1fr) 158px; gap: 16px; align-items: start; }
 .topic-rule-status { display: grid; gap: 8px; color: var(--mg-text-3); font-size: 12px; }
-.topic-rule-status > div { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 10px; border: 1px solid var(--mg-border); border-radius: 6px; }
+.topic-rule-status > div { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 10px; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-sm); }
 .topic-rule-status small { color: var(--mg-text-2); font-size: 12px; }
 .topic-rule-body :deep(.n-form-item) { margin-bottom: 0; }
 .topic-term-heading, .topic-term-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr) 32px; gap: 10px; align-items: center; }

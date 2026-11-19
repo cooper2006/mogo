@@ -46,7 +46,7 @@ onMounted(async () => {
 .settings-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .settings-title { color: var(--mg-text-1); font-size: 20px; font-weight: 700; }
 .settings-subtitle { margin-top: 6px; color: var(--mg-text-3); font-size: 13px; }
-.default-scheme-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px; border: 1px solid var(--mg-border); border-radius: 14px; background: var(--mg-bg-surface); }
+.default-scheme-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: var(--mg-space-5); border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); }
 .default-scheme-card div { display: grid; gap: 5px; min-width: 0; }
 .default-scheme-card strong { color: var(--mg-text-1); font-size: 15px; }
 .default-scheme-card span { color: var(--mg-text-3); font-size: 12px; }

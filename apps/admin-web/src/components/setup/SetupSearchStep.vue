@@ -114,7 +114,7 @@ function selectProvider(provider: SetupSearchProvider) {
 .step-kicker { color: var(--mg-brand); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .step-heading h2 { margin: 6px 0; color: var(--mg-text-1); font-size: 24px; }
 .step-heading p { margin: 0; color: var(--mg-text-2); line-height: 1.6; }
-.enable-row { display: flex; min-height: 52px; align-items: center; justify-content: space-between; padding: 0 14px; border: 1px solid var(--mg-border); border-radius: 12px; }
+.enable-row { display: flex; min-height: 52px; align-items: center; justify-content: space-between; padding: 0 var(--mg-space-4); border: 1px solid var(--mg-border); border-radius: 12px; }
 .enable-row div { display: flex; align-items: center; gap: 8px; }
 .enable-row span { padding: 2px 7px; border-radius: 999px; background: var(--mg-brand-soft); color: var(--mg-brand); font-size: 11px; font-weight: 700; }
 .provider-fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; border: 0; }
@@ -128,7 +128,7 @@ function selectProvider(provider: SetupSearchProvider) {
 .provider-check { display: grid; width: 18px; height: 18px; place-items: center; border: 1px solid var(--mg-brand-soft-border); border-radius: 50%; color: #fff; }
 .selected .provider-check { border-color: var(--mg-brand); background: var(--mg-brand); }
 .provider-check svg { width: 12px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5; }
-.search-form { padding: 16px 16px 0; border: 1px solid #e3eaf4; border-radius: 14px; background: var(--mg-bg-surface); }
+.search-form { padding: 16px 16px 0; border: 1px solid #e3eaf4; border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); }
 .test-row { display: flex; min-height: 44px; align-items: center; gap: 12px; }
 .test-message { color: var(--mg-text-2); font-size: 13px; }
 .test-message.success { color: var(--mg-success-text); }
