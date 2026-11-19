@@ -44,7 +44,8 @@ async def discover_capabilities(
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
     candidates = list(payload.get("candidates") or [])
-    report = await _get_registry().discover_and_register(candidates)
+    discover_tenant = str(payload.get("tenant_id") or payload.get("tenantId") or "") or None
+    report = await _get_registry().discover_and_register(candidates, tenant_id=discover_tenant)
     return {
         "code": 0,
         "message": "discovered",

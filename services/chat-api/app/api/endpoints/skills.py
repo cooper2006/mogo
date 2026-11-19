@@ -2022,7 +2022,12 @@ async def list_selectable_skills(
     # 与 admin-api ``trust_rating.skill_visibility.hidden_l1_skill_ids`` 同一谓词：
     # trust_ratings 中 level==L1 且 owner 不是当前用户的 skill keys 不可见。
     # 组织技能（Q2）不走 L1 裁剪——组织资产 L1 仅作用门户目录面。
+    #
+    # fail-closed（复审 2026-11-19 新A-1）：评级库查询失败时**不能放行**——
+    # 无法判定 L1 时把所有个人技能视为不可判定而隐藏；组织技能按 Q2 仍展示。
+    # 这样 DB 抖动最多让个人技能暂时不可选，绝不会把 L1 泄露给非 owner。
     hidden_l1_keys: set[str] = set()
+    l1_filter_failed = False
     try:
         from app.core.db import get_db as _get_db
         _db = _get_db()
@@ -2036,8 +2041,8 @@ async def list_selectable_skills(
                 if _key:
                     hidden_l1_keys.add(_key)
     except Exception as exc:
-        log_print(f"[api.endpoints.skills.list_selectable_skills] L1 filter suppressed {type(exc).__name__}: {exc}", flush=True)
-        hidden_l1_keys = set()
+        l1_filter_failed = True
+        log_print(f"[api.endpoints.skills.list_selectable_skills] L1 filter FAILED (fail-closed) {type(exc).__name__}: {exc}", flush=True)
 
     items: List[Dict[str, Any]] = []
     seen: set[str] = set()
@@ -2049,7 +2054,8 @@ async def list_selectable_skills(
         skill_id = str(skill.get("id") or skill.get("_id") or "").strip()
         if _skill_source_scope(skill) == "organization" and not policy.allows_skill(skill_id):
             continue
-        if _skill_source_scope(skill) != "organization" and skill_id in hidden_l1_keys:
+        # 个人技能：评级库异常时全部隐藏（fail-closed），正常时按 L1 隐藏集裁剪。
+        if _skill_source_scope(skill) != "organization" and (l1_filter_failed or skill_id in hidden_l1_keys):
             continue
         if not skill_id or skill_id in seen:
             continue

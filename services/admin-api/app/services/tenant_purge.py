@@ -746,14 +746,25 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
         errors.append(f"files: {exc}")
         await _task_store.mark_persisted(tenant_id, task_id, "files", "failed")
 
-    await _task_store.mark_persisted(tenant_id, task_id, "mongo", "running")
-    try:
-        await _phase_mongo(tenant_id)
-        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "done")
-    except Exception as exc:
-        logger.exception("purge %s: mongo phase failed", tenant_id)
-        errors.append(f"mongo: {exc}")
-        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "failed")
+    # 复审 2026-11-19 新B-1：上游阶段（vectors/files）失败时**不得**继续
+    # mongo 全删——否则 `_record_purge_failure` 释放锁后 restore 会把租户
+    # 翻回 active，得到「活跃但空数据」租户。短路到失败处理，保留全部
+    # mongo 行供重试收敛（与 :728 注释承诺一致）。
+    if errors:
+        logger.error(
+            "purge %s: upstream phases failed (%s); aborting before mongo delete",
+            tenant_id, "; ".join(errors),
+        )
+        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "skipped")
+    else:
+        await _task_store.mark_persisted(tenant_id, task_id, "mongo", "running")
+        try:
+            await _phase_mongo(tenant_id)
+            await _task_store.mark_persisted(tenant_id, task_id, "mongo", "done")
+        except Exception as exc:
+            logger.exception("purge %s: mongo phase failed", tenant_id)
+            errors.append(f"mongo: {exc}")
+            await _task_store.mark_persisted(tenant_id, task_id, "mongo", "failed")
 
     ok = not errors
     error_text = "; ".join(errors)

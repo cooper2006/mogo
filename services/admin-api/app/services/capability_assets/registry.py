@@ -225,13 +225,13 @@ class CapabilityAssetRegistry:
 COLLECTION = "capability_assets"
 
 
-def _asset_to_row(asset: CapabilityAsset) -> dict[str, Any]:
+def _asset_to_row(asset: CapabilityAsset, tenant_id: str = "default") -> dict[str, Any]:
     return {
         "asset_id": asset.asset_id,
-        # 045 P3（D8 租户化）：018 注册走 service-token 端点，无租户上下文，
-        # 落 "default"；多租户推广时由注册调用方显式传入。读侧兼容历史无
-        # tenant_id 的行（employees repository `_scope` 同口径）。
-        "tenant_id": "default",
+        # 045 P3（D8 租户化；复审 2026-11-19 新D-3）：注册时从调用方显式取
+        # tenant_id，默认 default 兼容既有调用。读侧三处按 tenant 过滤，
+        # 非默认租户注册的资产此前不可见/不可上架。
+        "tenant_id": str(tenant_id or "default"),
         # Cross-service read aliases: chat-api (012 AgentCard generation, FR-12)
         # reads this collection with `key` / `display_name` / `status`; writing
         # both spellings keeps the shared collection readable from either side
@@ -278,18 +278,36 @@ class PersistedCapabilityRegistry:
     methods that read/write the ``capability_assets`` collection.
     """
 
-    async def register(self, asset: CapabilityAsset) -> None:
+    async def register(self, asset: CapabilityAsset, *, tenant_id: str | None = None) -> None:
         from app.core.db import get_db
 
         db = get_db()
-        row = _asset_to_row(asset)
-        await db[COLLECTION].replace_one({"asset_id": asset.asset_id}, row, upsert=True)
+        row = _asset_to_row(asset, tenant_id=tenant_id or "default")
+        if tenant_id is None:
+            # 无租户上下文（旧 service-token 端点）：不覆盖已有文档的 tenant_id，
+            # 仅首次插入落 default——避免把非 default 资产改写为 default（新D-3）。
+            row.pop("tenant_id", None)
+            await db[COLLECTION].update_one(
+                {"asset_id": asset.asset_id},
+                {"$set": row, "$setOnInsert": {"tenant_id": "default"}},
+                upsert=True,
+            )
+            return
+        # 显式租户：租户坐标进匹配键，避免跨租户同 asset_id 互相覆盖。
+        await db[COLLECTION].replace_one(
+            {"asset_id": asset.asset_id, "tenant_id": str(tenant_id)},
+            row,
+            upsert=True,
+        )
 
-    async def get(self, asset_id: str) -> Optional[CapabilityAsset]:
+    async def get(self, asset_id: str, *, tenant_id: str | None = None) -> Optional[CapabilityAsset]:
         from app.core.db import get_db
 
         db = get_db()
-        row = await db[COLLECTION].find_one({"asset_id": asset_id})
+        query: dict[str, Any] = {"asset_id": asset_id}
+        if tenant_id is not None:
+            query["tenant_id"] = str(tenant_id)
+        row = await db[COLLECTION].find_one(query)
         return _row_to_asset(row) if row else None
 
     async def list_all(self, *, state: Optional[str] = None) -> list[CapabilityAsset]:
@@ -302,19 +320,21 @@ class PersistedCapabilityRegistry:
         rows = await db[COLLECTION].find(query).to_list(length=500)
         return [_row_to_asset(r) for r in rows]
 
-    async def discover_and_register(self, candidates: Iterable[dict[str, Any]]) -> DiscoveryReport:
+    async def discover_and_register(
+        self, candidates: Iterable[dict[str, Any]], *, tenant_id: str | None = None
+    ) -> DiscoveryReport:
         """Discover candidates and persist them in one step (FR-2 / FR-10)."""
         report = discover_assets(candidates)
         for asset in report.discovered:
-            await self.register(asset)
+            await self.register(asset, tenant_id=tenant_id)
         return report
 
-    async def update_contract(self, asset_id: str, document: Any, *, role: str = "") -> dict[str, Any]:
-        asset = await self.get(asset_id)
+    async def update_contract(self, asset_id: str, document: Any, *, role: str = "", tenant_id: str | None = None) -> dict[str, Any]:
+        asset = await self.get(asset_id, tenant_id=tenant_id)
         if asset is None:
             raise AssetError(f"asset not found: {asset_id}")
         diff = asset.update_contract(document)
-        await self.register(asset)
+        await self.register(asset, tenant_id=tenant_id)
         return diff
 
     async def set_state(self, asset_id: str, state: str, *, role: str = "") -> None:

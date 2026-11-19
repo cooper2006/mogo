@@ -239,7 +239,7 @@ async def _register_capability_asset(
             method=str(config.get("method") or "").upper(),
             kind="connector",
         )
-        await PersistedCapabilityRegistry().register(asset)
+        await PersistedCapabilityRegistry().register(asset, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 - 治理层失败不影响连接器可用
         logger.warning("connector capability asset registration failed: %s", exc)
 

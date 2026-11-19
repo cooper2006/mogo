@@ -68,9 +68,12 @@ class EmployeeRepository:
             [("tenant_id", 1), ("status", 1)], name="employee_tenant_status"
         )
         # 045 P3：员工发布快照版本序列（可回看验收）。
+        # 复审 2026-11-19 新D-1：unique=True 保证并发下 version 不重复；
+        # 读后写由 _release_snapshot 的有限次冲突重试收敛。
         await self.db[EMPLOYEE_RELEASES_COLLECTION].create_index(
-            [("tenant_id", 1), ("employee_id", 1), ("version", -1)],
+            [("tenant_id", 1), ("employee_id", 1), ("version", 1)],
             name="employee_release_version",
+            unique=True,
         )
 
     # --- 045 P3：员工发布版本快照（设计稿 §4.2 employee 行；051 R-5）-----------
@@ -78,32 +81,47 @@ class EmployeeRepository:
     async def _release_snapshot(
         self, tenant_id: str, employee_id: str, doc: dict[str, Any], *, actor: str, action: str
     ) -> int | None:
-        """档案创建/变更后写不可变版本快照（失败不阻断主流程，日志可发现）。"""
+        """档案创建/变更后写不可变版本快照（失败不阻断主流程，日志可发现）。
+
+        复审 2026-11-19 新D-1：version 读后写存在并发竞态。唯一索引
+        ``(tenant_id, employee_id, version)`` 兜底，冲突时重读最新 version
+        重试（有限次），避免并发 create/update 产生重复版本。
+        """
         try:
             import hashlib
             import json as _json
 
-            previous = await self.db[EMPLOYEE_RELEASES_COLLECTION].find_one(
-                {"tenant_id": tenant_id, "employee_id": employee_id},
-                sort=[("version", -1)],
-            )
-            version = int((previous or {}).get("version") or 0) + 1
             snapshot = dict(doc)
             # digest 对稳定 JSON 计算（datetime 由 default=str 归一）。
             digest = hashlib.sha256(
                 _json.dumps(snapshot, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")
             ).hexdigest()
-            await self.db[EMPLOYEE_RELEASES_COLLECTION].insert_one({
-                "tenant_id": tenant_id,
-                "employee_id": employee_id,
-                "version": version,
-                "action": action,
-                "snapshot": dict(doc),
-                "digest": digest,
-                "released_at": utcnow(),
-                "released_by": str(actor or ""),
-            })
-            return version
+            last_error: Exception | None = None
+            for _attempt in range(3):
+                previous = await self.db[EMPLOYEE_RELEASES_COLLECTION].find_one(
+                    {"tenant_id": tenant_id, "employee_id": employee_id},
+                    sort=[("version", -1)],
+                )
+                version = int((previous or {}).get("version") or 0) + 1
+                try:
+                    await self.db[EMPLOYEE_RELEASES_COLLECTION].insert_one({
+                        "tenant_id": tenant_id,
+                        "employee_id": employee_id,
+                        "version": version,
+                        "action": action,
+                        "snapshot": dict(doc),
+                        "digest": digest,
+                        "released_at": utcnow(),
+                        "released_by": str(actor or ""),
+                    })
+                    return version
+                except Exception as exc:
+                    # 仅唯一键冲突重试（pymongo/panweidb 门面异常类名兼容）。
+                    if "DuplicateKeyError" not in type(exc).__name__:
+                        raise
+                    last_error = exc
+                    continue
+            raise last_error or RuntimeError("employee release version conflict")
         except Exception as exc:  # pragma: no cover - 快照失败不阻断档案主流程
             import logging
 
