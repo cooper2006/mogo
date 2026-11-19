@@ -18,11 +18,16 @@ image.
 - **表格与卡片操作按钮统一样式**：以浅灰药丸 + 线性图标 + 语义色为标准，建立 admin/user 双侧同源共享工具（`tableActions` / `tableActionIcons` / `TableActionButtons`），覆盖 18+ 表格操作列与数字员工/工具/技能等卡片面板；卡片容器新增 `.mg-grid-card` 共享类替换硬编码阴影（修暗色主题失真）。
 - **全栈镜像 tag 统一**：源码服务统一由 HEAD 短哈希构建与部署。
 - **审批中心合并资产审批（063）**：申领审批并入 `/approvals-center`（「申领审批」/「统一待办」双视图，批准/拒绝/回收在页内完成），`/assets/approvals` 与 `/portal/approvals` 收敛为兼容重定向（透传 `asset_type`/`asset_key`），055 菜单管理只读清单同步清掉残留的「资产审批」项；后端零 diff。
+- **审批内核灰度开关注入运行栈**：`APPROVAL_KERNEL_ENABLED` 此前未进入任何容器 env，R-7 旁路双写恒短路、`approval_tickets` 恒空；compose 双服务透传该开关（默认 false，保持灰度口径），本地 .env 显式开启后，工具审批挂起可端到端产出影子票据。
+- **管理端术语中文化**：菜单「Sandbox 执行记录」→「沙箱执行记录」；Token→词元、Prompt→提示词、Completion→完成（仅改 zh-CN 文案，en-US 与 i18n key 保持不变）。
 
 ### Fixed
 
 - **三流复审 4 项 P1**：L1 过滤异常时 fail-open（改为隐藏个人技能 fail-closed）、员工快照 version 并发竞态（唯一索引 + 冲突重试）、capability_assets 租户坐标不对齐（注册显式透传 tenant）、purge 上游阶段失败仍删 mongo（短路中止）。
 - **admin-api 启动失败**：employee_release 唯一索引沿用旧名触发 MongoDB `IndexKeySpecsConflict`（code 86）导致容器反复重启；新索引改名并加容错，启动不再被索引异常阻断。
+- **管理端工具「测试 / 发现 / 描述生成」全部失败（HTTP 308）**：chat-api 的 external-tools 路由已挂 `/api/v1` 前缀，admin-api 转发仍用旧路径 `/api/external-tools`，FastAPI 返回 308 重定向而 urllib 不跟随，三个能力一并失效；`_backend_url` 改用 `/api/v1/external-tools` 后恢复。
+- **审批中心「统一待办」恒为空**：管理端待办端点的 `tenantId` 缺省空串且前端不传，按 `{"tenant_id": ""}` 过滤永远匹配不到票据；改为缺省回落当前管理员所属租户后统一待办恢复可见（配合 056 R-7 影子双写实测已能产出真实票据）。
+- **部署状态「DSH 版本」长期显示 0.2.2-rc.2**：`dsh-runtime-host` 运行镜像自 2026-11-14 起未随源码晋升到 `0.2.2-rc.5`，该字段读的是运行容器内版本因而显示旧值；重建镜像并全栈重建后显示 `0.2.2-rc.5`。
 
 ### QA / 发布就绪
 
