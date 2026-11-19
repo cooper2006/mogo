@@ -68,13 +68,22 @@ class EmployeeRepository:
             [("tenant_id", 1), ("status", 1)], name="employee_tenant_status"
         )
         # 045 P3：员工发布快照版本序列（可回看验收）。
-        # 复审 2026-11-19 新D-1：unique=True 保证并发下 version 不重复；
-        # 读后写由 _release_snapshot 的有限次冲突重试收敛。
-        await self.db[EMPLOYEE_RELEASES_COLLECTION].create_index(
-            [("tenant_id", 1), ("employee_id", 1), ("version", 1)],
-            name="employee_release_version",
-            unique=True,
-        )
+        # 复审 2026-11-19 新D-1：unique 索引保证并发下 version 不重复。
+        # 注意：名字必须从旧的非唯一索引 `employee_release_version` 改为
+        # `employee_release_version_uq`——MongoDB 同名不同 spec 会抛
+        # IndexKeySpecsConflict(code 86) 阻断启动。旧索引保留兼容存量部署。
+        try:
+            await self.db[EMPLOYEE_RELEASES_COLLECTION].create_index(
+                [("tenant_id", 1), ("employee_id", 1), ("version", 1)],
+                name="employee_release_version_uq",
+                unique=True,
+            )
+        except Exception as exc:  # pragma: no cover - 索引问题不阻断服务启动
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "employee_release_version_uq index creation failed (startup continues): %s", exc
+            )
 
     # --- 045 P3：员工发布版本快照（设计稿 §4.2 employee 行；051 R-5）-----------
 

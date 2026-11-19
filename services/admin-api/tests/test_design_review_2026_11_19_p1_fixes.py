@@ -105,7 +105,7 @@ def test_release_snapshot_unique_index(monkeypatch):
     repo = EmployeeRepository(db=db)
     asyncio.run(repo.ensure_indexes())
     keys, name, unique = db[EMPLOYEE_RELEASES_COLLECTION].indexes[0]
-    assert unique is True and name == "employee_release_version"
+    assert unique is True and name == "employee_release_version_uq"
 
 
 def test_release_snapshot_retry_on_duplicate(monkeypatch):
