@@ -999,7 +999,7 @@ onMounted(reload);
   border-radius: 14px;
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
+  box-shadow: 0 6px 20px var(--mg-shadow-sm);
 }
 
 .metrics-row {
@@ -1030,7 +1030,7 @@ onMounted(reload);
 .metric-card {
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px rgba(29, 54, 110, 0.04);
+  box-shadow: 0 4px 12px var(--mg-shadow-sm);
 }
 
 .metric-main {
@@ -1170,7 +1170,7 @@ onMounted(reload);
 
 .model-config-card:hover {
   border-color: rgba(54, 106, 255, 0.36);
-  box-shadow: 0 10px 28px rgba(33, 58, 126, 0.1);
+  box-shadow: 0 10px 28px var(--mg-shadow-md);
 }
 
 .card-head,
@@ -1380,13 +1380,13 @@ onMounted(reload);
 
 .model-picker-item:hover {
   border-color: rgba(54, 106, 255, 0.4);
-  box-shadow: 0 6px 18px rgba(33, 58, 126, 0.08);
+  box-shadow: 0 6px 18px var(--mg-shadow-md);
   background: var(--mg-bg-surface-hover);
 }
 
 .model-picker-item.is-selected {
   border-color: #366aff;
-  box-shadow: 0 0 0 1px #366aff inset, 0 6px 18px rgba(54, 106, 255, 0.14);
+  box-shadow: inset 0 0 0 1px var(--mg-brand), 0 6px 18px var(--mg-brand-soft);
   background: rgba(54, 106, 255, 0.06);
 }
 

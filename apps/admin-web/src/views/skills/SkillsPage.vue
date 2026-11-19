@@ -596,7 +596,7 @@ onMounted(() => {
   border-radius: 14px;
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
+  box-shadow: 0 6px 20px var(--mg-shadow-sm);
 }
 
 .metrics-row {
@@ -627,7 +627,7 @@ onMounted(() => {
 .metric-card {
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px rgba(29, 54, 110, 0.04);
+  box-shadow: 0 4px 12px var(--mg-shadow-sm);
 }
 
 .metric-main {

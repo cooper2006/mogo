@@ -134,7 +134,18 @@
   --mg-shadow-md: 0 6px 20px rgba(16, 38, 84, 0.07);
   --mg-shadow-lg: 0 16px 40px rgba(16, 38, 84, 0.1);
   --mg-shadow-card: var(--mg-shadow-md);
+
+  --mg-success-glow: rgba(74, 222, 128, 0.22);
+  --mg-warning-glow: rgba(251, 191, 36, 0.22);
+  --mg-danger-glow:  rgba(248, 113, 113, 0.22);
+  --mg-shadow-elevated: 0 24px 70px rgba(var(--mg-navy-800), 0.28);
   --mg-shadow-card-glow: 0 20px 46px rgba(15, 23, 42, 0.11), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+
+  /* ---------- L3 component：状态 glow（用于 health indicator ring / focus ring）---------- */
+  --mg-success-glow: rgba(16, 185, 129, 0.13);
+  --mg-warning-glow: rgba(245, 158, 11, 0.14);
+  --mg-danger-glow:  rgba(239, 68, 68, 0.13);
+  --mg-shadow-elevated: 0 24px 70px rgba(var(--mg-navy-800), 0.12);
 
   /* ---------- L3 component：圆角 ---------- */
   --mg-radius-xs: 4px;
@@ -184,7 +195,6 @@
   --mg-z-header: 10;
   --mg-z-overlay: 100;
 }
-
 /* =============================================================================
  * 深色主题
  * 同时命中 admin-web 的 html.dark 与 user-web 的 html.theme-dark，

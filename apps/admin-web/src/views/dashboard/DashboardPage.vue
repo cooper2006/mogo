@@ -1332,17 +1332,17 @@ onMounted(() => {
   height: 9px;
   border-radius: 999px;
   background: #10b981;
-  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.13);
+  box-shadow: 0 0 0 4px var(--mg-success-glow);
 }
 
 .health-warning .health-dot {
   background: #f59e0b;
-  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.14);
+  box-shadow: 0 0 0 4px var(--mg-warning-glow);
 }
 
 .health-critical .health-dot {
   background: #ef4444;
-  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.13);
+  box-shadow: 0 0 0 4px var(--mg-danger-glow);
 }
 
 .metrics-grid {
@@ -1524,7 +1524,7 @@ onMounted(() => {
 .asset-card:hover {
   border-color: var(--mg-brand-soft-border);
   background: var(--mg-bg-surface-hover);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.08);
+  box-shadow: 0 8px 20px var(--mg-brand-soft);
 }
 
 .todo-mark {

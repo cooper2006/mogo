@@ -70,7 +70,7 @@ onMounted(loadHealth);
 
 .health-card {
   border-radius: 18px;
-  box-shadow: 0 18px 48px rgba(27, 55, 116, 0.08);
+  box-shadow: 0 18px 48px var(--mg-shadow-lg);
 }
 
 .page-head {

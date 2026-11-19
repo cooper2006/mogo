@@ -1294,7 +1294,7 @@ onMounted(() => {
 .shortcut-page-tabs button.active {
   color: var(--mg-brand);
   background: var(--mg-bg-surface);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+  box-shadow: 0 1px 3px var(--mg-shadow-xs);
   font-weight: 600;
 }
 
@@ -1408,7 +1408,7 @@ onMounted(() => {
 
 .provider-row.selected {
   border-color: var(--mg-brand);
-  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--mg-brand-soft);
 }
 
 .provider-name {
