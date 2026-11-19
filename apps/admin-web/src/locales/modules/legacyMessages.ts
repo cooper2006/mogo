@@ -611,7 +611,7 @@ export const legacyMessages: Record<string, LabelMap> = {
   '产生 LLM 调用后，成本将按模型占比在这里展示。': { 'zh-CN': '产生 LLM 调用后，成本将按模型占比在这里展示。', 'en-US': 'Once LLM calls occur, costs by model share appear here.' },
   '成本合计与预测': { 'zh-CN': '成本合计与预测', 'en-US': 'Total cost and forecast' },
   '总成本': { 'zh-CN': '总成本', 'en-US': 'Total cost' },
-  'Token 总量': { 'zh-CN': 'Token 总量', 'en-US': 'Total tokens' },
+  'Token 总量': { 'zh-CN': '词元总量', 'en-US': 'Total tokens' },
   '下期预测（近 4 期均值）': { 'zh-CN': '下期预测（近 4 期均值）', 'en-US': 'Next period forecast (avg. of last 4 periods)' },
   '下期预测': { 'zh-CN': '下期预测', 'en-US': 'Next period forecast' },
   '成本归集维度': { 'zh-CN': '成本归集维度', 'en-US': 'Cost allocation dimensions' },

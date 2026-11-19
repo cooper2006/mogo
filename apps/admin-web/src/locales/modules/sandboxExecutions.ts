@@ -2,7 +2,7 @@
 // 注：查询 / 状态 / 耗时 / Agent 等为全局通用标签，已在 messages.ts 内联定义，
 // 此处仅补充本页面专属、尚未存在的 key。
 export const sandboxExecutionMessages = {
-  'Sandbox 执行记录': { 'zh-CN': 'Sandbox 执行记录', 'en-US': 'Sandbox Execution Records' },
+  'Sandbox 执行记录': { 'zh-CN': '沙箱执行记录', 'en-US': 'Sandbox Execution Records' },
   '按 Agent ID 过滤': { 'zh-CN': '按 Agent ID 过滤', 'en-US': 'Filter by Agent ID' },
   '完成时间': { 'zh-CN': '完成时间', 'en-US': 'Finished At' },
   '退出码': { 'zh-CN': '退出码', 'en-US': 'Exit Code' },

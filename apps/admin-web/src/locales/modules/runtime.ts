@@ -63,7 +63,7 @@ export const runtimeMessages: Record<string, LabelMap> = {
   '工具连接需要检查': { 'zh-CN': '{count} 个工具连接需要检查。', 'en-US': '{count} tool connections need attention.' },
   '工具尚未测试连通性': { 'zh-CN': '{count} 个工具尚未测试连通性。', 'en-US': '{count} tools have not been connectivity-tested.' },
   '模型最近测试失败': { 'zh-CN': '{count} 个模型最近测试失败。', 'en-US': '{count} models failed their recent health checks.' },
-  '调用失败建议查看 Token 统计': { 'zh-CN': '{count} 次调用失败，建议查看 Token 统计。', 'en-US': '{count} calls failed; review Token Statistics.' },
+  '调用失败建议查看 Token 统计': { 'zh-CN': '{count} 次调用失败，建议查看 词元统计。', 'en-US': '{count} calls failed; review Token Statistics.' },
   '启用至少一个 Skill 后可在前台使用。': { 'zh-CN': '启用至少一个 Skill 后可在前台使用。', 'en-US': 'Enable at least one Skill before it can be used by end users.' },
   '管理员': { 'zh-CN': '管理员', 'en-US': 'Administrator' },
   '组织管理员': { 'zh-CN': '组织管理员', 'en-US': 'Organization Admin' },

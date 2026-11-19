@@ -27,10 +27,10 @@ export const modelGroupMessages: Record<string, LabelMap> = {
   'legacy.the_rerank_endpoint_will_be_called_and_its_ranking': { 'zh-CN': '将调用 Rerank 接口并校验排序结果。', 'en-US': 'The Rerank endpoint will be called and its ranking response validated.' },
   // === modelPricing.*（himovo messages.ts 有定义） ===
   'modelPricing.enable': { 'zh-CN': '配置模型单价', 'en-US': 'Configure model pricing' },
-  'modelPricing.help': { 'zh-CN': '按每 100 万 Token 的输入和输出单价估算成本；未配置的调用不会计入成本。', 'en-US': 'Estimate costs from input and output rates per million tokens. Unpriced calls are excluded.' },
+  'modelPricing.help': { 'zh-CN': '按每 100 万 词元 的输入和输出单价估算成本；未配置的调用不会计入成本。', 'en-US': 'Estimate costs from input and output rates per million tokens. Unpriced calls are excluded.' },
   'modelPricing.currency': { 'zh-CN': '币种', 'en-US': 'Currency' },
-  'modelPricing.input': { 'zh-CN': '输入单价 / 100 万 Token', 'en-US': 'Input per million tokens' },
-  'modelPricing.output': { 'zh-CN': '输出单价 / 100 万 Token', 'en-US': 'Output per million tokens' },
+  'modelPricing.input': { 'zh-CN': '输入单价 / 100 万 词元', 'en-US': 'Input per million tokens' },
+  'modelPricing.output': { 'zh-CN': '输出单价 / 100 万 词元', 'en-US': 'Output per million tokens' },
   // === additional.image_*（himovo additionalMessages.ts 有定义） ===
   'additional.image_generation_test_succeeded': { 'zh-CN': '图片生成测试成功。', 'en-US': 'Image generation test succeeded.' },
   'additional.image_generation_test_failed': { 'zh-CN': '图片生成测试失败。', 'en-US': 'Image generation test failed.' },

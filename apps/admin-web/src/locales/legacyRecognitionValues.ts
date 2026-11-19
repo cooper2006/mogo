@@ -21,7 +21,7 @@ export const dashboardMessagePatterns = {
   toolConnections: /^(\d+) 个工具连接需要检查。$/,
   toolsUntested: /^(\d+) 个工具尚未测试连通性。$/,
   modelsFailed: /^(\d+) 个模型最近测试失败。$/,
-  callsFailed: /^(\d+) 次调用失败，建议查看 Token 统计。$/,
+  callsFailed: /^(\d+) 次调用失败，建议查看 词元统计。$/,
 } as const;
 
 const generatedDescriptions = new Set([

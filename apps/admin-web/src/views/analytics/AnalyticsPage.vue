@@ -28,7 +28,7 @@
         </div>
       </n-card>
       <n-card class="metric-card metric-card-green" :bordered="false">
-        <div class="metric-label">Prompt</div>
+        <div class="metric-label">{{ t('提示词') }}</div>
         <div class="metric-value">{{ formatNumber(summary.promptTokens) }}</div>
         <div class="metric-note">{{ t('输入 Token') }}</div>
         <div class="metric-icon" aria-hidden="true">
@@ -41,7 +41,7 @@
         </div>
       </n-card>
       <n-card class="metric-card metric-card-purple" :bordered="false">
-        <div class="metric-label">Completion</div>
+        <div class="metric-label">{{ t('完成') }}</div>
         <div class="metric-value">{{ formatNumber(summary.completionTokens) }}</div>
         <div class="metric-note">{{ t('输出 Token') }}</div>
         <div class="metric-icon" aria-hidden="true">
