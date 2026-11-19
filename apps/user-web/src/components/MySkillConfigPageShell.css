@@ -36,7 +36,7 @@
   border: 1px solid #e4eaf5;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 8px 24px rgba(16, 38, 84, 0.05);
+  box-shadow: 0 8px 24px var(--mg-shadow-sm);
 }
 
 .toolbar-copy {
@@ -129,7 +129,7 @@
   --n-text-color-hover: #ffffff !important;
   --n-text-color-pressed: #ffffff !important;
   --n-text-color-focus: #ffffff !important;
-  box-shadow: 0 8px 18px rgba(92, 97, 255, 0.26);
+  box-shadow: 0 8px 18px var(--mg-brand-soft);
 }
 
 :deep(.regenerate-button) {
@@ -160,7 +160,7 @@
   --n-text-color-hover: #ffffff !important;
   --n-text-color-pressed: #ffffff !important;
   --n-text-color-focus: #ffffff !important;
-  box-shadow: 0 8px 18px rgba(92, 97, 255, 0.26);
+  box-shadow: 0 8px 18px var(--mg-brand-soft);
 }
 
 .workflow-grid {
@@ -190,7 +190,7 @@
   border: 1px solid #e4eaf5;
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 10px 30px rgba(16, 38, 84, 0.06);
+  box-shadow: 0 10px 30px var(--mg-shadow-md);
 }
 
 .logic-panel,

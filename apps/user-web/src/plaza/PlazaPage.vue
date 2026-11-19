@@ -90,53 +90,53 @@ onMounted(load)
 .plaza-page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 32px 24px;
+  padding: var(--mg-space-8) var(--mg-space-6);
 }
 .plaza-header h1 {
-  font-size: 28px;
-  margin: 0 0 8px;
+  font-size: var(--mg-font-size-2xl);
+  margin: 0 0 var(--mg-space-2);
 }
 .plaza-header p {
-  color: #888;
-  margin: 0 0 24px;
+  color: var(--mg-text-3);
+  margin: 0 0 var(--mg-space-6);
 }
 .plaza-filters {
   display: flex;
-  gap: 8px;
-  margin-bottom: 24px;
+  gap: var(--mg-space-2);
+  margin-bottom: var(--mg-space-6);
 }
 .plaza-filters button {
-  padding: 6px 14px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  background: #fff;
+  padding: var(--mg-space-1) var(--mg-space-3);
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-bg-surface);
   cursor: pointer;
 }
 .plaza-filters button.active {
-  background: #1677ff;
-  color: #fff;
-  border-color: #1677ff;
+  background: var(--mg-brand);
+  color: var(--mg-text-on-brand);
+  border-color: var(--mg-brand);
 }
 .plaza-hint {
-  color: #888;
+  color: var(--mg-text-3);
 }
 .plaza-error {
-  color: #d03050;
+  color: var(--mg-danger-text);
 }
 .plaza-grid {
   list-style: none;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
+  gap: var(--mg-space-4);
 }
 .plaza-card {
-  border: 1px solid #eee;
-  border-radius: 10px;
-  padding: 16px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
+  padding: var(--mg-space-4);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--mg-space-2);
 }
 .plaza-card-head {
   display: flex;
@@ -144,39 +144,39 @@ onMounted(load)
   align-items: center;
 }
 .plaza-type {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: #e6f4ff;
-  color: #1677ff;
+  font-size: var(--mg-font-size-xs);
+  padding: 2px var(--mg-space-2);
+  border-radius: var(--mg-radius-xs);
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
 }
 .plaza-version {
-  font-size: 12px;
-  color: #888;
+  font-size: var(--mg-font-size-xs);
+  color: var(--mg-text-3);
 }
 .plaza-card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--mg-font-size-base);
 }
 .plaza-desc {
-  color: #666;
-  font-size: 13px;
+  color: var(--mg-text-2);
+  font-size: var(--mg-font-size-sm);
   min-height: 36px;
 }
 .plaza-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
-  color: #999;
+  font-size: var(--mg-font-size-xs);
+  color: var(--mg-text-3);
 }
 .plaza-clone {
   margin-top: auto;
-  padding: 8px;
+  padding: var(--mg-space-2);
   border: none;
-  border-radius: 6px;
-  background: #1677ff;
-  color: #fff;
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-brand);
+  color: var(--mg-text-on-brand);
   cursor: pointer;
 }
 </style>

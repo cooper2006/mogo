@@ -295,8 +295,8 @@
   --n-border-hover: 1px solid #cbd8ef !important;
   --n-border-active: 1px solid #9fb8ee !important;
   --n-border-focus: 1px solid #9fb8ee !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
+  --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
+  --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
   background: #ffffff;
 }
@@ -329,8 +329,8 @@
   --n-border: 0 !important;
   --n-border-active: 0 !important;
   --n-border-focus: 0 !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
+  --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
+  --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
   background: transparent;
 }
@@ -341,8 +341,8 @@
   --n-border-hover: 1px solid #cbd8ef !important;
   --n-border-active: 1px solid #9fb8ee !important;
   --n-border-focus: 1px solid #9fb8ee !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
+  --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
+  --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
   background: #ffffff;
 }
@@ -355,13 +355,13 @@
 
 .step-card:hover {
   border-color: #cbd8ef;
-  box-shadow: 0 8px 18px rgba(30, 48, 89, 0.06);
+  box-shadow: 0 8px 18px var(--mg-shadow-sm);
 }
 
 .step-card.active {
   border-color: #9fb8ee;
   background: #ffffff;
-  box-shadow: 0 8px 22px rgba(45, 77, 140, 0.1);
+  box-shadow: 0 8px 22px var(--mg-shadow-md);
 }
 
 .step-card.dragging {
@@ -370,7 +370,7 @@
 
 .step-card.drag-over {
   border-color: #6f95ff;
-  box-shadow: 0 0 0 2px rgba(111, 149, 255, 0.2) inset;
+  box-shadow: 0 0 0 2px var(--mg-brand-soft) inset;
 }
 
 .drag-handle {
@@ -491,7 +491,7 @@
   border: 1px solid #dfe8f7;
   border-radius: 8px;
   background: #ffffff;
-  box-shadow: 0 -8px 18px rgba(31, 45, 78, 0.06);
+  box-shadow: 0 -8px 18px var(--mg-shadow-sm);
 }
 
 .add-title-row {

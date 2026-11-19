@@ -2715,7 +2715,7 @@ function formatErrorMessage(raw: string): string {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 8px 22px var(--mg-shadow-sm);
   transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
 .prompt-guide-tab:hover,
@@ -2724,7 +2724,7 @@ function formatErrorMessage(raw: string): string {
   border-color: var(--mg-info-border);
   background: var(--mg-info-bg);
   color: var(--mg-brand);
-  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 10px 26px var(--mg-brand-soft);
   outline: none;
 }
 .prompt-guide-tab-icon,
@@ -2822,7 +2822,7 @@ function formatErrorMessage(raw: string): string {
   border-color: var(--mg-info-border);
   background: var(--mg-bg-surface-hover);
   color: var(--mg-brand);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.10);
+  box-shadow: 0 8px 20px var(--mg-brand-soft);
   outline: none;
 }
 .prompt-guide-item.is-locked {
@@ -2872,7 +2872,7 @@ function formatErrorMessage(raw: string): string {
   background: var(--mg-bg-surface);
   padding: 10px 12px;
   color: var(--mg-text-1);
-  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.08);
+  box-shadow: 0 10px 26px var(--mg-brand-soft);
 }
 .prompt-guide-notice-icon {
   display: inline-flex;
@@ -2915,7 +2915,7 @@ function formatErrorMessage(raw: string): string {
 .prompt-guide-config-btn:hover,
 .prompt-guide-config-btn:focus-visible {
   background: var(--mg-brand);
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 8px 18px var(--mg-brand-soft);
   outline: none;
 }
 @media (prefers-reduced-motion: reduce) {

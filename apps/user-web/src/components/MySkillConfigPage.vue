@@ -2757,7 +2757,7 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-text-color-hover: #ffffff !important;
   --n-text-color-pressed: #ffffff !important;
   --n-text-color-focus: #ffffff !important;
-  box-shadow: 0 8px 18px rgba(92, 97, 255, 0.26);
+  box-shadow: 0 8px 18px var(--mg-brand-soft);
 }
 
 :deep(.regenerate-button) {
@@ -2788,7 +2788,7 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-text-color-hover: #ffffff !important;
   --n-text-color-pressed: #ffffff !important;
   --n-text-color-focus: #ffffff !important;
-  box-shadow: 0 8px 18px rgba(92, 97, 255, 0.26);
+  box-shadow: 0 8px 18px var(--mg-brand-soft);
 }
 
 .workflow-grid {
@@ -2818,7 +2818,7 @@ watch(() => [props.userId, props.tenantId], () => {
   border: 1px solid var(--mg-border);
   border-radius: 12px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 10px 30px rgba(16, 38, 84, 0.06);
+  box-shadow: 0 10px 30px var(--mg-shadow-md);
 }
 
 .logic-panel,
@@ -3514,8 +3514,8 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-border-hover: 1px solid #cbd8ef !important;
   --n-border-active: 1px solid #9fb8ee !important;
   --n-border-focus: 1px solid #9fb8ee !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
+  --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
+  --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
   background: var(--mg-bg-surface);
 }
@@ -3548,8 +3548,8 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-border: 0 !important;
   --n-border-active: 0 !important;
   --n-border-focus: 0 !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
+  --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
+  --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
   background: transparent;
 }
@@ -3560,8 +3560,8 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-border-hover: 1px solid #cbd8ef !important;
   --n-border-active: 1px solid #9fb8ee !important;
   --n-border-focus: 1px solid #9fb8ee !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(74, 112, 211, 0.08) !important;
+  --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
+  --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
   background: var(--mg-bg-surface);
 }
@@ -3574,13 +3574,13 @@ watch(() => [props.userId, props.tenantId], () => {
 
 .step-card:hover {
   border-color: var(--mg-border);
-  box-shadow: 0 8px 18px rgba(30, 48, 89, 0.06);
+  box-shadow: 0 8px 18px var(--mg-shadow-sm);
 }
 
 .step-card.active {
   border-color: var(--mg-brand);
   background: var(--mg-bg-surface);
-  box-shadow: 0 8px 22px rgba(45, 77, 140, 0.1);
+  box-shadow: 0 8px 22px var(--mg-shadow-md);
 }
 
 .step-card.dragging {
@@ -3589,7 +3589,7 @@ watch(() => [props.userId, props.tenantId], () => {
 
 .step-card.drag-over {
   border-color: var(--mg-brand);
-  box-shadow: 0 0 0 2px rgba(111, 149, 255, 0.2) inset;
+  box-shadow: 0 0 0 2px var(--mg-brand-soft) inset;
 }
 
 .drag-handle {
@@ -3710,7 +3710,7 @@ watch(() => [props.userId, props.tenantId], () => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 -8px 18px rgba(31, 45, 78, 0.06);
+  box-shadow: 0 -8px 18px var(--mg-shadow-sm);
 }
 
 .add-title-row {

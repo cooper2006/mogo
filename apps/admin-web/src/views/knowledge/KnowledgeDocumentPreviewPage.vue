@@ -1244,7 +1244,7 @@ watch(documentId, (next, previous) => {
 .chunk-item.is-target {
   border-color: var(--mg-brand);
   background: var(--mg-brand-soft);
-  box-shadow: 0 10px 24px rgba(54, 106, 255, 0.14);
+  box-shadow: 0 10px 24px var(--mg-brand-soft);
 }
 
 .chunk-item-head {
@@ -1324,7 +1324,7 @@ watch(documentId, (next, previous) => {
   padding: 12px;
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 24px 64px var(--mg-shadow-lg);
 }
 
 .chunk-image-modal-body img {
@@ -1476,7 +1476,7 @@ watch(documentId, (next, previous) => {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  box-shadow: 0 10px 32px rgba(15, 31, 69, 0.12);
+  box-shadow: 0 10px 32px var(--mg-shadow-md);
 }
 
 .text-preview {
