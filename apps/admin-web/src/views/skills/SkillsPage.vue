@@ -181,12 +181,12 @@
 
   <SkillZipInstaller ref="zipInstallerRef" v-model:show="installVisible" @installed="loadRows" />
 
-  <n-modal v-model:show="detailsVisible" preset="card" :title="selectedPackage?.name || 'Skill'" style="width: 620px">
+  <n-modal v-model:show="detailsVisible" preset="card" :title="selectedPackage?.name || '技能'" style="width: 620px">
     <SkillPackageDetails v-if="selectedPackage" :skill="selectedPackage" />
     <SkillVersionHistory v-if="selectedPackage" ref="versionHistoryRef" :skill-id="selectedPackage.id" />
   </n-modal>
 
-  <n-modal v-model:show="feedbackVisible" preset="card" :title="`${feedbackSkill?.name || 'Skill'} · 评价`" style="width: 640px">
+  <n-modal v-model:show="feedbackVisible" preset="card" :title="`${feedbackSkill?.name || '技能'} · 评价`" style="width: 640px">
     <OrganizationSkillFeedback v-if="feedbackVisible && feedbackSkill" :key="feedbackSkill.id" :skill-id="feedbackSkill.id" />
   </n-modal>
 
@@ -354,7 +354,7 @@ const filters = ref({
 const typeOptions = computed(() => [
   { label: t('写作规范'), value: 'writing_style' },
   { label: t('工作流'), value: 'workflow' },
-  { label: t('普通 Skill'), value: 'ordinary' },
+  { label: t('普通技能'), value: 'ordinary' },
   { label: t('skills.type.expert_package'), value: 'expert_package' },
 ]);
 
@@ -400,7 +400,7 @@ const metricCards = computed(() => {
 function typeText(type: SkillType): string {
   if (type === 'workflow') return t('工作流');
   if (type === 'expert_package') return t('skills.type.expert_package');
-  return type === 'ordinary' ? t('普通 Skill') : t('写作规范');
+  return type === 'ordinary' ? t('普通技能') : t('写作规范');
 }
 
 function resetCreateForm() {

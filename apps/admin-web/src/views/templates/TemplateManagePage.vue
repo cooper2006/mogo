@@ -21,6 +21,7 @@ const templates = ref<TemplateSummary[]>([]);
 const assetType = ref<TemplateAssetType | 'all'>('all');
 
 const typeOptions = [
+  { label: t('全部'), value: 'all' },
   { label: '员工模板', value: 'employee_template' },
   { label: 'SOP 模板', value: 'sop_template' },
 ];
@@ -176,7 +177,6 @@ onMounted(load);
           <NSelect
             v-model:value="assetType"
             :options="typeOptions"
-            clearable
             :placeholder="t('全部类型')"
             style="width: 160px"
             @update:value="load"
