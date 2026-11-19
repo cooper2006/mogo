@@ -302,11 +302,12 @@ export const appRoutes: RouteRecordRaw[] = [
             meta: { title: '资产上架' },
           },
           {
-            // 037: 申领审批（批准即写入用户级 asset:use 授权）
+            // 063: 申领审批功能并入统一审批中心（/approvals-center「申领审批」视图），
+            // 旧路径仅保留重定向（书签 / 045 互链兼容），query（asset_type/asset_key）原样透传。
+            // 菜单节点已删除，menuIgnore 让它也不出现在「菜单管理」的只读路由清单里。
             path: 'approvals',
-            name: 'AssetApprovals',
-            component: () => import('@/views/portal/PortalApprovalPage.vue'),
-            meta: { title: '资产审批' },
+            redirect: (to) => ({ path: '/approvals-center', query: { ...to.query, tab: 'portal' } }),
+            meta: { title: '资产审批', hideInMenu: true, menuIgnore: true },
           },
           {
             // 051: 数字员工归入资产中心（原独立一级菜单，现并入资产中心二级）
@@ -348,9 +349,11 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { hideInMenu: true },
       },
       {
+        // 037 → 045 → 063 逐级收敛：旧门户审批路径直接落到审批中心申领审批视图。
+        // 与 /assets/approvals 一样只保留重定向，不进菜单管理只读清单。
         path: '/portal/approvals',
-        redirect: '/assets/approvals',
-        meta: { hideInMenu: true },
+        redirect: (to) => ({ path: '/approvals-center', query: { ...to.query, tab: 'portal' } }),
+        meta: { hideInMenu: true, menuIgnore: true },
       },
       {
         // 045: 系统审计 —— 审计相关页面统一入口（一级菜单 + 二级子页）

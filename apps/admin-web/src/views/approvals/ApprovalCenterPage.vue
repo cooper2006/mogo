@@ -1,21 +1,53 @@
+<!--
+  056 统一审批中心 —— 063 资产申领审批并入。
+
+  来源组织（tab 隔离，数据源不混排）：
+    - 申领审批（portal）：旧状态机真实可决策数据（fetchPortalApprovals /
+      decidePortalApproval / revokePortalGrant），复用 PortalApprovalPanel；
+    - 统一待办（tool / sop）：056 ApprovalKernel 影子只读视图
+      （/api/v1/admin/approvals/todos/admin），行为与整合前一致。
+
+  默认落「申领审批」（承载完整决策能力）。query 约定：
+    - tab=portal|todos            来源视图
+    - asset_type / asset_key      045 互链聚焦（资产中心「申领」按钮）
+    - source_id                   统一待办 portal 行「查看」定位到申领单
+  060/061 口径：portal 不切换内核，决策仍走旧状态机，不消费影子票据。
+-->
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
-import { h, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { NAlert, NCard, NDataTable, NEmpty, NSpin, NTag, NSpace } from 'naive-ui';
+import { computed, h, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { NAlert, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import {
   fetchApprovalTodos,
   type ApprovalSourceType,
   type ApprovalTodo,
 } from '@/api/approvals';
+import PortalApprovalPanel from './PortalApprovalPanel.vue';
 
+const route = useRoute();
 const router = useRouter();
+
+type CenterTab = 'portal' | 'todos';
+const activeTab = ref<CenterTab>(route.query.tab === 'todos' ? 'todos' : 'portal');
 const loading = ref(false);
 const errorMsg = ref('');
 const items = ref<ApprovalTodo[]>([]);
 const kernelEnabled = ref(false);
 const shadowOnly = ref(false);
+
+/** 045 互链：资产 → 申领聚焦。 */
+const focusAsset = computed(() => {
+  const qType = route.query.asset_type as string | undefined;
+  const qKey = route.query.asset_key as string | undefined;
+  return qType && qKey ? { type: qType, key: qKey } : null;
+});
+
+/** 统一待办 portal 行「查看」→ 聚焦该申领单。 */
+const focusRequestId = computed(() =>
+  typeof route.query.source_id === 'string' && route.query.source_id ? route.query.source_id : null,
+);
 
 const sourceTypeLabel: Record<ApprovalSourceType, string> = {
   tool: '工具审批',
@@ -77,41 +109,80 @@ async function load() {
   }
 }
 
+/** 来源 tab 切换：写回 query（深链 / 本页内切换一致）。 */
+function onTabChange(value: string | number) {
+  const next: CenterTab = value === 'todos' ? 'todos' : 'portal';
+  if (route.query.tab === next) return;
+  router.replace({ path: '/approvals-center', query: { ...route.query, tab: next } });
+  // 申领视图用 v-if 卸载，切回统一待办时补一次拉取，避免展示整合前的旧快照。
+  if (next === 'todos') load();
+}
+
+/** 申领审批决策成功后同步刷新统一待办（影子视图计数 / 列表）。 */
+function handlePanelChanged() {
+  load();
+}
+
+/** 清除聚焦：只保留来源 tab。 */
+function handleClearFocus() {
+  router.replace({ path: '/approvals-center', query: { tab: 'portal' } });
+}
+
 function openDetail(row: ApprovalTodo) {
   if (row.runId) {
     router.push({ path: '/orchestration/runs', query: { runId: row.runId } });
-  } else if (row.sourceType === 'portal') {
-    router.push('/assets/approvals');
+    return;
+  }
+  if (row.sourceType === 'portal') {
+    // 063：portal 待办在本页内定位到申领单，不再跳转独立资产审批页。
+    router.replace({ path: '/approvals-center', query: { tab: 'portal', source_id: row.sourceId } });
   }
 }
+
+// 深链 / 浏览器后退：query 是 tab 的真源。
+watch(
+  () => route.query.tab,
+  (value) => {
+    activeTab.value = value === 'todos' ? 'todos' : 'portal';
+  },
+);
 
 onMounted(load);
 </script>
 
 <template>
   <div class="approval-center">
-    <NAlert
-      v-if="!kernelEnabled"
-      type="info"
-      :show-icon="true"
-      style="margin-bottom: 12px"
-    >{{ t('统一审批内核（056）当前为灰度只读视图：开关') }}<code>APPROVAL_KERNEL_ENABLED</code>{{ t('已开启，待办由 R-7 旁路双写产生；若列表为空，说明暂无影子票据。') }}</NAlert>
-    <NCard :title="t('审批中心 · 统一待办')" :bordered="false">
-      <NSpin :show="loading">
-        <NDataTable
-          :columns="columns"
-          :data="items"
-          :row-key="(row: ApprovalTodo) => row.ticketId"
-          :pagination="{ pageSize: 20 }"
-          :bordered="false"
+    <NTabs v-model:value="activeTab" type="line" animated @update:value="onTabChange">
+      <NTabPane name="portal" :tab="t('申领审批')">
+        <PortalApprovalPanel
+          v-if="activeTab === 'portal'"
+          :active="true"
+          :focus-asset="focusAsset"
+          :focus-request-id="focusRequestId"
+          @changed="handlePanelChanged"
+          @clear-focus="handleClearFocus"
         />
-        <NEmpty
-          v-if="!loading && items.length === 0"
-          description="暂无待办"
-          style="padding: 32px 0"
-        />
-      </NSpin>
-      <p v-if="errorMsg" class="mg-error">{{ errorMsg }}</p>
-    </NCard>
+      </NTabPane>
+      <NTabPane name="todos" :tab="t('统一待办（工具 / SOP）')">
+        <NAlert v-if="!kernelEnabled" type="info" :show-icon="true" style="margin-bottom: 12px">{{ t('统一审批内核（056）当前为灰度只读视图：开关') }}<code>APPROVAL_KERNEL_ENABLED</code>{{ t('已开启，待办由 R-7 旁路双写产生；若列表为空，说明暂无影子票据。') }}</NAlert>
+        <NCard :title="t('审批中心 · 统一待办')" :bordered="false">
+          <NSpin :show="loading">
+            <NDataTable
+              :columns="columns"
+              :data="items"
+              :row-key="(row: ApprovalTodo) => row.ticketId"
+              :pagination="{ pageSize: 20 }"
+              :bordered="false"
+            />
+            <NEmpty
+              v-if="!loading && items.length === 0"
+              description="暂无待办"
+              style="padding: 32px 0"
+            />
+          </NSpin>
+          <p v-if="errorMsg" class="mg-error">{{ errorMsg }}</p>
+        </NCard>
+      </NTabPane>
+    </NTabs>
   </div>
 </template>

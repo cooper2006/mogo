@@ -666,6 +666,6 @@
 
 | 编号 | 特性 | 文档 | 覆盖 | 状态 |
 |---|---|---|---|---|
-| 063 | asset-approval-center-merge（资产审批并入统一审批中心） | spec / plan / tasks 三件套 | US1 审批中心承载申领审批并决策 · US2 统一入口与书签兼容 · US3 来源感知待办视图 · R-1..R-6 | Draft（待实现） |
+| 063 | asset-approval-center-merge（资产审批并入统一审批中心） | spec / plan / tasks 三件套 | US1 审批中心承载申领审批并决策 · US2 统一入口与书签兼容 · US3 来源感知待办视图 · R-1..R-6 | Implemented（2026-11-19 前端整合落地；浏览器场景经本地 mock 桩验证，真实账号待复核） |
 
 **要点**：审批中心（`/approvals-center`）增加来源组织——「申领审批」（portal，读真实可决策数据 `fetchPortalApprovals`）与「统一待办」（tool/sop，影子只读 `fetchApprovalTodos`）；资产审批功能组件化为 `PortalApprovalPanel.vue` 复用；`/assets/approvals` → redirect `/approvals-center?tab=portal`（保留 `asset_type`/`asset_key` query，书签兼容）；`AssetsPage` 申领按钮与 045 互链改向审批中心；055 菜单收敛无孤儿节点。**特性数**：磁盘新增 063 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 063 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。

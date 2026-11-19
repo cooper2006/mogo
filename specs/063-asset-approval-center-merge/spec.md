@@ -1,6 +1,6 @@
 # Feature Specification: 资产审批并入统一审批中心（asset-approval-center-merge）
 
-**Status**: Draft
+**Status**: Implemented（2026-11-19 纯前端整合落地：`vue-tsc` 零新增类型错误、`vite build` 通过、路由重定向与菜单收敛运行时校验通过；浏览器场景（批准 / 拒绝 / 回收 / 重定向 / 聚焦 / 三来源待办）已用本地 mock `admin-api` 桩验证，真实账号与真实数据待 reviewer 复核）
 **Created**: 2026-11-19
 **Source**: 用户 2026-11-19 需求「资产审批功能合并到审批中心」+ 代码级现状勘察（056/061 审批内核 + 管理端审批中心 + 资产中心申领审批页）
 **Branch**: main

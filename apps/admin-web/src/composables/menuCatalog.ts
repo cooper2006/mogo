@@ -114,6 +114,9 @@ function readonlyEntry(
   platformOnly: boolean,
   readonly: MenuReadonlyDef[],
 ): void {
+  // 063：已并入其他页面的旧入口（meta.menuIgnore）不登记进只读清单，
+  // 否则「菜单管理」里会残留一条不再属于任何菜单的空跳转项。
+  if (route.meta?.menuIgnore) return;
   const redirect = typeof route.redirect === 'string' ? route.redirect : '';
   readonly.push({
     key: path,

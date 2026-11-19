@@ -190,7 +190,11 @@ function goPortalListing(row: AssetRow) {
   router.push({ path: '/assets/listings', query: { asset_type: row.assetType, asset_key: row.assetKey } });
 }
 function goPortalApproval(row: AssetRow) {
-  router.push({ path: '/assets/approvals', query: { asset_type: row.assetType, asset_key: row.assetKey } });
+  // 063：申领审批已并入审批中心，资产 → 申领互链直达审批中心「申领审批」视图并聚焦该资产。
+  router.push({
+    path: '/approvals-center',
+    query: { tab: 'portal', asset_type: row.assetType, asset_key: row.assetKey },
+  });
 }
 
 onMounted(loadAll);
