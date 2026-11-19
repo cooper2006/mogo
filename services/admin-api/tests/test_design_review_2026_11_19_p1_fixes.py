@@ -124,8 +124,8 @@ def test_release_snapshot_retry_on_duplicate(monkeypatch):
     async def racing_insert(doc):
         calls["n"] += 1
         if calls["n"] == 1:
-            # 模拟另一并发请求抢先写入相同 version
-            await original_insert({**doc})
+            # 模拟另一并发请求已抢先写入相同 version（col 中已有 v1），
+            # 当前请求撞唯一键抛冲突；重试应读到 v1 后写 v2。
             raise _DuplicateKeyError("conflict")
         return await original_insert(doc)
 
