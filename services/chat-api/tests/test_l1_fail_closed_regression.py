@@ -19,7 +19,7 @@ def _stub_endpoints(monkeypatch):
     async def personal(*args, **kwargs):
         return [
             {"id": "personal-1", "name": "Mine", "enabled": True},
-            {"id": "org-1", "name": "Org", "enabled": True, "sourceScope": "organization"},
+            {"id": "org_skill:1", "name": "Org", "enabled": True, "visibility": "organization"},
         ]
 
     async def organization(*args, **kwargs):
@@ -53,11 +53,11 @@ def test_l1_filter_failure_hides_personal_skills(monkeypatch, _stub_endpoints):
         core_db, "get_db", lambda: {"trust_ratings": BrokenCollection()}, raising=False
     )
     response = asyncio.run(skill_api.list_selectable_skills(
-        userId="u-1", tenantId="t-1", scope="all", keyword="", cursor=None, limit=20,
+        user_id="u-1", tenant_id="t-1", scope="all", keyword="", cursor=None, limit=20,
     ))
     ids = [item["id"] for item in response.data["items"]]
     assert "personal-1" not in ids, "评级库异常时个人技能必须隐藏（fail-closed）"
-    assert "org-1" in ids, "组织技能按 Q2 不受 L1 裁剪"
+    assert "org_skill:1" in ids, "组织技能按 Q2 不受 L1 裁剪"
 
 
 def test_l1_filter_normal_hides_only_non_owner_l1(monkeypatch, _stub_endpoints):
@@ -81,8 +81,8 @@ def test_l1_filter_normal_hides_only_non_owner_l1(monkeypatch, _stub_endpoints):
         core_db, "get_db", lambda: {"trust_ratings": RatingsCollection()}, raising=False
     )
     response = asyncio.run(skill_api.list_selectable_skills(
-        userId="u-1", tenantId="t-1", scope="all", keyword="", cursor=None, limit=20,
+        user_id="u-1", tenant_id="t-1", scope="all", keyword="", cursor=None, limit=20,
     ))
     ids = [item["id"] for item in response.data["items"]]
     assert "personal-1" not in ids
-    assert "org-1" in ids
+    assert "org_skill:1" in ids
