@@ -72,7 +72,13 @@ async function submit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" :title="t('注册能力资产')" style="width:560px">
+  <NModal
+    :show="show"
+    preset="card"
+    :title="t('注册能力资产')"
+    style="width:560px"
+    @update:show="(v: boolean) => emit('update:show', v)"
+  >
     <NForm label-placement="top">
       <NFormItem :label="t('资产名称')">
         <NInput v-model:value="form.name" :placeholder="t('请输入资产名称')" />
