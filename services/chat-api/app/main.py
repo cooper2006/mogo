@@ -688,7 +688,7 @@ async def startup_event() -> None:
 
 @app.on_event("shutdown")
 async def shutdown_event() -> None:
-    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task, _approval_audit_flush_task
+    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task, _token_usage_reconcile_task, _approval_audit_flush_task
     for callback in reversed(product_extension.shutdown):
         result = callback()
         if asyncio.iscoroutine(result):
