@@ -86,13 +86,17 @@ async def list_admin_approval_todos(
 
     复用 ``ApprovalKernel.list_todos`` 的统一视图；返回结构与前缀 ``/todos`` 的内部端点一致，
     便于前端统一渲染。开关 ``APPROVAL_KERNEL_ENABLED`` 关闭（默认）时仍返回空列表（灰度期预期）。
+
+    tenantId 未显式传入时回落当前管理员所属租户——查询按 ``{"tenant_id": <值>}``
+    精确过滤，空串永远匹配不到任何票据（2026-11-19 修复：管理端统一待办恒空）。
     """
     from app.common.approval_kernel import ApprovalKernel
     from app.core.db import get_db
 
+    tenant_id = str(tenantId or "").strip() or str(current_user.get("tenant_id") or "default")
     kernel = ApprovalKernel(db=get_db(), audit_db=get_db())
     todos = await kernel.list_todos(
-        tenant_id=str(tenantId or ""),
+        tenant_id=tenant_id,
         approver_id=str(approver or ""),
         status=status,  # type: ignore[arg-type]
     )

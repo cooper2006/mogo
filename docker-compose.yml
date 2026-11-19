@@ -757,6 +757,11 @@ services:
       OPENAI_API_KEY: ""
       MONGODB_URI: ${MOGO_MONGODB_URI:-mongodb://mongo:27017}
       MONGODB_DB: ${MOGO_MONGODB_DB:-mogo_dev}
+      # 056 R-7：统一审批内核影子双写开关（默认 false=关闭，灰度期口径）。
+      # 开启后 tool/portal/sop 三来源签发与决策旁路镜像 approval_tickets；
+      # 影子票据仅在签发时刻产生，不回填存量。生产切换见
+      # docs/runbooks/approval-kernel-cutover.md。
+      APPROVAL_KERNEL_ENABLED: ${APPROVAL_KERNEL_ENABLED:-false}
       # 数据后端开关（MongoDB → PanWeiDB 迁移，见
       # docs/mongo-to-panweidb-migration-plan.md）。默认 mongo，行为不变。
       # PanWeiDB 现在就在本 compose 网络内（`panweidb` 服务，profile 门控），
@@ -1005,6 +1010,8 @@ services:
       # 值统一来自 .env 的 MOGO_MONGODB_URI/DB。
       MONGODB_URI: ${MOGO_MONGODB_URI:-mongodb://mongo:27017}
       MONGODB_DB: ${MOGO_MONGODB_DB:-mogo_dev}
+      # 056 R-7：统一审批内核影子双写开关（与 chat-api 保持一致，默认 false）。
+      APPROVAL_KERNEL_ENABLED: ${APPROVAL_KERNEL_ENABLED:-false}
       # 数据后端开关（MongoDB → PanWeiDB 迁移，见
       # docs/mongo-to-panweidb-migration-plan.md）。默认 mongo，行为不变。
       # PanWeiDB 现在就在本 compose 网络内（`panweidb` 服务，profile 门控），

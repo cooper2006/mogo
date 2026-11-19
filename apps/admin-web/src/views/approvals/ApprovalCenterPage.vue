@@ -183,7 +183,8 @@ onMounted(load);
         />
       </NTabPane>
       <NTabPane name="todos" :tab="t('统一待办（工具 / SOP）')">
-        <NAlert v-if="!kernelEnabled" type="info" :show-icon="true" style="margin-bottom: 12px">{{ t('统一审批内核（056）当前为灰度只读视图：开关') }}<code>APPROVAL_KERNEL_ENABLED</code>{{ t('已开启，待办由 R-7 旁路双写产生；若列表为空，说明暂无影子票据。') }}</NAlert>
+        <NAlert v-if="!kernelEnabled" type="warning" :show-icon="true" style="margin-bottom: 12px">{{ t('统一审批内核（056）当前为灰度只读视图：开关') }}<code>APPROVAL_KERNEL_ENABLED</code>{{ t('未开启（默认关闭），影子双写未生效，统一待办为空属灰度期预期。') }}</NAlert>
+        <NAlert v-else type="info" :show-icon="true" style="margin-bottom: 12px">{{ t('开关') }}<code>APPROVAL_KERNEL_ENABLED</code>{{ t('已开启，待办由 R-7 旁路双写在审批签发时刻产生；若列表为空，说明开启后暂无新签发的审批（影子票据不回填存量）。') }}</NAlert>
         <NCard class="shell-card" :title="t('统一待办列表')" :bordered="false" size="small">
           <NSpin :show="loading">
             <NDataTable

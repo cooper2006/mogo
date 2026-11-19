@@ -151,8 +151,11 @@ def _validate_final_activation(existing: dict[str, Any] | None, patch: dict[str,
 
 def _backend_url(path: str, tenant_id: str) -> str:
     base_url = str(settings.backend_base_url or "http://127.0.0.1:8000").rstrip("/")
+    # chat-api 的 external_tools 路由挂在 /api/v1 前缀（app/main.py include_router）。
+    # 旧路径 /api/external-tools 只会拿到 FastAPI 的 308 重定向，urllib 不跟随，
+    # 导致管理端所有工具测试 / 发现 / 描述生成一律报 HTTP Error 308。
     separator = "&" if "?" in path else "?"
-    return f"{base_url}/api/external-tools{path}{separator}{urllib.parse.urlencode({'tenantId': tenant_id})}"
+    return f"{base_url}/api/v1/external-tools{path}{separator}{urllib.parse.urlencode({'tenantId': tenant_id})}"
 
 
 def _config_timeout_seconds(config: dict[str, Any], default: int = 35) -> int:
