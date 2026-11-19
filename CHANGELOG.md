@@ -6,6 +6,28 @@ image.
 
 ## Unreleased
 
+## v0.2.9 - 2026-11-19
+
+### Added
+
+- **045 统一资产生命周期全量落地**：spec 反向刷新（11 份 spec + INDEX）+ P1 口径统一（统一上架谓词、徽标同源、package 安装即发布）+ P2 组织资源视图（技能/工具/模型只读端点 + 用户端组织导航）+ P3 深度收敛（053 模板上架单源化、capability_assets 租户化、036 L1 消费面接线、员工发布版本快照）。
+- **知识上传失败项的「重新上传」入口**：无文档版本的失败知识不再显示可点击的「重新学习」（后端必然 409），列表操作列改显示「重新上传」直达替换文件 API。
+
+### Changed
+
+- **表格与卡片操作按钮统一样式**：以浅灰药丸 + 线性图标 + 语义色为标准，建立 admin/user 双侧同源共享工具（`tableActions` / `tableActionIcons` / `TableActionButtons`），覆盖 18+ 表格操作列与数字员工/工具/技能等卡片面板；卡片容器新增 `.mg-grid-card` 共享类替换硬编码阴影（修暗色主题失真）。
+- **全栈镜像 tag 统一**：源码服务统一由 HEAD 短哈希构建与部署。
+
+### Fixed
+
+- **三流复审 4 项 P1**：L1 过滤异常时 fail-open（改为隐藏个人技能 fail-closed）、员工快照 version 并发竞态（唯一索引 + 冲突重试）、capability_assets 租户坐标不对齐（注册显式透传 tenant）、purge 上游阶段失败仍删 mongo（短路中止）。
+- **admin-api 启动失败**：employee_release 唯一索引沿用旧名触发 MongoDB `IndexKeySpecsConflict`（code 86）导致容器反复重启；新索引改名并加容错，启动不再被索引异常阻断。
+
+### QA / 发布就绪
+
+- 通用设计复审（业务流/数据流/审批流）再次执行：`deliverables/DESIGN-REVIEW-2026-11-19-THREEFLOWS.md`，对照 11-16 的 17 项问题——11 项已闭合、5 项部分闭合，新发现逐条给出证据与优先级。
+- 谓词契约测试双侧各 16/16 通过；表格/卡片样式改动两侧 `vite build` 通过、无新增类型错误。
+
 ### Fixed
 
 - **dsh-runtime-host 构建校验版本对齐 rc.2（commit `c5a4b936`）**：`services/chat-api/dsh/runtime-host/Dockerfile` 第 174 行硬编码 `@deepseek-ai/dsh-web-frontend@0.2.2-rc.1`，但 `pnpm-lock.yaml` 已解析 `rc.2`，导致离线构建只装 rc.2、校验却找 rc.1 误报 `dist/index.html not found`。改为 `rc.2` 并补注释说明须与 lockfile 保持一致。
