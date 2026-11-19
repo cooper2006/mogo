@@ -1,6 +1,6 @@
 <template>
   <button
-    v-if="failed && retryable"
+    v-if="canRetry"
     type="button"
     class="status-pill status-failed status-retry"
     :title="t('knowledge.click_relearn')"
@@ -22,10 +22,19 @@ import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../../composables/i18n'
 import { isKnowledgeProcessingStatus, knowledgeStatusText } from './knowledgeStatus'
 
-const props = defineProps<{ status: string; revoked?: boolean; deleted?: boolean; retryable?: boolean }>()
+const props = withDefaults(defineProps<{
+  status: string
+  revoked?: boolean
+  deleted?: boolean
+  retryable?: boolean
+  hasDocument?: boolean
+}>(), { retryable: false, hasDocument: true })
 const emit = defineEmits<{ retry: [] }>()
 
 const failed = computed(() => !props.revoked && !props.deleted && props.status === 'failed')
+// 无文档版本的失败项不能 relearn（后端返回 409）——不显示可点击重试徽标，
+// 由调用方的「重新上传」入口承接（2026-11-19 UI 状态同步修复）。
+const canRetry = computed(() => failed.value && props.retryable && props.hasDocument)
 const processing = computed(() => !props.revoked && !props.deleted && isKnowledgeProcessingStatus(props.status))
 const label = computed(() => props.deleted ? t('knowledge.status_deleted') : knowledgeStatusText(props.status, props.revoked))
 const statusClass = computed(() => ({

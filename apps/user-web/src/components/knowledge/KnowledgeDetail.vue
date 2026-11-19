@@ -16,7 +16,7 @@
           <n-tab-pane name="metadata" :tab="t('knowledge.info')">
             <div class="knowledge-state-row">
               <span>{{ t('knowledge.learning_status') }}</span>
-              <KnowledgeLearningStatus :status="knowledge.status" :retryable="canRetry" @retry="retryFromStatus" />
+              <KnowledgeLearningStatus :status="knowledge.status" :retryable="canRetry" :has-document="!!knowledge.activeDocumentId" @retry="retryFromStatus" />
             </div>
             <n-alert v-if="knowledge.status==='failed' && knowledge.error" type="error" :show-icon="false" class="learning-error">{{ knowledge.error }}</n-alert>
             <KnowledgeMetadataForm v-if="knowledge.isOwner" :knowledge="knowledge" @saved="metadataSaved" />
@@ -68,7 +68,7 @@ const props=defineProps<{show:boolean;item:PersonalKnowledge|null}>()
 const emit=defineEmits<{ 'update:show':[value:boolean]; changed:[] }>()
 const message=useMessage(),dialog=useDialog(),knowledge=ref<PersonalKnowledge|null>(null),tab=ref('discussion'),grants=ref<KnowledgeGrant[]>([]),grantsLoading=ref(false),shareOpen=ref(false),replacePicker=ref<HTMLInputElement|null>(null),replacing=ref(false),shareSeenReported=ref(false)
 const revokeOptions=computed(()=>[{label:t('knowledge.revoke_single'),key:'single'},{label:t('knowledge.revoke_cascade'),key:'cascade'}])
-const canRetry=computed(()=>Boolean(knowledge.value?.isOwner&&knowledge.value.status==='failed'))
+const canRetry=computed(()=>Boolean(knowledge.value?.isOwner&&knowledge.value.status==='failed'&&knowledge.value.activeDocumentId))
 
 async function load(includeGrants=true){
   if(!props.item)return

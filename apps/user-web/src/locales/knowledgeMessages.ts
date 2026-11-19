@@ -54,6 +54,10 @@ export const knowledgeMessages = {
   'knowledge.relearn_confirm': { zh: '确定重新学习“{name}”吗？将重新解析、切片并建立索引。', en: 'Relearn “{name}”? The document will be parsed, chunked, and indexed again.' },
   'knowledge.relearn_submitted': { zh: '已重新提交学习', en: 'Relearning submitted' },
   'knowledge.relearn_failed': { zh: '重新学习失败', en: 'Failed to relearn' },
+  // 无文档版本的失败项：不能 relearn（409），改走替换上传。
+  'knowledge.reupload': { zh: '重新上传', en: 'Re-upload' },
+  'knowledge.reupload_submitted': { zh: '已重新上传，正在重新学习', en: 'Re-uploaded; relearning' },
+  'knowledge.reupload_failed': { zh: '重新上传失败', en: 'Failed to re-upload' },
   'knowledge.delete_title': { zh: '删除知识', en: 'Delete knowledge' },
   'knowledge.delete_confirm': { zh: '确定删除“{name}”吗？', en: 'Delete “{name}”?' },
   'knowledge.delete_shared_confirm': { zh: '“{name}”已分享给 {count} 人。删除后，所有被分享者都将无法继续预览、评论、分享或在对话中使用。确定删除吗？', en: '“{name}” is shared with {count} people. Deleting it will prevent every recipient from previewing, commenting, resharing, or using it in chat. Delete it?' },

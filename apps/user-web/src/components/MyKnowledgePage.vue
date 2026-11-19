@@ -27,7 +27,7 @@
                     <span :title="item.description || t('knowledge.no_description')">{{ item.description || t('knowledge.no_description') }}</span>
                     <div v-if="item.tags.length" class="row-tags"><n-tag v-for="tag in item.tags" :key="tag" size="tiny" :bordered="false">{{ tag }}</n-tag></div>
                   </div>
-                  <div><KnowledgeLearningStatus :status="item.status" :revoked="item.accessStatus==='revoked'" :deleted="item.accessStatus==='deleted'" :retryable="view==='mine'" @retry="retryFromStatus(item)" /></div>
+                  <div><KnowledgeLearningStatus :status="item.status" :revoked="item.accessStatus==='revoked'" :deleted="item.accessStatus==='deleted'" :retryable="view==='mine'" :has-document="!!item.activeDocumentId" @retry="retryFromStatus(item)" /></div>
                   <div class="context-column context-text">
                     <template v-if="view === 'shared'">{{ item.grantedBy?.displayName || item.grantedBy?.username || t('knowledge.colleague') }} · {{ t(item.canReshare ? 'knowledge.can_reshare' : 'knowledge.cannot_reshare') }}</template>
                     <template v-else-if="view === 'org'">{{ item.orgSource }}</template>
@@ -35,6 +35,7 @@
                   </div>
                   <time>{{ formatTime(item.updatedAt) }}</time>
                   <div class="row-actions" @click.stop>
+                    <n-button v-if="view==='mine'&&item.status==='failed'&&!item.activeDocumentId" text type="primary" @click="startReupload(item)"><template #icon><n-icon><CloudUploadOutline /></n-icon></template>{{ t('knowledge.reupload') }}</n-button>
                     <n-button v-if="view==='mine'" text @click="showMoveKnowledge(item)"><template #icon><n-icon><MoveOutline /></n-icon></template>{{ t('knowledge.move') }}</n-button>
                     <n-button v-if="view==='mine'" text type="error" @click="remove(item)"><template #icon><n-icon><TrashOutline /></n-icon></template>{{ t('knowledge.delete') }}</n-button>
                     <n-button v-if="view==='shared'&&item.accessStatus==='deleted'" text type="error" @click="dismissDeleted(item)"><template #icon><n-icon><TrashOutline /></n-icon></template>{{ t('knowledge.dismiss_deleted') }}</n-button>
@@ -48,6 +49,7 @@
       </main>
     </div>
     <KnowledgeUploadDialog v-model:show="uploadOpen" :directory-id="directoryId" @uploaded="loadAll" />
+    <input ref="reuploadPicker" type="file" hidden @change="submitReupload" />
     <KnowledgeDirectoryMoveDialog v-model:show="directoryMoveOpen" :item="movingDirectory" :directories="directories" @moved="loadAll" />
     <KnowledgeResourceMoveDialog v-model:show="resourceMoveOpen" :item="movingResource" :directories="directories" @moved="loadAll" />
     <KnowledgeDetail v-model:show="detailOpen" :item="selected" @changed="handleDetailChanged" />
@@ -60,7 +62,7 @@ import CloudUploadOutline from '@vicons/ionicons5/es/CloudUploadOutline'
 import MoveOutline from '@vicons/ionicons5/es/MoveOutline'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import TrashOutline from '@vicons/ionicons5/es/TrashOutline'
-import { createKnowledgeDirectory, deleteKnowledgeDirectory, deletePersonalKnowledge, dismissDeletedPersonalKnowledge, fetchKnowledgeDirectories, fetchOrganizationKnowledge, fetchPersonalKnowledge, relearnPersonalKnowledge, updateKnowledgeDirectory, uploadPersonalKnowledge, type KnowledgeDirectory, type OrganizationKnowledge, type PersonalKnowledge } from '../api/personalKnowledge'
+import { createKnowledgeDirectory, deleteKnowledgeDirectory, deletePersonalKnowledge, dismissDeletedPersonalKnowledge, fetchKnowledgeDirectories, fetchOrganizationKnowledge, fetchPersonalKnowledge, relearnPersonalKnowledge, replacePersonalKnowledge, updateKnowledgeDirectory, uploadPersonalKnowledge, type KnowledgeDirectory, type OrganizationKnowledge, type PersonalKnowledge } from '../api/personalKnowledge'
 import { fetchKnowledgeSourcePreview } from '../api/knowledgeSources'
 import { useStatusPolling } from '../composables/useStatusPolling'
 import { t } from '../composables/i18n'
@@ -72,7 +74,7 @@ import KnowledgeDetail from './knowledge/KnowledgeDetail.vue'
 import KnowledgeLearningStatus from './knowledge/KnowledgeLearningStatus.vue'
 import { isKnowledgeProcessingStatus } from './knowledge/knowledgeStatus'
 const props=defineProps<{sharedUnreadCount:number;unreadCount:number}>()
-const emit=defineEmits<{viewed:[]}>(),message=useMessage(),dialog=useDialog(),view=ref<'mine'|'shared'|'org'>('mine'),directoryId=ref('all'),directories=ref<KnowledgeDirectory[]>([]),rootCount=ref(0),items=ref<Array<PersonalKnowledge&{orgSource?:string}>>([]),keyword=ref(''),page=ref(1),pageSize=ref(12),total=ref(0),loading=ref(false),uploadOpen=ref(false),directoryMoveOpen=ref(false),movingDirectory=ref<KnowledgeDirectory|null>(null),resourceMoveOpen=ref(false),movingResource=ref<PersonalKnowledge|null>(null),detailOpen=ref(false),selected=ref<PersonalKnowledge|null>(null),dragActive=ref(false)
+const emit=defineEmits<{viewed:[]}>(),message=useMessage(),dialog=useDialog(),view=ref<'mine'|'shared'|'org'>('mine'),directoryId=ref('all'),directories=ref<KnowledgeDirectory[]>([]),rootCount=ref(0),items=ref<Array<PersonalKnowledge&{orgSource?:string}>>([]),keyword=ref(''),page=ref(1),pageSize=ref(12),total=ref(0),loading=ref(false),uploadOpen=ref(false),directoryMoveOpen=ref(false),movingDirectory=ref<KnowledgeDirectory|null>(null),resourceMoveOpen=ref(false),movingResource=ref<PersonalKnowledge|null>(null),detailOpen=ref(false),selected=ref<PersonalKnowledge|null>(null),dragActive=ref(false),reuploadPicker=ref<HTMLInputElement|null>(null),reuploadTarget=ref<PersonalKnowledge|null>(null)
 const flatDirectories=computed(()=>{const out:Array<KnowledgeDirectory&{depth:number}>=[];const walk=(rows:KnowledgeDirectory[],depth=0)=>rows.forEach(row=>{out.push({...row,depth});walk(row.children||[],depth+1)});walk(directories.value);return out})
 function directoryName(id:string){return id ? flatDirectories.value.find(row=>row.id===id)?.name || t('knowledge.directory') : t('knowledge.uncategorized')}
 function isDeletedNotice(item:PersonalKnowledge){return view.value==='shared'&&item.accessStatus==='deleted'&&!item.seen}
@@ -101,7 +103,10 @@ async function removeDirectory(item:KnowledgeDirectory){try{await deleteKnowledg
 function open(item:PersonalKnowledge){if(view.value==='org'){void openOrgPreview(item.id);return}selected.value=item;detailOpen.value=true}
 async function openOrgPreview(documentId:string){try{const blob=await fetchKnowledgeSourcePreview(documentId);const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{message.error(t('knowledge.org_preview_failed'))}}
 async function handleDetailChanged(){await loadResources();emit('viewed')}
-function retryFromStatus(item:PersonalKnowledge){if(view.value!=='mine'||item.status!=='failed')return;dialog.warning({title:t('knowledge.relearn_title'),content:t('knowledge.relearn_confirm',{name:item.name}),positiveText:t('knowledge.relearn'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{try{await relearnPersonalKnowledge(item.id);message.success(t('knowledge.relearn_submitted'));await loadResources()}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.relearn_failed'))}}})}
+function retryFromStatus(item:PersonalKnowledge){if(view.value!=='mine'||item.status!=='failed'||!item.activeDocumentId)return;dialog.warning({title:t('knowledge.relearn_title'),content:t('knowledge.relearn_confirm',{name:item.name}),positiveText:t('knowledge.relearn'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{try{await relearnPersonalKnowledge(item.id);message.success(t('knowledge.relearn_submitted'));await loadResources()}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.relearn_failed'))}}})}
+// 无文档版本无法 relearn（409）——走替换上传入口，选择新文件后重新学习。
+function startReupload(item:PersonalKnowledge){if(view.value!=='mine'||item.status!=='failed'||item.activeDocumentId)return;reuploadTarget.value=item;reuploadPicker.value?.click()}
+async function submitReupload(event:Event){const input=event.target as HTMLInputElement;const file=input.files?.[0];const target=reuploadTarget.value;input.value='';reuploadTarget.value=null;if(!file||!target)return;loading.value=true;try{await replacePersonalKnowledge(target.id,file);message.success(t('knowledge.reupload_submitted'));await loadAll()}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.reupload_failed'))}finally{loading.value=false}}
 function remove(item:PersonalKnowledge){const recipients=item.share?.recipientCount||0;dialog.warning({title:t('knowledge.delete_title'),content:t(recipients?'knowledge.delete_shared_confirm':'knowledge.delete_confirm',{name:item.name,count:recipients}),positiveText:t('knowledge.delete'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{await deletePersonalKnowledge(item.id);await loadAll()}})}
 function dismissDeleted(item:PersonalKnowledge){dialog.warning({title:t('knowledge.dismiss_deleted_title'),content:t('knowledge.dismiss_deleted_confirm',{name:item.name}),positiveText:t('knowledge.dismiss_deleted'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{try{await dismissDeletedPersonalKnowledge(item.id);message.success(t('knowledge.dismiss_deleted_success'));await loadResources();emit('viewed')}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.dismiss_deleted_failed'))}}})}
 const MAX_UPLOAD_FILES = 50
