@@ -17,6 +17,7 @@ image.
 
 - **表格与卡片操作按钮统一样式**：以浅灰药丸 + 线性图标 + 语义色为标准，建立 admin/user 双侧同源共享工具（`tableActions` / `tableActionIcons` / `TableActionButtons`），覆盖 18+ 表格操作列与数字员工/工具/技能等卡片面板；卡片容器新增 `.mg-grid-card` 共享类替换硬编码阴影（修暗色主题失真）。
 - **全栈镜像 tag 统一**：源码服务统一由 HEAD 短哈希构建与部署。
+- **审批中心合并资产审批（063）**：申领审批并入 `/approvals-center`（「申领审批」/「统一待办」双视图，批准/拒绝/回收在页内完成），`/assets/approvals` 与 `/portal/approvals` 收敛为兼容重定向（透传 `asset_type`/`asset_key`），055 菜单管理只读清单同步清掉残留的「资产审批」项；后端零 diff。
 
 ### Fixed
 
