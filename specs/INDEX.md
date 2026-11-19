@@ -659,3 +659,13 @@
 `services/chat-api/app/employees/session_binding.py`（新增）· `app/api/endpoints/sessions.py` · `app/api/endpoints/dsh_chat.py` · `app/dsh_runtime/chat_service.py` · `app/orchestration/human_approval.py` · `tests/orchestration/test_document_mode_runs.py`（新增）· `specs/049-project-members/tasks.md` · `specs/051-digital-employee-profile/tasks.md`。
 
 **勾选变更**：049 T022 `[ ]→[x]`、051 T028 `[ ]→[x]`（均附实测证据）；017 T031 保持 `[ ]`（E2E spec 未执行）。
+
+## 十三、2026-11-19 新增特性 063（资产审批并入统一审批中心）
+
+> **性质**：正向 SDD 流程（spec → plan → tasks 先于代码）。用户 2026-11-19 需求「资产审批功能合并到审批中心」；本特性为**管理端前端整合 + 路由收敛**，后端零 diff（portal 决策仍走旧状态机，与 061「portal 不切换内核」口径一致）。本轮**只落文档**（spec/plan/tasks 三件套），代码实现待下一轮按 tasks.md 推进。
+
+| 编号 | 特性 | 文档 | 覆盖 | 状态 |
+|---|---|---|---|---|
+| 063 | asset-approval-center-merge（资产审批并入统一审批中心） | spec / plan / tasks 三件套 | US1 审批中心承载申领审批并决策 · US2 统一入口与书签兼容 · US3 来源感知待办视图 · R-1..R-6 | Draft（待实现） |
+
+**要点**：审批中心（`/approvals-center`）增加来源组织——「申领审批」（portal，读真实可决策数据 `fetchPortalApprovals`）与「统一待办」（tool/sop，影子只读 `fetchApprovalTodos`）；资产审批功能组件化为 `PortalApprovalPanel.vue` 复用；`/assets/approvals` → redirect `/approvals-center?tab=portal`（保留 `asset_type`/`asset_key` query，书签兼容）；`AssetsPage` 申领按钮与 045 互链改向审批中心；055 菜单收敛无孤儿节点。**特性数**：磁盘新增 063 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 063 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。
