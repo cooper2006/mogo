@@ -27,8 +27,31 @@ _MISSING = object()
 
 
 def _matches(doc: dict, filt: dict) -> bool:
-    """Simple equality matcher（本接口只用 kind/state 等值过滤）。"""
-    return all(doc.get(key, _MISSING) == value for key, value in filt.items())
+    """Simplified Mongo matcher.
+
+    本接口用 kind/state 等值过滤 + 045 P3（D8 租户化）的 default 租户
+    $or / $exists 作用域。历史无 tenant_id 的行仅 default 租户可见
+    （与 employees repository _scope 同口径），假件必须支持该语义，
+    否则 045 P3 之后列表恒为空。
+    """
+    if "$or" in filt:
+        rest = {k: v for k, v in filt.items() if k != "$or"}
+        return _matches(doc, rest) and any(_matches(doc, sub) for sub in filt["$or"])
+    for key, value in filt.items():
+        if isinstance(value, dict) and "$exists" in value:
+            # Mongo 语义：$exists 判断键是否存在（值为 null 也算存在）。
+            if (key in doc) != bool(value["$exists"]):
+                return False
+            continue
+        if value is None:
+            # Mongo 语义：{field: None} 同时匹配「缺失」与「显式 null」。
+            if doc.get(key) is not None:
+                return False
+            continue
+        if doc.get(key, _MISSING) == value:
+            continue
+        return False
+    return True
 
 
 class _FakeCursor:

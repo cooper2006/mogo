@@ -215,6 +215,11 @@ def test_persisted_transfer_owner_writes_audit(monkeypatch) -> None:
         async def replace_one(self, flt, row, upsert=False):
             pass
 
+        async def update_one(self, flt, update, upsert=False):
+            # 045 P3：register() 无租户上下文走 update_one($set + $setOnInsert)。
+            # 本用例只断言审计流，落库行为无需仿真。
+            pass
+
         async def find_one(self, flt):
             return {"asset_id": "a", "owner_role": "old_role", "state": "active"}
 
@@ -249,6 +254,18 @@ def test_persisted_set_a2a_exposed_persists_flag(monkeypatch) -> None:
     class _AssetsCol:
         async def replace_one(self, flt, row, upsert=False):
             rows[flt["asset_id"]] = row
+
+        async def update_one(self, flt, update, upsert=False):
+            # 045 P3：register() 无租户上下文走 update_one($set + $setOnInsert，
+            # 键含 asset_id)。$set 合并进已有行，$setOnInsert 仅在插入时生效。
+            row = rows.get(flt["asset_id"])
+            if row is None:
+                if not upsert:
+                    return
+                row = {}
+                rows[flt["asset_id"]] = row
+            row.update(update.get("$set", {}))
+            row.update(update.get("$setOnInsert", {}))
 
         async def find_one(self, flt):
             return rows.get(flt["asset_id"])

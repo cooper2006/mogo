@@ -219,6 +219,12 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     "employees",
     "employee_api_keys",
     "channel_employee_bindings",
+    # 045 digital employee release snapshot: tenant-scoped (employees.repository
+    # EMPLOYEE_RELEASES_COLLECTION, with (tenant_id, employee_id, version) unique index).
+    # Missing it leaves the purged tenant's release versions behind, readable by a
+    # tenant rebuilt with the same id. Found 2026-11-19 standard full QA audit by the
+    # test_tenant_purge whole-tree scan.
+    "employee_releases",
     "orchestration_runs",
 ]
 
