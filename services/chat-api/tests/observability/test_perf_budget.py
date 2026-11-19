@@ -184,7 +184,7 @@ class TestBaselinesYamlOnDisk:
     """确保仓库内 T010 文件可被 loader 读入且关键阈值正确。"""
 
     async def test_parses_and_matches_clarify(self) -> None:
-        repo = Path(__file__).resolve().parents[3]  # tests/observability → repo 根
+        repo = Path(__file__).resolve().parents[4]  # …/services/chat-api/tests/observability → repo 根（benchmarks/ 在顶层）
         path = repo / "benchmarks" / "perf_baselines" / "baselines.yaml"
         assert path.exists(), f"缺少 T010 baselines.yaml: {path}"
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
