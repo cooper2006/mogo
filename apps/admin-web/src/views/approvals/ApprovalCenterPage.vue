@@ -17,7 +17,8 @@
 import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { NAlert, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag } from 'naive-ui';
+import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag } from 'naive-ui';
+import PageIntro from '@/components/PageIntro.vue';
 import { actionSpace } from '../../utils/tableActions';
 import {
   fetchApprovalTodos,
@@ -123,6 +124,13 @@ function handlePanelChanged() {
   load();
 }
 
+/** 页头统一刷新：按当前来源 tab 刷新对应视图。 */
+const panelRef = ref<InstanceType<typeof PortalApprovalPanel> | null>(null);
+function refreshActive() {
+  if (activeTab.value === 'portal') panelRef.value?.reload();
+  else load();
+}
+
 /** 清除聚焦：只保留来源 tab。 */
 function handleClearFocus() {
   router.replace({ path: '/approvals-center', query: { tab: 'portal' } });
@@ -151,10 +159,21 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="approval-center">
+  <div class="mg-page">
+    <PageIntro
+      :title="t('审批中心')"
+      :description="t('集中处理两类审批来源：申领审批为门户真实申领单，可批准 / 拒绝 / 回收，决策即时生效；统一待办为工具 / SOP 的只读影子待办。两类来源分栏呈现，互不混排。')"
+      :tags="[t('申领审批 · 可决策'), t('统一待办 · 只读')]"
+    >
+      <template #actions>
+        <NButton size="small" quaternary :loading="loading" @click="refreshActive">{{ t('刷新') }}</NButton>
+      </template>
+    </PageIntro>
+
     <NTabs v-model:value="activeTab" type="line" animated @update:value="onTabChange">
       <NTabPane name="portal" :tab="t('申领审批')">
         <PortalApprovalPanel
+          ref="panelRef"
           v-if="activeTab === 'portal'"
           :active="true"
           :focus-asset="focusAsset"
@@ -165,7 +184,7 @@ onMounted(load);
       </NTabPane>
       <NTabPane name="todos" :tab="t('统一待办（工具 / SOP）')">
         <NAlert v-if="!kernelEnabled" type="info" :show-icon="true" style="margin-bottom: 12px">{{ t('统一审批内核（056）当前为灰度只读视图：开关') }}<code>APPROVAL_KERNEL_ENABLED</code>{{ t('已开启，待办由 R-7 旁路双写产生；若列表为空，说明暂无影子票据。') }}</NAlert>
-        <NCard :title="t('审批中心 · 统一待办')" :bordered="false">
+        <NCard class="shell-card" :title="t('统一待办列表')" :bordered="false" size="small">
           <NSpin :show="loading">
             <NDataTable
               :columns="columns"

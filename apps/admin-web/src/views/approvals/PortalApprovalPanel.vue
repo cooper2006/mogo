@@ -347,7 +347,7 @@ defineExpose({ reload: load });
       </NSpace>
     </NAlert>
 
-    <NCard :bordered="false" size="small">
+    <NCard class="shell-card" :bordered="false" size="small">
       <template #header>
         <NSpace align="center" justify="space-between">
           <span>{{ t('审批队列') }}</span>
@@ -370,7 +370,7 @@ defineExpose({ reload: load });
           :key="`${group.type}:${group.key}`"
           size="small"
           :bordered="false"
-          class="applied-card"
+          class="applied-card mg-grid-card"
           @click="goAsset(group)"
         >
           <div class="applied-head">
