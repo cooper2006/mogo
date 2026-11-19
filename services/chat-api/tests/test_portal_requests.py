@@ -610,9 +610,13 @@ async def test_catalog_l1_filter_soft_switch():
     db["trust_ratings"].docs.append(
         {"tenant_id": TENANT, "asset_type": "skill", "asset_key": "skill-l1", "level": "L1", "owner_id": OWNER}
     )
+    # 045 P3：默认开启 L1 软裁剪（PORTAL_L1_FILTER_ENABLED=True）→ L1 不进公共目录。
     default = await list_catalog(TENANT, db=db)
-    assert [i["asset_key"] for i in default["items"]] == ["skill-l1"]
-    assert default["items"][0]["rating"] == {"level": "L1", "score": None}
+    assert default["items"] == []
+
+    unfiltered = await list_catalog(TENANT, db=db, l1_filter_enabled=False)
+    assert [i["asset_key"] for i in unfiltered["items"]] == ["skill-l1"]
+    assert unfiltered["items"][0]["rating"] == {"level": "L1", "score": None}
 
     filtered = await list_catalog(TENANT, db=db, l1_filter_enabled=True)
     assert filtered["items"] == []

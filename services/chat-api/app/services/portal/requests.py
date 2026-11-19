@@ -31,6 +31,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 
 from app.core.db import get_db
+from app.core.tenant import DEFAULT_TENANT_ID
 
 from .listings import CATALOG_ASSET_TYPES, find_listing, get_asset_basics, normalize_asset_key
 
@@ -244,10 +245,10 @@ async def _asset_names_map(
     if "capability_asset" in grouped:
         # 045 P3（D8）：历史无 tenant_id 的行仅 default 租户可见（同 list_catalog 口径）。
         scope: dict[str, Any]
-        if str(tenant_id or "") == "default":
+        if str(tenant_id or "") == DEFAULT_TENANT_ID:
             scope = {
                 "$or": [
-                    {"tenant_id": "default"},
+                    {"tenant_id": DEFAULT_TENANT_ID},
                     {"tenant_id": {"$exists": False}},
                     {"tenant_id": None},
                     {"tenant_id": ""},

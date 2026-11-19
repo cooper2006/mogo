@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.db import get_db
+from app.core.tenant import DEFAULT_TENANT_ID
 
 #: 目录支持的资产类型（051 起含 employee；053 起含 dag_definition：SOP 模板副本；
 #: 045 P3 起含广场模板本体 employee_template / sop_template——上架单源化双写）。
@@ -243,10 +244,10 @@ def _capability_tenant_scope(tenant_id: str) -> dict[str, Any]:
     历史无 ``tenant_id`` 的行仅 ``default`` 租户可见（与 admin-api
     ``portal_admin._asset_row`` / employees repository `_scope` 同口径）。
     """
-    if str(tenant_id or "") == "default":
+    if str(tenant_id or "") == DEFAULT_TENANT_ID:
         return {
             "$or": [
-                {"tenant_id": "default"},
+                {"tenant_id": DEFAULT_TENANT_ID},
                 {"tenant_id": {"$exists": False}},
                 {"tenant_id": None},
                 {"tenant_id": ""},
