@@ -6,7 +6,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from app.core.db import get_db
@@ -36,6 +36,9 @@ from app.dsh_runtime.turn_finalization import TurnStateFinalizer
 from app.dsh_runtime.turn_recovery import TurnTerminalRecovery
 from app.enterprise_capabilities.evidence import ExecutionEvidenceRepository
 from app.dsh_runtime.events.authoritative_delivery import DeliveryStore
+
+if TYPE_CHECKING:  # pragma: no cover - 仅类型标注，运行时不导入
+    from app.employees.model import EmployeeProfile
 
 
 @dataclass(frozen=True)
@@ -153,6 +156,7 @@ class DshChatService:
         project_id: str = "default",
         claim_token: str | None = None,
         user_message_id: str | None = None,
+        employee_profile: "EmployeeProfile | None" = None,
     ) -> PreparedTurn:
         gate = self._topic_admission
         if gate is None:
@@ -319,6 +323,25 @@ class DshChatService:
                 project_id=project_id,
             )
             conversation_id = str(conversation["_id"])
+            if employee_profile is not None:
+                # 051 FR-003 / D1 修复（2026-11-19）：门户在 output_spec.employee_id
+                # 声明的员工在此物化快照（与 POST /sessions 同口径）。失败清理刚建的
+                # 空会话后再抛，避免留下孤儿（D2 同类语义）。
+                from app.employees.session_binding import bind_employee_to_session
+
+                try:
+                    await bind_employee_to_session(
+                        session_doc=conversation,
+                        user_id=user_id,
+                        tenant_id=tenant_id,
+                        employee_id=employee_profile.employee_id,
+                        profile=employee_profile,
+                    )
+                except Exception:
+                    await self._conversations.delete_if_empty(
+                        conversation_id, tenant_id=tenant_id, user_id=user_id
+                    )
+                    raise
             try:
                 binding = await self._coordinator.create_binding(
                     tenant_id=tenant_id,

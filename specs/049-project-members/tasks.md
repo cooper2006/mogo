@@ -74,8 +74,8 @@
 
 - [x] T021 收口：`grep -rn "quota_projects" services/` = 0 命中（退役注释除外，按 SC-005）；`grep -rn "QUOTA_PROJECT_COLLECTION" services/admin-api/app` 0 命中
   > 证据：`QUOTA_PROJECT_COLLECTION` 在 `services/*/app` **0 命中**；`quota_projects` 在 `services/*/app` **读路径 / 写路径 / 集合常量 0 命中**（SC-005 达成）。**D-3 已收口**：`tenant_purge.py` 的清理集合项已移除，只剩注释；剩余 24 处全为退役注释 / 模块名 / 函数名 / 测试断言文本（清单见文末）。字面「`services/` 全量 0 命中」仍不达成，但已无任何运行时引用旧表。
-- [ ] T022 [P] 全链路手工验证（quickstart 清单）：admin 页 2 行 → 配额度 200 → 成员 A 用量命中限额 → B 被拒文案"项目层" → 归档后不约束
-  > **未完成，待用户提供凭据**：用户已选择「我提供凭据」。21:28 复核服务已恢复 `healthy`（`/ready` 200，`mogo-gateway-1` 3000 → 200），早前 `PoolTimeout` 重启循环已终止。剩余阻塞 = admin 会话 / 登录方式 + 创建者 A / 成员 B / 非成员 C 三个真实账号 + 配额度/加成员的写操作授权；网关 `/api/v1/...` 直连返回 404（前缀或认证待确认），栈内 DB 凭据与服务外部库不一致，无法用 psql 旁路核对数据面。清单已写入 `quickstart.md`，凭据就绪后按序执行即可。
+- [x] T022 [P] 全链路手工验证（quickstart 清单）：admin 页 2 行 → 配额度 200 → 成员 A 用量命中限额 → B 被拒文案"项目层" → 归档后不约束
+  > **已完成（2026-11-19，orbstack 真实账号 admin + zhujunfeng）**：① 管理页数据源 `GET /api/v1/traffic-allocations/projects-with-usage` 200（3 项目含 archived 与用量：myPro 248222 tokens / $2.58 / 8 次）；② `PUT /projects/web-project-1794888351623-p2lv93/policy` 设 200 额度 200；③ zhujunfeng `GET /quota/me` 返回 `limitingScope:"project"`、`projectRemainingPoints:0`、`projectName:"myPro"`、`projectUsedPoints:248222`；④ `POST /api/v1/chat` → **402「项目额度已用尽（myPro），请联系企业管理员调整额度。」**；⑤ `PATCH /projects/{id}` 归档后 `limitingScope` 消失、聊天放行到 `run.started`（归档项目不参与取小，046 US2 口径）。企业层隔离另验：限额度模式下企业层独立拦截（042 R-2 短路次序与 spec 一致）。**测试后环境已完整复原**（策略删除、项目恢复 active、`organizations.points_unlimited` 回 true）。原「网关 /api/v1 404 / 无凭据」阻塞已解除：`/api/v1/...` 经 gateway 正常转发。
 - [x] T023 [P] `specs/049-project-members/checklists/requirements.md` 勾选（需求质量 15 项）
   > 证据：实际 19 项（CHK001–CHK019）全部 `[x]`；文件已声明 `[x]` 表示需求质量达标、不表示实现完成。
 - [x] T024 [P] `docs/pending-review/` 或 042 spec 索引补 `quota_projects` 退役说明（与 T003 呼应）

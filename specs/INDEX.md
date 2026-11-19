@@ -625,3 +625,37 @@
 | 053 | plaza-template-distribution | 落地更正：portal_listings 单源化 P3 已落地确认（`CATALOG_ASSET_TYPES` 含模板两类、`_asset_row` 模板分支）+ user-web 门户目录/详情/申领前端闭环 | `df63a73f` `f198c3b9` |
 
 **本轮刷新未改变的项**：特性数仍为 **60**（无新增/删除目录）；只增「落地更正」节，不重写原 FR/SC 正文；tasks 勾选数不变。评级页 CSS 高度链修复（`10297b2b` / `147dc451`）为纯展示层缺陷、不涉及规格口径，未单列 spec 条目。
+
+## 十二、2026-11-19 真实账号功能验证与三处链路缺陷修复（orbstack）
+
+> **性质**：以 orbstack 真实栈 + 真实账号（admin / zhujunfeng，同租户）对「待人工验收」项做端到端实测，并把验证中发现的 3 处链路缺陷当轮修复。**不新增特性**（特性数不变）；tasks 勾选仅按实测证据回填 2 项（049 T022、051 T028）。
+
+### 验证结论（原待人工项）
+
+| 特性 | 验证结论 |
+|---|---|
+| 049 T022 全链路 | **5/5 通过**：管理页 3 项目（含 archived/用量）→ 配 200 额度 → `/quota/me` `limitingScope=project` 归因 myPro → 聊天 402「项目额度已用尽（myPro）」→ 归档后项目层消失、聊天放行。**已勾选**。 |
+| 050 审批待办 | **端到端打通**：发 run → `awaiting_approval`（`approval.suspended` + deadline + resume_token）→ 待办 API/UI 双端呈现 → 点批准弹确认框 → **自批被拒「发起人不可审批自己发起的运行」（001 语义 fail-closed）** → 第三方审批人批准 → `status=completed`。admin 侧 `/admin/approvals/todos/admin` 200（`kernelEnabled:false` 符合 061 默认）。 |
+| 017 三范围记忆 | user-web `/memories` 四指标 + 双 tab + CRUD 正常，**时间戳显示正确**（印证 `298cb32a` 修复）；admin `/resources/memories` 指标 9（7/1/1）+ 9 行三范围表格 + 可见范围/策略/配额面板。T031 的真实 E2E spec 仍未执行，按诚实口径保持 `[ ]`。 |
+| 051 T028 员工选择 | **缺口闭环**（D1 修复后）：管理页 3 卡片、门户按 049 口径 2/3、下拉选中员工 → 发消息 → 会话 `employee_id` 实测落库。**已勾选**。 |
+
+### 本轮缺陷与修复
+
+| # | 缺陷 | 根因 | 修复 |
+|---|---|---|---|
+| D1 | 门户选员工发起会话静默不生效 | 前端把 `employee_id` 放 chat 请求 `output_spec`（`useChatRuntimeStore.ts:461`），chat-api `dsh_chat.py` 全链路无消费方（只读会话文档 `employee_profile`） | 新建 `app/employees/session_binding.py`（校验/物化/写回/审计单一实现）；`dsh_chat` 新会话消费 `output_spec.employee_id` 并把档案交给 `prepare_turn`；`chat_service.prepare_turn` 会话创建后物化快照（失败清理空会话后抛） |
+| D2 | 会话创建非原子，绑定失败留孤儿会话 | `sessions.py::create_session` 先落库后校验员工 | 校验前置（`resolve_bindable_employee` 失败即 4xx 不落库），通过后再 `create_session` + 写绑定；`_bind_session_employee` 保留为兼容包装但委托新模块 |
+| D3 | 文档级非 graph 模式全部 422 | `human_approval.py::RunDriver.start` 无条件要求 `mode=graph`，与 `loader.py` 的「有审批节点 AND 非 graph」条件不一致，错误信息误提 human_approval | 与 loader 条件对齐；无审批节点的非 graph 文档交 `dispatch.execute_orchestration`，运行仍落 `orchestration_runs`（`outcomes.__document__` 折叠 + completed/failed），含审批节点的非 graph 仍 fail-closed |
+
+### 验证证据
+
+- **D3 实测**：`round_robin`/`debate`（`payload.role`）→ 200 `completed`（`outcomes.__document__` 含 `chosen`/`strategy`/`candidates`）；`team`/`supervisor` → 200 + 真实执行失败（production runner 无 agent 会话时诚实降级，非模式拒绝）；`team + human_approval` → 422 正确 fail-closed。
+- **D1/D2 实测**：`/chat` 新会话声明可见员工 → `employee_id` 落库；浏览器（真实登录态）选员工发消息 → 会话 `employee_id=f16491ff…` + `employee_memory_scope=personal`；不可见员工 → 404 且会话计数不变（`/chat` 与 `POST /sessions` 双路径）。
+- **单测**：新增 `tests/orchestration/test_document_mode_runs.py` **5 项全绿**（round_robin/team completed、候选全失败 failed、含审批节点 fail-closed、loader 条件对齐）；`tests/employees/` + `tests/orchestration/` + `tests/api/` 全绿。
+- **零回归 A/B**：`tests/dsh_runtime/` 改动前后均为 **40 failed / 589 passed / 58 skipped**（40 项为既有基线失败，根因 `TurnSkillSelection.selected_command_id` 等 vendored 测试与上游实现差异，见 `f172584d`），逐文件比对一致。
+
+### 变更文件
+
+`services/chat-api/app/employees/session_binding.py`（新增）· `app/api/endpoints/sessions.py` · `app/api/endpoints/dsh_chat.py` · `app/dsh_runtime/chat_service.py` · `app/orchestration/human_approval.py` · `tests/orchestration/test_document_mode_runs.py`（新增）· `specs/049-project-members/tasks.md` · `specs/051-digital-employee-profile/tasks.md`。
+
+**勾选变更**：049 T022 `[ ]→[x]`、051 T028 `[ ]→[x]`（均附实测证据）；017 T031 保持 `[ ]`（E2E spec 未执行）。

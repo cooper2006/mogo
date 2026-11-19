@@ -33,6 +33,11 @@ from app.dsh_runtime.turn_admission import admit_skill_selection
 from app.governance.position_policy import MongoEmployeePolicyResolver
 from app.governance.audit import record_position_policy_event
 from app.governance.topic_admission import TopicAdmissionDenied
+from app.employees.session_binding import (
+    EmployeeBindError,
+    employee_turn_overrides,
+    resolve_bindable_employee,
+)
 
 
 router = APIRouter(tags=["dsh-chat"])
@@ -287,6 +292,26 @@ async def _start_chat_completions(
         except Exception:
             employee_kb_ids = []
             employee_model_id = None
+    # 051 FR-003 / D1 修复（2026-11-19）：客户端在 ``output_spec.employee_id`` 声明的
+    # 员工只在**新建会话**时生效（已存在会话不可重绑，沿用会话快照）。校验失败即
+    # 4xx 返回、不创建会话；通过后把档案交给 ``prepare_turn`` 在会话创建后物化。
+    declared_employee_id = str(output_spec.get("employee_id") or "").strip()
+    new_employee_profile = None
+    if declared_employee_id and not conversation_id:
+        try:
+            new_employee_profile = await resolve_bindable_employee(
+                tenant_id=tenant_id,
+                user_id=user_id,
+                employee_id=declared_employee_id,
+            )
+        except EmployeeBindError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        overrides = employee_turn_overrides(new_employee_profile)
+        employee_kb_ids = list(dict.fromkeys(employee_kb_ids + overrides["knowledge_base_ids"]))
+        if overrides["model_instance_id"]:
+            employee_model_id = str(overrides["model_instance_id"])
+        if overrides["agent_id"]:
+            output_spec.setdefault("agent_id", str(overrides["agent_id"]))
     effective_kb_ids = list(dict.fromkeys(
         [str(x) for x in (request.knowledge_base_ids or []) if str(x)] + employee_kb_ids
     ))
@@ -330,6 +355,8 @@ async def _start_chat_completions(
             selected_writing_skill_id=skill_selection.selected_writing_skill_id,
             selected_skill_id=skill_selection.selected_skill_id,
             project_id=project_id,
+            # 051 FR-003 / D1：新建会话声明的员工档案（None = 未声明/已存在会话）。
+            employee_profile=new_employee_profile,
         )
     except TopicAdmissionDenied as exc:
         raise HTTPException(

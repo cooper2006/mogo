@@ -314,9 +314,21 @@ class RunDriver:
     ) -> dict[str, Any]:
         loaded = load_orchestration_document(document)
         if loaded.mode != "graph":
-            raise OrchestrationLoadError(
-                f"050 首期仅 graph 模式支持 human_approval 节点（当前 {loaded.mode!r}，fail-closed）"
+            # 050 FR-001 / R-9：审批节点仅 graph 模式支持（loader 已按
+            # 「有审批节点 AND 非 graph」拒绝，这里按同一条件兜底）。
+            graph = loaded.definition.to_graph()
+            if approval_node_ids(graph):
+                raise OrchestrationLoadError(
+                    f"050 首期仅 graph 模式支持 human_approval 节点（当前 {loaded.mode!r}，fail-closed）"
+                )
+            # D3 修复（2026-11-19）：无审批节点的非 graph 文档此前被误一并拒绝，
+            # 使 044（round_robin/debate）与 052（team）的**文档级**模式无法经
+            # ``POST /orchestration-runs`` 发起。交统一 mode 分派执行，运行记录仍
+            # 落 ``orchestration_runs``（不参与审批挂起/恢复扫描）。
+            run = await self.store.create_run(
+                document=document, tenant_id=tenant_id, user_id=user_id, context=context
             )
+            return await self._execute_document_mode(run, runner, loaded=loaded)
         graph = loaded.definition.to_graph()
         for node_id in approval_node_ids(graph):
             config = ApprovalNodeConfig.from_node(graph.nodes[node_id])
@@ -451,6 +463,48 @@ class RunDriver:
             raise ApprovalError(f"运行不属于该租户：{run_id}")
         return await self._execute(run, runner, reject_route=reject_route)
 
+    async def _execute_document_mode(
+        self,
+        run: dict[str, Any],
+        runner: NodeRunner,
+        *,
+        loaded: Any,
+    ) -> dict[str, Any]:
+        """无审批节点的非 graph 文档级执行（044/052，D3 修复 2026-11-19）。
+
+        ``execute_orchestration`` 按文档 ``mode`` 分派；结果映射为 run 的
+        ``outcomes.__document__`` 单条（含可解释 payload），状态 completed/failed。
+        这类运行不产生待办，也不进入审批挂起/超时/恢复扫描。
+        """
+        from .dispatch import execute_orchestration
+
+        run_id = run["run_id"]
+        try:
+            result = await execute_orchestration(
+                loaded, runner, context=run.get("context") or {}
+            )
+            outcome, ok, reason = _document_mode_outcome(result)
+            await self.store.checkpoint(
+                run_id,
+                node_id="__document__",
+                outcome=outcome,
+                context=run.get("context") or {},
+                event={
+                    "event": "document.completed" if ok else "document.failed",
+                    "reason": reason,
+                    "at": datetime.now(timezone.utc).isoformat(),
+                },
+                expected_revision=int(run.get("revision") or 0),
+            )
+        except Exception as error:  # noqa: BLE001 - 定义损坏/执行异常均 fail-closed
+            await self.store.set_status(run_id, RUN_FAILED, reason=str(error), actor_id=self.worker_id)
+            final = await self.store.get_run(run_id)
+            return final or {**run, "status": RUN_FAILED}
+        status = RUN_COMPLETED if ok else RUN_FAILED
+        await self.store.set_status(run_id, status, reason=reason, actor_id=self.worker_id)
+        final = await self.store.get_run(run_id)
+        return final or {**run, "status": status}
+
     async def _execute(
         self,
         run: dict[str, Any],
@@ -533,6 +587,71 @@ class RunDriver:
             "timed_out": timed_out,
             "needs_review": [doc["run_id"] for doc in interrupted],
         }
+
+
+def _document_mode_outcome(result: Any) -> tuple[dict[str, Any], bool, str]:
+    """把 ``execute_orchestration`` 的结果映射为 run 的 ``__document__`` 单条。
+
+    * ``ExecutionResult``（graph/sequential/supervisor/hybrid）：逐节点 outcome
+      折叠成一条 payload，任一 failed/blocked 即整体 failed；
+    * ``SelectionResult`` / ``DebateResult`` / ``TeamResult``：以 ``as_payload()``
+      原样留存可解释信息，``chosen is None`` / 空结论 / ``ok=False`` 判 failed。
+      （``round_robin`` 文档级经 dispatch 返回 ``(SelectionResult, context)`` 元组。）
+    """
+
+    if isinstance(result, tuple):
+        result = result[0] if result else None
+    if result is None:
+        return (
+            {"node_id": "__document__", "state": NodeState.FAILED.value, "output": {}, "reason": "空执行结果"},
+            False,
+            "空执行结果",
+        )
+
+    outcomes = getattr(result, "outcomes", None)
+    if isinstance(outcomes, dict) and outcomes:
+        failed = [
+            nid
+            for nid, item in outcomes.items()
+            if getattr(item, "state", "") in {NodeState.FAILED.value, NodeState.BLOCKED.value}
+        ]
+        payload = {
+            "nodes": [
+                {
+                    "node_id": nid,
+                    "state": getattr(item, "state", ""),
+                    "error": getattr(item, "error", ""),
+                }
+                for nid, item in outcomes.items()
+            ]
+        }
+        return (
+            {
+                "node_id": "__document__",
+                "state": NodeState.FAILED.value if failed else NodeState.COMPLETED.value,
+                "output": payload,
+                "reason": ",".join(failed),
+            },
+            not failed,
+            f"失败节点：{','.join(failed)}" if failed else "",
+        )
+
+    ok = bool(getattr(result, "ok", True))
+    if hasattr(result, "chosen"):
+        ok = getattr(result, "chosen", None) is not None
+    elif hasattr(result, "conclusion") and not hasattr(result, "ok"):
+        ok = bool(str(getattr(result, "conclusion", "") or "").strip())
+    payload = result.as_payload() if hasattr(result, "as_payload") else {}
+    return (
+        {
+            "node_id": "__document__",
+            "state": NodeState.COMPLETED.value if ok else NodeState.FAILED.value,
+            "output": payload,
+            "reason": "" if ok else "文档级执行未产出有效结果",
+        },
+        ok,
+        "" if ok else "文档级执行未产出有效结果",
+    )
 
 
 def _route_rejection(graph: Graph, *, source: str, branch: str) -> Graph:
