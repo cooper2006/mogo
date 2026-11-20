@@ -378,6 +378,7 @@ UPDATE t AS tgt SET doc = s2.doc, updated_at = now() FROM s2 WHERE tgt.id = s2.i
 | `$regex` 方言 | Mongo 用 PCRE，PG 用 ARE | 复杂断言（lookahead 等）需改写 |
 | 投影 | 在 Python 侧裁剪（R1 简化） | 大文档投影有额外内存/传输开销，R2 可下推 SQL |
 | `$inc` / `$max` / `$min` | 走 `::numeric` 转换 | 仅支持数值字段 |
+| 索引提示 `hint()` | MongoDB 用它强制走指定索引；PanWeiDB（PG 内核）无等价 API，兼容层**接受并丢弃**该提示（`PgCursor.hint()` 只影响执行计划，不改变结果集） | 结果集不变；失去索引强制，索引选择交给 PG planner（需要时用 `create_index` 补索引） |
 | 唯一索引 | 建在 `(doc #> '{f}')` 表达式上 | 与 Mongo 的 sparse/partial 索引语义不同，需逐点确认 |
 | 索引方向 | 忽略 `-1` | PG btree 可双向扫描，不影响可用性 |
 | TTL 索引（`expireAfterSeconds`） | openGauss **无原生 TTL 索引**等价物 | ✅ 7 处已由应用层清理实现：兼容层登记声明 + `purge_expired_ttl()` + 各服务 `ttl_purge_loop` 定期执行 |

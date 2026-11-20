@@ -41,6 +41,7 @@ SYNC_CURSOR_BLOCK = '''class PgCursor:
         self._sort: list[tuple[str, int]] = []
         self._limit = 0
         self._skip = 0
+        self._hint: Any = None
         self.projection: Mapping[str, Any] | None = None
 
     def sort(self, key: Any, direction: int | None = None) -> "PgCursor":
@@ -57,6 +58,25 @@ SYNC_CURSOR_BLOCK = '''class PgCursor:
 
     def skip(self, count: int) -> "PgCursor":
         self._skip = int(count)
+        return self
+
+    def hint(self, index: Any) -> "PgCursor":
+        """接受并忽略 MongoDB 的索引提示（只影响执行计划，不影响结果集）。
+
+        MongoDB 的 ``hint()`` 只影响执行计划（强制走指定索引），**不改变结果集**；
+        PanWeiDB（PG 内核）没有等价 API，且本模块的索引由 ``create_index`` 生成
+        表达式索引、与 Mongo 的索引名没有对应关系，无法映射。丢弃它不改变查询
+        语义，因此这里做语义安全的忽略，让调用点不必为两种后端写分支。
+
+        留在这里而不是在调用点判断后端，是为了兼容层的存在意义：MongoDB 子集
+        的方法都该由本模块吸收（否则调用点会漏判某条路径，报
+        ``AttributeError: 'PgCursor' object has no attribute 'hint'``，
+        实测 2026-11-20 会话列表接口 500）。
+
+        需要真正约束索引时，请在 PanWeiDB 侧用 ``create_index`` 造出对应索引，
+        交给 PG planner 自行选择。
+        """
+        self._hint = index
         return self
 
     def __iter__(self) -> Iterator[dict[str, Any]]:

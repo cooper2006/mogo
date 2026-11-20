@@ -149,6 +149,24 @@ def test_no_functions_unavailable_in_panweidb_a_mode(service: str) -> None:
 
 
 @pytest.mark.parametrize("service", SERVICES)
+def test_cursor_exposes_mongo_index_hint(service: str) -> None:
+    """三份副本的 PgCursor 都必须提供 ``hint()``。
+
+    实测 2026-11-20：会话列表接口调 ``cursor.hint([...])`` 强制走钉住的索引，
+    PanWeiDB 后端返回的 ``PgCursor`` 没有该方法 → ``AttributeError: 'PgCursor'
+    object has no attribute 'hint'`` → 接口 500。
+
+    放在兼容层（而不是调用点按后端分支）是因为：MongoDB 子集的方法都该由本模块
+    吸收，调用点漏判一条路径就会 500。
+    """
+    source = _read(service, "pg_compat.py")
+    assert "def hint(self" in source, (
+        f"services/{service}/app/core/pg_compat.py 的 PgCursor 缺少 hint()；"
+        "带 hint 的调用点在 PanWeiDB 后端会报 AttributeError 并 500"
+    )
+
+
+@pytest.mark.parametrize("service", SERVICES)
 def test_pg_module_has_both_pools(service: str) -> None:
     """连接池模块必须提供健康探测与关闭入口，供 /health 与生命周期使用。"""
     source = _read(service, "pg.py")
