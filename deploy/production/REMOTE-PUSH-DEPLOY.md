@@ -21,6 +21,7 @@
                                                                        │
                                                           ┌────────────┴────────────┐
                                                           │ 栈内：redis / weaviate   │
+                                                          │      + sandbox 三件套    │
                                                           │ 外部：PanWeiDB           │
                                                           │   172.17.5.145:17700    │
                                                           │   (mogo / public)        │
@@ -46,12 +47,14 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 | docker context 名 | `mogo-remote` | 脚本自动创建（`ssh://bonc@172.17.5.96:22`） |
 | 远端部署目录（网关配置） | `/home/bonc/mogo-deploy/{docker,canary,tls}` | 脚本 `scp` 写入 |
 | 外部 PanWeiDB | `172.17.5.145:17700` / user `boncuser` / db `mogo` / schema `public` | `.env` → `PANWEIDB_*` |
-| 数据后端 | `panweidb`（外部），栈内 redis/weaviate 保留，mongo/panweidb 容器停用 | `docker-compose.prod-external-panweidb.yml` |
-| 应用镜像（7 个） | `ghcr.io/mogoai/{chat-api,admin-api,document-parser,dsh-runtime-host,user-web,admin-web,gateway}:<版本>` | 本地构建 |
+| 数据后端 | `panweidb`（外部），栈内 redis/weaviate/sandbox 保留，mongo/panweidb 容器停用 | `docker-compose.prod-external-panweidb.yml` |
+| 应用镜像（10 个） | `ghcr.io/mogoai/{chat-api,admin-api,document-parser,dsh-runtime-host,user-web,admin-web,gateway}` + `{sandbox-manager,sandbox-egress,sandbox-script}` `:<版本>` | 本地构建 |
+| secrets 卷 | 两端 `deployment-secrets` 卷的 `runtime.env` **必须一致**（脚本每次比对） | `--sync-secrets` 同步 |
 | 版本标签 | 默认 `latest`（`.env` → `MOGO_VERSION`） | — |
 
 > 注：`document-parser` 一个镜像被 `document-api` 与 `document-worker` 两个容器共用
-> （不同启动命令）。其余 6 个镜像各对应一个容器。
+> （不同启动命令）；`sandbox-manager` 镜像同时被 `deployment-observer` 使用。
+> sandbox 三件套缺一个，远端 `up -d` 就会失败（离线环境拉不到 registry 镜像）。
 
 ---
 
@@ -70,6 +73,8 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 - [ ] 仓库根 **`.env`** 关键变量就位：`MOGO_VERSION=latest`、`MOGO_DATA_BACKEND=panweidb`、`PANWEIDB_*`（见 `.env`）。
       `MOGO_PROFILE / MOGO_PLATFORM / MOGO_PULL_POLICY` **不需要预先改**——推送脚本会自动
       注入 prod 值；但它**只改不还原**，部署完成后需手工把 `.env` 改回本地 test 语义（见步骤 E）。
+- [ ] 两端 **secrets 一致**（仅当两端共享同一数据后端时需要）：脚本每次运行都会比对并告警，
+      不一致就补 `--sync-secrets`（见步骤 B 的 🔑 说明）。
 
 > 远端 daemon 连通性、context 创建、`.env` 部署变量注入、镜像架构校验等，
 > 均由 `deploy-remote-push.sh` 在运行时自动完成，无需手动预处理。
@@ -102,9 +107,11 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 
 **前置（缺一不可）**：
 
-1. 基础镜像干净名切到 amd64：`bash deploy/production/switch-base-image-arch.sh amd64`。
-   否则 QEMU 构建会报 `InvalidBaseImagePlatform: node:24-bookworm-slim was pulled with platform "linux/arm64"`。
-   构建完成后本地 dev 需切回 `... arm64`。
+1. 基础镜像干净名切到 amd64：
+   `MOGO_DOCKER_CONTEXT=default bash deploy/production/switch-base-image-arch.sh amd64`
+   （不传 `MOGO_DOCKER_CONTEXT` 会默认连已下线的 `kiri`）。否则 QEMU 构建会报
+   `InvalidBaseImagePlatform: node:24-bookworm-slim was pulled with platform "linux/arm64"`。
+   构建完成后本地 dev 需切回 `... arm64`（见步骤 E）。
 2. 生成 pnpm 离线包（见 3.1），否则三个 Node 服务的 bind mount 会报 "not found"。
 3. **在宿主机原生预构建两个前端 `dist`**。QEMU 下 vite/esbuild 的 Go runtime 会崩在
    `runtime/lfstack.go`（`fatal error: lfstack.push` / `The service was stopped`），
@@ -116,11 +123,11 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 (cd apps/user-web  && VITE_ADMIN_WEB_URL=/admin/ pnpm run build)
 ```
 
-`docker compose build` **不支持 `--platform`** 参数。跨架构构建的架构开关：
+`docker compose build` **不支持 `--platform`** 参数，架构要靠 compose 文件里的 `platform:` 插值来定：
 
 > ⚠️ **旧写法 `DOCKER_DEFAULT_PLATFORM=linux/amd64` 在 compose v5.5.0 上已失效**（2026-11-20 实测）：
 > 现在会直接报 `service "admin-web" build.platforms does not support value set by DOCKER_DEFAULT_PLATFORM: linux/amd64`
-> 并终止整个构建。改用 compose 文件里服务级插值的 **`MOGO_PLATFORM=linux/amd64`**
+> 并终止整个构建。改用 **`MOGO_PLATFORM=linux/amd64`**
 > （见 `docker-compose.yml` 各服务的 `platform: ${MOGO_PLATFORM:-}`），语义等价且被支持。
 
 跨架构构建还必须带 `MOGO_PREBUILT_DIST=true`。`.env` 里的 `MOGO_*_IMAGE` 会污染产物名
@@ -235,29 +242,31 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --sync-secret
    `up -d` 直接报拉取失败（2026-11-07 先踩 dsh-runtime-host，2026-11-20 又踩
    `MOGO_SANDBOX_MANAGER_IMAGE` 指向 Harbor → 远端去 ghcr.io 拉 sandbox-manager 报
    `denied`）。脚本现显式对齐 7 个应用镜像 + sandbox 三件套 + redis/weaviate/mongo/panweidb。
-4.5. **secrets 一致性校验（可选同步）**：比对两端 `deployment-secrets` 卷的
+5. **secrets 一致性校验（可选同步）**：比对两端 `deployment-secrets` 卷的
    `runtime.env` md5，不一致时告警（说明共享数据后端时凭文会互相解不开）；
    加 `--sync-secrets` 才覆盖远端（备份 → 写入 → md5 校验 → 重启应用容器）。
-5. **推送镜像**（按镜像 ID 比对，不再只看 tag 是否存在）：
-   - 基础镜像 4 个（alpine/nginx/redis/weaviate）、应用镜像 **10 个**（7 核心 + sandbox 三件套）`: ${MOGO_VERSION}`，均带**架构安全网**（非 amd64 跳过）。
-   - `本地 ID == 远端 ID` → 跳过；`本地无镜像` → 告警并保留远端；`仅远端缺失` → 直接推送。
-   - `两端都有但 ID 不同` → **默认只告警**（记入 stale 清单，不推送）；加 `--force-push` 才覆盖远端 tag。
+6. **推送镜像**（按镜像层指纹比对，不再只看 tag 是否存在）：
+   - 基础镜像 4 个（alpine/nginx/redis/weaviate）、应用镜像 **10 个**（7 核心 + sandbox 三件套）`:${MOGO_VERSION}`，均带**架构安全网**（非 amd64 跳过）。
+   - `本地指纹 == 远端指纹` → 跳过；`本地无镜像` → 告警并保留远端；`仅远端缺失` → 直接推送。
+   - `两端都有但指纹不同` → **默认只告警**（记入 stale 清单，不推送）；加 `--force-push` 才覆盖远端 tag。
    - 传输方式：≤ `PUSH_STREAM_MAX_MB`（默认 200）走 `save|load` 管道；更大的镜像走
      **本地导出 tar → scp → 远端本地 `docker load`**，并校验远端镜像**层指纹（RootFS.Layers）**
      与本地一致（注意：OrbStack 与远端 daemon 的存储引擎不同，**镜像 ID 天然不等**，
      比对必须看层指纹而不是 ID）。
-6. **同步网关配置到远端**：把 `deploy/docker/nginx.conf`、`deploy/canary/nginx-canary.conf`、
+7. **同步网关配置到远端**：把 `deploy/docker/nginx.conf`、`deploy/canary/nginx-canary.conf`、
    `deploy/tls/*.pem` **scp** 到远端 `/home/bonc/mogo-deploy/`，并以**远端绝对路径**
    注入 `MOGO_NGINX_CONF` 等变量（覆盖 `.env` 里的相对路径，仅本次 compose 调用生效，**不污染 `.env`**）。
-7. **远端启动**：`docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml up -d`
-   （停用 mongo/panweidb 容器，保留栈内 redis/weaviate，连外部 PanWeiDB）。
-8. **`--check` 模式**：`up -d` 后轮询 `compose ps`，等待容器就绪（约 120s 上限），打印最终状态，
-   并逐个校验**运行容器绑定的镜像 ID** 是否等于远端当前 tag 的 ID（防止 `up -d` 没换镜像）。
-9. **部署后清理**：自动调用 `prune-old-app-images.sh` 清理远端旧版本应用镜像，只留 `:${MOGO_VERSION}`。
+8. **远端启动**：`COMPOSE_PROFILES=...,sandbox docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml up -d`
+   （停用 mongo/panweidb 容器，保留栈内 redis/weaviate，连外部 PanWeiDB；
+   **sandbox profile 必须启用**——admin-api 的离线包管理代理到 `sandbox-manager:8300`，
+   不起该容器页面就报「无法读取离线包源」，并连带把同进程其它请求拖到前端 10s 超时）。
+9. **`--check` 模式**：`up -d` 后轮询 `compose ps`，等待容器就绪（约 120s 上限），打印最终状态，
+   并逐个校验**运行容器绑定的镜像**是否等于远端当前 tag 的镜像（防止 `up -d` 没换镜像）。
+10. **部署后清理**：自动调用 `prune-old-app-images.sh` 清理远端旧版本应用镜像，只留 `:${MOGO_VERSION}`。
 
-> **不带 `--check`**：跳过第 8 步的等待与镜像校验，推送+启动后立即返回。日常重部署建议带 `--check`。
-> **`--dry-run`**：打印将执行的操作但不真正执行（不推送、不 scp、不写 `.env`、不启动、不清理），用于预演；
-> 除 `--dry-run --check` 会做只读的 `compose ps` 查询外，不访问远端。
+> **不带 `--check`**：跳过第 9 步的等待与镜像校验，推送+启动后立即返回。日常重部署建议带 `--check`。
+> **`--dry-run`**：打印将执行的操作但不真正执行（不推送、不 scp、不写 `.env`、不启动、不清理、
+> 不改 secrets），用于预演；除 `--dry-run --check` 会做只读的 `compose ps` 查询外，不访问远端。
 > 密码等敏感值在 dry-run 日志里以 `<hidden>` 显示。
 
 ### 4.1 镜像推送的可调参数
@@ -319,27 +328,33 @@ PUSH_KEEP_TARS=1 PUSH_TMP_DIR=/Users/cooper/.workbuddy/tmp/mogo-push-images \
 
 ## 5. 步骤 C：验证 & 日常运维命令
 
-所有远端命令都显式带 `--context mogo-remote`（本机 `default`（OrbStack）context 可能被脚本切到 `mogo-remote`，显式指定最稳）：
+所有远端命令都显式带 `--context mogo-remote`（本机 `default`（OrbStack）context 可能被脚本切到 `mogo-remote`，显式指定最稳）；涉及服务清单的 `compose` 子命令还要带 `COMPOSE_PROFILES=sandbox`，否则看不到 sandbox 三个服务：
 
 ```bash
 # 服务状态（含依赖顺序）
-docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml ps
+COMPOSE_PROFILES=sandbox docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml ps
 
 # 应用镜像（应只剩 :latest）
 docker --context mogo-remote images --format '{{.Repository}}:{{.Tag}}' | grep 'mogoai'
 
 # 日志
 docker --context mogo-remote logs -f mogo-chat-api-1
-docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml logs -f
+COMPOSE_PROFILES=sandbox docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml logs -f
 
 # 重启某个服务（用新镜像）
-docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml up -d --force-recreate chat-api
+COMPOSE_PROFILES=sandbox docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml up -d --force-recreate chat-api
+
+# 改了 secrets 卷之后：必须重启这些（进程启动时把 token/密钥读进内存）
+for c in chat-api admin-api document-api document-worker sandbox-manager dsh-runtime-host deployment-observer; do
+  docker --context mogo-remote restart mogo-$c-1
+done
 
 # 完整重建（改了网关配置或网络异常时用；会重建所有容器+网络，不删 volume）
-docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml down
+COMPOSE_PROFILES=sandbox docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml down
 MOGO_NGINX_CONF=/home/bonc/mogo-deploy/docker/nginx.conf \
 MOGO_CANARY_NGINX_CONF=/home/bonc/mogo-deploy/canary/nginx-canary.conf \
 MOGO_TLS_CERTS_DIR=/home/bonc/mogo-deploy/tls \
+COMPOSE_PROFILES=sandbox \
 docker --context mogo-remote compose -f docker-compose.yml -f docker-compose.prod-external-panweidb.yml up -d
 ```
 
@@ -417,14 +432,15 @@ docker context use default
 | 6 | `down` 后同栈其他容器掉网 | `down` 删除 compose 网络，引用旧网络 ID 的容器失联 | 重建必须 `down` 紧接着 `up` 一起做（见步骤 C）。 |
 | 7 | 早期 `deploy-remote.sh` 报 `ref: unbound variable` | bash `set -u` 在命令替换+失败 if 后误报局部变量未绑定 | 已用 `${var:-}` 兜底修复（脚本已稳定）。 |
 | 8 | `no such service: document-parser` | build 服务名是 `document-api`（`document-worker` 复用其镜像） | 构建用 `document-api`，见步骤 A.2。 |
-| 9 | 部署脚本一路 `✓`、容器也 healthy，但**新代码没上线** | 旧版 `push_image` 只看远端有没有同名 tag；`:latest` 一直存在就永远跳过，本地重构建的镜像从未推送，`up -d` 自然换不了镜像 | **已修**：改为按镜像 ID 比对，内容不同默认醒目告警并列出 stale 清单；上线改动必须加 `--force-push`（或改版本化 tag，见 4.2）。`--check` 还会校验运行容器绑定的镜像 ID。回归测试见 `deploy/tests/test_deploy_push_guard.py`。 |
-| 10 | 大镜像 `save\|load` 推送到一半 `broken pipe`，甚至打断 VPN | 4GB 镜像经 SSH 管道长时间传输，链路抖动即断；实测该 VPN 仅约 0.8MB/s，全量 9.6GB 需数小时 | **已修**：超过 `PUSH_STREAM_MAX_MB` 自动改 tar + scp + 远端本地 `docker load`，并校验镜像 ID；配合 `PUSH_KEEP_TARS=1` 可断点续传，或用 4.1 的增量层发布。 |
+| 9 | 部署脚本一路 `✓`、容器也 healthy，但**新代码没上线** | 旧版 `push_image` 只看远端有没有同名 tag；`:latest` 一直存在就永远跳过，本地重构建的镜像从未推送，`up -d` 自然换不了镜像 | **已修**：改为按层指纹（`RootFS.Layers`）比对，内容不同默认醒目告警并列出 stale 清单；上线改动必须加 `--force-push`（或改版本化 tag，见 4.2）。`--check` 还会校验运行容器绑定的镜像。回归测试见 `deploy/tests/test_deploy_push_guard.py`。 |
+| 10 | 大镜像 `save\|load` 推送到一半 `broken pipe`，甚至打断 VPN | 4GB 镜像经 SSH 管道长时间传输，链路抖动即断；实测该 VPN 仅约 0.8MB/s，全量 9.6GB 需数小时 | **已修**：超过 `PUSH_STREAM_MAX_MB` 自动改 tar + scp + 远端本地 `docker load`，并校验层指纹；配合 `PUSH_KEEP_TARS=1` 可断点续传，或用 4.1 的增量层发布。 |
 | 11 | 远端 up 报 `ghcr.io/mogoai/sandbox-manager:latest` 拉取 `denied`（离线拉不到）；或 prune 后刚推的镜像/刚起的容器消失 | push 脚本 `APP_IMAGES` 与 prune 脚本保留清单**都只列了 7 个核心应用**，缺 sandbox 三件套；而 `deployment-observer` 无 profile、up 必起，用的正是 sandbox-manager 镜像。prune 又把不在保留清单里的 `:latest` 当旧版本删、并移除引用它的容器 | **已修（2ac8a55d）**：两边清单都补 sandbox-manager/egress/script；push 脚本显式对齐全部 `MOGO_*_IMAGE`（远端 up 读本机 `.env`，任何 Harbor/dev-tag 覆盖都会被带到远端）；prune 补「被运行中容器引用→跳过」的实现（此前只是注释承诺）。 |
 | 12 | scp 反复 `Failure` / `Can't assign requested address`，且远端 `df -h /` 显示 100% | 历次 scp 中断在远端 `/home/bonc/mogo-deploy/images/` 残留 tar（脚本只清本地临时目录），11GB 堆满 30GB 根分区 | 清远端残留 `rm -f .../images/*.tar` + `docker image prune -f`（实测回收 25.68GB）；大镜像改手动 rsync `--partial` 三段式（见 4.1）。 |
 | 13 | 校验架构循环输出全 `MISSING`，或 inspect 报 `chat-apiatest: No such image` | zsh 下 `"$s:latest"` 的 `:l` 被当作历史/参数修饰符吃掉，拼出 `chat-apiatest` | 循环里用 `${s}` 花括号写法 `"ghcr.io/mogoai/${s}:latest"`。 |
 | 14 | 部署完成后本地 `./mogo up` 起不来 / 拉到 prod 拓扑 | 推送脚本把 `MOGO_PROFILE=prod` 等写进本机 `.env` 且**不还原**；基础镜像也停在 amd64；context 可能被切到 mogo-remote | 按步骤 E 复位：切回 arm64、`.env` 改回 test、`docker context use default`。 |
 | 15 | 远端用户端对话报 `模型 API Key 解密失败`，但本地同一账号正常 | 两端共享同一 PanWeiDB，但 `deployment-secrets` 卷各自独立（两端 bootstrap 各生成一份随机密钥）。本地重录的模型 Key 用本地 `MODEL_CONFIG_SECRET` 加密，远端解不开 | 脚本已内置比对（不一致即告警）；加 `--sync-secrets` 同步（备份 + md5 校验 + 重启应用容器）。2026-11-20 实测修复。 |
 | 16 | 同步 secrets 后 `deployment-observer` 转 unhealthy，日志满屏 `401 Unauthorized` | observer 进程启动时把 token 读进内存，健康检查却每次重读 `runtime.env`：secrets 变了但容器没重启，两边对不上 | 同步后的重启清单必须含 `deployment-observer`（已加入 `SECRETS_RESTART_SERVICES` 默认值）；手动补 `docker restart mogo-deployment-observer-1` 即可恢复。 |
+| 17 | 管理端「离线包管理」报 **无法读取离线包源**；「审批中心」报 `AxiosError: timeout of 10000ms exceeded` | 离线包页是 admin-api 代理 `http://sandbox-manager:8300`，而远端 up 未启用 sandbox profile → 没有 sandbox-manager 容器，代理挂 30s 才 503；审批中心的 10s 超时是同一阻塞的连带症状（服务端本接口实测 0.02s） | **已修**：远端 up 显式带 `COMPOSE_PROFILES=...sandbox`；手工补 `COMPOSE_PROFILES=sandbox docker --context mogo-remote compose ... up -d`。修复后 offline-packages 200/0.07s，两页均正常。 |
 
 ---
 
@@ -432,13 +448,14 @@ docker context use default
 
 | 文件 | 作用 |
 | --- | --- |
-| `deploy/production/deploy-remote-push.sh` | **主脚本**：建 context → 按镜像 ID 比对推送（架构校验 + `--force-push` + 大镜像稳定传输）→ 同步网关配置 → 远端 `up -d` → 自动清理。 |
-| `deploy/tests/test_deploy_push_guard.py` | 推送守卫回归测试：`bash -n`、`--help`、静态契约、mock 分支行为、`--dry-run` 无副作用。 |
-| `deploy/production/prune-old-app-images.sh` | 旧版本清理（远端默认；`--local` 清本机；`--dry-run` 预览）。 |
-| `deploy/production/remote.env` | 远端 SSH 连接信息（密码，`chmod 600`，已 gitignore）。 |
+| `deploy/production/deploy-remote-push.sh` | **主脚本**：建 context → secrets 一致性校验（可选 `--sync-secrets`）→ 按层指纹比对推送（架构校验 + `--force-push` + 大镜像稳定传输）→ 同步网关配置 → 远端 `up -d`（带 sandbox profile）→ 自动清理。 |
+| `deploy/tests/test_deploy_push_guard.py` | 推送守卫回归测试（24 例）：`bash -n`、`--help`、静态契约、mock 分支行为、`--dry-run` 无副作用、secrets 同步契约。 |
+| `deploy/production/prune-old-app-images.sh` | 旧版本清理（远端默认；`--local` 清本机；`--dry-run` 预览）；保留清单必须与 push 脚本 `APP_IMAGES` 一致。 |
+| `deploy/production/remote.env` | 远端 SSH 连接信息（密码含特殊字符须单引号，`chmod 600`，已 gitignore）。 |
+| `deploy/production/switch-base-image-arch.sh` | 基础镜像干净名在 arm64 ↔ amd64 间切换（`MOGO_DOCKER_CONTEXT=default` 指定 daemon）。 |
 | `docker-compose.prod-external-panweidb.yml` | 覆盖文件（仓库根）：停用 mongo/panweidb，保留栈内 redis/weaviate，钉 `platform/pull_policy`。 |
-| `docker-compose.build.yml` | 7 个应用的 build 上下文定义（与 `docker-compose.yml` 组合使用）。 |
-| `docker-compose.yml` | 主 compose（服务定义、`pull_policy`/`platform` 变量接收）。 |
+| `docker-compose.build.yml` | 10 个应用的 build 上下文定义（与 `docker-compose.yml` 组合使用）。 |
+| `docker-compose.yml` | 主 compose（服务定义、`pull_policy`/`platform` 变量接收、sandbox profile）。 |
 | `base-images/` | 离线依赖包缓存（apt/pip/playwright/docling）；build 时离线取用。 |
 | `.env` | 仓库根部署变量（含 `PANWEIDB_*`、`MOGO_VERSION`、`MOGO_PLATFORM` 等）；已被 gitignore。 |
 
@@ -482,7 +499,8 @@ docker context use default
 
 1. **本指南针对 amd64 架构**：
    - 远端服务器 172.17.5.96 是 x86_64/amd64 平台
-   - 本地构建时需使用 `--platform linux/amd64` 或在 amd64 宿主机上构建
+   - 本地构建用 `MOGO_PLATFORM=linux/amd64`（compose v5.5.0 起不再接受 `DOCKER_DEFAULT_PLATFORM`，
+     也不支持 `build --platform`，见 3.2 与排错 #4）
    - 镜像会推送到远端并在那里运行
 
 2. **基础镜像**：
