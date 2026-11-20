@@ -69,7 +69,11 @@ if ! docker context inspect "${DOCKER_CONTEXT}" >/dev/null 2>&1; then
   run "docker context create ${DOCKER_CONTEXT} --docker host=ssh://${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PORT}"
 fi
 
-APP_IMAGES=(chat-api document-parser dsh-runtime-host gateway admin-api admin-web user-web)
+# 与 deploy-remote-push.sh 的 APP_IMAGES 保持一致：deployment-observer 用
+# sandbox-manager 镜像、sandbox-egress 被 chat-api depends_on、sandbox-script
+# 是一次性脚本容器基础镜像。2026-11-20 实测：清单缺 sandbox 三件套时，
+# 部署末尾的 prune 会把刚推上去的 :latest 当旧版本删掉、并移除刚启动的容器。
+APP_IMAGES=(chat-api document-parser dsh-runtime-host gateway admin-api admin-web user-web sandbox-manager sandbox-egress sandbox-script)
 keep_refs=()
 for svc in "${APP_IMAGES[@]}"; do
   keep_refs+=("ghcr.io/mogoai/${svc}:${MOGO_VERSION}")
@@ -96,8 +100,15 @@ prune_one_context() {
       if "${dc[@]}" rmi "${ref}" >/dev/null 2>&1; then
         log "  ✓ 已删除: ${ref}"
       else
-        # 可能被「已停止」的旧容器引用 -> 先移除这些容器再删镜像
-        local cids
+        # 可能被「已停止」的旧容器引用 -> 先移除这些容器再删镜像。
+        # 运行中的容器**绝不**移除（脚本头部承诺的行为；2026-11-20 实测：
+        # keep_refs 漏项时会把 up 刚启动的容器当"旧容器"删掉）。
+        local cids running
+        running="$("${dc[@]}" ps --filter "ancestor=${ref}" -q 2>/dev/null | tr '\n' ' ')"
+        if [[ -n "${running:-}" ]]; then
+          warn "  ✗ 被【运行中】容器引用，跳过（请检查保留清单是否与服务一致）: ${ref}"
+          continue
+        fi
         cids="$("${dc[@]}" ps -a --filter "ancestor=${ref}" --format '{{.ID}}' 2>/dev/null | tr '\n' ' ')"
         if [[ -n "${cids:-}" ]]; then
           log "  ↳ 先移除引用 ${ref} 的旧容器: ${cids}"

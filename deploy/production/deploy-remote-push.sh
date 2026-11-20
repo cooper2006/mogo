@@ -218,7 +218,11 @@ run "set_env_key MOGO_KERNEL_REDIS_URL ${MOGO_KERNEL_REDIS_URL}"
 
 # ── 镜像清单：应用（本地 kiri 已构建） + 运行时基础镜像（规范名）────────
 # 应用镜像（ghcr.io/mogoai/*:${MOGO_VERSION}）
-APP_IMAGES=(chat-api document-parser dsh-runtime-host gateway admin-api admin-web user-web)
+# sandbox 三件套必须在列：deployment-observer（无 profile，up 必起）用
+# sandbox-manager 镜像；sandbox-egress 被 chat-api depends_on（compose 自动
+# 启用）；sandbox-script 是 sandbox-manager 拉起一次性容器的基础镜像。
+# 2026-11-20 实测：清单缺它们时远端 up 报 ghcr.io "denied"（离线远端拉不到）。
+APP_IMAGES=(chat-api document-parser dsh-runtime-host gateway admin-api admin-web user-web sandbox-manager sandbox-egress sandbox-script)
 # 运行时基础镜像（compose 默认规范名；已在 kiri retag 为 amd64）
 BASE_IMAGES=(alpine:3.21 nginx:1.31.5-alpine3.24-slim redis:7.4.2-alpine semitechnologies/weaviate:1.25.7)
 
@@ -518,6 +522,39 @@ export MOGO_TLS_CERTS_DIR="${REMOTE_DEPLOY_DIR}/tls"
 # "No such image"。这里把它对齐到本次推送的同一版本（只对本次 compose 调用生效）。
 export MOGO_DSH_RUNTIME_HOST_IMAGE="${MOGO_DSH_RUNTIME_HOST_IMAGE:-ghcr.io/mogoai/dsh-runtime-host:${MOGO_VERSION}}"
 log "dsh-runtime-host 镜像引用: ${MOGO_DSH_RUNTIME_HOST_IMAGE}"
+
+# sandbox 三兄弟同理（2026-11-20 实测：漏掉时远端 up 会去拉 .env 里残留的
+# 本地 Harbor 引用 127.0.0.1:8080/movo/...，远端没有该仓库，报
+# `error unmarshalling content`）。sandbox-manager 镜像同时在
+# deployment-observer 上使用，两个都必须钉到本次推送的 ghcr.io 版本。
+export MOGO_SANDBOX_MANAGER_IMAGE="ghcr.io/mogoai/sandbox-manager:${MOGO_VERSION}"
+export MOGO_SANDBOX_EGRESS_IMAGE="ghcr.io/mogoai/sandbox-egress:${MOGO_VERSION}"
+export MOGO_SANDBOX_SCRIPT_IMAGE="ghcr.io/mogoai/sandbox-script:${MOGO_VERSION}"
+log "sandbox 镜像引用: ${MOGO_SANDBOX_MANAGER_IMAGE} / ${MOGO_SANDBOX_EGRESS_IMAGE} / ${MOGO_SANDBOX_SCRIPT_IMAGE}"
+
+# 中间件（redis / weaviate）在 prod 拓扑里仍在栈内启动：远端离线且没有
+# .env 里的本地 Harbor 引用，一律钉到干净名（已随 BASE_IMAGES 推送 amd64）。
+export MOGO_REDIS_IMAGE="redis:7.4.2-alpine"
+export MOGO_WEAVIATE_IMAGE="semitechnologies/weaviate:1.25.7"
+# mongo / panweidb 容器已被 prod override 停用（profiles: [never]），
+# 但 compose 仍会解析镜像名；.env 里的 Harbor 引用若留在环境里，一旦哪天
+# 拓扑变化就会重演拉取失败。钉成 compose 默认名，never profile 下不会被拉取。
+export MOGO_MONGO_IMAGE="mongo:8.3.13"
+export MOGO_PANWEIDB_IMAGE="panweidb:3.2.0"
+
+# 应用镜像同理：远端 up 是在【本机仓库目录】执行 `docker --context mogo-remote
+# compose ...`（脚本 run "${DC[@]} compose -f docker-compose.yml ..."），compose
+# 读的是本机 .env —— 里面每个服务的 `MOGO_*_IMAGE` 覆盖（如本地 Harbor 的
+# 127.0.0.1:8080/movo/... 与 dev 的 d40a5f93 tag）都会原样带到远端，而远端
+# daemon 里只有推送的 ghcr.io/mogoai/<svc>:${MOGO_VERSION}，up 直接报拉取失败
+# （2026-11-20 实测：document-api 因 MOGO_DOCUMENT_API_IMAGE=d40a5f93 差点重演）。
+export MOGO_CHAT_API_IMAGE="ghcr.io/mogoai/chat-api:${MOGO_VERSION}"
+export MOGO_ADMIN_API_IMAGE="ghcr.io/mogoai/admin-api:${MOGO_VERSION}"
+export MOGO_DOCUMENT_API_IMAGE="ghcr.io/mogoai/document-parser:${MOGO_VERSION}"
+export MOGO_DOCUMENT_WORKER_IMAGE="ghcr.io/mogoai/document-parser:${MOGO_VERSION}"
+export MOGO_USER_WEB_IMAGE="ghcr.io/mogoai/user-web:${MOGO_VERSION}"
+export MOGO_ADMIN_WEB_IMAGE="ghcr.io/mogoai/admin-web:${MOGO_VERSION}"
+export MOGO_GATEWAY_IMAGE="ghcr.io/mogoai/gateway:${MOGO_VERSION}"
 
 # ── 远端启动 ───────────────────────────────────────────────────────────────
 log "远端启动服务（up -d，覆盖=${OVERRIDE}）..."
