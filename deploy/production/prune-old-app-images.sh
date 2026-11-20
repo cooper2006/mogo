@@ -5,7 +5,7 @@
 # 远端 daemon（默认 docker context=mogo-remote）必清；
 # 加 --local 额外清理本地 kiri 的构建缓存旧 commit tag。
 #
-# 清理范围：仅 ghcr.io/mogoai/<7个应用> 命名空间下、tag 不等于当前
+# 清理范围：仅 ${APP_IMAGE_REGISTRY}/<10个应用> 命名空间下、tag 不等于当前
 #           MOGO_VERSION（默认 latest）的镜像。基础镜像（alpine/nginx/redis/
 #           weaviate）、mesc-*、localhost:5000/* 等一概不动。
 #
@@ -31,6 +31,9 @@ REMOTE_PASSWORD="${REMOTE_PASSWORD:-}"
 DOCKER_CONTEXT="${DOCKER_CONTEXT:-mogo-remote}"
 LOCAL_CONTEXT="${LOCAL_CONTEXT:-kiri}"
 MOGO_VERSION="${MOGO_VERSION:-latest}"
+# 应用镜像的 registry 前缀：与 deploy-remote-push.sh 的 REMOTE_IMAGE_REGISTRY 同源
+APP_IMAGE_REGISTRY="${APP_IMAGE_REGISTRY:-${REMOTE_IMAGE_REGISTRY:-${MOGO_IMAGE_REGISTRY:-127.0.0.1:8080/movo}}}"
+APP_IMAGE_REGISTRY="${APP_IMAGE_REGISTRY%/}"
 DO_LOCAL=0
 DRY_RUN=0
 
@@ -76,7 +79,7 @@ fi
 APP_IMAGES=(chat-api document-parser dsh-runtime-host gateway admin-api admin-web user-web sandbox-manager sandbox-egress sandbox-script)
 keep_refs=()
 for svc in "${APP_IMAGES[@]}"; do
-  keep_refs+=("ghcr.io/mogoai/${svc}:${MOGO_VERSION}")
+  keep_refs+=("${APP_IMAGE_REGISTRY}/${svc}:${MOGO_VERSION}")
 done
 
 prune_one_context() {

@@ -48,7 +48,7 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 | 远端部署目录（网关配置） | `/home/bonc/mogo-deploy/{docker,canary,tls}` | 脚本 `scp` 写入 |
 | 外部 PanWeiDB | `172.17.5.145:17700` / user `boncuser` / db `mogo` / schema `public` | `.env` → `PANWEIDB_*` |
 | 数据后端 | `panweidb`（外部），栈内 redis/weaviate/sandbox 保留，mongo/panweidb 容器停用 | `docker-compose.prod-external-panweidb.yml` |
-| 应用镜像（10 个） | `ghcr.io/mogoai/{chat-api,admin-api,document-parser,dsh-runtime-host,user-web,admin-web,gateway}` + `{sandbox-manager,sandbox-egress,sandbox-script}` `:<版本>` | 本地构建 |
+| 应用镜像（10 个） | `${REMOTE_IMAGE_REGISTRY}/{chat-api,admin-api,document-parser,dsh-runtime-host,user-web,admin-web,gateway}` + `{sandbox-manager,sandbox-egress,sandbox-script}` `:<版本>`；默认 `127.0.0.1:8080/movo`（本地 Harbor） | 本地构建 + 推 Harbor |
 | secrets 卷 | 两端 `deployment-secrets` 卷的 `runtime.env` **必须一致**（脚本每次比对） | `--sync-secrets` 同步 |
 | 版本标签 | 默认 `latest`（`.env` → `MOGO_VERSION`） | — |
 
@@ -135,18 +135,18 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 
 ```bash
 cd /Users/cooper/Github/mogo
-export MOGO_VERSION=latest MOGO_IMAGE_REGISTRY=ghcr.io/mogoai \
+export MOGO_VERSION=latest MOGO_IMAGE_REGISTRY=127.0.0.1:8080/movo \
   MOGO_PLATFORM=linux/amd64 MOGO_PREBUILT_DIST=true \
-  MOGO_CHAT_API_IMAGE=ghcr.io/mogoai/chat-api:latest \
-  MOGO_ADMIN_API_IMAGE=ghcr.io/mogoai/admin-api:latest \
-  MOGO_DOCUMENT_API_IMAGE=ghcr.io/mogoai/document-parser:latest \
-  MOGO_DSH_RUNTIME_HOST_IMAGE=ghcr.io/mogoai/dsh-runtime-host:latest \
-  MOGO_USER_WEB_IMAGE=ghcr.io/mogoai/user-web:latest \
-  MOGO_ADMIN_WEB_IMAGE=ghcr.io/mogoai/admin-web:latest \
-  MOGO_GATEWAY_IMAGE=ghcr.io/mogoai/gateway:latest \
-  MOGO_SANDBOX_MANAGER_IMAGE=ghcr.io/mogoai/sandbox-manager:latest \
-  MOGO_SANDBOX_EGRESS_IMAGE=ghcr.io/mogoai/sandbox-egress:latest \
-  MOGO_SANDBOX_SCRIPT_IMAGE=ghcr.io/mogoai/sandbox-script:latest
+  MOGO_CHAT_API_IMAGE=127.0.0.1:8080/movo/chat-api:latest \
+  MOGO_ADMIN_API_IMAGE=127.0.0.1:8080/movo/admin-api:latest \
+  MOGO_DOCUMENT_API_IMAGE=127.0.0.1:8080/movo/document-parser:latest \
+  MOGO_DSH_RUNTIME_HOST_IMAGE=127.0.0.1:8080/movo/dsh-runtime-host:latest \
+  MOGO_USER_WEB_IMAGE=127.0.0.1:8080/movo/user-web:latest \
+  MOGO_ADMIN_WEB_IMAGE=127.0.0.1:8080/movo/admin-web:latest \
+  MOGO_GATEWAY_IMAGE=127.0.0.1:8080/movo/gateway:latest \
+  MOGO_SANDBOX_MANAGER_IMAGE=127.0.0.1:8080/movo/sandbox-manager:latest \
+  MOGO_SANDBOX_EGRESS_IMAGE=127.0.0.1:8080/movo/sandbox-egress:latest \
+  MOGO_SANDBOX_SCRIPT_IMAGE=127.0.0.1:8080/movo/sandbox-script:latest
 unset DOCKER_DEFAULT_PLATFORM
 docker --context default compose \
   -f docker-compose.yml -f docker-compose.build.yml \
@@ -175,7 +175,7 @@ docker --context default compose \
 for s in chat-api admin-api document-parser dsh-runtime-host user-web admin-web gateway \
          sandbox-manager sandbox-egress sandbox-script; do
   printf "%-22s %s\n" "$s" \
-    "$(docker --context default image inspect "ghcr.io/mogoai/${s}:latest" --format '{{.Architecture}}' 2>/dev/null || echo MISSING)"
+    "$(docker --context default image inspect "${MOGO_IMAGE_REGISTRY:-127.0.0.1:8080/movo}/${s}:latest" --format '{{.Architecture}}' 2>/dev/null || echo MISSING)"
 done
 ```
 
@@ -238,7 +238,7 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --sync-secret
    ② **全部 `MOGO_*_IMAGE` 引用**——远端 up 实际是在**本机仓库目录**执行
    `docker --context mogo-remote compose ...`，compose 读的是**本机 `.env`**，
    里面每个服务的镜像覆盖（本地 Harbor `127.0.0.1:8080/movo/...`、dev 固定 tag 等）
-   都会被原样带到远端，而远端 daemon 只有推送的 `ghcr.io/mogoai/<svc>:${MOGO_VERSION}`，
+   都会被原样带到远端，而远端 daemon 只有推送的 `${REMOTE_IMAGE_REGISTRY}/<svc>:${MOGO_VERSION}`，
    `up -d` 直接报拉取失败（2026-11-07 先踩 dsh-runtime-host，2026-11-20 又踩
    `MOGO_SANDBOX_MANAGER_IMAGE` 指向 Harbor → 远端去 ghcr.io 拉 sandbox-manager 报
    `denied`）。脚本现显式对齐 7 个应用镜像 + sandbox 三件套 + redis/weaviate/mongo/panweidb。
@@ -300,7 +300,7 @@ PUSH_KEEP_TARS=1 PUSH_TMP_DIR=/Users/cooper/.workbuddy/tmp/mogo-push-images \
 > 不必和脚本管道较劲，直接手动三段式（rsync --partial 抗断流实测远好于 scp）：
 >
 > ```bash
-> docker --context default save ghcr.io/mogoai/<svc>:latest -o /tmp/<svc>.tar
+> docker --context default save ${MOGO_IMAGE_REGISTRY}/<svc>:latest -o /tmp/<svc>.tar
 > SSHPASS='<密码>' sshpass -e rsync -e "ssh -o ServerAliveInterval=30" \
 >   --partial --progress /tmp/<svc>.tar bonc@172.17.5.96:/home/bonc/mogo-deploy/images/
 > sshpass -e ssh bonc@172.17.5.96 'docker load -i /home/bonc/mogo-deploy/images/<svc>.tar && rm -f /home/bonc/mogo-deploy/images/<svc>.tar'
@@ -308,7 +308,7 @@ PUSH_KEEP_TARS=1 PUSH_TMP_DIR=/Users/cooper/.workbuddy/tmp/mogo-push-images \
 > ```
 
 若链路实在太慢，可走**增量层发布**：只把改动过的文件 scp 到远端，基于远端现有镜像
-`FROM ghcr.io/mogoai/<svc>:latest` + `COPY` 一层重建同名 tag，再跑不带 `--force-push` 的
+`FROM ${MOGO_IMAGE_REGISTRY}/<svc>:latest` + `COPY` 一层重建同名 tag，再跑不带 `--force-push` 的
 `--check`（此时远端 tag 与容器一致、无需推全量镜像）。此为非标准应急路径，
 网络恢复后应重灌本地标准镜像，避免远端 `:latest` 长期由补丁层构成。
 
@@ -316,6 +316,49 @@ PUSH_KEEP_TARS=1 PUSH_TMP_DIR=/Users/cooper/.workbuddy/tmp/mogo-push-images \
 > 每次不带 `--force-push` 的部署都会打印 stale 告警。这是**预期**行为，不要为此误跑
 > `--force-push`（会触发数小时的全量传输）；链路条件好时重灌标准镜像即可消除告警。
 > 可先用 `--check` 的容器镜像 ID 校验确认线上跑的就是远端当前 tag 的镜像。
+
+### 4.3 镜像命名：统一走本地 registry（2026-11-20 起）
+
+原先两侧用的是 `ghcr.io/mogoai/*` —— 那是个永远拉不到的远端命名空间，只当"分发名"用。
+问题在于它让人**误判**：`docker images` 里一堆 ghcr 名，看着像能拉、实际全靠 `save|load`。
+现改为统一使用本地 registry：
+
+```bash
+# 本地 Harbor（127.0.0.1:8080，项目 movo）
+REMOTE_IMAGE_REGISTRY=127.0.0.1:8080/movo   # 默认值，取 MOGO_IMAGE_REGISTRY
+```
+
+| 环节 | 镜像名 |
+| --- | --- |
+| 本地开发栈（arm64） | `${MOGO_IMAGE_REGISTRY}/<svc>:<commit>`（如 `:999527c2`） |
+| 发布 / 远端（amd64） | `${REMOTE_IMAGE_REGISTRY}/<svc>:${MOGO_VERSION}`（`:latest` = 发布版 amd64） |
+| 远端容器 | 同上 —— 名字与 Harbor 里的 tag 一一对应，可互相对照 |
+
+> ⚠️ **同一 repo 的 `:latest` 只放一种架构**：本机 `:latest` 指发布版 amd64，
+> 本地 arm64 栈用**版本化 tag**（`:999527c2` 这种）区分。千万别把 arm64 镜像打上
+> `:latest` 再推 —— 会把发布版覆盖掉。
+
+**切换时的省事做法（0 传输）**：远端本地已经存在同内容镜像时，不必重灌 10GB，
+在远端 `docker tag` 换名即可：
+
+```bash
+# 远端：把旧的 ghcr 名原地改名成 registry 名（内容不变，瞬间完成）
+ssh bonc@172.17.5.96 'for s in chat-api admin-api document-parser dsh-runtime-host gateway \
+  admin-web user-web sandbox-manager sandbox-egress sandbox-script; do
+  docker tag "ghcr.io/mogoai/$s:latest" "127.0.0.1:8080/movo/$s:latest"; done'
+# 然后正常跑部署脚本，push_image 按层指纹判断内容一致 → 跳过推送，up -d 换名生效
+LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --check
+```
+
+脚本末尾的 prune 会顺带删掉远端遗留的 `ghcr.io/mogoai/*` 旧 tag（2026-11-20 实测清掉 10 个）。
+
+**Harbor 自查**（本地 registry 一旦挂了，`docker push/pull` 与 `compose up` 都会卡）：
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/v2/   # 401 = 正常（需鉴权）
+docker login 127.0.0.1:8080 -u admin      # 密码见 ~/harbor/harbor.yml 的 harbor_admin_password
+cd ~/harbor && docker compose up -d       # nginx 退出 / jobservice 重启循环时用它恢复
+```
 
 ### 4.2 版本化 tag（根治同名 tag 问题）
 
@@ -380,7 +423,7 @@ bash deploy/production/prune-old-app-images.sh --dry-run
 bash deploy/production/prune-old-app-images.sh --local
 ```
 
-`prune-old-app-images.sh` 只清理 `ghcr.io/mogoai/<10 应用>` 下 tag ≠ 当前 `MOGO_VERSION`（默认 `latest`）
+`prune-old-app-images.sh` 只清理 `${APP_IMAGE_REGISTRY}/<10 应用>` 下 tag ≠ 当前 `MOGO_VERSION`（默认 `latest`）
 的镜像（10 = 7 核心 + sandbox-manager/egress/script，与 push 脚本的 `APP_IMAGES` 必须保持一致，
 2026-11-20 曾因两边都缺 sandbox 三件套，prune 把刚推上去、刚启动的镜像当旧版本删掉并移除了容器）；
 **绝不动**基础镜像、`mesc-*`、其他命名空间。被运行中容器引用的会**跳过并告警**，
@@ -434,13 +477,15 @@ docker context use default
 | 8 | `no such service: document-parser` | build 服务名是 `document-api`（`document-worker` 复用其镜像） | 构建用 `document-api`，见步骤 A.2。 |
 | 9 | 部署脚本一路 `✓`、容器也 healthy，但**新代码没上线** | 旧版 `push_image` 只看远端有没有同名 tag；`:latest` 一直存在就永远跳过，本地重构建的镜像从未推送，`up -d` 自然换不了镜像 | **已修**：改为按层指纹（`RootFS.Layers`）比对，内容不同默认醒目告警并列出 stale 清单；上线改动必须加 `--force-push`（或改版本化 tag，见 4.2）。`--check` 还会校验运行容器绑定的镜像。回归测试见 `deploy/tests/test_deploy_push_guard.py`。 |
 | 10 | 大镜像 `save\|load` 推送到一半 `broken pipe`，甚至打断 VPN | 4GB 镜像经 SSH 管道长时间传输，链路抖动即断；实测该 VPN 仅约 0.8MB/s，全量 9.6GB 需数小时 | **已修**：超过 `PUSH_STREAM_MAX_MB` 自动改 tar + scp + 远端本地 `docker load`，并校验层指纹；配合 `PUSH_KEEP_TARS=1` 可断点续传，或用 4.1 的增量层发布。 |
-| 11 | 远端 up 报 `ghcr.io/mogoai/sandbox-manager:latest` 拉取 `denied`（离线拉不到）；或 prune 后刚推的镜像/刚起的容器消失 | push 脚本 `APP_IMAGES` 与 prune 脚本保留清单**都只列了 7 个核心应用**，缺 sandbox 三件套；而 `deployment-observer` 无 profile、up 必起，用的正是 sandbox-manager 镜像。prune 又把不在保留清单里的 `:latest` 当旧版本删、并移除引用它的容器 | **已修（2ac8a55d）**：两边清单都补 sandbox-manager/egress/script；push 脚本显式对齐全部 `MOGO_*_IMAGE`（远端 up 读本机 `.env`，任何 Harbor/dev-tag 覆盖都会被带到远端）；prune 补「被运行中容器引用→跳过」的实现（此前只是注释承诺）。 |
+| 11 | 远端 up 报镜像 `denied`（离线拉不到；当时前缀为 ghcr.io/mogoai）；或 prune 后刚推的镜像/刚起的容器消失 | push 脚本 `APP_IMAGES` 与 prune 脚本保留清单**都只列了 7 个核心应用**，缺 sandbox 三件套；而 `deployment-observer` 无 profile、up 必起，用的正是 sandbox-manager 镜像。prune 又把不在保留清单里的 `:latest` 当旧版本删、并移除引用它的容器 | **已修（2ac8a55d）**：两边清单都补 sandbox-manager/egress/script；push 脚本显式对齐全部 `MOGO_*_IMAGE`（远端 up 读本机 `.env`，任何 Harbor/dev-tag 覆盖都会被带到远端）；prune 补「被运行中容器引用→跳过」的实现（此前只是注释承诺）。 |
 | 12 | scp 反复 `Failure` / `Can't assign requested address`，且远端 `df -h /` 显示 100% | 历次 scp 中断在远端 `/home/bonc/mogo-deploy/images/` 残留 tar（脚本只清本地临时目录），11GB 堆满 30GB 根分区 | 清远端残留 `rm -f .../images/*.tar` + `docker image prune -f`（实测回收 25.68GB）；大镜像改手动 rsync `--partial` 三段式（见 4.1）。 |
-| 13 | 校验架构循环输出全 `MISSING`，或 inspect 报 `chat-apiatest: No such image` | zsh 下 `"$s:latest"` 的 `:l` 被当作历史/参数修饰符吃掉，拼出 `chat-apiatest` | 循环里用 `${s}` 花括号写法 `"ghcr.io/mogoai/${s}:latest"`。 |
+| 13 | 校验架构循环输出全 `MISSING`，或 inspect 报 `chat-apiatest: No such image` | zsh 下 `"$s:latest"` 的 `:l` 被当作历史/参数修饰符吃掉，拼出 `chat-apiatest` | 循环里用 `${s}` 花括号写法 `"${MOGO_IMAGE_REGISTRY}/${s}:latest"`。**2026-11-20 又踩一次**（重打 tag 时产出 `movo/chat-apiatest:latest`），已改为带花括号。 |
 | 14 | 部署完成后本地 `./mogo up` 起不来 / 拉到 prod 拓扑 | 推送脚本把 `MOGO_PROFILE=prod` 等写进本机 `.env` 且**不还原**；基础镜像也停在 amd64；context 可能被切到 mogo-remote | 按步骤 E 复位：切回 arm64、`.env` 改回 test、`docker context use default`。 |
 | 15 | 远端用户端对话报 `模型 API Key 解密失败`，但本地同一账号正常 | 两端共享同一 PanWeiDB，但 `deployment-secrets` 卷各自独立（两端 bootstrap 各生成一份随机密钥）。本地重录的模型 Key 用本地 `MODEL_CONFIG_SECRET` 加密，远端解不开 | 脚本已内置比对（不一致即告警）；加 `--sync-secrets` 同步（备份 + md5 校验 + 重启应用容器）。2026-11-20 实测修复。 |
 | 16 | 同步 secrets 后 `deployment-observer` 转 unhealthy，日志满屏 `401 Unauthorized` | observer 进程启动时把 token 读进内存，健康检查却每次重读 `runtime.env`：secrets 变了但容器没重启，两边对不上 | 同步后的重启清单必须含 `deployment-observer`（已加入 `SECRETS_RESTART_SERVICES` 默认值）；手动补 `docker restart mogo-deployment-observer-1` 即可恢复。 |
 | 17 | 管理端「离线包管理」报 **无法读取离线包源**；「审批中心」报 `AxiosError: timeout of 10000ms exceeded` | 离线包页是 admin-api 代理 `http://sandbox-manager:8300`，而远端 up 未启用 sandbox profile → 没有 sandbox-manager 容器，代理挂 30s 才 503；审批中心的 10s 超时是同一阻塞的连带症状（服务端本接口实测 0.02s） | **已修**：远端 up 显式带 `COMPOSE_PROFILES=...sandbox`；手工补 `COMPOSE_PROFILES=sandbox docker --context mogo-remote compose ... up -d`。修复后 offline-packages 200/0.07s，两页均正常。 |
+| 18 | 本地 `docker push` 报 `connection refused`，`./mogo up` 卡在拉取 | 本地 Harbor 挂了（`nginx` 容器退出、`jobservice` 重启循环，端口 8080 无监听） | `cd ~/harbor && docker compose up -d`；`curl http://127.0.0.1:8080/v2/` 返回 401 即恢复。2026-11-20 实测 nginx 已退出 6 小时。 |
+| 19 | 重打 tag 后出现 `movo/chat-apiatest:latest` 这类怪名 | zsh 把 `"$s:latest"` 的 `:l` 当参数修饰符（同 #13） | 一律写 `"${s}:latest"`；已产生的怪 tag 用 `docker rmi` 清掉。 |
 
 ---
 

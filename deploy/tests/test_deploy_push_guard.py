@@ -229,8 +229,10 @@ def test_guard_contracts_present() -> None:
         "scp_run",
         # dsh-runtime-host 必须跟随本次推送的版本，否则 .env 的 dev 固定 tag
         # 会被 compose 带到远端，up 直接 "No such image"。
-        'export MOGO_DSH_RUNTIME_HOST_IMAGE="${MOGO_DSH_RUNTIME_HOST_IMAGE:-'
-        "ghcr.io/mogoai/dsh-runtime-host:${MOGO_VERSION}}\"",
+        # 2026-11-20 起镜像统一用本地 registry（REMOTE_IMAGE_REGISTRY），
+        # 不再硬编码 ghcr.io/mogoai。
+        'export MOGO_DSH_RUNTIME_HOST_IMAGE="${MOGO_DSH_RUNTIME_HOST_IMAGE:-',
+        '${REMOTE_IMAGE_REGISTRY}/dsh-runtime-host:${MOGO_VERSION}}"',
     ):
         assert needle in src, f"脚本缺少关键守卫: {needle}"
     # 内容指纹比对必须发生在 push_image 内，而不是只在别处定义。

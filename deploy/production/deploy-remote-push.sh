@@ -84,6 +84,13 @@ MOGO_DATA_BACKEND="${MOGO_DATA_BACKEND:-panweidb}"
 MOGO_REDIS_URL="${MOGO_REDIS_URL:-redis://redis:6379/0}"
 MOGO_KERNEL_REDIS_URL="${MOGO_KERNEL_REDIS_URL:-redis://redis:6379/1}"
 
+# 远端镜像的「分发名」= 本地 registry 地址（2026-11-20 起不再使用 ghcr.io/mogoai）。
+# 远端离线、走 docker save|load 灌入，镜像名只是标签；但统一到本地 Harbor 后，
+# 「Harbor 里有什么」与「远端跑什么」可直接对照，不会出现 ghcr 这种永远拉不到的
+# 名字让人误判。
+REMOTE_IMAGE_REGISTRY="${REMOTE_IMAGE_REGISTRY:-${MOGO_IMAGE_REGISTRY:-127.0.0.1:8080/movo}}"
+REMOTE_IMAGE_REGISTRY="${REMOTE_IMAGE_REGISTRY%/}"
+
 # ── 命令行开关 ─────────────────────────────────────────────────────────────
 DO_CHECK=0
 DRY_RUN=0
@@ -229,11 +236,11 @@ run "set_env_key MOGO_REDIS_URL ${MOGO_REDIS_URL}"
 run "set_env_key MOGO_KERNEL_REDIS_URL ${MOGO_KERNEL_REDIS_URL}"
 
 # ── 镜像清单：应用（本地 kiri 已构建） + 运行时基础镜像（规范名）────────
-# 应用镜像（ghcr.io/mogoai/*:${MOGO_VERSION}）
+# 应用镜像（${REMOTE_IMAGE_REGISTRY}/*:${MOGO_VERSION}）
 # sandbox 三件套必须在列：deployment-observer（无 profile，up 必起）用
 # sandbox-manager 镜像；sandbox-egress 被 chat-api depends_on（compose 自动
 # 启用）；sandbox-script 是 sandbox-manager 拉起一次性容器的基础镜像。
-# 2026-11-20 实测：清单缺它们时远端 up 报 ghcr.io "denied"（离线远端拉不到）。
+# 2026-11-20 实测：清单缺它们时远端 up 报 registry "denied"（离线远端拉不到）。
 APP_IMAGES=(chat-api document-parser dsh-runtime-host gateway admin-api admin-web user-web sandbox-manager sandbox-egress sandbox-script)
 # 运行时基础镜像（compose 默认规范名；已在 kiri retag 为 amd64）
 BASE_IMAGES=(alpine:3.21 nginx:1.31.5-alpine3.24-slim redis:7.4.2-alpine semitechnologies/weaviate:1.25.7)
@@ -452,7 +459,7 @@ verify_running_images() {
   local svc="" imgref="" want="" cids="" cid="" got="" mismatched=0
   for svc in "${APP_SERVICES[@]:-}"; do
     [[ -n "${svc}" ]] || continue
-    imgref="ghcr.io/mogoai/$(image_name_for_service "${svc}"):${MOGO_VERSION}"
+    imgref="${REMOTE_IMAGE_REGISTRY}/$(image_name_for_service "${svc}"):${MOGO_VERSION}"
     want="$(image_id_remote "${imgref}")"
     [[ -n "${want}" ]] || continue
     cids="$("${DC[@]}" compose -f docker-compose.yml -f "${OVERRIDE}" ps -q "${svc}" 2>/dev/null || true)"
@@ -607,7 +614,7 @@ done
 log "步骤 2/2：推送应用镜像（:${MOGO_VERSION}）到远端 daemon ..."
 for svc in "${APP_IMAGES[@]:-}"; do
   [[ -n "${svc:-}" ]] || continue
-  push_image "ghcr.io/mogoai/${svc}:${MOGO_VERSION}" || true
+  push_image "${REMOTE_IMAGE_REGISTRY}/${svc}:${MOGO_VERSION}" || true
 done
 report_push_summary
 
@@ -654,16 +661,16 @@ export MOGO_TLS_CERTS_DIR="${REMOTE_DEPLOY_DIR}/tls"
 # dsh-runtime-host 在 compose 里写的是 ${MOGO_DSH_RUNTIME_HOST_IMAGE:-…:固定 rc tag}，
 # .env 里那个 dev 固定 tag 会被带到远端：远端 daemon 只有 :${MOGO_VERSION}，up 直接
 # "No such image"。这里把它对齐到本次推送的同一版本（只对本次 compose 调用生效）。
-export MOGO_DSH_RUNTIME_HOST_IMAGE="${MOGO_DSH_RUNTIME_HOST_IMAGE:-ghcr.io/mogoai/dsh-runtime-host:${MOGO_VERSION}}"
+export MOGO_DSH_RUNTIME_HOST_IMAGE="${MOGO_DSH_RUNTIME_HOST_IMAGE:-${REMOTE_IMAGE_REGISTRY}/dsh-runtime-host:${MOGO_VERSION}}"
 log "dsh-runtime-host 镜像引用: ${MOGO_DSH_RUNTIME_HOST_IMAGE}"
 
 # sandbox 三兄弟同理（2026-11-20 实测：漏掉时远端 up 会去拉 .env 里残留的
 # 本地 Harbor 引用 127.0.0.1:8080/movo/...，远端没有该仓库，报
 # `error unmarshalling content`）。sandbox-manager 镜像同时在
 # deployment-observer 上使用，两个都必须钉到本次推送的 ghcr.io 版本。
-export MOGO_SANDBOX_MANAGER_IMAGE="ghcr.io/mogoai/sandbox-manager:${MOGO_VERSION}"
-export MOGO_SANDBOX_EGRESS_IMAGE="ghcr.io/mogoai/sandbox-egress:${MOGO_VERSION}"
-export MOGO_SANDBOX_SCRIPT_IMAGE="ghcr.io/mogoai/sandbox-script:${MOGO_VERSION}"
+export MOGO_SANDBOX_MANAGER_IMAGE="${REMOTE_IMAGE_REGISTRY}/sandbox-manager:${MOGO_VERSION}"
+export MOGO_SANDBOX_EGRESS_IMAGE="${REMOTE_IMAGE_REGISTRY}/sandbox-egress:${MOGO_VERSION}"
+export MOGO_SANDBOX_SCRIPT_IMAGE="${REMOTE_IMAGE_REGISTRY}/sandbox-script:${MOGO_VERSION}"
 log "sandbox 镜像引用: ${MOGO_SANDBOX_MANAGER_IMAGE} / ${MOGO_SANDBOX_EGRESS_IMAGE} / ${MOGO_SANDBOX_SCRIPT_IMAGE}"
 
 # 中间件（redis / weaviate）在 prod 拓扑里仍在栈内启动：远端离线且没有
@@ -680,15 +687,15 @@ export MOGO_PANWEIDB_IMAGE="panweidb:3.2.0"
 # compose ...`（脚本 run "${DC[@]} compose -f docker-compose.yml ..."），compose
 # 读的是本机 .env —— 里面每个服务的 `MOGO_*_IMAGE` 覆盖（如本地 Harbor 的
 # 127.0.0.1:8080/movo/... 与 dev 的 d40a5f93 tag）都会原样带到远端，而远端
-# daemon 里只有推送的 ghcr.io/mogoai/<svc>:${MOGO_VERSION}，up 直接报拉取失败
+# daemon 里只有推送的 ${REMOTE_IMAGE_REGISTRY}/<svc>:${MOGO_VERSION}，up 直接报拉取失败
 # （2026-11-20 实测：document-api 因 MOGO_DOCUMENT_API_IMAGE=d40a5f93 差点重演）。
-export MOGO_CHAT_API_IMAGE="ghcr.io/mogoai/chat-api:${MOGO_VERSION}"
-export MOGO_ADMIN_API_IMAGE="ghcr.io/mogoai/admin-api:${MOGO_VERSION}"
-export MOGO_DOCUMENT_API_IMAGE="ghcr.io/mogoai/document-parser:${MOGO_VERSION}"
-export MOGO_DOCUMENT_WORKER_IMAGE="ghcr.io/mogoai/document-parser:${MOGO_VERSION}"
-export MOGO_USER_WEB_IMAGE="ghcr.io/mogoai/user-web:${MOGO_VERSION}"
-export MOGO_ADMIN_WEB_IMAGE="ghcr.io/mogoai/admin-web:${MOGO_VERSION}"
-export MOGO_GATEWAY_IMAGE="ghcr.io/mogoai/gateway:${MOGO_VERSION}"
+export MOGO_CHAT_API_IMAGE="${REMOTE_IMAGE_REGISTRY}/chat-api:${MOGO_VERSION}"
+export MOGO_ADMIN_API_IMAGE="${REMOTE_IMAGE_REGISTRY}/admin-api:${MOGO_VERSION}"
+export MOGO_DOCUMENT_API_IMAGE="${REMOTE_IMAGE_REGISTRY}/document-parser:${MOGO_VERSION}"
+export MOGO_DOCUMENT_WORKER_IMAGE="${REMOTE_IMAGE_REGISTRY}/document-parser:${MOGO_VERSION}"
+export MOGO_USER_WEB_IMAGE="${REMOTE_IMAGE_REGISTRY}/user-web:${MOGO_VERSION}"
+export MOGO_ADMIN_WEB_IMAGE="${REMOTE_IMAGE_REGISTRY}/admin-web:${MOGO_VERSION}"
+export MOGO_GATEWAY_IMAGE="${REMOTE_IMAGE_REGISTRY}/gateway:${MOGO_VERSION}"
 
 # ── 远端启动 ───────────────────────────────────────────────────────────────
 # COMPOSE_PROFILES=sandbox 必须带上：admin-api 的「离线包管理」代理到

@@ -22,7 +22,7 @@
             <n-button secondary :loading="loading" @click="reload">{{ t('刷新') }}</n-button>
             <n-button secondary @click="openSettings">{{ t('设置企业额度') }}</n-button>
             <n-button secondary @click="openLogs">{{ t('分配记录') }}</n-button>
-            <n-button secondary @click="router.push('/projects')">{{ t('项目额度') }}</n-button>
+            <n-button secondary @click="openScopes('project')">{{ t('项目额度') }}</n-button>
         </n-space>
       </div>
 
@@ -172,6 +172,28 @@
     </n-drawer-content>
   </n-drawer>
 
+  <n-modal v-model:show="projectEditorVisible" preset="card" :title="t('编辑项目额度')" style="width: 520px">
+    <n-form v-if="editingProject" class="settings-form" label-placement="top">
+      <n-form-item :label="t('项目名称')">
+        <div class="project-name-row">
+          <strong>{{ editingProject.name }}</strong>
+        </div>
+      </n-form-item>
+      <n-form-item :label="t('周期额度')">
+        <n-input-number v-model:value="projectForm.quotaTokens" :min="0" :show-button="false" style="width: 100%" />
+      </n-form-item>
+      <n-form-item :label="t('重置周期')">
+        <n-select v-model:value="projectForm.period" :options="periodOptions" />
+      </n-form-item>
+    </n-form>
+    <template #footer>
+      <n-space justify="end">
+        <n-button @click="projectEditorVisible = false">{{ t('取消') }}</n-button>
+        <n-button type="primary" :loading="savingProject" @click="saveProjectPolicy">{{ t('保存') }}</n-button>
+      </n-space>
+    </template>
+  </n-modal>
+
   <n-modal v-model:show="scopeVisible" preset="card" :title="t('部门额度')" style="width: 860px">
     <n-tabs v-model:value="scopeTab" type="line">
       <n-tab-pane name="team" :tab="t('部门额度')">
@@ -212,7 +234,27 @@
         </div>
       </n-tab-pane>
 
-      <!-- 047-quota-discoverability T020: 项目 tab 已移至 /projects 独立页面 -->
+      <n-tab-pane name="project" :tab="t('项目额度')">
+        <n-spin :show="projectsLoading">
+          <n-empty v-if="!projectsLoading && !activeProjects.length" :description="t('暂无项目')" />
+          <div v-else class="scope-list project-list">
+            <div v-for="item in activeProjects" :key="item.id" class="scope-row">
+              <div class="scope-main">
+                <strong>{{ item.name }}</strong>
+                <span class="scope-meta">
+                  {{ t('成员') }} {{ item.memberCount ?? 0 }} · {{ projectQuotaLabel(item) }}
+                  · {{ t('用量') }} {{ formatTokens(item.usage?.totalTokens ?? 0) }}
+                  · {{ t('成本') }} ${{ (item.usage?.totalCostUsd ?? 0).toFixed(4) }}
+                </span>
+              </div>
+              <n-space :size="8">
+                <n-button size="small" secondary @click="editProjectPolicy(item)">{{ t('编辑额度') }}</n-button>
+                <n-button size="small" secondary type="error" :disabled="!item.quotaTokens" @click="removeProjectPolicy(item)">{{ t('清除') }}</n-button>
+              </n-space>
+            </div>
+          </div>
+        </n-spin>
+      </n-tab-pane>
     </n-tabs>
   </n-modal>
 </template>
@@ -242,6 +284,12 @@ import {
   type UserAllocationItem,
 } from '@/api/traffic-allocations';
 import { fetchDepartmentTree, type DepartmentNode } from '@/api/directory';
+import {
+  deleteProjectQuotaPolicy,
+  fetchProjectsWithUsage,
+  updateProjectQuotaPolicy,
+  type ProjectWithUsage,
+} from '@/api/projects';
 
 const message = useMessage();
 const route = useRoute();
@@ -266,6 +314,14 @@ const scopeTab = ref<'team' | 'project'>('team');
 const savingScope = ref(false);
 const teamPolicies = ref<ScopedQuotaPolicy[]>([]);
 const departments = ref<DepartmentNode[]>([]);
+// 064: 项目额度并入部门额度弹窗的 project tab
+const projectsLoading = ref(false);
+const projectRows = ref<ProjectWithUsage[]>([]);
+const projectEditorVisible = ref(false);
+const savingProject = ref(false);
+const editingProject = ref<ProjectWithUsage | null>(null);
+const projectForm = reactive({ quotaTokens: 0, period: 'monthly' as QuotaPeriod });
+const activeProjects = computed(() => projectRows.value.filter((row) => row.status === 'active'));
 
 const filters = reactive({ keyword: '' });
 const orgForm = reactive({
@@ -520,10 +576,13 @@ async function reload() {
   }
 }
 
-function consumeOpenQuotaQuery() {
+async function consumeOpenQuotaQuery() {
   if (route.query.open === 'quota') {
-    // 047-quota-discoverability T009: 项目告警 → 项目管理页
-    router.push('/projects?open=quota');
+    // 064: 项目告警 → 本页项目额度 tab（原 047 跳 /projects，已并入本弹窗）
+    await openScopes('project');
+    const nextQuery = { ...route.query };
+    delete nextQuery.open;
+    router.replace({ path: route.path, query: nextQuery });
     return;
   }
   if (route.query.open === 'tenant') {
@@ -545,12 +604,69 @@ async function loadScopes() {
   teamPolicies.value = teamResult.items;
 }
 
-async function openScopes() {
-  scopeVisible.value = true;
+async function loadProjects() {
+  projectsLoading.value = true;
   try {
-    await loadScopes();
+    const result = await fetchProjectsWithUsage();
+    projectRows.value = result.items;
+  } catch (error) {
+    message.error((error as Error).message || t('加载项目额度失败'));
+  } finally {
+    projectsLoading.value = false;
+  }
+}
+
+async function openScopes(tab: 'team' | 'project' = 'team') {
+  scopeVisible.value = true;
+  scopeTab.value = tab;
+  try {
+    await Promise.all([loadScopes(), loadProjects()]);
   } catch (error) {
     message.error((error as Error).message || t('加载部门额度失败'));
+  }
+}
+
+/** 项目额度展示：无策略时给出未配置文案，否则额度 + 周期。 */
+function projectQuotaLabel(row: ProjectWithUsage) {
+  if (!row.quotaTokens) return t('未设置额度');
+  return `${formatQuota(row.quotaTokens)} · ${periodLabel(row.period || 'monthly')}`;
+}
+
+function editProjectPolicy(row: ProjectWithUsage) {
+  editingProject.value = row;
+  projectForm.quotaTokens = row.quotaTokens || 0;
+  projectForm.period = row.period || 'monthly';
+  projectEditorVisible.value = true;
+}
+
+async function saveProjectPolicy() {
+  if (!editingProject.value) return;
+  savingProject.value = true;
+  try {
+    await updateProjectQuotaPolicy(editingProject.value.id, {
+      quotaTokens: Number(projectForm.quotaTokens || 0),
+      period: projectForm.period,
+    });
+    message.success(t('保存成功'));
+    projectEditorVisible.value = false;
+    await loadProjects();
+  } catch (error) {
+    message.error((error as Error).message || t('保存失败'));
+  } finally {
+    savingProject.value = false;
+  }
+}
+
+async function removeProjectPolicy(row: ProjectWithUsage) {
+  savingProject.value = true;
+  try {
+    await deleteProjectQuotaPolicy(row.id);
+    message.success(t('已清除该项目额度'));
+    await loadProjects();
+  } catch (error) {
+    message.error((error as Error).message || t('清除失败'));
+  } finally {
+    savingProject.value = false;
   }
 }
 
@@ -692,7 +808,7 @@ watch(
 );
 onMounted(async () => {
   await reload();
-  consumeOpenQuotaQuery();
+  await consumeOpenQuotaQuery();
 });
 </script>
 
@@ -827,6 +943,15 @@ onMounted(async () => {
   border: 1px solid var(--mg-border);
   border-radius: 10px;
   background: var(--mg-bg-surface);
+}
+
+.project-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.project-name-row {
+  color: var(--mg-text-1);
 }
 
 .scope-main {

@@ -238,10 +238,13 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { title: '流量分配', icon: TrafficAllocationIcon, menuGroup: 'organizations' },
       },
       {
+        // 064: 项目额度并入流量分配「部门额度」弹窗的项目 tab（原独立菜单已移除）。
+        // 旧路径仅保留重定向（书签 / 概览页额度层跳转兼容），query 原样透传；
+        // 菜单节点已删除，menuIgnore 让它也不出现在「菜单管理」的只读路由清单里（063 同口径）。
         path: '/projects',
         name: 'Projects',
-        component: () => import('@/views/projects/ProjectsPage.vue'),
-        meta: { title: '项目管理', icon: AccountGroupsIcon, menuGroup: 'organizations' },
+        redirect: (to) => ({ path: '/organizations/traffic', query: { ...to.query, open: 'quota' } }),
+        meta: { title: '项目管理', hideInMenu: true, menuIgnore: true },
       },
       {
         path: '/organizations',

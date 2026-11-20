@@ -890,7 +890,8 @@ function go(route: string) {
 // 047-quota-discoverability T016: 点击配额异常条目跳对应层配置
 function goQuotaLayer(scopeType: string, scopeId: string) {
   if (scopeType === 'project') {
-    router.push('/projects?open=quota');
+    // 064: 项目额度已并入流量分配弹窗，深链改指本页
+    router.push('/organizations/traffic?open=quota');
   } else if (scopeType === 'org') {
     router.push('/organizations/traffic?open=tenant');
   } else {

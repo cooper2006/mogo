@@ -670,6 +670,17 @@
 
 **要点**：审批中心（`/approvals-center`）增加来源组织——「申领审批」（portal，读真实可决策数据 `fetchPortalApprovals`）与「统一待办」（tool/sop，影子只读 `fetchApprovalTodos`）；资产审批功能组件化为 `PortalApprovalPanel.vue` 复用；`/assets/approvals` → redirect `/approvals-center?tab=portal`（保留 `asset_type`/`asset_key` query，书签兼容）；`AssetsPage` 申领按钮与 045 互链改向审批中心；055 菜单收敛无孤儿节点。**特性数**：磁盘新增 063 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 063 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。
 
+## 十五、2026-11-20 新增特性 064（项目额度并入流量分配）
+
+> **性质**：正向 SDD 流程（spec → plan → tasks 先于代码）。用户 2026-11-20 需求「管理端 项目管理菜单和流量分配下的项目额度功能一致，建议去掉项目管理菜单」；本特性为**管理端前端收敛 + 路由重定向**，后端零 diff（项目额度端点 `GET /projects-with-usage`、PUT/DELETE `/projects/{id}/policy` 原样复用）。
+
+| 编号 | 特性 | 文档 | 覆盖 | 状态 |
+|---|---|---|---|---|
+| 064 | project-quota-merge（项目额度并入流量分配） | spec / plan / tasks 三件套 | US1 流量分配页内配置项目额度 · US2 菜单收敛与书签兼容 · R-1..R-5 | Implemented（2026-11-20 前端收敛落地；`check_sfc` 通过、`vue-tsc` 无新增类型错误、额度回归 23 passed） |
+
+**要点**：047 把项目 tab 从流量分配「部门额度」弹窗搬成独立菜单 `/projects` 后，项目额度与流量分配形成**功能重复**（三级额度中唯独项目层要跳菜单），且残留 `<n-tabs>` 只剩单 tab、`scopeTab` 死状态；`ProjectsPage.vue` 的周期选项含后端不认的 `weekly`（`normalize_period` 静默回落 `monthly`）。
+064 把项目额度**并回**部门额度弹窗的 project tab（数据源 `fetchProjectsWithUsage()`、保存/清除走 `updateProjectQuotaPolicy` / `deleteProjectQuotaPolicy`），周期口径统一为 `monthly|daily|hourly`；`/projects` 保留为重定向 `/organizations/traffic?open=quota`（`meta.menuIgnore`，063 同口径，不进 055 只读清单）；`DashboardPage.goQuotaLayer('project')` 深链改指同址。`ProjectsPage.vue` 按 AGENTS.md 不删除，归档至 `docs/pending-review/`（已归档项目列表未迁入，待确认）。
+
 ## 十四、2026-11-20 spec 反向刷新（11-18 ~ 11-20 部署链与线上故障回填）
 
 > **性质**：不新增特性（磁盘实测 **62 个特性目录**：编号 001–063，其中 **054 未落盘**），按 11-18 至 11-20 的**已落地代码与线上故障**反向刷新受影响 spec，补「落地更正」节与 FR 增量，不重写原 FR/SC 正文。
