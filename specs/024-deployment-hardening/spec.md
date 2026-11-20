@@ -308,3 +308,48 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 3. **网关配置多副本同步**：实际生效配置由 `.env` 的 `MOGO_NGINX_CONF` 指向（当前 `deploy/docker/nginx.conf`，HTTP 侧）；`deploy/nginx/nginx.conf`（TLS 主配置）与 `deploy/docker/nginx-https.conf`（TLS 模板）MUST 同步修改，后两者受回归守卫 `test_tls_configs_are_semantically_equivalent`（去注释后完全相等）约束。**改网关配置前必须确认实际生效的是哪一份**，只改 TLS 主配置不会生效（本次实测踩到）。
 4. **部署顺序**：涉及 proxy_redirect 变更时 MUST **前端先上线、网关最后 restart**——顺序反了会与旧前端产物（仍落 `assets/`）的 301 形成重定向循环。
 5. **验收口径**：`/admin/assets` 直达 200（原 301）、`/admin/assets/` 200（原 403）、`/admin` 302 `Location: /admin/`（相对、端口保留）、静态资源全部 `/admin/static/*` / `/static/*` 200；浏览器实测页面完整渲染。
+
+## 落地更正：环境 profile 语义、配置漂移门禁与离线远端推送路线（2026-11-18 ~ 2026-11-20，`1a17d6b4` `95aded49` `77986f54` `2ac8a55d` `7389306b` `dbfd23cc`）
+
+> 本节把 2026-11-18 至 11-20 期间**已落地**的部署链改动反向写回规格。原 FR/SC 正文保留不动。
+
+### 1. 三环境 profile 语义固化为可执行契约（`1a17d6b4`）
+
+`deploy/cli/env-profiles.sh` 把 dev / test / prod 固化为 compose profile 组合，并**强制**配套变量：
+
+| profile | 架构 | 数据后端 | 数据库容器 | 强制变量 |
+| --- | --- | --- | --- | --- |
+| `dev` | 宿主原生（arm64） | `mongo` | 栈内 `mongo` | `MOGO_DATA_BACKEND=mongo` |
+| `test` | `linux/arm64` | `panweidb`（**栈外**） | 栈内不启 mongo/panweidb | `MOGO_PLATFORM=linux/arm64`、强制 external overlay（`MOGO_USE_EXTERNAL_DB=1`） |
+| `prod` | `linux/amd64` | `panweidb`（栈外） | 栈内不启 mongo/panweidb | `MOGO_PLATFORM=linux/amd64` |
+
+- **FR 增量**：`MOGO_PLATFORM` 只允许由 profile 决定，调用方不应在命令里另设；`dev` 下若 `.env` 仍写 `panweidb` 视为环境冲突并直接失败（避免「起了 mongo 却连 panweidb」）。
+- **FR 增量**：`test` 的语义即「arm64 + 栈外 PanWeiDB」，因此 `MOGO_USE_EXTERNAL_DB` 在 test 下**恒为 1**，不接受 `.env` 覆盖为 0。
+- 回归：`deploy/tests/test_env_profiles.py`（+52 行断言覆盖上述矩阵）。
+
+### 2. 配置漂移门禁收敛（`95aded49`）
+
+- `deploy/config/{dev,prod,staging}.yml` 三份配置按同一基线收敛；新增 `scripts/config_drift.py`（210 项 FAIL → 0）与 `scripts/verify_release_artifact.py`（发布产物校验），并挂到 `Makefile` 目标，纳入 CI 前置。
+- **FR 增量**：三环境配置文件的键集合与默认值 MUST 与基线一致；新增键必须三份同步登记，否则门禁失败。
+
+### 3. `./mogo build` 必须覆盖带 profile 的 sandbox 镜像（`77986f54`）
+
+`sandbox-egress` / `sandbox-script` 带 compose profile，`compose build` 对未启用 profile 的服务**静默跳过**，导致 `up` 时报缺镜像。`deploy/cli/images.sh` 现自动追加这两个 profile 的构建，`./mogo build` 一条命令即可产出完整镜像集。
+
+### 4. 离线远端 amd64 推送路线（`2ac8a55d` `7389306b` `dbfd23cc`，配套手册 `deploy/production/REMOTE-PUSH-DEPLOY.md`）
+
+| 约束 | 落地要求 |
+| --- | --- |
+| 构建源 | 本地构建 daemon 现为 OrbStack `default` context（Kiri 已下线）；脚本须传 `LOCAL_CONTEXT=default` / `MOGO_DOCKER_CONTEXT=default`（默认值仍是 `kiri`） |
+| 架构开关 | compose v5.5.0 **拒绝** `DOCKER_DEFAULT_PLATFORM=linux/amd64`（`build.platforms does not support`）且不支持 `build --platform`；唯一有效路径是服务级 `MOGO_PLATFORM=linux/amd64` |
+| 镜像清单 | 应用镜像为 **10 个**（7 核心 + sandbox-manager/egress/script）；push 脚本的 `APP_IMAGES` 与 prune 脚本保留清单 MUST 同源同集合（曾因两边都缺 sandbox 三件套，prune 把刚推上去的 `:latest` 当旧版本删除并移除刚启动的容器） |
+| 远端启动 | `up -d` MUST 带 `COMPOSE_PROFILES=...sandbox`：`deployment-observer`（无 profile、必启）用 sandbox-manager 镜像，admin-api 的离线包管理代理到 `sandbox-manager:8300` |
+| 镜像名对齐 | 远端 `up` 实际在**本机仓库目录**执行（compose 读本机 `.env`），因此 `.env` 中所有 `MOGO_*_IMAGE` 覆盖（本地 Harbor `127.0.0.1:8080/...`、dev tag）MUST 在脚本内显式对齐到 `ghcr.io/mogoai/<svc>:${MOGO_VERSION}`，否则离线远端拉取失败 |
+| 内容比对 | 跨存储引擎（OrbStack ↔ 远端 graph driver）**镜像 ID 天然不等**，比对口径 MUST 为 `RootFS.Layers` 层指纹 |
+| 磁盘 | 大镜像 `tar + scp + 远端 load` 失败会在远端 `images/` 残留 tar（脚本只清本地临时目录），**运维动作**：失败后必须清远端残留并 `docker image prune -f`（实测 12 个残留 11GB 打满 30GB 根分区，导致后续全部 scp `Failure`） |
+
+### 5. secrets 一致性（`dbfd23cc`）——多环境共享数据后端的强制前置
+
+- **事实**：模型 API Key 等凭文以 `MODEL_CONFIG_SECRET` 加密后写入数据后端。两端若共享同一外部 PanWeiDB，而 `deployment-secrets` 卷各自独立 bootstrap（随机值不同），则**任一侧重录的凭文到另一侧必然解密失败**（远端实测：用户端对话报「模型 API Key 解密失败」，本地同账号正常）。
+- **FR 增量（部署脚本）**：每次运行 MUST 比对两端 `deployment-secrets/runtime.env` 的 md5 并在不一致时告警；`--sync-secrets` 才执行覆盖，且 MUST 满足：① 覆盖前备份到远端 `~/runtime.env.pre-sync-<时间戳>.bak`；② 覆盖后 md5 校验；③ 交互确认（非 tty 需 `--yes`）；④ 远端独有键先告警（覆盖即丢失）；⑤ 重启清单 MUST 含 `deployment-observer`（其 token 缓存在内存，健康检查每次重读文件，不同步重启会 401 转 unhealthy）。
+- **验证**：临时卷演练「不一致 → 告警 → 备份 → 覆盖 → md5 一致」全链路；远端 13 容器 healthy；`deploy/tests/test_deploy_push_guard.py` 新增 4 条契约测试（24 passed）。

@@ -137,3 +137,20 @@ admin-web 知识文档上传的 `accept` 白名单此前缺 `.html` / `.markdown
 ## 落地更正：组织资源视图范式推广（2026-11-18，`specs/045-asset-center/design-2026-11-17-unified-asset-lifecycle-and-org-resources.md`）
 
 FR-12（组织知识只读清单，`d4c0b099`）被确认为**可复用的「组织资源视图」范式**，设计稿 §5 将其推广到技能/工具/模型（P2 实现）。范式四要素：① 只读清单端点、终端用户会话鉴权、租户取自会话；② 查组织侧集合（`scope≠personal`/`visibility=organization`）经访问策略过滤；③ 前端在既有「我的 X」页加「组织 X」导航 + 列表 + 详情预览；④ **写操作仍限个人视图，组织侧只读**。知识为首个实例，其余资源按同一范式补齐（不反向修改 FR-12 正文；本条记录范式声明）。
+
+## 落地更正：relearn 409 的前端前置状态（2026-11-19，`14252a44`）
+
+> 11-17 已补「relearn 错误透传 + 无文档版本前置校验」于后端（409 归因清晰）。11-19 发现**前端仍把必然失败的入口当作可用入口**，属同一问题的另一半。
+
+### 事实
+
+- 上传阶段即失败（如文件内容与扩展名不匹配）的知识项，其 `processing` / `active` 文档均为空 → 点「重新学习」必然 409（后端 `personal_knowledge.py:311` 的前置校验正确拒绝）。
+- 修复（`14252a44`，纯前端）：
+  - `KnowledgeLearningStatus` 新增 `hasDocument` prop —— `failed` 且**无文档**时不渲染可点击的重试徽标（两个调用点自动生效）；
+  - `MyKnowledgePage` 列表操作列：该情形改为显示「重新上传」，走既有 `replacePersonalKnowledge`；
+  - `KnowledgeDetail` 透传 `hasDocument`，`canRetry` 增加文档存在性判断；`retryFromStatus` 加防御。
+
+### FR 增量
+
+1. **FR-增量**：前端 MUST NOT 渲染「必然失败」的操作入口——`retry`（重新学习）的前置条件是**存在可重学文档版本**；不存在时 MUST 降级为「重新上传」并走替换文件链路。
+2. **FR-增量**：后端前置校验错误（4xx + detail）与前端入口可见性 MUST 保持同一判定依据（此处均为 `hasDocument`），避免「后端拒绝 / 前端仍劝用户点」。

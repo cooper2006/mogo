@@ -90,3 +90,22 @@
 来源设计稿 §4.2/§6（D8）。**只追加口径**：
 - **注册即发布**：能力资产（rest/mcp/tool/connector）注册时按 FR-3/FR-5 生成不可变契约版本快照，等同统一生命周期的「发布」；连接器模板安装自动注册即自动发布（现状已如此，spec 表述对齐）。active 字段统一为 `state=active`，上架 `asset_type=capability_asset`。
 - **`capability_assets` 补 `tenant_id`**（D8）：045 Assumptions 明示的单租户限制在统一生命周期推向多租户前必须解除。P3 加字段 + 所有查询按 tenant 过滤；历史文档回填默认租户（迁移另立任务，本条登记口径）。
+
+## 落地更正：注册入口补全（2026-11-19，`3ab4b5f4`，兑现 US2 / 045 FR-3）
+
+> 本 spec 的注册契约与状态机此前已有后端实现，但**管理端缺少发起注册的入口**，导致 US2「人工注册能力资产」在 UI 上不可达。
+
+### 落地内容
+
+| 层 | 实现 |
+| --- | --- |
+| 后端 | `POST /api/v1/capabilities/register`（admin JWT 鉴权）· `PATCH /api/v1/capabilities/{id}`（更新端点/契约/状态相关字段） |
+| 前端 API | `registerCapability()` / `patchCapability()` + 类型定义 |
+| 前端 UI | `RegisterCapabilityDialog.vue`（名称/端点/方法/类型/契约/A2A 字段）· `AssetsPage` 新增「新建能力资产」按钮并集成对话框 |
+| i18n | 注册相关 key（中/英） |
+
+### FR 增量
+
+1. **FR-增量**：注册 MUST 有**管理端可达入口**（列表页主操作位），不得只暴露后端端点；验收需含浏览器路径。
+2. **FR-增量**：同一能力资产的「注册」与「编辑」（`PATCH`）MUST 共用同一字段集合与校验口径，避免注册后无法修正。
+3. 交叉引用：资产类型坐标与资产中心页面归属见 `specs/045-asset-center/spec.md`（FR-3 徽标与下钻）。

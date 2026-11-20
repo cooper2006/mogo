@@ -284,3 +284,13 @@ OpenAPI 定义从源码自动生成、与实测一致、CI 校验阻断；版本
 - **查询/过滤**：只查组织侧集合（skill `visibility=organization` / tool `scope=organization` active / model 租户级）；跨租户 fail-closed 404，不泄露存在性。
 - **响应边界**：只回元数据（名称/描述/版本/评级/使用态），**凭证、配置、契约细节永不出现**；`detail` 保持字符串形态（沿用本 spec 既有错误契约条款）。
 - **使用态三态**：`可用`/`需申领`/`未开放`，为信息提示，**不授予任何权限**。
+
+## 落地更正：旧路径调用的复发实例（2026-11-19，`b8bffbf2`）
+
+> 2026-11-17 已立「跨服务调用 MUST 直连 `/api/v1` 权威路径，不得依赖 301/308 重定向」。11-19 排查审批票据恒空时又发现一处**同类复发**，说明该约束需要固化到「新增调用点即审查」的流程层，而不只是修存量。
+
+| 实例 | 位置 | 症状 | 处置 |
+| --- | --- | --- | --- |
+| `external-tools` 调用走旧路径 | admin-api `app/api/routes/tools.py::_backend_url` 拼 `/api/external-tools`，而 chat-api 该路由已挂 `/api/v1/external-tools` | FastAPI 返 **308**、`urllib` 不跟随 → 管理端「工具测试」必失败，表现为审批整链不可用 | 改 `/api/v1/external-tools` |
+
+**FR 增量（复发防护）**：跨服务 BASE URL 拼接 MUST 集中到单一常量/helper，禁止各路由自行拼字符串；新增或改动跨服务调用点 MUST 在 review 时确认路径带 `/api/v1` 前缀。建议后续加静态扫描：命中 `_backend_url(` 且不含 `/api/v1` 即失败。

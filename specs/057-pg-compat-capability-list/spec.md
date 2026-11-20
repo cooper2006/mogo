@@ -202,3 +202,24 @@ GET /api/v1/admin/compatibility/pipeline-support
 - **Backward compatibility**：R-3 运行时日志升级（warning 级别）不影响现有行为；R-2 静态扫描为新增门禁，不会对已在库代码造成破坏
 - **False positive 风险**：正则匹配可能误判动态拼接的管道（如 `pipeline = build_pipeline(); db.coll.aggregate(pipeline)`）。此类 case 记录为 `dynamic_pipeline` 状态，不阻断但提示人工审查
 - **影响范围**：仅新增脚本 + 清单常量 + 一处 admin API 端点；不动任何业务逻辑
+
+## 落地更正：能力清单需覆盖 cursor API 维度——`PgCursor` 缺 `hint()` 致会话列表 500（2026-11-20，`df23510b`）
+
+> 本 spec 原范围只覆盖 **aggregation 管道阶段**。2026-11-20 的线上故障暴露了第二类能力缺口：**cursor API 表面**。按「代码先行、反向回填」口径补记，不修改原 FR 正文。
+
+### 事实
+
+- chat-api 会话列表 owner 路径调用 `cursor.hint([("user_id", 1), ("updated_at", -1), ("_id", -1)])` 以钉住索引。
+- PanWeiDB 后端返回的是兼容层 `PgCursor`，**没有 `hint()` 方法** → `AttributeError: 'PgCursor' object has no attribute 'hint'` → 接口 500（实测 12 个请求 500、日志 44 条 error）。
+- 修复（`df23510b`）：`PgCursor` 补 `hint()` 为 **no-op** —— MongoDB 的 `hint()` 只影响执行计划、不改变结果集；PG 内核无等价提示机制，吞掉即为语义安全。
+
+### FR 增量（能力清单维度扩展）
+
+1. **可枚举能力 MUST 覆盖 cursor/collection 的方法表面**，不止 aggregation stages：至少包含 `hint` / `explain` / `to_list` 的 `length` 参数 / `sort` 的方向元组形式等，每项登记「兼容层是否实现 / 语义是否等价 / 降级行为」。
+2. **静态扫描 MUST 同时扫描方法调用**（`\.hint(` / `\.explain(` 等），未登记即 exit 1；与现有 aggregation 阶段扫描共用基线豁免机制。
+3. **兼容层新增方法 MUST 为「显式 no-op 或显式 raise」二选一**，禁止「未实现即 AttributeError」——后者在运行期才暴露，且堆栈指向调用方而非兼容层，误导排查方向。
+
+### 验证
+
+- 修复后会话列表接口恢复 200；chat-api 全量单测通过。
+- 遗留（不计本次交付）：cursor 维度的 manifest 常量与扫描规则尚未落盘，登记为下一轮 057 增量项。

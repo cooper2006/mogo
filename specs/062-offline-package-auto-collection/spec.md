@@ -131,3 +131,30 @@ sandbox-manager 的 `MOGO_SANDBOX_RUNTIME_IMAGE` / `MOGO_SANDBOX_SCRIPT_IMAGE` �
 - Skill 依赖"准备容器之外"的运行时下载拦截（若需强制走卷，另开特性）。
 - 已有 061 及之前 spec 的正文重写（如需反向刷新，按 INDEX 既有「落地更正」节追加）。
 - 删除任何文件或改动无关服务（observability / docs / session-log 等其他会话在途工作）。
+
+## 落地更正：导出解堵已落地、生产拓扑强制 sandbox profile、技能收集仍未接线（2026-11-18 ~ 2026-11-20，`7389306b` `f849c52e`）
+
+> 状态口径更正：本 spec 的 **Status 仍为 Draft**（自动收集侧未完整接线），但 **US1「导出解堵」已落地**，且 2026-11-20 现场发现「离线包管理页不可用」属**部署拓扑缺陷**而非本特性的实现缺陷。逐条记录如下。
+
+### 1. US1（导出解堵）已落地，`Status: Draft` 仅针对 US2/US3
+
+`services/sandbox-manager/app/offline_package_store.py::export_to()` 现**按 store 实际内容做条件校验**（兑现 FR-002）：
+
+- 先从实际收集文件推导 `kinds`，再分 `skill_packages`（pip/npm/apt-archives/apt-lists）与 `plugin_packages`（pnpm/pnpm-cache/plugin-archives）两组；
+- 仅当「对应种类有包 **且** 配置了镜像名」时才查镜像 ID 并可能抛 `Sandbox base image is unavailable` / `Plugin runtime image is unavailable`；
+- 因此**空 store 也能导出**，不再因环境漂移（`SANDBOX_*_IMAGE` 指向已不存在的 tag）无条件 503。
+
+### 2. 部署拓扑约束（FR 增量，`7389306b`）
+
+- admin-api 的 `/api/v1/offline-packages*` 全部是**代理**：`MOGO_SANDBOX_MANAGER_URL=http://sandbox-manager:8300`，二者都从 `deployment-secrets` 取 token。
+- `sandbox-manager` 带 `profiles: ["sandbox"]`，**生产/远端 `up -d` 必须显式启用该 profile**。未启用时的现场表现（2026-11-20 实测）：
+  - 管理端「离线包管理」页报 **无法读取离线包源**（代理连接超时 30s → 503 `offline_package_store_unavailable`）；
+  - 同进程的「审批中心」连带报 `AxiosError: timeout of 10000ms exceeded`（服务端该接口本身 0.02s，纯排队）。
+- 修复后实测：`/api/v1/offline-packages` → 200 / 0.07s，两页均正常。
+- **FR 增量**：任何「生产拓扑不含 sandbox 服务」的部署形态 MUST 视为 062 不可用；部署脚本 `deploy-remote-push.sh` 已在远端 `up` 段固化 `COMPOSE_PROFILES=...,sandbox`。
+
+### 3. US2/US3（自动收集）仍未接线——如实保留未勾
+
+截至 2026-11-20 复核：`offline_collections` 侧仅 `record_plugin` 有生产调用方（chat-api `dsh_runtime/plugin_management/installer.py:221`），**技能准备容器三路径（pip/apt/npm）仍无 `record_skill` 生产调用方**；因此 store 的 pip/npm/apt 三类在未人工导入时仍为空，`tasks.md` 保持 `[ ]`，不以「页面能打开」为由勾选。
+
+> 附（`f849c52e`）：`tests/chat-api` 技能预取离线测试已对齐 062 的缓存落卷契约，性能基线路径同步修正——属测试口径同步，不改变实现状态。

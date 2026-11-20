@@ -584,7 +584,7 @@
 
 | 编号 | 特性 | 文档 | 覆盖 | 状态 |
 |---|---|---|---|---|
-| 062 | offline-package-auto-collection（离线包自动收集与导出解堵） | spec / plan / tasks / checklist / quickstart 五件套 | FR-001..008 · SC-001..006 · 用户方案 A（导出解堵）+ B（自动收集接线）+ C（环境对齐） | Draft（待实现） |
+| 062 | offline-package-auto-collection（离线包自动收集与导出解堵） | spec / plan / tasks / checklist / quickstart 五件套 | FR-001..008 · SC-001..006 · 用户方案 A（导出解堵）+ B（自动收集接线）+ C（环境对齐） | **Partially Implemented（2026-11-20 复核）**：A 导出解堵已落地（`export_to` 按 store 实际 kind 条件校验，空 store 可导出）；B 技能三路径仍无 `record_skill` 生产调用方（pip/npm/apt 类仍空）；C 已由 024 承接（镜像 tag 统一派生 + 部署侧 `COMPOSE_PROFILES=sandbox`） |
 
 **要点**：A 导出按 store 内容条件校验镜像 + admin-api 透传下游 4xx（承接 025 状态码透传硬约束）；B 准备容器/插件运行时挂共享包源卷、pip/npm/apt 缓存落卷不进镜像层、成功写 `kind=skill` 记录；C 沙箱镜像 tag 从统一版本变量派生消除 `8ecaf61e` 滞后于 `ba636c34` 的环境漂移。**特性数**：磁盘新增 062 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 062 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。
 
@@ -669,3 +669,27 @@
 | 063 | asset-approval-center-merge（资产审批并入统一审批中心） | spec / plan / tasks 三件套 | US1 审批中心承载申领审批并决策 · US2 统一入口与书签兼容 · US3 来源感知待办视图 · R-1..R-6 | Implemented（2026-11-19 前端整合落地；浏览器场景经本地 mock 桩验证，真实账号待复核） |
 
 **要点**：审批中心（`/approvals-center`）增加来源组织——「申领审批」（portal，读真实可决策数据 `fetchPortalApprovals`）与「统一待办」（tool/sop，影子只读 `fetchApprovalTodos`）；资产审批功能组件化为 `PortalApprovalPanel.vue` 复用；`/assets/approvals` → redirect `/approvals-center?tab=portal`（保留 `asset_type`/`asset_key` query，书签兼容）；`AssetsPage` 申领按钮与 045 互链改向审批中心；055 菜单收敛无孤儿节点。**特性数**：磁盘新增 063 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 063 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。
+
+## 十四、2026-11-20 spec 反向刷新（11-18 ~ 11-20 部署链与线上故障回填）
+
+> **性质**：不新增特性（磁盘实测 **62 个特性目录**：编号 001–063，其中 **054 未落盘**），按 11-18 至 11-20 的**已落地代码与线上故障**反向刷新受影响 spec，补「落地更正」节与 FR 增量，不重写原 FR/SC 正文。
+> **本轮覆盖范围**：三个方向——① 部署与环境 profile 契约（11-20 大规模调整）；② 线上故障暴露的能力缺口（cursor 兼容层、审批票据恒空、离线包页不可用）；③ 凭文解密失败的规格前提（多环境 secrets 一致性）。
+> **未在本轮刷新**（留待后续，避免无据改写）：11-18 的 045 资产类型统一细节（已在 §623 行登记 `581ba8e3`/`df…`）、11-19 的 063 前端整合（已在 §669 与「十三」登记）、11-19 的样式统一四处提交（属设计 token 层面，各 spec 无对应 FR）。
+
+| 编号 | 特性 | 本轮回填内容 | 对应提交 |
+|---|---|---|---|
+| 005 | knowledge-rag-research | relearn 409 的前端前置状态：`hasDocument` 门控重试徽标、无文档时降级为「重新上传」；FR 增量「不得渲染必然失败的入口 + 前后端同一判定依据」 | `14252a44` |
+| 007 | llm-gateway-resilience | 解密失败文案的两类成因（密钥不一致 / 密钥轮换致凭文失效）+ 三条 FR 增量（错误信息须给可执行处置、多环境 `MODEL_CONFIG_SECRET` 必须一致、验收须走真实对话正向路径） | `08f14b44` |
+| 018 | capability-asset-registration | 注册入口补全（`POST /capabilities/register` + `PATCH /capabilities/{id}` + 注册对话框 + 列表页主操作位）；FR 增量「注册必须有 UI 入口」「注册与编辑共用字段口径」 | `3ab4b5f4` |
+| 024 | deployment-hardening | FR 增量五组：① 三环境 profile 语义固化（dev=mongo / test=arm64+栈外 panweidb / prod=amd64），`MOGO_PLATFORM` 只由 profile 决定、test 恒启 external overlay；② 配置漂移门禁（`config_drift.py` 210 FAIL→0、`verify_release_artifact.py`、三份 config 同名同值）；③ `./mogo build` 必须自动构建带 profile 的 sandbox 镜像；④ 离线远端 amd64 推送约束表（构建源 OrbStack、`MOGO_PLATFORM` 取代已失效的 `DOCKER_DEFAULT_PLATFORM`、10 镜像清单两边同源、远端 up 必带 sandbox profile、`.env` 镜像名必须对齐、层指纹比对、远端 tar 残留清理）；⑤ secrets 一致性五条硬要求（md5 比对 / 备份 / 校验 / 确认 / 重启清单含 observer） | `1a17d6b4` `95aded49` `77986f54` `2ac8a55d` `7389306b` `dbfd23cc` `cc12e54c` |
+| 025 | api-contract-hardening | 旧路径调用复发实例：admin-api `_backend_url` 拼 `/api/external-tools` → 308（`urllib` 不跟随）；FR 增量「BASE URL 拼接集中到单一 helper + 新增调用点 review 必查 `/api/v1`」 | `b8bffbf2` |
+| 056 | unified-approval-kernel | R-7 影子票据恒空的三层根因（开关注入缺失 / admin-api 调旧路径 308 / tenantId 空串恒空）+ 四条 FR 增量（开关由 compose 注入且默认 false、跨服务直连 `/api/v1`、租户过滤缺省回落当前身份、前端两态文案） | `b8bffbf2` |
+| 057 | pg-compat-capability-list | 能力清单维度扩展：**cursor API 表面**纳入可枚举与静态扫描范围；`PgCursor` 缺 `hint()` 致会话列表 500，修复为显式 no-op；新增「兼容层新增方法必须显式 no-op 或显式 raise」约束 | `df23510b` |
+| 062 | offline-package-auto-collection | 状态口径更正为 **Partially Implemented**：US1 导出解堵已落地（`export_to` 按 store 实际 kind 条件校验，空 store 可导出）；新增部署拓扑 FR（生产 `up` 必须启 sandbox profile，否则「无法读取离线包源」+ 连带审批中心 10s 超时）；US2/US3 技能三路径仍无 `record_skill` 生产调用方，tasks 如实保留未勾 | `7389306b` `f849c52e` |
+
+**口径说明**：
+- **062 的 `Status` 仍为 `Draft`**，本轮只在 `INDEX.md` 与 spec 的「落地更正」节标注 Partially Implemented；`tasks.md` 25 项保持 `[ ]`（未实证不预勾）。
+- 057 的 cursor 维度 manifest 常量与扫描规则**尚未落盘**，已在该 spec 内登记为下一轮增量项，不计入本次交付。
+- 024 的 secrets 同步能力**已实现并有回归测试**（`deploy/tests/test_deploy_push_guard.py` 24 passed），非规划态。
+
+**本轮文档变更**：`specs/024-*/spec.md`（+5 节）· `specs/062-*/spec.md`（+3 节）· `specs/057-*/spec.md`（+1 节）· `specs/056-*/spec.md`（+1 节）· `specs/007-*/spec.md`（+1 节）· `specs/025-*/spec.md`（+1 节）· `specs/005-*/spec.md`（+1 节）· `specs/018-*/spec.md`（+1 节）· `specs/INDEX.md`（本节 + 062 行状态更正）。**代码零改动**；`tasks.md` 一律未改（未实证不预勾）。

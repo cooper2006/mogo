@@ -139,3 +139,21 @@ LLM 调用按配置的主/备供应商顺序执行；主供应商失败（超时
 
 **测试**：`tests/dsh_runtime/test_step4_projection.py` 新增失败原因透传用例（含公开事件白名单断言）；`apps/user-web/tests/failure-message.test.ts` 新增 model mismatch 断言。
 
+
+## 落地更正：模型凭文解密失败的用户侧文案与多环境 secrets 前提（2026-11-20，`08f14b44`）
+
+> 原文案把解密失败单因归结为「backend 与 admin 使用相同的 `ASKAI_ADMIN_JWT_SECRET`」，在**密钥轮换**场景下误导排查方向。
+
+### 事实
+
+- 2026-11-20 实测故障：用户端对话直接失败，报「模型 API Key 解密失败」。真实根因是**部署后密钥轮换**（迁移重建 `deployment-secrets` 卷），存量模型 Key 密文对当前 `MODEL_CONFIG_SECRET` 已失效——与服务间密钥不一致无关。
+- 修正（`08f14b44`）：`services/chat-api/app/llm/configured_models.py` 的解密失败文案改为列出**两类常见原因**并给出处置指引：
+  ① backend 与 admin 的 `MODEL_CONFIG_SECRET` / `ASKAI_ADMIN_JWT_SECRET` 不一致；
+  ② 部署后密钥曾轮换（如迁移重建 secrets 卷），存量 Key 密文失效 → 在管理端「模型中心」**重新录入**该实例的 API Key。
+- 管理端「Key 状态」侧文案（admin-api `routes/models.py`：「请重新保存模型配置」）本就是正确指引，未改。
+
+### FR 增量
+
+1. **FR-增量-1**：模型凭文解密失败的错误信息 MUST 覆盖「密钥不一致」与「密钥已轮换、凭文失效」两类成因，并 MUST 给出可执行处置（重新录入 Key），不得只提示某一环境变量。
+2. **FR-增量-2**：多环境共享同一数据后端时，`MODEL_CONFIG_SECRET` MUST 全环境一致；否则任一侧重录的凭文必然在另一侧失效。部署脚本 `deploy-remote-push.sh` 已内置比对与 `--sync-secrets`（详见 `specs/024-deployment-hardening/spec.md` 落地更正 §5）。
+3. **FR-增量-3**：端到端验收 MUST 覆盖「解密成功」正向路径——仅校验接口 200 不足，需发出真实对话并收到模型回复（2026-11-20 即以此口径确认修复）。

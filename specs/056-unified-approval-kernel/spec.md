@@ -281,3 +281,24 @@ approval.{source_type}.{action}
 - **Risky**：涉及三个服务的调用方接口变更，需逐一核查所有 `ApprovalRegistry` / `human_approval` / `portal_requests.approve` 的生产调用点
 - **Backout**：Kernel 为新增模块，旧代码保留至下一个版本再删；期间可通过环境变量 `APPROVAL_KERNEL_ENABLED=false` 切换回旧路径
 - **影响范围**：只改动 `services/chat-api/app/governance/` 与 `services/admin-api/app/governance/layers/` 下的核心文件，API 契约（`contracts/`）保持不变（只增不改），故对下游消费者透明
+
+## 落地更正：R-7 影子票据恒空的三层根因与修复（2026-11-19，`b8bffbf2`）
+
+> 现象：管理端「审批中心 · 统一待办」恒为空（`approval_tickets` 计数 0），R-7 双写旁路看似未生效。逐层排查发现**三个独立缺陷**，叠加导致完全无数据。
+
+| # | 缺陷 | 根因 | 修复 |
+| --- | --- | --- | --- |
+| 1 | `APPROVAL_KERNEL_ENABLED` 实际未开启 | 该开关**从未注入运行容器**（compose 与 `.env` 均无），`mirror_issue` 短路 → 票据恒 0 | compose 双服务（chat-api / admin-api）透传该变量，默认 `false` 保持 056 灰度口径；本地 `.env` 显式 `true` |
+| 2 | 管理端「工具测试」必失败（HTTP 308） | chat-api `external-tools` 路由已挂 `/api/v1` 前缀，admin-api `_backend_url` 仍调旧路径 `/api/external-tools`；FastAPI 308 + `urllib` 不跟随重定向 | `tools.py` 改 `/api/v1/external-tools`（与 025「跨服务调用必须直连权威路径」一致） |
+| 3 | `GET /admin/approvals/todos/admin` 恒空 | `tenantId` 默认空串且前端不传 → 查询条件 `{"tenant_id": ""}` 永不命中 | `approval_todos.py` 回落 `current_user.tenant_id` |
+
+### FR 增量
+
+- **FR-增量-1**：审批内核开关 MUST 由 compose 显式注入到 chat-api 与 admin-api 两类服务，不得依赖宿主环境；默认值 MUST 为 `false`（灰度口径），开启属显式运维动作。
+- **FR-增量-2**：跨服务调用 MUST 直连 `/api/v1` 权威路径（与 025 同一约束）；`urllib` 不跟随 308、`httpx` 默认不跟随，任何「靠重定向可达」的假设都不成立。
+- **FR-增量-3**：管理端列表类端点的租户过滤 MUST 在缺省时回落**当前登录身份**的租户，禁止以空串作为查询条件（空串在 PG 侧是精确匹配，不是「不限」）。
+- **FR-增量-4**（前端）：内核状态提示 MUST 两态——未开启显示 warning、已开启显示 info；原文案在 `v-if="!kernelEnabled"`（仅关闭时渲染）下却写「已开启」，属误导。
+
+### 验证
+
+- 修复后 R-7 双写经**真实审批挂起链路**（矩阵 L3×R2）端到端成功，影子票据可见；管理端两态文案经浏览器复核。
