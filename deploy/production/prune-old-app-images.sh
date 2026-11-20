@@ -29,7 +29,7 @@ REMOTE_PORT="${REMOTE_PORT:-22}"
 REMOTE_USER="${REMOTE_USER:-bonc}"
 REMOTE_PASSWORD="${REMOTE_PASSWORD:-}"
 DOCKER_CONTEXT="${DOCKER_CONTEXT:-mogo-remote}"
-LOCAL_CONTEXT="${LOCAL_CONTEXT:-kiri}"
+LOCAL_CONTEXT="${LOCAL_CONTEXT:-orbstack}"
 MOGO_VERSION="${MOGO_VERSION:-latest}"
 # 应用镜像的 registry 前缀：与 deploy-remote-push.sh 的 REMOTE_IMAGE_REGISTRY 同源
 APP_IMAGE_REGISTRY="${APP_IMAGE_REGISTRY:-${REMOTE_IMAGE_REGISTRY:-${MOGO_IMAGE_REGISTRY:-127.0.0.1:8080/movo}}}"
@@ -87,8 +87,16 @@ prune_one_context() {
   local -a dc=("$@")
   log "清理 ${desc} 旧版本应用镜像（保留: ${keep_refs[*]}）..."
   local imgs
-  imgs="$("${dc[@]}" images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -E '^ghcr\.io/mogoai/.+:.+' || true)"
-  [[ -z "${imgs:-}" ]] && { log "  (无 mogoai 镜像，跳过)"; return 0; }
+  # registry 前缀来自 APP_IMAGE_REGISTRY（2026-11-20 前硬编码 ghcr.io/mogoai，切换后
+  # 会永远匹配不到 → 旧镜像清理静默失效）；点号要转义，否则正则里是"任意字符"。
+  local registry_re
+  registry_re="$(printf '%s' "${APP_IMAGE_REGISTRY}" | sed 's/[.[\*^$(){}?+|/]/\\&/g')"
+  # 只处理 10 个应用仓库：切到本地 registry 后，基础镜像（movo-mongo/redis/weaviate）
+  # 与 registry 同属 movo 项目，若不限定仓库名会被当成"旧版本应用镜像"删掉。
+  local app_re
+  app_re="$(printf '%s|' "${APP_IMAGES[@]}")"; app_re="${app_re%|}"
+  imgs="$("${dc[@]}" images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -E "^${registry_re}/(${app_re}):.+" || true)"
+  [[ -z "${imgs:-}" ]] && { log "  (无 ${APP_IMAGE_REGISTRY} 镜像，跳过)"; return 0; }
   while IFS= read -r ref; do
     [[ -z "${ref:-}" ]] && continue
     local keep=0

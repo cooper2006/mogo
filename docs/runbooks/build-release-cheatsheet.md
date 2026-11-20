@@ -29,14 +29,17 @@
 
 ```bash
 cd /Users/cooper/Github/mogo
-# 构建源：OrbStack default（kiri 已下线）；脚本要显式传 context
-LOCAL_CONTEXT=default MOGO_DOCKER_CONTEXT=default ./mogo build
+# 本地 test 构建（arm64）：context 默认已是 orbstack（kiri 引擎下线），无需传参
+./mogo build
 
-# 发布版（amd64，给远端）：
+# 发布版（amd64，给远端）：显式覆盖平台 + 用宿主机预构建的前端 dist
 MOGO_PLATFORM=linux/amd64 MOGO_PREBUILT_DIST=true \
-  docker --context default compose -f docker-compose.yml -f docker-compose.build.yml \
+  docker --context orbstack compose -f docker-compose.yml -f docker-compose.build.yml \
   --profile single-host --profile sandbox --profile sandbox-image build
 ```
+
+- **本地 test = `linux/arm64`**（默认），**只有发布构建才用 `linux/amd64`**。写反了会在 arm64 宿主机上跑 amd64 镜像，或远端跑不动 arm64 镜像。
+- context 默认 `orbstack`（2026-11-20 起）；要换引擎显式传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
 
 - 应用镜像 **10 个** = 7 核心 + `sandbox-manager` / `sandbox-egress` / `sandbox-script`。缺 sandbox 三件套 → 远端 up 失败、prune 误删在跑镜像。
 - 前端 `dist` 必须在宿主机预构建（QEMU 下 vite/esbuild 崩）。

@@ -1,5 +1,13 @@
 # 本地开发环境：离线加速构建与重启服务
 
+> ⚠️ **2026-11-20 引擎变更（读本文前必看）**：本地 Docker 引擎已是 **OrbStack**（
+> `docker context ls` 里 `orbstack` / `default` 指向同一 daemon），**`kiri` 引擎已下线**
+> （`~/.kiri` socket 不存在）。`deploy/production/` 下三个脚本的默认 context 已从 `kiri`
+> 改为 **`orbstack`**。本文正文中的「默认 context = kiri」「`--context kiri`」等表述属
+> **历史状态**，迁移对照见
+> [`deploy/production/REMOTE-PUSH-DEPLOY.md`](../deploy/production/REMOTE-PUSH-DEPLOY.md) 附录 A；
+> 本文整体重写待下一轮（避免与正文大面积冲突）。
+
 > 状态：**现行指南**（本地开发默认栈 = `docker --context kiri` 的 Docker Compose）
 > 文件名沿革：原名 `docs/dory-dev-build-guide.md`（Dory 引擎时代命名）；2026-11-08 运行端切回 kiri 后更名为 `docs/dev-build-guide.md`。
 > 版本基线：**由 `./mogo` CLI 自动取 `git rev-parse --short HEAD`，不需要显式传 `MOGO_VERSION`**（见 §3 / §11）

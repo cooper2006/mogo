@@ -48,7 +48,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${ROOT_DIR}"
 
 DOCKER_BIN="${DOCKER_BIN:-docker}"
-LOCAL_CONTEXT="${LOCAL_CONTEXT:-kiri}"
+LOCAL_CONTEXT="${LOCAL_CONTEXT:-orbstack}"
 OVERRIDE="docker-compose.prod-external-panweidb.yml"
 ENV_FILE="${ROOT_DIR}/.env"
 PLATFORM="linux/amd64"
@@ -386,7 +386,7 @@ push_image() {
       UNVERIFIED_IMAGES+=("${imgref}")
       return 0
     fi
-    warn "  ✗ 本地 kiri 缺失: ${imgref}（请先在本地构建）；远端将尝试 fallback"
+    warn "  ✗ 本地 ${LOCAL_CONTEXT} 缺失: ${imgref}（请先在本地构建）；远端将尝试 fallback"
     return 1
   fi
   if [[ -n "${remote_fp}" && "${remote_fp}" == "${local_fp}" ]]; then

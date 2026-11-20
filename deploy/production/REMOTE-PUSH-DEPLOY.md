@@ -65,7 +65,7 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 - [ ] **本地构建源 context**：Kiri 引擎已下线（2026-11-20 核实），现用 **OrbStack（`default` context）**。
       本手册所有本地侧命令都要显式传 `docker --context default`，推送/切换脚本传
       **`LOCAL_CONTEXT=default`**（push 脚本）与 **`MOGO_DOCKER_CONTEXT=default`**（switch-base-image-arch.sh）——
-      两者的默认值仍是 `kiri`，不传会连不上。
+      两个脚本的默认 context 已改为 **`orbstack`**（2026-11-20），一般无需传参；要换引擎再显式覆盖。
 - [ ] **`base-images/` 离线依赖包已缓存**（见步骤 A），build 时离线取 apt/pip/playwright/docling。
 - [ ] **`deploy/production/remote.env` 存在且 `chmod 600`**（含远端 SSH 密码）；已加 `.gitignore`，**禁止提交**。
       ⚠️ 密码含 `$` `#` 等特殊字符时**必须用单引号**（脚本用 `. file` source 本文件，
@@ -108,8 +108,8 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 **前置（缺一不可）**：
 
 1. 基础镜像干净名切到 amd64：
-   `MOGO_DOCKER_CONTEXT=default bash deploy/production/switch-base-image-arch.sh amd64`
-   （不传 `MOGO_DOCKER_CONTEXT` 会默认连已下线的 `kiri`）。否则 QEMU 构建会报
+   `bash deploy/production/switch-base-image-arch.sh amd64`（context 默认 orbstack）
+   （默认 context 已是 `orbstack`；要切别的引擎再显式传）。否则 QEMU 构建会报
    `InvalidBaseImagePlatform: node:24-bookworm-slim was pulled with platform "linux/arm64"`。
    构建完成后本地 dev 需切回 `... arm64`（见步骤 E）。
 2. 生成 pnpm 离线包（见 3.1），否则三个 Node 服务的 bind mount 会报 "not found"。
@@ -186,7 +186,7 @@ done
 
 > 基础镜像（`alpine:3.21` / `nginx:...` / `redis:...` / `semitechnologies/weaviate:1.25.7`）
 > 也需是 amd64 且为**规范名**存在于本地 daemon。脚本 `push_image` 会在推送时校验架构，
-> 非 amd64 会跳过并告警。切换用 `MOGO_DOCKER_CONTEXT=default bash deploy/production/switch-base-image-arch.sh amd64`
+> 非 amd64 会跳过并告警。切换用 `bash deploy/production/switch-base-image-arch.sh amd64`（context 默认 orbstack）
 > （见 3.2 前置 1）；缺失时该脚本会从 `base-images/images/amd64/*.tar` load 补齐。
 
 ---
@@ -208,9 +208,9 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --force-push 
 LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --sync-secrets
 ```
 
-> `LOCAL_CONTEXT` 指定**本地构建源** context（默认值仍是已下线的 `kiri`，不传会在
-> `docker --context kiri inspect` 处失败，2026-11-20 实测）。远端 context 由
-> `remote.env` 的 `DOCKER_CONTEXT=mogo-remote` 决定，两者不要混淆。
+> `LOCAL_CONTEXT` 指定**本地构建源** context，默认 **`orbstack`**（2026-11-20 起；
+> 此前默认 `kiri`，引擎下线后不传会直接失败）。要指向别的引擎（如 `default`）再显式传。
+> 远端 context 由 `remote.env` 的 `DOCKER_CONTEXT=mogo-remote` 决定，两者不要混淆。
 
 > 🔑 **secrets 一致性（2026-11-20 远端实测后加）**：脚本每次都会比对两端
 > `deployment-secrets` 卷的 `runtime.env`（md5），不一致时告警。本路线两端
@@ -445,8 +445,8 @@ prod 值写进了本机 `.env`，且**不会自动还原**；基础镜像也被�
 test/arm64 开发，必须手动复位（2026-11-20 固化）：
 
 ```bash
-# 1) 基础镜像切回 arm64
-MOGO_DOCKER_CONTEXT=default bash deploy/production/switch-base-image-arch.sh arm64
+# 1) 基础镜像切回 arm64（context 默认 orbstack，无需传）
+bash deploy/production/switch-base-image-arch.sh arm64
 
 # 2) .env 改回 test 语义（把脚本注入的 prod 值还原）
 sed -i.bak \
@@ -540,8 +540,10 @@ docker context use default
 | **172.17.5.96**（远程生产） | amd64 | `mogo-remote` | 生产部署 |
 
 > Kiri 引擎于 2026-11 下线（`~/.kiri` socket 不存在、Applications 无）。本手册的本地侧命令
-> 一律用 `docker --context default`，脚本参数用 `LOCAL_CONTEXT=default`（push）与
-> `MOGO_DOCKER_CONTEXT=default`（switch-base-image-arch）。两个脚本的默认值仍是 `kiri`，不传会失败。
+> 用 `docker --context orbstack`（= OrbStack，`default` 亦指向同一 daemon），三个脚本的
+> 默认 context 已是 `orbstack`，无需传参；如指向别的引擎再用 `LOCAL_CONTEXT`（push）与
+> `MOGO_DOCKER_CONTEXT`（默认 `orbstack`）。三个脚本的默认 context 均已改为 `orbstack`，
+> 一般无需传参。
 
 ### 关键注意
 
@@ -573,4 +575,4 @@ docker context use default
    - `docs/dev-build-guide.md` → arm64 本地开发**现行**指南（2026-11-08 起，原名 `docs/dory-dev-build-guide.md`；当前运行端为 **OrbStack（default context）**，kiri / dory 引擎均已下线）
    - `docs/kiri-dev-build-guide.md` → Kiri 时代 arm64 指南（已停用，仅历史）
    - `deploy/production/REMOTE-PUSH-DEPLOY.md` → amd64 架构部署指南（本文档）
-   - 注：2026-11-20 起本路线的本地构建源已从 kiri 迁移到 OrbStack（kiri 引擎下线）。原先「固定在 kiri 以复用 buildx 缓存与 mogo-local-reg」的说法已失效——OrbStack 同样保留本地镜像与构建缓存，构建产物与推送路径不受影响。迁移方式即：所有命令显式 `--context default`，脚本传 `LOCAL_CONTEXT=default` / `MOGO_DOCKER_CONTEXT=default`。
+   - 注：2026-11-20 起本路线的本地构建源已从 kiri 迁移到 OrbStack（kiri 引擎下线）。原先「固定在 kiri 以复用 buildx 缓存与 mogo-local-reg」的说法已失效——OrbStack 同样保留本地镜像与构建缓存，构建产物与推送路径不受影响。迁移方式即：命令用 `docker --context orbstack`；脚本默认 context 已改为 `orbstack`（2026-11-20），无需每次传 `LOCAL_CONTEXT`。

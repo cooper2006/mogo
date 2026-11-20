@@ -82,6 +82,8 @@ REMOTE_USE_SUDO=0
 SSHPASS_BIN=""
 DOCKER_BIN=docker
 DOCKER_CONTEXT=mogo-remote
+LOCAL_CONTEXT=orbstack  # 与脚本默认值一致（kiri 引擎已下线）
+LOCAL_CONTEXT=orbstack  # 与脚本默认值一致（kiri 引擎已下线）
 OVERRIDE=docker-compose.prod-external-panweidb.yml
 MOGO_VERSION=latest
 DRY_RUN=0
@@ -284,7 +286,7 @@ def test_missing_local_image_keeps_remote_without_push() -> None:
 
 def test_both_missing_reports_local_build_required() -> None:
     out = _run_scenario(local_id="", remote_id="")
-    assert "本地 kiri 缺失" in out
+    assert "本地 orbstack 缺失" in out  # 默认 context 已改为 orbstack（kiri 引擎下线）
     assert "[RC] push_image=1" in out
     assert "[TRANSFER]" not in out
 
