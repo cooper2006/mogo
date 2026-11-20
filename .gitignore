@@ -345,7 +345,14 @@ outputs/*
 .workbuddy/
 
 # WorkBuddy AI 工作区数据目录（本地记忆/会话数据，不入库）
+# 例外：项目级长期记忆 memory/MEMORY.md 入库 —— 它是「容易忘、忘了就踩坑」的操作口径，
+# 团队共享才有意义（日更日志 memory/YYYY-MM-DD.md 仍留在本机）。
 .workbuddy-ai/
+!.workbuddy-ai/
+.workbuddy-ai/*
+!.workbuddy-ai/memory/
+.workbuddy-ai/memory/*
+!.workbuddy-ai/memory/MEMORY.md
 
 # 待确认清单里的本地排查残留（仅本机产生，不入库）
 docs/pending-review/.mogo_tmp_ocr.swift
