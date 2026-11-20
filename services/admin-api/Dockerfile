@@ -3,6 +3,17 @@
 # on an air-gapped or registry-restricted host. Pin by tag and let the local
 # image win; override BASE_IMAGE to pin a digest when reproducible pulls matter.
 ARG BASE_IMAGE=python:3.13-slim-bookworm
+# ── 离线包解包阶段（2026-11-20）─────────────────────────────────────────────
+# 主阶段的 `--mount=type=bind,source=pip-wheels-bundle.tar.gz` 会让该 RUN 每次
+# 构建 cache miss（实测同平台重复构建仅 10% 命中）。解包拆进本阶段后按 bundle
+# 内容寻址缓存，bundle 不变即复用；产物不进最终镜像。
+FROM ${BASE_IMAGE} AS offline-bundles
+COPY pip-wheels-bundle.tar.gz /tmp/bundles/
+RUN set -eux; \
+    mkdir -p /out/pip; \
+    tar -xzf /tmp/bundles/pip-wheels-bundle.tar.gz -C /out/pip 2>/dev/null || true; \
+    rm -rf /tmp/bundles
+
 FROM ${BASE_IMAGE}
 
 # 001 运维加固：把构建时的 git sha 烧进镜像，供启动日志与 docker inspect 核对
@@ -37,15 +48,13 @@ COPY requirements.txt /tmp/requirements.txt
 # into the cache key -- so an unchanged bundle hits cache just like COPY did.
 ARG TARGETARCH
 ARG PIP_OFFLINE_INSTALL=true
-RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/pip,target=/tmp/pip-wheels \
     set -eux; \
     wheel_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     offline=false; \
     if [ "${PIP_OFFLINE_INSTALL}" = "true" ] \
-        && [ "$(du -sb /tmp/pip-wheels-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        mkdir -p /tmp/pip-wheels \
-        && { tar -xzf /tmp/pip-wheels-bundle.tar.gz -C /tmp/pip-wheels "./${wheel_arch}" 2>/dev/null || true; } \
-        && if [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+        && [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+        if true; then \
                offline=true; \
                echo "Installing pip wheels offline for ${wheel_arch} ($(find /tmp/pip-wheels/${wheel_arch} -name '*.whl' | wc -l) wheels)"; \
            else \
@@ -61,8 +70,7 @@ RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bun
     python -m pip install ${offline_args} --upgrade pip setuptools wheel \
     && python -m pip install ${offline_args} --require-hashes -r /tmp/requirements.txt \
     && python -m pip uninstall --yes pip wheel \
-    && find /usr/local/lib/python3.13/ensurepip/_bundled -type f -delete \
-    && rm -rf /tmp/pip-wheels
+    && find /usr/local/lib/python3.13/ensurepip/_bundled -type f -delete
 
 # Security refresh is opt-in. A non-empty value (CI passes its run id) applies
 # the latest distro security patches; an empty or "false" value skips the

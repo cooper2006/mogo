@@ -1,3 +1,13 @@
+# ── 离线包解包阶段（2026-11-20）─────────────────────────────────────────────
+# 1GB 的 pnpm bundle 每次构建都因 bind 挂载而重跑「解包 + cp 进 store」，
+# 实测约 200s+。前置解包后按内容寻址缓存，bundle 不变即复用。
+FROM node:24-bookworm-slim AS offline-bundles
+COPY pnpm-store-bundle.tar.gz /tmp/bundles/
+RUN set -eux; \
+    mkdir -p /out/pnpm; \
+    tar -xzf /tmp/bundles/pnpm-store-bundle.tar.gz -C /out/pnpm 2>/dev/null || true; \
+    rm -rf /tmp/bundles
+
 FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
@@ -35,15 +45,14 @@ COPY package.json pnpm*.yaml* ./
 ARG PNPM_OFFLINE_INSTALL=true
 ARG TARGETARCH
 RUN --mount=type=cache,target=/pnpm-store,sharing=locked \
-    --mount=type=bind,source=pnpm-store-bundle.tar.gz,target=/tmp/pnpm-store-bundle.tar.gz \
+    --mount=type=bind,from=offline-bundles,source=/out/pnpm,target=/tmp/pnpm-offline \
     set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "${arch}" in x86_64) arch=amd64;; aarch64) arch=arm64;; esac; \
     offline=""; cli_restored=""; \
     if [ "${PNPM_OFFLINE_INSTALL}" = "true" ] \
-       && [ "$(du -sb /tmp/pnpm-store-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        rm -rf /tmp/pnpm-offline; mkdir -p /tmp/pnpm-offline /pnpm-store; \
-        tar -xzf /tmp/pnpm-store-bundle.tar.gz -C /tmp/pnpm-offline; \
+       && [ -d /tmp/pnpm-offline/store ]; then \
+        mkdir -p /pnpm-store; \
         if [ -d /tmp/pnpm-offline/store ]; then \
             cp -a /tmp/pnpm-offline/store/. /pnpm-store/; \
             offline="--offline"; \

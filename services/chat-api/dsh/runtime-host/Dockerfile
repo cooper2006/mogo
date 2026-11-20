@@ -3,6 +3,19 @@
 # only way past it was a daemon-wide registry-mirror setting, and a build could
 # not proceed at all. Both stages share one ARG so they cannot drift apart.
 ARG BASE_IMAGE=node:24-bookworm-slim
+# ── 离线包解包阶段（2026-11-20）─────────────────────────────────────────────
+# 为什么前置解包：主阶段 `--mount=type=bind,source=pnpm-store-bundle.tar.gz`
+# 会让所在 RUN 每次都 cache miss；而 1GB 的 pnpm bundle 单独 `tar -xzf` 就要
+# 约 220s、再 `cp -a` 进 store 又要约 207s。前置到本阶段后按内容寻址缓存，
+# bundle 不变则直接复用解包结果，主阶段只读不写。
+FROM ${BASE_IMAGE} AS offline-bundles
+COPY pnpm-store-bundle.tar.gz apt-packages-bundle.tar.gz /tmp/bundles/
+RUN set -eux; \
+    mkdir -p /out/pnpm /out/apt; \
+    tar -xzf /tmp/bundles/pnpm-store-bundle.tar.gz -C /out/pnpm 2>/dev/null || true; \
+    tar -xzf /tmp/bundles/apt-packages-bundle.tar.gz -C /out/apt 2>/dev/null || true; \
+    rm -rf /tmp/bundles
+
 FROM ${BASE_IMAGE} AS dependencies
 
 ARG MOGO_NPM_REGISTRY=https://registry.npmmirror.com
@@ -21,15 +34,13 @@ WORKDIR /app
 # online path working.
 ARG PNPM_OFFLINE_INSTALL=true
 ARG TARGETARCH
-RUN --mount=type=bind,source=pnpm-store-bundle.tar.gz,target=/tmp/pnpm-store-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/pnpm,target=/tmp/pnpm-offline \
     set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "${arch}" in x86_64) arch=amd64;; aarch64) arch=arm64;; esac; \
     cli_restored=""; \
     if [ "${PNPM_OFFLINE_INSTALL}" = "true" ] \
-       && [ "$(du -sb /tmp/pnpm-store-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        rm -rf /tmp/pnpm-offline; mkdir -p /tmp/pnpm-offline; \
-        tar -xzf /tmp/pnpm-store-bundle.tar.gz -C /tmp/pnpm-offline; \
+       && [ -d /tmp/pnpm-offline ]; then \
         if [ -s "/tmp/pnpm-offline/pnpm-cli/${arch}/pnpm" ]; then \
             install -m 0755 "/tmp/pnpm-offline/pnpm-cli/${arch}/pnpm" /usr/local/bin/pnpm; \
             echo "pnpm CLI restored from offline bundle (${arch})"; \
@@ -50,15 +61,14 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # the lockfile against supply-chain policies and demands registry metadata
 # (ERR_PNPM_NO_OFFLINE_META), which --offline cannot fetch.
 RUN --mount=type=cache,target=/pnpm-store,sharing=locked \
-    --mount=type=bind,source=pnpm-store-bundle.tar.gz,target=/tmp/pnpm-store-bundle.tar.gz \
+    --mount=type=bind,from=offline-bundles,source=/out/pnpm,target=/tmp/pnpm-offline \
     set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "${arch}" in x86_64) arch=amd64;; aarch64) arch=arm64;; esac; \
     offline=""; \
     if [ "${PNPM_OFFLINE_INSTALL}" = "true" ] \
-       && [ "$(du -sb /tmp/pnpm-store-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        rm -rf /tmp/pnpm-offline; mkdir -p /tmp/pnpm-offline /pnpm-store; \
-        tar -xzf /tmp/pnpm-store-bundle.tar.gz -C /tmp/pnpm-offline; \
+       && [ -d /tmp/pnpm-offline ]; then \
+        mkdir -p /pnpm-store; \
         if [ -d /tmp/pnpm-offline/store ]; then \
             cp -a /tmp/pnpm-offline/store/. /pnpm-store/; \
             echo "Using offline pnpm store from bundle (${arch})"; \
@@ -104,17 +114,15 @@ WORKDIR /app
 # digest into the cache key.
 ARG TARGETARCH
 ARG APT_OFFLINE_INSTALL=true
-RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/apt,target=/tmp/apt-offline \
     set -eux; \
     unset XZ_DEFAULTS XZ_OPT; \
     rm -f /etc/apt/apt.conf.d/docker-clean; \
     apt_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     offline=false; \
     if [ "${APT_OFFLINE_INSTALL}" = "true" ] \
-        && [ "$(du -sb /tmp/apt-packages-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        mkdir -p /tmp/apt-offline \
-        && { tar -xzf /tmp/apt-packages-bundle.tar.gz -C /tmp/apt-offline "./${apt_arch}" 2>/dev/null || true; } \
-        && if [ -d "/tmp/apt-offline/${apt_arch}" ]; then \
+        && [ -d "/tmp/apt-offline/${apt_arch}" ]; then \
+        if true; then \
                offline=true; \
                echo "Installing apt packages offline for ${apt_arch} ($(find /tmp/apt-offline/${apt_arch} -name '*.deb' | wc -l) deb files)"; \
                cp /tmp/apt-offline/${apt_arch}/*.deb /var/cache/apt/archives/ 2>/dev/null || true; \
@@ -152,7 +160,7 @@ RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages
     else \
         apt-get install -y --no-install-recommends ca-certificates gosu; \
     fi; \
-    rm -rf /var/lib/apt/lists/* /tmp/apt-offline; \
+    rm -rf /var/lib/apt/lists/*; \
     npm uninstall --global npm
 
 COPY --from=dependencies /app/node_modules ./node_modules

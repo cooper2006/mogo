@@ -3,6 +3,22 @@
 # on an air-gapped or registry-restricted host. Pin by tag and let the local
 # image win; override BASE_IMAGE to pin a digest when reproducible pulls matter.
 ARG BASE_IMAGE=python:3.13-slim-bookworm
+
+# ── 离线包解包阶段（2026-11-20）─────────────────────────────────────────────
+# 为什么单独一段：主阶段里 `--mount=type=bind,source=*.tar.gz` 会让所在 RUN
+# 每次构建都 cache miss（实测同平台重复构建仅 10% 命中，pip/apt/playwright
+# 全量重跑，一次多花 6~8 分钟）。把「解包」拆进本阶段后，层缓存按 bundle
+# 内容寻址 —— bundle 不变就直接复用解包结果；主阶段用
+# `--mount=type=bind,from=offline-bundles` 只读取产物，解包结果不进最终镜像。
+FROM ${BASE_IMAGE} AS offline-bundles
+COPY apt-packages-bundle.tar.gz pip-wheels-bundle.tar.gz playwright-browsers-bundle.tar.gz /tmp/bundles/
+RUN set -eux; \
+    mkdir -p /out/apt /out/pip /out/playwright; \
+    tar -xzf /tmp/bundles/apt-packages-bundle.tar.gz -C /out/apt 2>/dev/null || true; \
+    tar -xzf /tmp/bundles/pip-wheels-bundle.tar.gz -C /out/pip 2>/dev/null || true; \
+    tar -xzf /tmp/bundles/playwright-browsers-bundle.tar.gz -C /out/playwright 2>/dev/null || true; \
+    rm -rf /tmp/bundles
+
 FROM ${BASE_IMAGE}
 
 ENV PYTHONUNBUFFERED=1 \
@@ -56,7 +72,7 @@ ARG INSTALL_SYSTEM_DEPS_AT_BUILD=false
 # declaration in this stage `set -u` aborts the build with
 # "INSTALL_PLAYWRIGHT_AT_BUILD: parameter not set".
 ARG INSTALL_PLAYWRIGHT_AT_BUILD=false
-RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/apt,target=/tmp/apt-offline \
     set -eux; \
     if [ "${INSTALL_SYSTEM_DEPS_AT_BUILD}" != "true" ]; then \
         echo "Skip apt system dependencies in build stage (INSTALL_SYSTEM_DEPS_AT_BUILD=false)"; \
@@ -67,10 +83,8 @@ RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages
     apt_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     offline=false; \
     if [ "${APT_OFFLINE_INSTALL}" = "true" ] \
-        && [ "$(du -sb /tmp/apt-packages-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        mkdir -p /tmp/apt-offline \
-        && { tar -xzf /tmp/apt-packages-bundle.tar.gz -C /tmp/apt-offline "./${apt_arch}" 2>/dev/null || true; } \
-        && if [ -d "/tmp/apt-offline/${apt_arch}" ]; then \
+        && [ -d "/tmp/apt-offline/${apt_arch}" ]; then \
+        if true; then \
                offline=true; \
                echo "Installing apt packages offline for ${apt_arch} ($(find /tmp/apt-offline/${apt_arch} -name '*.deb' | wc -l) deb files)"; \
                cp /tmp/apt-offline/${apt_arch}/*.deb /var/cache/apt/archives/ 2>/dev/null || true; \
@@ -135,7 +149,7 @@ RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages
             fonts-tlwg-loma-otf \
             fonts-freefont-ttf; \
     fi; \
-    rm -rf /var/lib/apt/lists/* /tmp/apt-offline
+    rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /tmp/requirements.txt
 
@@ -156,15 +170,13 @@ ARG PIP_OFFLINE_INSTALL=true
 COPY requirements-test.txt /tmp/requirements-test.txt
 ARG INSTALL_TEST_DEPS_AT_BUILD=false
 ARG PIP_TEST_INDEX_URL=${MOGO_PYPI_INDEX_URL}
-RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/pip,target=/tmp/pip-wheels \
     set -eux; \
     wheel_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     offline=false; \
     if [ "${PIP_OFFLINE_INSTALL}" = "true" ] \
-        && [ "$(du -sb /tmp/pip-wheels-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        mkdir -p /tmp/pip-wheels \
-        && { tar -xzf /tmp/pip-wheels-bundle.tar.gz -C /tmp/pip-wheels "./${wheel_arch}" 2>/dev/null || true; } \
-        && if [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+        && [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+        if true; then \
                offline=true; \
                echo "Installing pip wheels offline for ${wheel_arch} ($(find /tmp/pip-wheels/${wheel_arch} -name '*.whl' | wc -l) wheels)"; \
            else \
@@ -208,8 +220,7 @@ RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bun
            echo "Skip test-runner install (INSTALL_TEST_DEPS_AT_BUILD=false); production image stays clean"; \
          fi \
     && python -m pip uninstall --yes pip wheel \
-    && find /usr/local/lib/python3.13/ensurepip/_bundled -type f -delete \
-    && rm -rf /tmp/pip-wheels
+    && find /usr/local/lib/python3.13/ensurepip/_bundled -type f -delete
 
 # Chromium for the browser tool.
 #
@@ -230,11 +241,10 @@ RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bun
 ARG TARGETARCH
 ARG INSTALL_PLAYWRIGHT_AT_BUILD=false
 ARG PLAYWRIGHT_WITH_DEPS=false
-RUN --mount=type=bind,source=playwright-browsers-bundle.tar.gz,target=/tmp/playwright-browsers-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/playwright,target=/tmp/pw \
     if [ "${INSTALL_PLAYWRIGHT_AT_BUILD}" != "true" ]; then \
         echo "Skip playwright browser install in build stage (INSTALL_PLAYWRIGHT_AT_BUILD=false)"; \
     else \
-        bundle_bytes="$(du -sb /tmp/playwright-browsers-bundle.tar.gz | cut -f1)"; \
         pw_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
         mkdir -p "${PLAYWRIGHT_BROWSERS_PATH}"; \
         # The bundle holds one top-level <arch>/ tree per architecture (same
@@ -246,14 +256,9 @@ RUN --mount=type=bind,source=playwright-browsers-bundle.tar.gz,target=/tmp/playw
         # where playwright never looks. Scratch dir is created and removed in
         # this same RUN, so it leaves no layer behind. A bundle without this
         # arch is not an error: the network path below covers it.
-        if [ "${bundle_bytes}" -gt 1024 ]; then \
-            echo "Installing playwright browsers for ${pw_arch} from the offline bundle (${bundle_bytes} bytes)"; \
-            pw_tmp="$(mktemp -d)"; \
-            tar -xzf /tmp/playwright-browsers-bundle.tar.gz -C "${pw_tmp}" "./${pw_arch}" 2>/dev/null || true; \
-            if [ -d "${pw_tmp}/${pw_arch}" ]; then \
-                cp -R "${pw_tmp}/${pw_arch}/." "${PLAYWRIGHT_BROWSERS_PATH}/"; \
-            fi; \
-            rm -rf "${pw_tmp}"; \
+        if [ -d "/tmp/pw/${pw_arch}" ]; then \
+            echo "Installing playwright browsers for ${pw_arch} from the offline bundle"; \
+            cp -R "/tmp/pw/${pw_arch}/." "${PLAYWRIGHT_BROWSERS_PATH}/"; \
         fi; \
         if ls -d "${PLAYWRIGHT_BROWSERS_PATH}"/chromium*-* >/dev/null 2>&1; then \
             echo "Browsers installed from the offline bundle"; \

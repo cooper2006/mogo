@@ -3,6 +3,18 @@
 # on an air-gapped or registry-restricted host. Pin by tag and let the local
 # image win; override BASE_IMAGE to pin a digest when reproducible pulls matter.
 ARG BASE_IMAGE=python:3.13-slim-bookworm
+# ── 离线包解包阶段（2026-11-20）─────────────────────────────────────────────
+# 三个 bundle 的解包统一前置：主阶段的 bind 挂载会让所在 RUN 每次构建 cache
+# miss，而解包 220MB apt / 319MB wheels / Docling 模型本身就要数分钟。
+FROM ${BASE_IMAGE} AS offline-bundles
+COPY apt-packages-bundle.tar.gz pip-wheels-bundle.tar.gz docling-models-bundle.tar.gz /tmp/bundles/
+RUN set -eux; \
+    mkdir -p /out/apt /out/pip /out/docling; \
+    tar -xzf /tmp/bundles/apt-packages-bundle.tar.gz -C /out/apt 2>/dev/null || true; \
+    tar -xzf /tmp/bundles/pip-wheels-bundle.tar.gz -C /out/pip 2>/dev/null || true; \
+    tar -xzf /tmp/bundles/docling-models-bundle.tar.gz -C /out/docling 2>/dev/null || true; \
+    rm -rf /tmp/bundles
+
 FROM ${BASE_IMAGE}
 
 ENV PYTHONUNBUFFERED=1 \
@@ -73,7 +85,7 @@ RUN if [ -n "${MOGO_APT_MIRROR}" ]; then \
 # unchanged bundle still hits cache exactly like COPY did.
 ARG APT_OFFLINE_INSTALL=true
 ARG INSTALL_SYSTEM_DEPS_AT_BUILD=true
-RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/apt,target=/tmp/apt-offline \
     set -eux; \
     if [ "${INSTALL_SYSTEM_DEPS_AT_BUILD}" != "true" ]; then \
         echo "Skip apt system dependencies in build stage (INSTALL_SYSTEM_DEPS_AT_BUILD=false)"; \
@@ -84,10 +96,8 @@ RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages
     apt_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     offline=false; \
     if [ "${APT_OFFLINE_INSTALL}" = "true" ] \
-        && [ "$(du -sb /tmp/apt-packages-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-        mkdir -p /tmp/apt-offline \
-        && { tar -xzf /tmp/apt-packages-bundle.tar.gz -C /tmp/apt-offline "./${apt_arch}" 2>/dev/null || true; } \
-        && if [ -d "/tmp/apt-offline/${apt_arch}" ]; then \
+        && [ -d "/tmp/apt-offline/${apt_arch}" ]; then \
+        if true; then \
                offline=true; \
                echo "Installing apt packages offline for ${apt_arch} ($(find /tmp/apt-offline/${apt_arch} -name '*.deb' | wc -l) deb files)"; \
                cp /tmp/apt-offline/${apt_arch}/*.deb /var/cache/apt/archives/ 2>/dev/null || true; \
@@ -134,7 +144,7 @@ RUN --mount=type=bind,source=apt-packages-bundle.tar.gz,target=/tmp/apt-packages
             libreoffice-calc \
             libreoffice-impress; \
     fi; \
-    rm -rf /var/lib/apt/lists/* /tmp/apt-offline
+    rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /tmp/requirements.txt
 COPY requirements-docling.txt /tmp/requirements-docling.txt
@@ -169,15 +179,13 @@ ARG PYTORCH_CPU_FIND_LINKS=
 COPY requirements-test.txt /tmp/requirements-test.txt
 ARG INSTALL_TEST_DEPS_AT_BUILD=false
 ARG PIP_TEST_INDEX_URL=${MOGO_PYPI_INDEX_URL}
-RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/pip,target=/tmp/pip-wheels \
     if [ "${INSTALL_PYTHON_DEPS_AT_BUILD}" = "true" ]; then \
         wheel_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
         offline=false; \
         if [ "${PIP_OFFLINE_INSTALL}" = "true" ] \
-            && [ "$(du -sb /tmp/pip-wheels-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
-            mkdir -p /tmp/pip-wheels \
-            && { tar -xzf /tmp/pip-wheels-bundle.tar.gz -C /tmp/pip-wheels "./${wheel_arch}" 2>/dev/null || true; } \
-            && if [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+            && [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+            if true; then \
                    offline=true; \
                    echo "Installing pip wheels offline for ${wheel_arch} ($(find /tmp/pip-wheels/${wheel_arch} -name '*.whl' | wc -l) wheels)"; \
                else \
@@ -243,7 +251,7 @@ RUN --mount=type=bind,source=pip-wheels-bundle.tar.gz,target=/tmp/pip-wheels-bun
              fi \
         && python -m pip uninstall --yes pip wheel \
         && find /usr/local/lib/python3.13/ensurepip/_bundled -type f -delete \
-        && rm -rf /tmp/pip-wheels; \
+        && true; \
     else \
         echo "Skip Python dependencies in build stage (INSTALL_PYTHON_DEPS_AT_BUILD=false)"; \
     fi \
@@ -264,12 +272,12 @@ ARG MOGO_HF_TIMEOUT=120
 # HuggingFace fetch); placeholder -> fall back to online download.
 #
 # Mounted, not COPYed, so the 485MB tar does not become a permanent layer.
-RUN --mount=type=bind,source=docling-models-bundle.tar.gz,target=/tmp/docling-models-bundle.tar.gz \
+RUN --mount=type=bind,from=offline-bundles,source=/out/docling,target=/tmp/docling-models \
     if [ "${INSTALL_DOCLING_MODELS_AT_BUILD}" = "true" ]; then \
-        if [ "$(du -sb /tmp/docling-models-bundle.tar.gz | cut -f1)" -gt 1024 ]; then \
+        if [ -n "$(ls -A /tmp/docling-models 2>/dev/null)" ]; then \
             echo "Installing Docling models from offline bundle" \
             && mkdir -p "${DOCLING_ARTIFACTS_PATH}" \
-            && tar -xzf /tmp/docling-models-bundle.tar.gz -C "${DOCLING_ARTIFACTS_PATH}" \
+            && cp -R /tmp/docling-models/. "${DOCLING_ARTIFACTS_PATH}/" \
             # bundle 顶层目录带 0700 root 权限位，运行时 uid 10001 读不到会让
             # docling_runtime_status 恒报 assets missing（D-8）；统一放开读/进入位。
             && chmod -R a+rX "${DOCLING_ARTIFACTS_PATH}" \

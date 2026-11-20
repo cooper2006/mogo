@@ -148,12 +148,53 @@ services/chat-api/dsh/runtime-host/pnpm-store-bundle.tar.gz
 
 Dockerfile 契约（`ARG PNPM_OFFLINE_INSTALL=true`，由 `docker-compose.build.yml` 显式传入）：
 
-1. 通过 `--mount=type=bind,source=pnpm-store-bundle.tar.gz` 挂载，不产生镜像层；
-2. 解出 `store/` 后 `cp -a` 进 cache mount `/pnpm-store`，`pnpm install --offline --frozen-lockfile --trust-lockfile`；`--trust-lockfile` 不可省——pnpm ≥ 12 默认会做 supply-chain 策略校验并索要 registry 元数据，纯离线时会报 `ERR_PNPM_NO_OFFLINE_META` 而退化成联网（实测每个元数据请求 10–47s）。联网回退分支不加该参数，保留 pnpm 默认校验；
+1. **解包发生在独立的 `offline-bundles` 阶段**（2026-11-20 起）：该阶段 `COPY` bundle 后
+   `tar -xzf` 到 `/out/pnpm`，主阶段用 `--mount=type=bind,from=offline-bundles,source=/out/pnpm`
+   只读挂载解包结果 —— 解包产物既不进最终镜像，也不受主阶段层缓存失效影响；
+2. `cp -a` 解包结果进 cache mount `/pnpm-store`，`pnpm install --offline --frozen-lockfile --trust-lockfile`；`--trust-lockfile` 不可省——pnpm ≥ 12 默认会做 supply-chain 策略校验并索要 registry 元数据，纯离线时会报 `ERR_PNPM_NO_OFFLINE_META` 而退化成联网（实测每个元数据请求 10–47s）。联网回退分支不加该参数，保留 pnpm 默认校验；
 3. 按 `TARGETARCH` 取 `pnpm-cli/${arch}/pnpm` 装到 `/usr/local/bin/pnpm`，命中即完全不联网；
 4. 包缺失/占位（<1KB）、CLI 缺失或 `--offline` 安装失败时**自动回退联网**，不会把构建直接搞挂；但若构建容器本身无外网（例如代理只配在宿主机、Kiri 容器直连 registry 超时），这一步会卡到 npm 超时（实测 `ETIMEDOUT` 495s）才失败。所以 **bundle 必须完备**，回退只能当安全网。
 
 > **构建前必须先 `pack`**：与 pip/apt bundle 一样，这些 tar.gz 不入库（`.gitignore` 已列），而 Dockerfile 用 bind mount 引用它们，文件不存在会在计算缓存键时直接报 "not found"。
+
+### 为什么解包要单独一个阶段（2026-11-20，实测）
+
+`--mount=type=bind,source=*.tar.gz` 虽然"不产生镜像层"，但它会让**所在 RUN 每次构建都
+cache miss**：build 记录显示同平台、同 bundle、同参数的重复构建仍只有 `5%~10% cached`，
+pip/apt/playwright/pnpm 四步全量重跑。实测（arm64，`chat-api`）：
+
+| 场景 | 耗时 |
+| --- | --- |
+| 改造前·冷构建 | 11m17s（apt 134s + pip 172s + playwright 100s + context 传输） |
+| 改造前·同参数重建 | 3m24s（仍只有 10% 命中） |
+| 改造后·首次 | 2m52s |
+| 改造后·重复构建 | **1.2s / 0.4s，73% 命中** |
+
+做法：每个用到 bundle 的 Dockerfile 顶部加一段
+
+```dockerfile
+FROM ${BASE_IMAGE} AS offline-bundles
+COPY apt-packages-bundle.tar.gz pip-wheels-bundle.tar.gz playwright-browsers-bundle.tar.gz /tmp/bundles/
+RUN set -eux; \
+    mkdir -p /out/apt /out/pip /out/playwright; \
+    tar -xzf /tmp/bundles/apt-packages-bundle.tar.gz -C /out/apt 2>/dev/null || true; \
+    ...; \
+    rm -rf /tmp/bundles
+```
+
+主阶段改成 `--mount=type=bind,from=offline-bundles,source=/out/apt,target=/tmp/apt-offline`，
+并把原来的 `du -sb bundle > 1024` 判断换成"解包目录存在"判断（占位 bundle 仍然是空目录，
+回退联网的行为不变）。
+
+⚠️ 两个坑：
+
+- 挂载点是**只读**的，原代码里清理用的 `rm -rf /tmp/pip-wheels` 必须删掉/改成 `true`，
+  否则 RUN 以 `exit 1` 失败（`rm: cannot remove … Read-only file system`）。
+- 判断条件不能再依赖 tar 体积：占位 bundle 解包后是空目录，用 `-d /tmp/x/${arch}` 即可。
+
+适用服务：`chat-api`（apt/pip/playwright）、`admin-api`（pip）、`document-parser`（apt/pip/docling）、
+`chat-api/dsh/runtime-host`（pnpm/apt）、`admin-web`（pnpm）。`user-web` 走 `npm install`，
+没有对应 bundle，不在本次改造范围。
 
 ### QEMU 下的 vite / esbuild 崩溃（与 bundle 无关，但同属 amd64 离线构建）
 
