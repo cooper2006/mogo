@@ -18,7 +18,7 @@ mogo_usage() {
     printf '用法：\n'
     printf '  ./mogo [--lang zh-CN|en] [--profile dev|test|prod] up [--build]  启动 MOGO 并输出初始化地址\n'
     printf '      --profile dev   开发环境：arm64 + 栈内 mongo 容器\n'
-    printf '      --profile test  测试环境：arm64 + 栈内 panweidb 容器\n'
+    printf '      --profile test  测试环境：arm64 + 栈外 panweidb（.env 里的 PANWEIDB_HOST）\n'
     printf '      --profile prod  生产环境：amd64 + 外部 panweidb（.env 里的 PANWEIDB_HOST）\n'
     printf '      不指定 --profile 时按 .env 推断：MOGO_DATA_BACKEND=panweidb -> test，否则 dev；MOGO_USE_EXTERNAL_DB=1 仅叠加外部数据库 overlay，不影响推断\n'
     printf '      目标架构：dev/test=linux/arm64、prod=linux/amd64；宿主架构与之不符时必须显式给 MOGO_PLATFORM\n'
@@ -47,7 +47,7 @@ mogo_usage() {
     printf 'Usage:\n'
     printf '  ./mogo [--lang zh-CN|en] [--profile dev|test|prod] up [--build]  Start MOGO and print the setup URL\n'
     printf '      --profile dev   Development: arm64 + in-stack mongo container\n'
-    printf '      --profile test  Test: arm64 + in-stack panweidb container\n'
+    printf '      --profile test  Test: arm64 + external panweidb (PANWEIDB_HOST in .env)\n'
     printf '      --profile prod  Production: amd64 + external panweidb (PANWEIDB_HOST in .env)\n'
     printf '      Without --profile it is inferred from .env: MOGO_DATA_BACKEND=panweidb -> test, else dev; MOGO_USE_EXTERNAL_DB=1 only adds external DB overlay, does not affect inference\n'
     printf '      Target architecture: dev/test=linux/arm64, prod=linux/amd64; set MOGO_PLATFORM when the host differs\n'
@@ -191,6 +191,10 @@ mogo_msg() {
     en:profile_prod_panweidb_missing) printf 'Error: the prod profile requires an external PanWeiDB, but .env has no PANWEIDB_HOST. Set the external address first.\n' ;;
     zh:profile_prod_panweidb_internal) printf '错误：prod profile 需要外部 PanWeiDB，而 PANWEIDB_HOST=%s 仍是栈内服务名（prod 不启动该容器）。请改成外部实例地址。\n' "$1" ;;
     en:profile_prod_panweidb_internal) printf 'Error: the prod profile requires an external PanWeiDB, but PANWEIDB_HOST=%s is still a stack-internal service name (prod starts no such container). Point it at the external instance.\n' "$1" ;;
+    zh:profile_test_panweidb_missing) printf '错误：test profile 要求栈外 PanWeiDB，但 .env 里没有 PANWEIDB_HOST。请填入外部实例地址后再启动。\n' ;;
+    en:profile_test_panweidb_missing) printf 'Error: the test profile requires an external PanWeiDB, but .env has no PANWEIDB_HOST. Set the external address first.\n' ;;
+    zh:profile_test_panweidb_internal) printf '错误：test profile 需要栈外 PanWeiDB，而 PANWEIDB_HOST=%s 仍是栈内服务名（test 不启动该容器）。请改成外部实例地址。\n' "$1" ;;
+    en:profile_test_panweidb_internal) printf 'Error: the test profile requires an external PanWeiDB, but PANWEIDB_HOST=%s is still a stack-internal service name (the test profile starts no such container). Point it at the external instance.\n' "$1" ;;
     zh:profile_arch_unspecified) printf '错误：%s profile 的目标架构是 %s，当前宿主机是 %s。请先明确指定架构再启动：交付用 MOGO_PLATFORM=%s，在本机演练用 MOGO_PLATFORM=%s。\n' "$1" "$2" "$3" "$2" "$3" ;;
     en:profile_arch_unspecified) printf 'Error: the %s profile targets %s but this host is %s. Specify the architecture before starting: MOGO_PLATFORM=%s to deliver, MOGO_PLATFORM=%s to rehearse on this host.\n' "$1" "$2" "$3" "$2" "$3" ;;
     zh:unknown) printf '未知命令：%s\n\n' "$1" ;;

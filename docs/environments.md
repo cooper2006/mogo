@@ -6,8 +6,8 @@ redis、weaviate）三个环境都一样。
 
 ```bash
 ./mogo --profile dev up --build     # 开发：arm64 + 栈内 mongo
-./mogo --profile test up --build    # 测试：arm64 + 栈内 panweidb
-./mogo --profile prod up            # 生产：amd64 + 外部 panweidb
+./mogo --profile test up --build    # 测试：arm64 + 栈外 panweidb
+./mogo --profile prod up            # 生产：amd64 + 栈外 panweidb
 ```
 
 `--profile` 可以放在任意位置（`./mogo up --profile dev` 等价），也可以写成
@@ -18,12 +18,18 @@ redis、weaviate）三个环境都一样。
 | profile | 目标架构 | 数据库 | 栈内数据库容器 | 典型用途 |
 |---------|----------|--------|----------------|----------|
 | `dev` | linux/arm64 | MongoDB | `mongo`（`profiles: [dev]`） | 本机开发、快速改代码、造数 |
-| `test` | linux/arm64 | PanWeiDB | `panweidb`（`profiles: [panweidb, test]`） | 迁移验证、PanWeiDB 兼容性回归 |
+| `test` | linux/arm64 | 外部 PanWeiDB | 无（`PANWEIDB_HOST` 指外部实例） | 迁移验证、PanWeiDB 兼容性回归 |
 | `prod` | linux/amd64 | 外部 PanWeiDB | 无（`PANWEIDB_HOST` 指外部实例） | x86 生产交付 |
+
+`test` 与 `prod` 的数据库位置相同：**都在栈外**（`2026-11-20` 起 `test` 从「栈内
+panweidb」改为「栈外 panweidb」），差别只在目标架构 —— `test` 是 arm64、`prod` 是
+amd64。两者都要求 `.env` 的 `PANWEIDB_HOST` 指向外部实例地址；`test` profile 会
+自动打开外部数据库 overlay（`MOGO_USE_EXTERNAL_DB=1` + `docker-compose.external.yml`），
+把栈内 `mongo` / `panweidb` 容器排除出拓扑。
 
 `prod` 只要求**数据库在外部**：`redis` 与 `weaviate` 仍在栈内，与
 `deploy/production/docker-compose.portainer-external-panweidb.yml.tpl` 这份 x86 交付
-模板保持一致。
+模板保持一致。`test` 同理（redis / weaviate 仍在栈内）。
 
 ## 2. 不指定 `--profile` 时的推断
 
@@ -31,9 +37,9 @@ redis、weaviate）三个环境都一样。
 
 | `.env` 状态 | 推断结果 |
 |-------------|----------|
-| `MOGO_DATA_BACKEND=panweidb`（未开外部模式） | `test` |
+| `MOGO_DATA_BACKEND=panweidb` | `test`（栈外 panweidb：仍要求 `PANWEIDB_HOST` 指向外部实例） |
 | 其余（默认 `MOGO_DATA_BACKEND=mongo`） | `dev` |
-| `MOGO_USE_EXTERNAL_DB=1` | 不参与推断，仅叠加外部数据库 overlay（可与任意 profile 组合） |
+| `MOGO_USE_EXTERNAL_DB=1` | 不参与推断，仅叠加外部数据库 overlay（可与任意 profile 组合）；但 `test` profile 会强制打开它 |
 
 推断结果会打印一行 `环境 profile：<名称>（数据库：…）`，不含猜的成分：命令行
 `--profile` 与环境变量 `MOGO_PROFILE` 始终优先。
@@ -47,6 +53,8 @@ redis、weaviate）三个环境都一样。
 | `--profile dev` 且 `MOGO_DATA_BACKEND=panweidb` | `dev profile 固定使用栈内 mongo…` | 改用 `--profile test`，或把后端改回 mongo |
 | `--profile prod` 但 `PANWEIDB_HOST` 为空 | `prod profile 要求外部 PanWeiDB…` | 在 `.env` 填外部实例地址 |
 | `--profile prod` 但 `PANWEIDB_HOST` 仍是 `panweidb`/`mongo`/`redis` | `…仍是栈内服务名` | 改成外部实例地址 |
+| `--profile test` 但 `PANWEIDB_HOST` 为空 | `test profile 要求栈外 PanWeiDB…` | 在 `.env` 填外部实例地址 |
+| `--profile test` 但 `PANWEIDB_HOST` 仍是 `panweidb`/`mongo`/`redis` | `…仍是栈内服务名` | 改成外部实例地址 |
 | profile 名不认识 | `未知环境 profile「…」` | 只能是 `dev` / `test` / `prod` |
 
 ## 4. 架构（platform）
@@ -93,13 +101,18 @@ binfmt 模拟，速度明显下降，但产物架构与声明一致。
 mongo:
   profiles: [dev]
 panweidb:
-  profiles: [panweidb, test]
+  profiles: [panweidb]
 ```
 
 应用服务**不带** profile。原因是 Compose 只能「按 profile 启用服务」，不能「按
 profile 禁用服务」；只给数据库服务打 profile，就能做到 `--profile dev` 只多拉起
-mongo、`--profile test` 只多拉起 panweidb、`--profile prod` 一个数据库都不拉起，
-而应用服务在三个环境下都照常启动。
+mongo、`--profile test` / `--profile prod` 一个数据库都不拉起（两者都用栈外
+PanWeiDB），而应用服务在三个环境下都照常启动。
+
+栈内 `panweidb` 容器只保留 `panweidb` 这一个 profile 名（`2026-11-20` 起不再由
+`test` 隐式拉起），供内部模式自测使用：`MOGO_DATA_BACKEND=panweidb docker compose
+--profile panweidb up -d`。`test` 环境要的是**栈外**实例，栈内再起一个容器只会
+制造「连的是外部库、起的是栈内库」的两套库错觉。
 
 代价是应用服务对未启用服务的依赖必须写 `required: false`，否则 compose 会直接报
 `service ... depends on undefined service ...`，整个文件解析失败：
@@ -125,7 +138,7 @@ chat-api / admin-api / document-api / document-worker / mongo-backup 对 `mongo`
   `observability` / `canary` 等 profile），因此可以与池化、HA、可观测性组合使用：
 
   ```bash
-  ./mogo --profile test up    # 等价于 COMPOSE_PROFILES=test docker compose up -d
+  ./mogo --profile test up    # 等价于 COMPOSE_PROFILES=test + docker-compose.external.yml
   COMPOSE_PROFILES=test,pool ./mogo up
   ```
 
@@ -139,7 +152,7 @@ chat-api / admin-api / document-api / document-worker / mongo-backup 对 `mongo`
 
 ```bash
 ./mogo --profile dev up -d      # 起 mongo
-./mogo --profile test up -d     # 切到 panweidb 拓扑
+./mogo --profile test up -d     # 切到栈外 panweidb 拓扑
 ./mogo down                     # 两个数据库容器都会停掉，不留孤儿
 ```
 
@@ -158,8 +171,9 @@ chat-api / admin-api / document-api / document-worker / mongo-backup 对 `mongo`
 ```
 
 - 冲突照旧中止（例如 `--profile dev` 但 `.env` 里 `MOGO_DATA_BACKEND=panweidb`）。
-- `dev` / `test` 下若栈内对应的数据库容器没起，只打印一行提示和确切命令
+- `dev` 下若栈内 mongo 容器没起，只打印一行提示和确切命令
   （`docker compose --profile dev up -d mongo`），不会替用户动现成的栈。
+  `test` 的库在栈外（外部实例），没有栈内容器可提示。
 - 宿主进程连哪个库仍由 `.env` 决定（`MOGO_MONGODB_URI` / `PANWEIDB_*`），profile 只负责
   「意图与校验」，不改写连接串 —— 避免出现「profile 说 mongo、进程连 panweidb」的假象。
 
@@ -168,8 +182,8 @@ chat-api / admin-api / document-api / document-worker / mongo-backup 对 `mongo`
 | 开关 | 现状 |
 |------|------|
 | `MOGO_DATA_BACKEND` | 仍有效，用来表达「意图」；带 `--profile dev/test/prod` 时由 profile 统一改写（dev→mongo，test/prod→panweidb） |
-| `--profile panweidb` | 仍有效（`deploy/cli/images.sh` 会按后端自动附加），`panweidb` 与 `test` 是同一组 |
-| `MOGO_USE_EXTERNAL_DB=1` | 仍有效，语义更新为「仅外置数据库容器（mongo/panweidb），保留 redis/weaviate 在栈内」；不再参与 profile 推断，可与任意 profile 组合使用 |
+| `--profile panweidb` | 仍有效（`deploy/cli/images.sh` 会按后端自动附加），指**栈内** panweidb 容器（内部模式自测）；与 `test`（栈外）不是同一组 |
+| `MOGO_USE_EXTERNAL_DB=1` | 仍有效，语义更新为「仅外置数据库容器（mongo/panweidb），保留 redis/weaviate 在栈内」；不再参与 profile 推断，可与任意 profile 组合使用；`test` profile 会强制打开它 |
 | `deploy/production/` x86 模板 | 不变：显式 `platform: linux/amd64` + 外部 panweidb，与 `--profile prod` 语义一致 |
 
 ### 6.1 profile 只有一个投递通道：`COMPOSE_PROFILES`
@@ -194,10 +208,13 @@ env-profiles.sh 导出的 `dev/test/prod` 全部失效，`./mogo down` 便漏掉
 ## 7. 验证
 
 ```bash
-# 三个环境各自会启动哪些服务（dev 应有 mongo、test 应有 panweidb、prod 两个都没有）
+# 三个环境各自会启动哪些服务（dev 应有 mongo，test/prod 两个都没有）
 docker compose --profile dev  config --services
 docker compose --profile test config --services
 docker compose --profile prod config --services
+
+# test = 栈外 panweidb：external overlay 生效后栈内数据库容器不进拓扑
+docker compose -f docker-compose.yml -f docker-compose.external.yml --profile test config --services
 
 # 架构是否按 profile 落下去
 MOGO_PLATFORM=linux/amd64 docker compose --profile prod config | grep -c 'platform: linux/amd64'

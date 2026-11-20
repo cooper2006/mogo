@@ -6,6 +6,10 @@ image.
 
 ## Unreleased
 
+### Changed
+
+- **test 环境改为栈外 PanWeiDB**：`--profile test` 的语义从「arm64 + 栈内 panweidb 容器」调整为「arm64 + 栈外 panweidb」（`.env` 的 `PANWEIDB_HOST` 指向外部实例），与 `prod` 一致，仅目标架构不同（test=arm64、prod=amd64）。栈内 `panweidb` 容器不再由 `test` profile 隐式拉起，只保留 `panweidb` profile 供内部模式自测，避免「连的是外部库、起的是栈内库」的两套库；`test` 会强制打开外部数据库 overlay（`MOGO_USE_EXTERNAL_DB=1`）并校验 `PANWEIDB_HOST` 是外部地址（为空或仍是栈内服务名时直接中止）。`redis` / `weaviate` 仍在栈内。
+
 ## v0.2.9 - 2026-11-19
 
 ### Added

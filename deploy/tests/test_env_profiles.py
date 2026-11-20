@@ -4,7 +4,7 @@
 
 1. **profile 挂在数据库服务上，不挂在应用服务上**。Compose 只能「按 profile 启用
    服务」，不能「按 profile 禁用服务」，所以只有 `mongo`（dev）和 `panweidb`
-   （test）带 profile，应用服务三个环境都起。谁要是把 profile 加到 chat-api
+   （栈内自测）带 profile，应用服务三个环境都起。谁要是把 profile 加到 chat-api
    上，`--profile prod` 就会把整个栈清空。
 2. **应用服务对带 profile 的服务必须写 `required: false`**。少写一处，compose
    直接报 `service ... depends on undefined service ...`，整个文件解析失败——
@@ -12,6 +12,12 @@
 3. **架构靠 `platform: ${MOGO_PLATFORM:-}` 插值**，变量为空时该键整体消失，
    所以不走 CLI 的 `docker compose up` 仍然是宿主原生架构；而走 CLI 时架构必须
    由用户写明，宿主架构与 profile 目标不一致就直接拒绝启动。
+
+三个环境（2026-11-20 起）的数据库位置：
+
+    dev   arm64 + 栈内 mongo
+    test  arm64 + 栈外 panweidb（外部实例，栈内不启动 panweidb 容器）
+    prod  amd64 + 栈外 panweidb（外部实例）
 
      python -m pytest deploy/tests/test_env_profiles.py -q
 """
@@ -65,11 +71,14 @@ def test_mongo_is_dev_only(compose: dict) -> None:
     )
 
 
-def test_panweidb_covers_test_and_legacy_profile(compose: dict) -> None:
+def test_panweidb_container_is_explicit_profile_only(compose: dict) -> None:
     profiles = compose["services"]["panweidb"].get("profiles") or []
-    assert "test" in profiles, "test 环境要靠 panweidb profile 把本地库带进拓扑"
     assert "panweidb" in profiles, (
         "保留 panweidb 名字：deploy/cli/images.sh 会按 MOGO_DATA_BACKEND 自动附加它"
+    )
+    assert "test" not in profiles, (
+        "test 环境是栈外 panweidb，栈内 panweidb 容器不该再被 test profile 隐式拉起"
+        f"（否则会出现「连的是外部库、起的是栈内库」两套库），实际：{profiles}"
     )
 
 
@@ -100,6 +109,10 @@ def test_profiled_dependencies_are_optional(compose: dict) -> None:
         for name, service in compose["services"].items()
         if ENV_PROFILES & set(service.get("profiles") or [])
     }
+    # panweidb 自 2026-11-20 起只带 `panweidb` profile（test 环境改成栈外 panweidb，
+    # 不再由环境 profile 拉起栈内容器）。它仍是 profile 门控的服务，所以应用服务
+    # 依赖它时同样必须写 required: false。
+    profiled.add("panweidb")
     assert {"mongo", "panweidb"} <= profiled
 
     missing: list[str] = []
@@ -254,7 +267,7 @@ dotenv_value() {{ printf ''; }}
 mogo_detect_locale() {{ MOGO_LOCALE=en; }}
 source "{PROFILES_SH}"
 mogo_apply_profile false >/dev/null 2>&1
-printf 'backend=%s\\nprofiles=%s\\nplatform=%s\\n' "$MOGO_DATA_BACKEND" "$COMPOSE_PROFILES" "${{MOGO_PLATFORM:-}}"
+printf 'backend=%s\\nprofiles=%s\\nplatform=%s\\nexternal=%s\\n' "$MOGO_DATA_BACKEND" "$COMPOSE_PROFILES" "${{MOGO_PLATFORM:-}}" "${{MOGO_USE_EXTERNAL_DB:-}}"
 """
     return subprocess.run(
         [BASH, "-c", script], capture_output=True, text=True, timeout=60, cwd=tmp_path
@@ -272,7 +285,8 @@ def test_apply_profile_exports_backend_and_platform(
     # 显式给架构时 CLI 不得改写（用 arm64 作为哨兵值，与宿主无关）。
     result = _run_profile_bash(
         f"export MOGO_PROFILE={profile} MOGO_DATA_BACKEND=mongo "
-        "MOGO_USE_EXTERNAL_DB=0 MOGO_PLATFORM=linux/arm64",
+        "MOGO_USE_EXTERNAL_DB=0 MOGO_PLATFORM=linux/arm64 "
+        "PANWEIDB_HOST=db.example.com",
         tmp_path,
     )
     assert result.returncode == 0, result.stderr
@@ -282,6 +296,30 @@ def test_apply_profile_exports_backend_and_platform(
     assert values["backend"] == backend
     assert values["profiles"] == profile
     assert values["platform"] == "linux/arm64", "显式 MOGO_PLATFORM 必须原样保留"
+
+
+@pytest.mark.skipif(BASH is None, reason="需要 bash")
+def test_test_profile_targets_external_panweidb(tmp_path: Path) -> None:
+    """test = arm64 + 栈外 panweidb。
+
+    栈外意味着 compose 走 external overlay（栈内 mongo / panweidb 容器不进拓扑），
+    应用连 .env 里 PANWEIDB_HOST 指的外部实例。
+    """
+    result = _run_profile_bash(
+        "export MOGO_PROFILE=test MOGO_DATA_BACKEND=panweidb "
+        "MOGO_USE_EXTERNAL_DB=0 PANWEIDB_HOST=db.example.com MOGO_PLATFORM=linux/arm64",
+        tmp_path,
+    )
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1) for line in result.stdout.strip().splitlines() if "=" in line
+    )
+    assert values["backend"] == "panweidb"
+    assert values["external"] == "1", (
+        "test profile 必须强制打开外部数据库 overlay（栈外 panweidb），"
+        f"实际 external={values.get('external')}"
+    )
+    assert values["platform"] == "linux/arm64"
 
 
 @pytest.mark.skipif(BASH is None, reason="需要 bash")
@@ -314,6 +352,10 @@ def test_apply_profile_rejects_bad_input(tmp_path: Path) -> None:
         "dev_needs_mongo": "MOGO_PROFILE=dev MOGO_DATA_BACKEND=panweidb",
         # prod 要求数据库在栈外
         "prod_needs_external": "MOGO_PROFILE=prod PANWEIDB_HOST=panweidb",
+        # test 同样是栈外 panweidb，栈内服务名等于连不上
+        "test_needs_external": "MOGO_PROFILE=test PANWEIDB_HOST=panweidb",
+        # test 缺外部地址时也要直接失败
+        "test_needs_host": "MOGO_PROFILE=test",
     }
     for name, setup in cases.items():
         result = _run_profile_bash(setup, tmp_path)

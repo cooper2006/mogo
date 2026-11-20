@@ -486,10 +486,13 @@ services:
     pull_policy: never
     profiles:
       - panweidb
-      # test 环境（arm64 + 本地 panweidb 容器）同时带这个 profile。
-      # 保留原来的 `panweidb` 名字是为了兼容既有 `--profile panweidb` 用法
-      # 与 deploy/cli/images.sh 里的自动附加逻辑。
-      - test
+      # 栈内 panweidb 只在显式启用 `panweidb` profile 时才进拓扑。
+      # test profile（arm64 + 栈外 panweidb）不再隐式拉起这个容器——
+      # 它的库由外部实例提供，栈内 panweidb 容器反而会造成"两套库"的错觉。
+      # 保留 `panweidb` 名字是为了兼容既有 `--profile panweidb` 用法
+      # 与 deploy/cli/images.sh 里的自动附加逻辑（内部模式自测仍可用）。
+      #
+      #     MOGO_DATA_BACKEND=panweidb docker compose --profile panweidb up -d
     restart: unless-stopped
     # gs_ctl stop -m fast 会等在途事务收敛；给足窗口，别让 docker 用 KILL 打断，
     # 否则卷里留下 crash recovery 状态，下次启动要回放 WAL。

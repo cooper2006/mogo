@@ -460,6 +460,13 @@ mogo_ensure_panweidb_image() {
   if ! mogo_panweidb_backend_selected; then
     return 0
   fi
+  # External-database mode (the `test` profile always runs in it): the
+  # stack-internal panweidb container never enters the topology, so whether
+  # that image exists locally is irrelevant -- and blocking on it would
+  # refuse a start that never needed the image.
+  if [[ "${MOGO_USE_EXTERNAL_DB:-$(dotenv_value MOGO_USE_EXTERNAL_DB)}" == "1" ]]; then
+    return 0
+  fi
   local image="${MOGO_PANWEIDB_IMAGE:-panweidb:3.2.0}"
   if "${DOCKER_BIN}" image inspect "${image}" >/dev/null 2>&1; then
     mogo_msg panweidb_profile_enabled

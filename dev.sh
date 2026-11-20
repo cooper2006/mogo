@@ -146,13 +146,14 @@ ensure_document_processing_venv() {
     cd "$ROOT_DIR"
 }
 
-# 宿主进程连的是 .env 里配的数据库；dev/test profile 预期那个库由栈内容器提供。
+# 宿主进程连的是 .env 里配的数据库；dev profile 预期那个库由栈内容器提供。
 # 没起就在这儿提示一句，不自动 docker compose up（不动用户现成的栈）。
 ensure_profile_database() {
     local service_name=""
     case "${MOGO_PROFILE}" in
         dev) service_name="mongo" ;;
-        test) service_name="panweidb" ;;
+        # test 是栈外 panweidb：库由外部实例提供，没有栈内容器可提示。
+        test) return 0 ;;
         *) return 0 ;;
     esac
     command -v docker >/dev/null 2>&1 || return 0

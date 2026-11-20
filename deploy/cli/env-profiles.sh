@@ -2,25 +2,30 @@
 # 环境 profile：把 dev / test / prod 三个运行环境固化成 compose profile 组合。
 # 由 mogo CLI source，在命令分发前调用 mogo_apply_profile。
 #
-# 语义（2026-11-05 更新）：
+# 语义（2026-11-20 更新）：
 #   dev   arm64  + 栈内 mongo 容器
-#   test  arm64  + 栈内 panweidb 容器
+#   test  arm64  + 栈外 panweidb（外部实例；栈内不启动 panweidb 容器，
+#                  redis/weaviate 仍在栈内）
 #   prod  amd64  + 外部 panweidb（栈内不启动任何数据库容器；redis/weaviate 仍在栈内，
 #                  与 deploy/production 的 x86 交付模板保持一致）
+#
+# test 与 prod 的数据库位置一致（都在栈外），差别只在目标架构：test=arm64、
+# prod=amd64。两者都要求 .env 的 PANWEIDB_HOST 指向外部实例地址。
 #
 # MOGO_USE_EXTERNAL_DB=1 的含义：仅把栈内数据库容器（mongo / panweidb）排除出拓扑，
 # 让应用连 .env 里配的外部实例；redis 和 weaviate 仍在栈内启动。该开关不与
 # profile 推断绑定——它只是一个 compose overlay 开关，配合任意 profile 使用。
+# （test profile 会强制打开它，因为 test 的定义就是「栈外 panweidb」。）
 #
 # 架构（2026-10-28 用户确认）：目标架构必须在启动前就确定，不在宿主架构上
 # 静默降级。未显式指定 MOGO_PLATFORM 且宿主架构与 profile 目标不一致时，本模块
 # 直接拒绝启动并要求先把架构写明；要演练用宿主架构跑，就显式写宿主架构。
 #
 # 编码方式：profile 挂在「数据库服务」上，而不是挂在应用服务上——
-#   docker-compose.yml 里 mongo 是 `profiles: [dev]`，panweidb 是 `profiles: [panweidb, test]`，
+#   docker-compose.yml 里 mongo 是 `profiles: [dev]`，panweidb 是 `profiles: [panweidb]`，
 #   应用服务不带 profile。于是：
 #     --profile dev  -> 只多拉起 mongo
-#     --profile test -> 只多拉起 panweidb
+#     --profile test -> 两个都不拉起（栈外 panweidb，走 external overlay）
 #     --profile prod -> 两个都不拉起
 # 没有把 profile 挂到应用服务上，是因为 compose 只能「按 profile 启用服务」，
 # 不能「按 profile 禁用服务」；缺数据库时会直接报
@@ -120,18 +125,19 @@ mogo_profile_target_platform() {
 mogo_profile_backend_label() {
   case "${1:-}" in
     dev) printf 'mongo' ;;
-    test) printf 'panweidb' ;;
+    test) printf 'panweidb-external' ;;
     prod) printf 'panweidb-external' ;;
     *) printf '' ;;
   esac
 }
 
 # 未显式给 --profile 时的推断规则（保持既有部署行为不变）：
-#   MOGO_DATA_BACKEND=panweidb -> test（栈内 panweidb）
+#   MOGO_DATA_BACKEND=panweidb -> test（栈外 panweidb）
 #   其余                       -> dev（栈内 mongo，历史默认）
 #
 # 注意：MOGO_USE_EXTERNAL_DB=1 不再参与推断——它只是一个 overlay 开关，可与
-# 任意 profile 组合使用（dev+外部mongo、test+外部panweidb 都合法）。
+# 任意 profile 组合使用（dev+外部mongo 合法）。唯一例外是 test profile 本身
+# 会强制打开它：test 的定义就是「栈外 panweidb」。
 mogo_profile_infer() {
   local backend
   backend="$(mogo_profile_env_value MOGO_DATA_BACKEND)"
@@ -188,10 +194,9 @@ mogo_apply_profile() {
   fi
   export MOGO_PROFILE="${profile}"
 
-  local backend external panweidb_host
+  local backend panweidb_host
   backend="$(mogo_profile_env_value MOGO_DATA_BACKEND)"
   backend="$(printf '%s' "${backend}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-  external="$(mogo_profile_env_value MOGO_USE_EXTERNAL_DB)"
 
   case "${profile}" in
     dev)
@@ -204,7 +209,22 @@ mogo_apply_profile() {
       export MOGO_DATA_BACKEND=mongo
       ;;
     test)
+      # test = arm64 + 栈外 panweidb：后端仍是 panweidb，但库在栈外，
+      # 栈内不启动 panweidb 容器（redis / weaviate 仍在栈内）。
+      # 打开外部数据库 overlay，把栈内 mongo / panweidb 排除出拓扑。
       export MOGO_DATA_BACKEND=panweidb
+      export MOGO_USE_EXTERNAL_DB=1
+      panweidb_host="$(mogo_profile_env_value PANWEIDB_HOST)"
+      if [[ -z "${panweidb_host}" ]]; then
+        mogo_msg profile_test_panweidb_missing >&2
+        return 2
+      fi
+      case "${panweidb_host}" in
+        panweidb|mongo|redis)
+          mogo_msg profile_test_panweidb_internal "${panweidb_host}" >&2
+          return 2
+          ;;
+      esac
       ;;
     prod)
       export MOGO_DATA_BACKEND=panweidb
