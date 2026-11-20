@@ -557,7 +557,15 @@ export MOGO_ADMIN_WEB_IMAGE="ghcr.io/mogoai/admin-web:${MOGO_VERSION}"
 export MOGO_GATEWAY_IMAGE="ghcr.io/mogoai/gateway:${MOGO_VERSION}"
 
 # ── 远端启动 ───────────────────────────────────────────────────────────────
-log "远端启动服务（up -d，覆盖=${OVERRIDE}）..."
+# COMPOSE_PROFILES=sandbox 必须带上：admin-api 的「离线包管理」代理到
+# http://sandbox-manager:8300（MOGO_SANDBOX_MANAGER_URL），而 sandbox-manager
+# 带 profiles: ["sandbox"]、默认不启动 → 远端没有该容器时，admin-api 对它的
+# HTTP 调用 30s 超时，页面报「无法读取离线包源」（2026-11-20 实测）。
+# 本地 dev/test 栈由 ./mogo 的 profile 语义启用 sandbox，生产同样需要；
+# sandbox-egress 还被 chat-api depends_on（compose 自动启用，这里显式列出
+# 让后面的 compose ps 就绪校验能看到它们）。
+export COMPOSE_PROFILES="${COMPOSE_PROFILES:+${COMPOSE_PROFILES},}sandbox"
+log "远端启动服务（up -d，覆盖=${OVERRIDE}，COMPOSE_PROFILES=${COMPOSE_PROFILES}）..."
 run "${DC[@]} compose -f docker-compose.yml -f ${OVERRIDE} up -d"
 
 if [[ "${DO_CHECK}" -eq 1 ]]; then
