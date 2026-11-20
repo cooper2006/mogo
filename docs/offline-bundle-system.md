@@ -2,7 +2,11 @@
 
 > 目的：把构建时"需要从互联网（尽量国内源）下载的文件"缓存到 `base-images/` 目录，**按 `amd64` / `arm64` 分架构保存**，再按架构生成 tar 文件，构建时离线使用，避免重复下载、加速本地/CI 构建。
 >
-> 环境说明（2026-11-08 09:45）：本地开发栈当日曾迁到 `dory`，随后**切回 `kiri` 运行**；**全局默认 docker context 已改回 `kiri`**，**dory 引擎已下线**（`dorydctl engine stop` / `dory mode manual` / socket 消失，卷与镜像保留）。本文的 bundle 路径是宿主机共享文件，**两端通用、不需要迁移**；当前裸 `docker load` / `docker compose build` 走 kiri，无需 context 参数；若要用 dory，须先 `~/.dory/bin/dorydctl engine start` 再显式 `--context dory`。完整流程见 **`docs/dev-build-guide.md`**，其中 §7.1 / §10.8 专讲 kiri 构建必须固定 `BUILDX_BUILDER=kiri-bk2` 的坑（2026-11-10 起；旧文档写的 `kiri` builder 已停用）。
+> 环境说明（2026-11-20 更新）：本地开发栈跑在 **OrbStack** 上（`docker context ls` 里
+> `orbstack` 与 `default` 指向同一 daemon），`deploy/production/` 下三个脚本的默认
+> context 亦是 `orbstack`，日常无需传参。镜像统一用本地 Harbor `127.0.0.1:8080/movo`。
+> 本文的 bundle 路径是宿主机共享文件，**不随引擎/context 变化，不需要迁移**；
+> 完整流程见 [`docs/dev-build-guide.md`](dev-build-guide.md)。
 
 ## 两套离线体系：构建期 bundle（本文）vs 运行期「离线包源」
 
@@ -112,7 +116,7 @@ scripts/apt_packages_bundle.sh pack <service>                   # 仅重新打�
 
 ```bash
 mkdir -p base-images/pnpm-store/pnpm-cli/arm64
-docker --context kiri cp \
+docker --context orbstack cp \
   'mogo-dsh-runtime-host-1:/app/node_modules/.pnpm/@pnpm+exe.linux-arm64@12.14.0/node_modules/@pnpm/exe.linux-arm64/pnpm' \
   base-images/pnpm-store/pnpm-cli/arm64/pnpm
 chmod 0755 base-images/pnpm-store/pnpm-cli/arm64/pnpm
@@ -132,7 +136,7 @@ scripts/pnpm_store_bundle.sh status
 
 # 备选：从 BuildKit cache mount 导出 store。注意这会覆盖 fetch 的结果，
 # 且 cache 只含「那一次构建实际装过的包」，通常不完整。
-DOCKER_BIN=/opt/homebrew/bin/docker BUILDX_BUILDER=kiri-bk2 MOGO_DOCKER_CONTEXT=kiri \
+DOCKER_BIN=/opt/homebrew/bin/docker MOGO_DOCKER_CONTEXT=orbstack \
   scripts/pnpm_store_bundle.sh save
 ```
 
@@ -153,7 +157,7 @@ Dockerfile 契约（`ARG PNPM_OFFLINE_INSTALL=true`，由 `docker-compose.build.
    只读挂载解包结果 —— 解包产物既不进最终镜像，也不受主阶段层缓存失效影响；
 2. `cp -a` 解包结果进 cache mount `/pnpm-store`，`pnpm install --offline --frozen-lockfile --trust-lockfile`；`--trust-lockfile` 不可省——pnpm ≥ 12 默认会做 supply-chain 策略校验并索要 registry 元数据，纯离线时会报 `ERR_PNPM_NO_OFFLINE_META` 而退化成联网（实测每个元数据请求 10–47s）。联网回退分支不加该参数，保留 pnpm 默认校验；
 3. 按 `TARGETARCH` 取 `pnpm-cli/${arch}/pnpm` 装到 `/usr/local/bin/pnpm`，命中即完全不联网；
-4. 包缺失/占位（<1KB）、CLI 缺失或 `--offline` 安装失败时**自动回退联网**，不会把构建直接搞挂；但若构建容器本身无外网（例如代理只配在宿主机、Kiri 容器直连 registry 超时），这一步会卡到 npm 超时（实测 `ETIMEDOUT` 495s）才失败。所以 **bundle 必须完备**，回退只能当安全网。
+4. 包缺失/占位（<1KB）、CLI 缺失或 `--offline` 安装失败时**自动回退联网**，不会把构建直接搞挂；但若构建容器本身无外网（例如代理只配在宿主机、构建容器直连 registry 超时），这一步会卡到 npm 超时（实测 `ETIMEDOUT` 495s）才失败。所以 **bundle 必须完备**，回退只能当安全网。
 
 > **构建前必须先 `pack`**：与 pip/apt bundle 一样，这些 tar.gz 不入库（`.gitignore` 已列），而 Dockerfile 用 bind mount 引用它们，文件不存在会在计算缓存键时直接报 "not found"。
 
@@ -268,7 +272,7 @@ apps/user-web/pnpm-store-bundle.tar.gz                        769M
 
 4. **`.env` 的 `MOGO_PLATFORM` 必须是 `linux/arm64`**：原 `.env` 残留 `linux/amd64`，会让带 `platform:` 字段的服务（`dsh-runtime-host`，来自 `x-dsh-runtime-host-template`）被强制 amd64 仿真。在 Apple Silicon 上做 dev 应设为 `linux/arm64`。
 
-5. **gateway / admin-web / user-web 的 `platform:` 字段已补到 `docker-compose.yml`**：此前这三个服务没有 `platform:` 字段，会按 daemon 默认架构构建（Kiri 下曾被当成 amd64），必须用临时 override 才能强制 arm64。现已为它们加上 `platform: ${MOGO_PLATFORM:-}`（与 `dsh-runtime-host` 模板一致），由 `deploy/cli/env-profiles.sh` 按 profile 推导：dev/test → `linux/arm64`，prod → `linux/amd64`。**因此不再需要 `/tmp/platform-override.yml`，未来 `build` 会确定性地走正确架构。**
+5. **gateway / admin-web / user-web 的 `platform:` 字段已补到 `docker-compose.yml`**：此前这三个服务没有 `platform:` 字段，会按 daemon 默认架构构建（曾被当成 amd64），必须用临时 override 才能强制 arm64。现已为它们加上 `platform: ${MOGO_PLATFORM:-}`（与 `dsh-runtime-host` 模板一致），由 `deploy/cli/env-profiles.sh` 按 profile 推导：dev/test → `linux/arm64`，prod → `linux/amd64`。**因此不再需要 `/tmp/platform-override.yml`，未来 `build` 会确定性地走正确架构。**
 
    > 注：`.env` 里**不要**再硬编码 `MOGO_PLATFORM=linux/amd64`——它会作为"显式值"原样覆盖 profile 推导（见 `mogo_profile_configure_platform`）。dev 开发机直接让它从 profile 推导（或显式写 `linux/arm64`）即可。
 
@@ -311,9 +315,9 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml \
 
 # 4) 重启 dev 栈（--no-build 复用镜像；镜像 digest 变化会自动重建对应容器）
 #    ./mogo CLI 会自动把 MOGO_VERSION 注入为 git HEAD 短哈希，不用显式传；
-#    .env 里残留的 60e8e90d 不参与 CLI 路径（见 dev-build-guide.md §11）。
-#    DOCKER_CONTEXT 按当前运行端选择；上一步 build 也要带同一个 context。
-DOCKER_CONTEXT=kiri ./mogo --profile dev up --no-build
+#    .env 里的 MOGO_VERSION 不参与 CLI 路径（见 dev-build-guide.md §10 FAQ）。
+#    context 默认 orbstack（无需显式传）；上一步 build 也要用同一个 context。
+./mogo --profile dev up --no-build
 ```
 
 > 注：依赖镜像 `weaviate` / `redis`（非项目构建）同样用 `base-images/images/arm64/` 下的 tar `docker load` 后重启即可切到 arm64；`mongo` 本地已是 arm64。
