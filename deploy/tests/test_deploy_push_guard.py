@@ -391,3 +391,51 @@ def test_runbook_documents_force_push() -> None:
     assert "--force-push" in doc
     assert "镜像 ID" in doc
     assert "代码没上线" in doc or "不会生效" in doc
+
+
+# ── secrets 同步能力（2026-11-20：共享 PanWeiDB 双端凭文互相解不开）────────
+
+def test_help_mentions_sync_secrets() -> None:
+    proc = subprocess.run(
+        ["bash", str(SCRIPT), "--help"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0
+    assert "--sync-secrets" in proc.stdout
+    assert "--yes" in proc.stdout
+
+
+def test_secrets_block_outside_guard_block() -> None:
+    """secrets 逻辑必须落在 [push-image-guard] 标记之外。
+
+    守卫块会被本测试文件独立提取执行（harness 无网络、无 docker），
+    若把 secrets 校验塞进去，harness 会真的去 ssh/run 容器。
+    """
+    src = _source()
+    guard = _guard_block()
+    assert "check_and_sync_secrets" not in guard, "secrets 逻辑不应在守卫块内"
+    assert "check_and_sync_secrets" in src
+    # 必须在推送之前调用（容器启动读 runtime.env）
+    assert src.index("check_and_sync_secrets") < src.index("步骤 1/2"), \
+        "secrets 校验必须早于镜像推送/远端启动"
+
+
+def test_secrets_sync_is_opt_in_and_guarded() -> None:
+    """默认只比对告警；真正的覆盖必须由 --sync-secrets 触发且可备份恢复。"""
+    src = _source()
+    assert "SYNC_SECRETS=0" in src, "默认不能自动同步"
+    assert 'if [[ "${SYNC_SECRETS}" -ne 1 ]]' in src, "未给开关时应直接返回（只告警）"
+    assert "pre-sync-" in src, "覆盖前必须备份远端 runtime.env"
+    assert "md5sum" in src, "同步后必须有校验"
+    assert "ASSUME_YES" in src, "必须有交互确认（非 tty 需 --yes）"
+    # 同步后重启清单要包含 observer（它内存里缓存 token，不重启会 401）
+    assert "deployment-observer" in src
+
+
+def test_runbook_documents_secrets_sync() -> None:
+    doc = DOC.read_text(encoding="utf-8")
+    assert "--sync-secrets" in doc
+    assert "MODEL_CONFIG_SECRET" in doc
+    assert "pre-sync-" in doc

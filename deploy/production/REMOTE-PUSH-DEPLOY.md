@@ -193,11 +193,24 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --check
 
 # 代码有更新、需要把本地新镜像覆盖到远端同名 tag 时（关键！）
 LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --force-push --check
+
+# 两端 secrets 不一致（脚本会告警）时，把本地 runtime.env 同步到远端
+LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --sync-secrets
 ```
 
 > `LOCAL_CONTEXT` 指定**本地构建源** context（默认值仍是已下线的 `kiri`，不传会在
 > `docker --context kiri inspect` 处失败，2026-11-20 实测）。远端 context 由
 > `remote.env` 的 `DOCKER_CONTEXT=mogo-remote` 决定，两者不要混淆。
+
+> 🔑 **secrets 一致性（2026-11-20 远端实测后加）**：脚本每次都会比对两端
+> `deployment-secrets` 卷的 `runtime.env`（md5），不一致时告警。本路线两端
+> **共享同一个外部 PanWeiDB**，模型 API Key 等凭文用 `MODEL_CONFIG_SECRET`
+> 加密入库——两端 secret 不同就意味着「在任一侧重录的凭文，另一侧必然解不开」
+> （表现为用户端对话报 `模型 API Key 解密失败`）。
+> 加 `--sync-secrets` 才真正覆盖远端：会先备份到
+> `~/runtime.env.pre-sync-<时间戳>.bak`、覆盖后校验 md5、再重启相关应用容器
+> （登录 token 全部失效，属预期）。**需要交互确认**，非交互场景加 `--yes`；
+> 远端存在本地没有的键时会额外告警（覆盖会丢掉这些键）。
 
 > ⚠️ **代码更新只跑不带 `--force-push` 的命令，代码不会上线**：用 `MOGO_VERSION=latest`
 > 时远端早就存在同名 tag，旧版脚本直接跳过；现在改为按**内容指纹（`RootFS.Layers` 层摘要序列）**
@@ -222,6 +235,9 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --force-push 
    `up -d` 直接报拉取失败（2026-11-07 先踩 dsh-runtime-host，2026-11-20 又踩
    `MOGO_SANDBOX_MANAGER_IMAGE` 指向 Harbor → 远端去 ghcr.io 拉 sandbox-manager 报
    `denied`）。脚本现显式对齐 7 个应用镜像 + sandbox 三件套 + redis/weaviate/mongo/panweidb。
+4.5. **secrets 一致性校验（可选同步）**：比对两端 `deployment-secrets` 卷的
+   `runtime.env` md5，不一致时告警（说明共享数据后端时凭文会互相解不开）；
+   加 `--sync-secrets` 才覆盖远端（备份 → 写入 → md5 校验 → 重启应用容器）。
 5. **推送镜像**（按镜像 ID 比对，不再只看 tag 是否存在）：
    - 基础镜像 4 个（alpine/nginx/redis/weaviate）、应用镜像 **10 个**（7 核心 + sandbox 三件套）`: ${MOGO_VERSION}`，均带**架构安全网**（非 amd64 跳过）。
    - `本地 ID == 远端 ID` → 跳过；`本地无镜像` → 告警并保留远端；`仅远端缺失` → 直接推送。
@@ -407,6 +423,8 @@ docker context use default
 | 12 | scp 反复 `Failure` / `Can't assign requested address`，且远端 `df -h /` 显示 100% | 历次 scp 中断在远端 `/home/bonc/mogo-deploy/images/` 残留 tar（脚本只清本地临时目录），11GB 堆满 30GB 根分区 | 清远端残留 `rm -f .../images/*.tar` + `docker image prune -f`（实测回收 25.68GB）；大镜像改手动 rsync `--partial` 三段式（见 4.1）。 |
 | 13 | 校验架构循环输出全 `MISSING`，或 inspect 报 `chat-apiatest: No such image` | zsh 下 `"$s:latest"` 的 `:l` 被当作历史/参数修饰符吃掉，拼出 `chat-apiatest` | 循环里用 `${s}` 花括号写法 `"ghcr.io/mogoai/${s}:latest"`。 |
 | 14 | 部署完成后本地 `./mogo up` 起不来 / 拉到 prod 拓扑 | 推送脚本把 `MOGO_PROFILE=prod` 等写进本机 `.env` 且**不还原**；基础镜像也停在 amd64；context 可能被切到 mogo-remote | 按步骤 E 复位：切回 arm64、`.env` 改回 test、`docker context use default`。 |
+| 15 | 远端用户端对话报 `模型 API Key 解密失败`，但本地同一账号正常 | 两端共享同一 PanWeiDB，但 `deployment-secrets` 卷各自独立（两端 bootstrap 各生成一份随机密钥）。本地重录的模型 Key 用本地 `MODEL_CONFIG_SECRET` 加密，远端解不开 | 脚本已内置比对（不一致即告警）；加 `--sync-secrets` 同步（备份 + md5 校验 + 重启应用容器）。2026-11-20 实测修复。 |
+| 16 | 同步 secrets 后 `deployment-observer` 转 unhealthy，日志满屏 `401 Unauthorized` | observer 进程启动时把 token 读进内存，健康检查却每次重读 `runtime.env`：secrets 变了但容器没重启，两边对不上 | 同步后的重启清单必须含 `deployment-observer`（已加入 `SECRETS_RESTART_SERVICES` 默认值）；手动补 `docker restart mogo-deployment-observer-1` 即可恢复。 |
 
 ---
 

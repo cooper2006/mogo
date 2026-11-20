@@ -2,27 +2,35 @@
 # =============================================================================
 # mogo 远程部署 —— 推送「本地已构建镜像」到离线远端 daemon
 # -----------------------------------------------------------------------------
-# 前置：应用镜像已在本机 Kiri（docker context=kiri）按 AMD64 + 当前代码
-#       离线构建完成（见 docker-compose.build.yml + base-images/ 离线依赖包）。
+# 前置：应用镜像已在本机 docker context（默认 LOCAL_CONTEXT，见下）按 AMD64 +
+#       当前代码离线构建完成（见 docker-compose.build.yml + base-images/ 离线依赖包）。
 # 本脚本只负责：
 #   1. 建立/复用 docker context（ssh://bonc@172.17.5.96:22）；
 #   2. 按内容指纹（RootFS.Layers）比对后推送应用/基础镜像（小镜像 save|load，大镜像 tar+scp+load）；
 #   3. 用 docker-compose.prod-external-panweidb.yml 覆盖在远端 up -d
-#      （停用 mongo / panweidb，保留栈内 redis / weaviate，连外部 PanWeiDB）。
+#      （停用 mongo / panweidb，保留栈内 redis / weaviate 连外部 PanWeiDB，
+#      并启用 sandbox profile —— admin-api 的离线包管理依赖 sandbox-manager）。
 #
 # 与 deploy-remote.sh 的区别：镜像不从 registry 拉取，而是直接用本机已构建的
 # 本地镜像推送（适合“远端离线、镜像在本地”的场景）。
 #
 # 用法：
-#   bash deploy/production/deploy-remote-push.sh [--check] [--dry-run] [--force-push]
-#                                               [--images-only] [--remote-env <file>]
+#   LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh \
+#       [--check] [--dry-run] [--force-push] [--images-only] \
+#       [--sync-secrets [--yes]] [--remote-env <file>]
 #
 # 开关：
 #   --check        启动后等待就绪、打印状态，并校验运行容器是否用的是当前 tag 镜像
 #   --force-push   远端同名 tag 与本地内容不一致时强制覆盖（默认只告警并跳过）
 #   --images-only  只推镜像：不 scp 网关配置、不改写 .env、不 up、不 check、不清理
 #                  （远端有手工维护的 compose 补丁、不希望被 up 覆盖时用这一档）
-#   --dry-run      只打印将执行的操作，不推送 / 不 scp / 不启动 / 不清理
+#   --sync-secrets 把本地 deployment-secrets 卷的 runtime.env 同步到远端卷。
+#                  两端共享同一外部 PanWeiDB 时**必须一致**，否则在任一侧重录的
+#                  加密凭文（模型 API Key 等）到另一侧就解不开。默认只比对并告警。
+#                  需要交互确认，非 tty 下需同时给 --yes；会重启相关应用容器
+#                  （登录 token 全部失效，属预期）。
+#   --yes, -y      跳过 --sync-secrets 的交互确认
+#   --dry-run      只打印将执行的操作，不推送 / 不 scp / 不启动 / 不清理 / 不改 secrets
 #   --remote-env   指定连接信息文件（默认 deploy/production/remote.env）
 #
 # 注意：脚本按内容指纹（RootFS.Layers，取不到层时退回镜像 ID）判断是否需要推送，
@@ -81,6 +89,8 @@ DO_CHECK=0
 DRY_RUN=0
 FORCE_PUSH=0
 IMAGES_ONLY=0
+SYNC_SECRETS=0
+ASSUME_YES=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --remote-env) REMOTE_ENV="$2"; shift 2 ;;
@@ -88,6 +98,8 @@ while [[ $# -gt 0 ]]; do
     --dry-run)    DRY_RUN=1; shift ;;
     --force-push) FORCE_PUSH=1; shift ;;
     --images-only) IMAGES_ONLY=1; shift ;;
+    --sync-secrets) SYNC_SECRETS=1; shift ;;
+    --yes|-y)     ASSUME_YES=1; shift ;;
     -h|--help)    sed -n '1,40p' "${BASH_SOURCE[0]}" | grep -E '^#' | sed 's/^#\{1,2\} //'; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
@@ -258,8 +270,6 @@ scp_run() {
   fi
 }
 
-image_id_local()  { "${LOCAL_DC[@]}" image inspect "${1:-}" --format '{{.Id}}' 2>/dev/null || true; }
-image_id_remote() { "${DC[@]}" image inspect "${1:-}" --format '{{.Id}}' 2>/dev/null || true; }
 image_layers_local()  { "${LOCAL_DC[@]}" image inspect "${1:-}" --format '{{.RootFS.Layers}}' 2>/dev/null || true; }
 image_layers_remote() { "${DC[@]}" image inspect "${1:-}" --format '{{.RootFS.Layers}}' 2>/dev/null || true; }
 
@@ -463,6 +473,130 @@ verify_running_images() {
   fi
 }
 # [push-image-guard:end]
+
+# ── deployment-secrets 一致性校验 / 同步（2026-11-20 远端实测后加）────────────
+# 为什么必须一致：模型 API Key 等凭文用 MODEL_CONFIG_SECRET 加密后存进数据后端。
+# 本地与远端若共享同一个外部 PanWeiDB（本部署路线即如此），但各自 secrets 卷是
+# 独立 bootstrap 生成的随机值，则在任一侧重录的凭文到另一侧必然解密失败
+# （`模型 API Key 解密失败`），表现为对话直接失败。
+# 默认只比对并告警；加 --sync-secrets 才覆盖远端（需交互确认）。
+SECRETS_VOLUME="${SECRETS_VOLUME:-mogo_deployment-secrets}"
+SECRETS_HELPER_IMAGE="${SECRETS_HELPER_IMAGE:-alpine:3.21}"
+SECRETS_RESTART_SERVICES="${SECRETS_RESTART_SERVICES:-chat-api admin-api document-api document-worker sandbox-manager dsh-runtime-host deployment-observer}"
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-mogo}"
+
+secrets_local_md5() {
+  "${LOCAL_DC[@]}" run --rm -v "${SECRETS_VOLUME}:/s:ro" "${SECRETS_HELPER_IMAGE}" \
+    md5sum /s/runtime.env 2>/dev/null | awk '{print $1}' || true
+}
+secrets_remote_md5() {
+  ssh_run "${REMOTE_SSH_TARGET}" \
+    "${SUDO_PREFIX}docker run --rm -v ${SECRETS_VOLUME}:/s:ro ${SECRETS_HELPER_IMAGE} md5sum /s/runtime.env" \
+    2>/dev/null | awk '{print $1}' || true
+}
+secrets_remote_keys() {
+  ssh_run "${REMOTE_SSH_TARGET}" \
+    "${SUDO_PREFIX}docker run --rm -v ${SECRETS_VOLUME}:/s:ro ${SECRETS_HELPER_IMAGE} sh -c 'cut -d= -f1 /s/runtime.env | sort'" \
+    2>/dev/null || true
+}
+secrets_local_keys() {
+  "${LOCAL_DC[@]}" run --rm -v "${SECRETS_VOLUME}:/s:ro" "${SECRETS_HELPER_IMAGE}" \
+    sh -c 'cut -d= -f1 /s/runtime.env | sort' 2>/dev/null || true
+}
+
+check_and_sync_secrets() {
+  if [[ "${IMAGES_ONLY}" -eq 1 ]]; then
+    return 0   # 只推镜像时不碰远端运行时状态
+  fi
+  local lmd5 rmd5
+  lmd5="$(secrets_local_md5)"
+  rmd5="$(secrets_remote_md5)"
+  if [[ -z "${lmd5}" || -z "${rmd5}" ]]; then
+    warn "secrets 卷 ${SECRETS_VOLUME} 在某一端读不到 runtime.env（本地='${lmd5:-空}' 远端='${rmd5:-空}'），跳过一致性校验。"
+    return 0
+  fi
+  if [[ "${lmd5}" == "${rmd5}" ]]; then
+    log "secrets 一致性  : ✓ 两端 runtime.env 一致（${lmd5:0:12}…）"
+    return 0
+  fi
+  warn "secrets 一致性  : ✗ 两端不一致（本地 ${lmd5:0:12}… ≠ 远端 ${rmd5:0:12}…）"
+  if [[ "${MOGO_DATA_BACKEND}" == "panweidb" ]]; then
+    warn "  两端共享同一 PanWeiDB 时，凭文（模型 API Key 等）会互相解密失败；"
+    warn "  表现为用户端对话报「模型 API Key 解密失败」。建议加 --sync-secrets。"
+  fi
+
+  if [[ "${SYNC_SECRETS}" -ne 1 ]]; then
+    return 0
+  fi
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    log "(dry-run) 将备份远端 runtime.env，并用本地内容覆盖 ${SECRETS_VOLUME}"
+    log "(dry-run) 将重启远端: ${SECRETS_RESTART_SERVICES}"
+    return 0
+  fi
+
+  # 远端独有的键会被覆盖丢掉 —— 先提示，让调用方判断
+  local lkeys rkeys only_remote
+  lkeys="$(secrets_local_keys)"
+  rkeys="$(secrets_remote_keys)"
+  only_remote="$(comm -13 <(printf '%s\n' "${lkeys}") <(printf '%s\n' "${rkeys}") 2>/dev/null || true)"
+  if [[ -n "${only_remote//[[:space:]]/}" ]]; then
+    warn "  远端存在本地没有的键，覆盖后会丢失: $(printf '%s' "${only_remote}" | tr '\n' ' ')"
+    warn "  如确需保留，请先把这些键补进本地卷再同步。确认继续？"
+  fi
+
+  if [[ "${ASSUME_YES}" -ne 1 ]]; then
+    if [[ ! -t 0 ]]; then
+      err "--sync-secrets 需要交互确认；非交互场景请显式加 --yes。已跳过同步。"
+      return 0
+    fi
+    local answer=""
+    printf '\033[0;33m[push]\033[0m 将用【本地】runtime.env 覆盖远端 %s，并重启 %s。\n' \
+      "${SECRETS_VOLUME}" "${SECRETS_RESTART_SERVICES}" >&2
+    printf '\033[0;33m[push]\033[0m 现有登录 token 会全部失效（属预期）。继续？[y/N] ' >&2
+    read -r answer || answer=""
+    case "${answer}" in
+      y|Y|yes|YES) ;;
+      *) log "已取消 secrets 同步。"; return 0 ;;
+    esac
+  fi
+
+  local stamp remote_bak
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  remote_bak="/home/${REMOTE_USER}/runtime.env.pre-sync-${stamp}.bak"
+  log "备份远端 runtime.env → ${remote_bak} ..."
+  if ! "${LOCAL_DC[@]}" run --rm -v "${SECRETS_VOLUME}:/s:ro" "${SECRETS_HELPER_IMAGE}" cat /s/runtime.env \
+      | ssh_run "${REMOTE_SSH_TARGET}" "umask 077 && cat > '${remote_bak}'" ; then
+    err "备份远端 runtime.env 失败，已中止同步（未做任何修改）。"
+    return 1
+  fi
+
+  log "同步 secrets → 远端 ${SECRETS_VOLUME} ..."
+  if ! "${LOCAL_DC[@]}" run --rm -v "${SECRETS_VOLUME}:/s:ro" "${SECRETS_HELPER_IMAGE}" cat /s/runtime.env \
+      | ssh_run "${REMOTE_SSH_TARGET}" \
+        "${SUDO_PREFIX}docker run --rm -i -v ${SECRETS_VOLUME}:/s ${SECRETS_HELPER_IMAGE} sh -c 'cat > /s/runtime.env && chmod 644 /s/runtime.env'"; then
+    err "写入远端 secrets 失败；可用备份 ${remote_bak} 恢复。"
+    return 1
+  fi
+  rmd5="$(secrets_remote_md5)"
+  if [[ "${rmd5}" != "${lmd5}" ]]; then
+    err "同步后校验失败（远端 ${rmd5:0:12}… ≠ 本地 ${lmd5:0:12}…）；可用备份 ${remote_bak} 恢复。"
+    return 1
+  fi
+  log "  ✓ 已同步并通过 md5 校验"
+
+  local svc
+  for svc in ${SECRETS_RESTART_SERVICES}; do
+    ssh_run "${REMOTE_SSH_TARGET}" \
+      "${SUDO_PREFIX}docker restart ${COMPOSE_PROJECT_NAME}-${svc}-1 >/dev/null 2>&1 || true"
+    log "  ↻ 重启 ${COMPOSE_PROJECT_NAME}-${svc}-1"
+  done
+}
+
+image_id_local()  { "${LOCAL_DC[@]}" image inspect "${1:-}" --format '{{.Id}}' 2>/dev/null || true; }
+image_id_remote() { "${DC[@]}" image inspect "${1:-}" --format '{{.Id}}' 2>/dev/null || true; }
+
+# secrets 校验必须早于 up（容器启动时读 runtime.env）
+check_and_sync_secrets
 
 log "步骤 1/2：推送基础镜像到远端 daemon ..."
 for img in "${BASE_IMAGES[@]:-}"; do
