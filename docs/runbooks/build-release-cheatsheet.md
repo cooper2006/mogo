@@ -54,6 +54,21 @@ docker push 127.0.0.1:8080/movo/<svc>:latest
 docker push 127.0.0.1:8080/movo/<svc>:<commit>          # 本地开发用的 arm64 tag
 ```
 
+### 2.2.1 tag 与 `.env` 的关系（每次 build 都会变）
+
+- `./mogo up` / `build` 用 **`git rev-parse --short HEAD`** 派生镜像 tag，**不读 `.env`**；
+  所以每次 `git pull` / 提交后构建，tag 都会变。
+- `.env` 里的 11 个 `MOGO_*_IMAGE` 只在「绕过 CLI 直接 `docker compose`」「drift / verify 比对」时生效。
+  两边不维护就会脏成「`.env` 指向本地不存在的 tag」（2026-11-20 实测：`.env` 是 `d40a5f93`、
+  运行栈是 `999527c2`，其中 `user-web:d40a5f93` 本地根本没有）。
+
+```bash
+scripts/sync_env_image_tags.sh                  # 对齐到 git HEAD（构建完之后做）
+scripts/sync_env_image_tags.sh --from-running    # 或对齐到运行栈实际用的 tag
+scripts/sync_env_image_tags.sh --check          # 只检查（CI/脚本可用，不一致 exit 1）
+make env-sync-tag                               # 等价于 --from-running
+```
+
 ### 2.3 推远端（离线 amd64）
 
 ```bash

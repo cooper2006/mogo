@@ -413,6 +413,15 @@ A：**不用**。CLI 的 `mogo_default_version()` 就是 `git rev-parse --short 
 > 而本地只有旧 tag → 报「找不到业务镜像」。这是设计使然：要么 `--build` 重建，
 > 要么显式 `MOGO_VERSION=<已有 tag>` 复用现有镜像。
 
+**Q：构建完 `.env` 里的 `MOGO_*_IMAGE` tag 就过期了，要手工改吗？**
+A：不用手工。CLI 走的是 `git HEAD` 派生的 tag，**根本不读 `.env`**；`.env` 只影响
+「直接 `docker compose`」和 drift 比对。要对齐时跑：
+
+```bash
+scripts/sync_env_image_tags.sh --from-running   # 或 make env-sync-tag
+scripts/sync_env_image_tags.sh --check          # 只检查
+```
+
 **Q：`.env` 里的 `MOGO_VERSION=latest` 要跟每次提交同步吗？**
 A：不用。它只在「绕过 CLI 直接 `docker compose`」时生效；走 CLI 时会被导出的 git HEAD 覆盖。
 

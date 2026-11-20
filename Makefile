@@ -45,6 +45,9 @@ check-pg-compat: ## 057 兼容层能力清单：聚合阶段 + cursor 方法双�
 check-sandbox-images: ## 062 T021：sandbox-manager 镜像 tag 与运行栈对齐机检
 	$(PYTHON) scripts/check_sandbox_image_alignment.py
 
+env-sync-tag: ## 把 .env 的 MOGO_*_IMAGE tag 对齐到运行栈（默认）或 git HEAD
+	bash scripts/sync_env_image_tags.sh --from-running
+
 compose-config: ## compose 语法校验
 	docker compose -f docker-compose.yml config --quiet
 
