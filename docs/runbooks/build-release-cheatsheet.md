@@ -12,7 +12,7 @@
 
 | # | 不变式 | 违反后果 |
 |---|---|---|
-| 1 | **离线 bundle 必须走前置解包阶段**：Dockerfile 里 `FROM ... AS offline-bundles` + `COPY`/`tar -xzf` → `/out/<kind>`，主阶段用 `--mount=type=bind,from=offline-bundles` | 主阶段直接 `--mount=type=bind,source=*bundle.tar.gz` 会让该 RUN **每次构建都 cache miss**：重复构建从 1~3 秒退化到 3~17 分钟（2026-11-20 实测） |
+| 1 | **离线 bundle 必须走前置解包阶段**：Dockerfile 里 `FROM ... AS offline-bundles` + `COPY`/`tar -xzf` → `/out/<kind>`，主阶段用 `--mount=type=bind,from=offline-bundles`（6 个 Dockerfile 已全覆盖 10 个应用镜像，含 `apps/user-web/Dockerfile.prod`） | 主阶段直接 `--mount=type=bind,source=*bundle.tar.gz` 会让该 RUN **每次构建都 cache miss**：重复构建从 1~3 秒退化到 3~17 分钟（2026-11-20 实测） |
 | 2 | **镜像名只用本地 registry**：`127.0.0.1:8080/movo/<svc>:<tag>` | 用 `ghcr.io/mogoai/*` 只会误导（那是永远拉不到的分发名）；脚本已统一取 `REMOTE_IMAGE_REGISTRY` / `APP_IMAGE_REGISTRY`，默认来自 `.env` 的 `MOGO_IMAGE_REGISTRY` |
 | 3 | **远端 `up` 必须带 sandbox profile**：`COMPOSE_PROFILES=...,sandbox` | `sandbox-manager` 不起 → 「离线包管理」读不到源（30s 超时）、审批中心连带 10s 超时 |
 
@@ -100,4 +100,4 @@ ssh bonc@172.17.5.96 'for s in chat-api admin-api document-parser dsh-runtime-ho
 
 | 日期 | 变更 |
 |---|---|
-| 2026-11-20 | 离线 bundle 改为前置解包阶段（重复构建 3~17min → 1~3s）；镜像名从 `ghcr.io/mogoai` 统一到本地 Harbor；远端 `up` 固化 sandbox profile；新增 secrets 一致性校验与 `--sync-secrets` |
+| 2026-11-20 | 离线 bundle 改为前置解包阶段（重复构建 3~17min → 0.5~3s，含 user-web 的 `Dockerfile.prod`）；镜像名从 `ghcr.io/mogoai` 统一到本地 Harbor；远端 `up` 固化 sandbox profile；新增 secrets 一致性校验与 `--sync-secrets` |

@@ -194,6 +194,12 @@ RUN set -eux; \
 
 主阶段用 `--mount=type=bind,from=offline-bundles,source=/out/apt,target=/tmp/apt-offline` 只读挂载。
 
+> **覆盖范围**：6 个 Dockerfile（chat-api / admin-api / document-parser / dsh-runtime-host /
+> admin-web / **user-web 的 `Dockerfile.prod`**）已全部改造，对应全部 10 个应用镜像。
+> 逐文件对应表见 [`docs/offline-bundle-system.md`](offline-bundle-system.md)「为什么解包要单独一个阶段」。
+> 注意 `apps/user-web/Dockerfile`（无 `.prod`）是仅 dev 的 `vite dev` 镜像、用 `npm install`，
+> 不是 compose 构建入口。
+
 > **不要改回** `--mount=type=bind,source=*bundle.tar.gz`：那会让所在 RUN 每次构建都
 > cache miss，重复构建从 1~3 秒退化到 3~17 分钟。守卫测试：
 > `deploy/tests/test_offline_bundle_cache.py`。

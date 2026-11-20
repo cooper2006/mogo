@@ -159,7 +159,7 @@ Dockerfile 契约（`ARG PNPM_OFFLINE_INSTALL=true`，由 `docker-compose.build.
 3. 按 `TARGETARCH` 取 `pnpm-cli/${arch}/pnpm` 装到 `/usr/local/bin/pnpm`，命中即完全不联网；
 4. 包缺失/占位（<1KB）、CLI 缺失或 `--offline` 安装失败时**自动回退联网**，不会把构建直接搞挂；但若构建容器本身无外网（例如代理只配在宿主机、构建容器直连 registry 超时），这一步会卡到 npm 超时（实测 `ETIMEDOUT` 495s）才失败。所以 **bundle 必须完备**，回退只能当安全网。
 
-> **构建前必须先 `pack`**：与 pip/apt bundle 一样，这些 tar.gz 不入库（`.gitignore` 已列），而 Dockerfile 用 bind mount 引用它们，文件不存在会在计算缓存键时直接报 "not found"。
+> **构建前必须先 `pack`**：与 pip/apt bundle 一样，这些 tar.gz 不入库（`.gitignore` 已列），而 Dockerfile 的 `offline-bundles` 阶段用 `COPY` 引用它们 —— 文件不存在会直接报 "not found"，构建不会静默退化。
 
 > 📌 一页版操作要诀（含构建/发布命令与排障速查）：
 > [`docs/runbooks/build-release-cheatsheet.md`](runbooks/build-release-cheatsheet.md)。
@@ -199,9 +199,31 @@ RUN set -eux; \
   否则 RUN 以 `exit 1` 失败（`rm: cannot remove … Read-only file system`）。
 - 判断条件不能再依赖 tar 体积：占位 bundle 解包后是空目录，用 `-d /tmp/x/${arch}` 即可。
 
-适用服务：`chat-api`（apt/pip/playwright）、`admin-api`（pip）、`document-parser`（apt/pip/docling）、
-`chat-api/dsh/runtime-host`（pnpm/apt）、`admin-web`（pnpm）。`user-web` 走 `npm install`，
-没有对应 bundle，不在本次改造范围。
+适用服务（**2026-11-20 起 6 个 Dockerfile 全部改造完毕，覆盖全部 10 个应用镜像**）：
+
+| Dockerfile | bundle | 对应镜像 |
+| --- | --- | --- |
+| `services/chat-api/Dockerfile` | apt / pip / playwright | `chat-api` |
+| `services/admin-api/Dockerfile` | pip | `admin-api` |
+| `services/document-parser/Dockerfile` | apt / pip / docling | `document-parser`（`document-api` + `document-worker` 共用） |
+| `services/chat-api/dsh/runtime-host/Dockerfile` | pnpm / apt | `dsh-runtime-host` |
+| `apps/admin-web/Dockerfile` | pnpm | `admin-web` |
+| `apps/user-web/Dockerfile.prod` | pnpm | `user-web` |
+
+> ⚠️ `apps/user-web/Dockerfile`（无 `.prod`）是**仅 dev** 的 `vite dev` 镜像，用 `npm install`，
+> compose 构建**不引用**它。判断前端包管理器看 `pnpm-lock.yaml` 与 `Dockerfile.prod`，
+> 不要被那个 dev 文件误导（2026-11-20 踩过）。
+
+改造后重复构建实测（arm64，bundle 与代码均未变）：
+
+| 服务 | 改造前重复构建 | 改造后 |
+| --- | --- | --- |
+| `chat-api` | 3m24s | 1.2s |
+| `dsh-runtime-host` | 16m | 3s |
+| `document-parser` | 17m23s | 2s |
+| `admin-web` | 12m21s | 1s |
+| `admin-api` | 2m40s | 1s |
+| `user-web` | 7m57s | 0.5s |
 
 ### QEMU 下的 vite / esbuild 崩溃（与 bundle 无关，但同属 amd64 离线构建）
 

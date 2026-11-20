@@ -11,6 +11,8 @@
 | document-api | 17m23s | 2s |
 | admin-web | 12m21s | 1s |
 | admin-api | 2m40s | 1s |
+| user-web（`Dockerfile.prod`） | 7m57s | 0.5s |
+| user-web（`Dockerfile.prod`） | 7m57s | 0.5s |
 
 做法：每个用到 bundle 的 Dockerfile 顶部加 `FROM ... AS offline-bundles`，在其中
 `COPY` + `tar -xzf` 到 `/out/<kind>`；主阶段用
