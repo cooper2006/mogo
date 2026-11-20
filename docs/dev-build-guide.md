@@ -289,11 +289,12 @@ APT_OFFLINE_INSTALL=true PIP_OFFLINE_INSTALL=true PNPM_OFFLINE_INSTALL=true \
 | `admin-web` | 12m21s | 1s |
 | `admin-api` | 2m40s | 1s |
 | `sandbox-manager` | ~1m | <1s |
-| `user-web` | ~8m | — |
+| `user-web` | ~8m（改造前）/ 1m13s（改造后首发） | 0.5s |
 
 **为什么冷构建要十几分钟**：pip 装 ~200 个 wheel、apt 装 124 个 deb（含 debconf）、
 playwright 解包 622 MB 并做真实启动校验 —— 这些都是真实工作量，离线只消除了**下载**时间。
-`user-web` 走 `npm install`、目前没有对应离线 bundle，是唯一仍然全程联网的服务。
+`user-web` / `admin-web` 两个前端都走 pnpm + `pnpm-store-bundle.tar.gz`（compose 用的是
+`apps/user-web/Dockerfile.prod`；同目录下的 `Dockerfile` 是仅用于 `vite dev` 的开发镜像，不参与构建）。
 
 **判断离线是否生效**（看构建日志，不是看回显的脚本文本）：
 

@@ -33,6 +33,8 @@ DOCKERFILES = (
     "services/document-parser/Dockerfile",
     "services/chat-api/dsh/runtime-host/Dockerfile",
     "apps/admin-web/Dockerfile",
+    # user-web 的正式构建走 Dockerfile.prod（同目录的 Dockerfile 只用于 vite dev）
+    "apps/user-web/Dockerfile.prod",
 )
 
 BUNDLE_BIND = re.compile(r"--mount=type=bind,source=[\w-]*bundle\.tar\.gz")
