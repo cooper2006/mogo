@@ -106,6 +106,32 @@ mogo_enable_compose_profile() {
   fi
 }
 
+mogo_build_sandbox_images() {
+  # 构建 sandbox 那两个带 profile 的服务镜像。
+  #
+  # sandbox-egress（profiles: sandbox）与 sandbox-script（profiles: sandbox-image）
+  # 都不在默认 profile 集合里，而 compose build 会**跳过未启用的 profile 下的
+  # 服务** → 这两个镜像不会被构建，随后 mogo_require_local_images 直接报
+  # 「本地缺少 2 个 MOGO 应用镜像」。
+  #
+  # 它们又确实必需：sandbox-egress 被 chat-api 的 depends_on 引用（up 时 compose
+  # 会自动启用被依赖的服务，所以它本来就在栈里跑）；sandbox-script 是
+  # sandbox-manager 拉起一次性脚本容器用的基础镜像。
+  #
+  # 构建期临时启用这两个 profile，构建完把 COMPOSE_PROFILES 还原：up 阶段不该
+  # 因为它们多起一个 sandbox-script 容器（它的 entrypoint 是 true，只会 Exited）。
+  local saved="${COMPOSE_PROFILES:-}" rc=0
+  mogo_enable_compose_profile sandbox
+  mogo_enable_compose_profile sandbox-image
+  mogo_compose build sandbox-egress sandbox-script || rc=$?
+  if [[ -n "${saved}" ]]; then
+    export COMPOSE_PROFILES="${saved}"
+  else
+    unset COMPOSE_PROFILES
+  fi
+  return "${rc}"
+}
+
 mogo_compose() {
   local compose_args=(-f "${ROOT_DIR}/docker-compose.yml")
   if [[ "${MOGO_COMPOSE_BUILD}" == "true" ]]; then

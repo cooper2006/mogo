@@ -517,6 +517,10 @@ command_up() {
     # `MOGO_VERSION` in the environment still wins.
     export MOGO_VERSION="${MOGO_VERSION:-$(mogo_default_version)}"
     mogo_configure_images true
+    # `up --build` 的构建发生在 compose up 内部，而 sandbox-egress /
+    # sandbox-script 带 profile、不在 up 的 profile 集合里 → compose 不会构建
+    # 它们。先单独构建，避免 up 之后才发现镜像缺失。
+    mogo_build_sandbox_images || return 1
   else
     # No registry pull any more (see mogo_require_local_images): the GHCR
     # reference this repository builds does not exist, and retrying it only
@@ -744,6 +748,10 @@ command_build() {
   # re-resolve every base image upstream, which is what made each rebuild wait
   # on the network.
   mogo_prepare_base_images || return 1
+  # sandbox-egress / sandbox-script 带 profile，compose build 会跳过未启用的
+  # profile 下的服务 → 这两个镜像缺失，随后 mogo_require_local_images 直接失败。
+  # 先把它们单独构建出来（构建完 COMPOSE_PROFILES 会被还原）。
+  mogo_build_sandbox_images || return 1
   mogo_compose build "$@"
   # Rebuilding retags the same service names, which leaves the previous image
   # layers unreferenced (dangling). Left alone they accumulate on every build
