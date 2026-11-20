@@ -157,6 +157,9 @@ Dockerfile 契约（`ARG PNPM_OFFLINE_INSTALL=true`，由 `docker-compose.build.
 
 > **构建前必须先 `pack`**：与 pip/apt bundle 一样，这些 tar.gz 不入库（`.gitignore` 已列），而 Dockerfile 用 bind mount 引用它们，文件不存在会在计算缓存键时直接报 "not found"。
 
+> 📌 一页版操作要诀（含构建/发布命令与排障速查）：
+> [`docs/runbooks/build-release-cheatsheet.md`](runbooks/build-release-cheatsheet.md)。
+
 ### 为什么解包要单独一个阶段（2026-11-20，实测）
 
 `--mount=type=bind,source=*.tar.gz` 虽然"不产生镜像层"，但它会让**所在 RUN 每次构建都

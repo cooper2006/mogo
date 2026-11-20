@@ -33,6 +33,10 @@
 | 延迟劣化 | [latency_regression.md](latency_regression.md) | `MogoLatencyP99High` |
 | 服务不就绪 | [service_not_ready.md](service_not_ready.md) | `MogoServiceNotReady`、`MogoServiceScrapeDown` |
 | 审批内核切换/回滚（061，运维操作非故障） | [approval-kernel-cutover.md](approval-kernel-cutover.md) | 无关联告警 |
+| **构建与发布**（离线包加速 / Harbor 命名 / 远端推送，运维操作非故障） | [build-release-cheatsheet.md](build-release-cheatsheet.md) | 无关联告警 |
+
+> **构建/发布类问题不要按故障排**：镜像推不上去、构建异常慢、远端 `up` 拉不到镜像、两端密钥不一致导致模型 Key 解密失败 —— 这类看
+> [build-release-cheatsheet.md](build-release-cheatsheet.md)。它把「三条不变式 + 标准动作 + 排障速查」压缩在一页内。
 
 ## 2. 分级与响应时限（FR-17）
 

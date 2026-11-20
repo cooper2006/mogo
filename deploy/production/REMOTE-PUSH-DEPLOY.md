@@ -191,6 +191,9 @@ done
 
 ---
 
+> 📌 只想要「照抄的命令 + 排障速查」看一页版：
+> [`docs/runbooks/build-release-cheatsheet.md`](../../docs/runbooks/build-release-cheatsheet.md)。
+
 ## 4. 步骤 B：远端推送 + 启动（一条命令）
 
 ```bash
