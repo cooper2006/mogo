@@ -76,7 +76,12 @@ def decrypt_secret(value: str) -> str:
     nonce, mac, cipher = packed[:16], packed[16:48], packed[48:]
     expected = hmac.new(_secret_key(), nonce + cipher, hashlib.sha256).digest()
     if not hmac.compare_digest(mac, expected):
-        raise ModelConfigError("模型 API Key 解密失败，请确认 backend 与 admin 使用相同的 ASKAI_ADMIN_JWT_SECRET")
+        raise ModelConfigError(
+            "模型 API Key 解密失败。常见原因："
+            "① backend 与 admin 的 MODEL_CONFIG_SECRET / ASKAI_ADMIN_JWT_SECRET 不一致；"
+            "② 部署后密钥曾轮换（如迁移重建 secrets 卷），存量模型 Key 密文已失效 —— "
+            "请在管理端「模型中心」重新录入该实例的 API Key 并保存"
+        )
     stream = _keystream(nonce, len(cipher))
     payload = bytes(left ^ right for left, right in zip(cipher, stream))
     return payload.decode("utf-8")
