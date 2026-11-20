@@ -1,0 +1,45 @@
+# 024 T033 — 统一研发/发布门禁入口。
+#
+# 把零散的 deploy/cli/* 与 scripts/* 收敛成一个入口，让 qa 门禁和发布前校验
+# 不再靠人记住命令清单。本 Makefile 只做编排，不引入新检查逻辑。
+#
+# 常用入口：
+#   make qa              # 配置漂移门禁（config-lint + config-drift）
+#   make release-verify   # 发布前校验（镜像 digest + 运行态漂移）
+#   make drift           # 运行态漂移检查（需要 docker）
+#   make check-common    # common.py vendored 一致性
+#   make lint            # config-lint 单独跑
+#
+# 约定：所有目标退出码即门禁结论；-j 并行只在安全时开启。
+
+PYTHON ?= python3
+SHELL  ?= /bin/bash
+.SHELLFLAGS := -eo pipefail -c
+
+.PHONY: help qa release-verify drift lint check-common compose-config clean
+
+help: ## 打印可用目标
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F ':.*?## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+qa: ## 配置漂移门禁：清单×代码双向一致性 + 深度漂移扫描
+	bash deploy/cli/config-lint.sh --env all
+	$(PYTHON) scripts/config_drift.py --strict
+
+release-verify: ## 发布前校验：镜像 digest 固定 + 运行态漂移
+	$(PYTHON) scripts/verify_release_artifact.py
+	bash deploy/cli/drift-check.sh
+
+drift: ## 运行态漂移检查（依赖 docker；compose 栈停机时按 SKIP 处理）
+	bash deploy/cli/drift-check.sh
+
+lint: ## 清单键×代码读取点双向一致性
+	bash deploy/cli/config-lint.sh --env all
+
+check-common: ## common.py vendored 一致性校验
+	$(PYTHON) scripts/check_common_sync.py
+
+compose-config: ## compose 语法校验
+	docker compose -f docker-compose.yml config --quiet
+
+clean: ## 清理脚本 __pycache__
+	rm -rf scripts/__pycache__

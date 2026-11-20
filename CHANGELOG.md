@@ -8,6 +8,18 @@ image.
 
 ### Changed
 
+- 修复 `deploy/config/{dev,staging,prod}.yml` 中 210 处 `codeRef` 行号漂移：行号索引改为按
+- 字段名大小写归一后从 `services/<svc>/app/core/config.py` 实际首次声明行重建，
+- `deploy/cli/config-lint.sh --env all` 由 FAIL 210 转为 OK。
+- 新增 `scripts/config_drift.py`：在 config-lint 基础上增加三环境 required 键集合一致性、
+- `codeRef` 行号新鲜度与 `.env.example` 敏感键对齐检查；`--strict` 升级为发布门禁强度。
+- `.env.example` 补齐 9 个 `required: true` 的敏感键占位（admin-api 5 个、chat-api 1 个、
+- document-parser 3 个），消除清单与模板的敏感键漂移。
+- 新增 `scripts/verify_release_artifact.py`：发布记录镜像引用必须带 `@sha256:` 并按摘要
+- 精确比对运行容器，收紧原 `deploy/cli/verify-artifact.sh` 的包含式比对。
+- 新增顶层 `Makefile`：`qa` / `release-verify` / `drift` / `lint` / `check-common` /
+- `compose-config` 统一门禁入口，不再依赖人记忆命令清单。
+
 - **test 环境改为栈外 PanWeiDB**：`--profile test` 的语义从「arm64 + 栈内 panweidb 容器」调整为「arm64 + 栈外 panweidb」（`.env` 的 `PANWEIDB_HOST` 指向外部实例），与 `prod` 一致，仅目标架构不同（test=arm64、prod=amd64）。栈内 `panweidb` 容器不再由 `test` profile 隐式拉起，只保留 `panweidb` profile 供内部模式自测，避免「连的是外部库、起的是栈内库」的两套库；`test` 会强制打开外部数据库 overlay（`MOGO_USE_EXTERNAL_DB=1`）并校验 `PANWEIDB_HOST` 是外部地址（为空或仍是栈内服务名时直接中止）。`redis` / `weaviate` 仍在栈内。
 
 ## v0.2.9 - 2026-11-19
