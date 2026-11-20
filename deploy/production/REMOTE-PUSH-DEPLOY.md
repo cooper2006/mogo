@@ -4,7 +4,7 @@
 > 下次执行直接照本手册跑，无需重新摸索。
 >
 > ⚠️ **与 `README.md`（Portainer Stack 离线 tar 路线）是两套独立流程**，不要混用。
-> 本路线适用：镜像在**本地 Kiri 已构建好**，通过 **docker context over SSH**
+> 本路线适用：镜像在**本地 OrbStack（default context）已构建好**，通过 **docker context over SSH**
 > 把镜像直接 push 到离线远端并 `up -d`。无需走 `prepare-release.sh` 打包 tar，
 > 也无需 Portainer。
 
@@ -14,7 +14,7 @@
 
 ```
 ┌────────────────────┐         docker context over SSH        ┌───────────────────────────┐
-│  本地 Mac (Kiri) │  save | load  (镜像流)  +  scp 配置     │  生产远端 172.17.5.96:22    │
+│  本地 Mac (OrbStack) │  save | load  (镜像流)  +  scp 配置     │  生产远端 172.17.5.96:22    │
 │  arm64 宿主          │ ─────────────────────────────────────▶ │  amd64 / Docker 26.1.3     │
 │  构建源 = amd64 镜像 │                                         │  离线（无外网出口）          │
 └────────────────────┘                                         └───────────────────────────┘
@@ -59,10 +59,17 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 
 - [ ] **本地 docker + compose 插件** 已安装（`docker compose version` 可用）。
 - [ ] **sshpass** 已安装（`brew install hudochenkov/sshpass/sshpass` 或等价源），用于密码方式 SSH 登录远端。
-- [ ] **本地 docker context `kiri`** 指向本地构建源，且其中 7 个应用镜像为 **amd64**。
+- [ ] **本地构建源 context**：Kiri 引擎已下线（2026-11-20 核实），现用 **OrbStack（`default` context）**。
+      本手册所有本地侧命令都要显式传 `docker --context default`，推送/切换脚本传
+      **`LOCAL_CONTEXT=default`**（push 脚本）与 **`MOGO_DOCKER_CONTEXT=default`**（switch-base-image-arch.sh）——
+      两者的默认值仍是 `kiri`，不传会连不上。
 - [ ] **`base-images/` 离线依赖包已缓存**（见步骤 A），build 时离线取 apt/pip/playwright/docling。
 - [ ] **`deploy/production/remote.env` 存在且 `chmod 600`**（含远端 SSH 密码）；已加 `.gitignore`，**禁止提交**。
-- [ ] 仓库根 **`.env`** 关键变量就位：`MOGO_VERSION=latest`、`MOGO_DATA_BACKEND=panweidb`、`MOGO_PLATFORM=linux/amd64`、`MOGO_PULL_POLICY=never`、`PANWEIDB_*`（见 `.env`）。
+      ⚠️ 密码含 `$` `#` 等特殊字符时**必须用单引号**（脚本用 `. file` source 本文件，
+      裸写 `PASS=Db$a#c` 会在 `set -u` 下报 `unbound variable`，2026-11-20 实测）。
+- [ ] 仓库根 **`.env`** 关键变量就位：`MOGO_VERSION=latest`、`MOGO_DATA_BACKEND=panweidb`、`PANWEIDB_*`（见 `.env`）。
+      `MOGO_PROFILE / MOGO_PLATFORM / MOGO_PULL_POLICY` **不需要预先改**——推送脚本会自动
+      注入 prod 值；但它**只改不还原**，部署完成后需手工把 `.env` 改回本地 test 语义（见步骤 E）。
 
 > 远端 daemon 连通性、context 创建、`.env` 部署变量注入、镜像架构校验等，
 > 均由 `deploy-remote-push.sh` 在运行时自动完成，无需手动预处理。
@@ -72,7 +79,7 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 ## 3. 步骤 A：本地 amd64 镜像构建（仅代码更新 / 缺镜像时）
 
 > **何时需要**：① 代码有改动要上线；② 本地缺某个 `:latest` 应用镜像；③ 镜像被清掉。
-> 若 7 个 `:latest` 镜像都已在本地 Kiri 且为 amd64，**跳过本步，直接进步骤 B**。
+> 若 10 个 `:latest` 应用镜像都已在本地（default context）且为 amd64，**跳过本步，直接进步骤 B**。
 
 ### 3.1 离线依赖包（base-images/）
 
@@ -109,56 +116,88 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 (cd apps/user-web  && VITE_ADMIN_WEB_URL=/admin/ pnpm run build)
 ```
 
-`docker compose build` **不支持 `--platform`** 参数，改用环境变量强制架构；跨架构构建
-必须带 `MOGO_PREBUILT_DIST=true`：
+`docker compose build` **不支持 `--platform`** 参数。跨架构构建的架构开关：
+
+> ⚠️ **旧写法 `DOCKER_DEFAULT_PLATFORM=linux/amd64` 在 compose v5.5.0 上已失效**（2026-11-20 实测）：
+> 现在会直接报 `service "admin-web" build.platforms does not support value set by DOCKER_DEFAULT_PLATFORM: linux/amd64`
+> 并终止整个构建。改用 compose 文件里服务级插值的 **`MOGO_PLATFORM=linux/amd64`**
+> （见 `docker-compose.yml` 各服务的 `platform: ${MOGO_PLATFORM:-}`），语义等价且被支持。
+
+跨架构构建还必须带 `MOGO_PREBUILT_DIST=true`。`.env` 里的 `MOGO_*_IMAGE` 会污染产物名
+（见 README「两个必须屏蔽的坑」#1），构建前显式导出干净名覆盖：
 
 ```bash
-cd /Users/cooper/mogo
-DOCKER_DEFAULT_PLATFORM=linux/amd64 MOGO_PREBUILT_DIST=true \
-  docker --context kiri compose \
+cd /Users/cooper/Github/mogo
+export MOGO_VERSION=latest MOGO_IMAGE_REGISTRY=ghcr.io/mogoai \
+  MOGO_PLATFORM=linux/amd64 MOGO_PREBUILT_DIST=true \
+  MOGO_CHAT_API_IMAGE=ghcr.io/mogoai/chat-api:latest \
+  MOGO_ADMIN_API_IMAGE=ghcr.io/mogoai/admin-api:latest \
+  MOGO_DOCUMENT_API_IMAGE=ghcr.io/mogoai/document-parser:latest \
+  MOGO_DSH_RUNTIME_HOST_IMAGE=ghcr.io/mogoai/dsh-runtime-host:latest \
+  MOGO_USER_WEB_IMAGE=ghcr.io/mogoai/user-web:latest \
+  MOGO_ADMIN_WEB_IMAGE=ghcr.io/mogoai/admin-web:latest \
+  MOGO_GATEWAY_IMAGE=ghcr.io/mogoai/gateway:latest \
+  MOGO_SANDBOX_MANAGER_IMAGE=ghcr.io/mogoai/sandbox-manager:latest \
+  MOGO_SANDBOX_EGRESS_IMAGE=ghcr.io/mogoai/sandbox-egress:latest \
+  MOGO_SANDBOX_SCRIPT_IMAGE=ghcr.io/mogoai/sandbox-script:latest
+unset DOCKER_DEFAULT_PLATFORM
+docker --context default compose \
   -f docker-compose.yml -f docker-compose.build.yml \
-  --profile single-host build \
-  dsh-runtime-host chat-api admin-api document-api user-web admin-web gateway
+  --profile single-host --profile sandbox --profile sandbox-image \
+  build dsh-runtime-host chat-api admin-api document-api user-web admin-web gateway \
+        sandbox-manager sandbox-egress sandbox-script
 ```
 
 **要点**：
+- `MOGO_PLATFORM=linux/amd64`：服务级 platform（新版 compose 唯一有效路径），取代已失效的 `DOCKER_DEFAULT_PLATFORM`。
 - `MOGO_PREBUILT_DIST=true`：两个前端跳过容器内 `pnpm run build`，直接使用宿主机 `dist`
   （`apps/*/.dockerignore` 已放开 `dist/`）。默认 `false`，本地 arm64 dev 行为完全不变。
-- `--context kiri`：构建发生在本地 Kiri（避免误用远端 context）。
-- `--profile single-host`：`dsh-runtime-host` 默认带 `single-host` profile，需显式启用；其他 6 个无 profile 服务不受影响。
-- 构建 6 个**服务名**即产出 7 个**镜像**：`document-api` 构建后，`document-worker` 复用同一镜像，无需单独 build。
-- 架构**硬约束**：远端是 amd64，本地 Mac 是 arm64。若不用 `DOCKER_DEFAULT_PLATFORM=linux/amd64`，
-  产物会变成 arm64，灌入远端后**无法运行**。务必校验（见 3.3）。
+- `--context default`：Kiri 已下线，构建发生在本地 OrbStack（务必显式指定，避免误用远端 context）。
+- `--profile single-host`：`dsh-runtime-host` 默认带 `single-host` profile，需显式启用。
+- **`--profile sandbox` / `--profile sandbox-image`**：`sandbox-egress` / `sandbox-script` 带 profile，
+  不加会跳过构建 → 远端 up 时报缺镜像。`sandbox-manager` 无 profile 但 `deployment-observer` 必须用它。
+- 构建 **10 个服务**才够：7 个核心 + sandbox 三件套（`document-api` 构建后 `document-worker` 复用同一镜像）。
+- 架构**硬约束**：远端是 amd64，本地 Mac 是 arm64。若架构没生效，产物是 arm64，灌入远端**无法运行**。务必校验（见 3.3）。
+- **耗时预期**：QEMU 交叉构建 10 个镜像约 **40 分钟**（瓶颈是仿真编译，不是网络）。
+  前台命令易被超时打断（实测 exit 137），建议分批后台跑：先小镜像，再单独构建
+  chat-api / document-parser / dsh-runtime-host 三个大的。
 
 ### 3.3 校验架构（推送前必做）
 
 ```bash
-for img in dsh-runtime-host admin-web user-web document-parser chat-api admin-api gateway; do
-  full="ghcr.io/mogoai/${img}:latest"
-  arch=$(docker --context kiri inspect --format '{{.Architecture}}' "$full" 2>/dev/null || echo MISSING)
-  echo "$full -> $arch"
+for s in chat-api admin-api document-parser dsh-runtime-host user-web admin-web gateway \
+         sandbox-manager sandbox-egress sandbox-script; do
+  printf "%-22s %s\n" "$s" \
+    "$(docker --context default image inspect "ghcr.io/mogoai/${s}:latest" --format '{{.Architecture}}' 2>/dev/null || echo MISSING)"
 done
 ```
 
 输出必须全是 `amd64`。`MISSING` 表示没构建，回去跑 3.2；`arm64` 表示架构错，重跑 3.2。
 
+> ⚠️ 在 zsh 下循环拼 tag 必须写 `${s}`（`"$s:latest"` 会被 zsh 的参数扩展吃掉 `:l`
+> 修饰符，产出 `chat-apiatest` 这类怪名字，导致校验假 MISSING，2026-11-20 实测踩过）。
+
 > 基础镜像（`alpine:3.21` / `nginx:...` / `redis:...` / `semitechnologies/weaviate:1.25.7`）
-> 也需是 amd64 且为**规范名**存在于本地 kiri。脚本 `push_image` 会在推送时校验架构，
-> 非 amd64 会跳过并告警。若缺失，用 `scripts/export_base_images.sh save/load --platform linux/amd64`
-> 或 `docker pull --platform linux/amd64` + 手动 retag 补齐。
+> 也需是 amd64 且为**规范名**存在于本地 daemon。脚本 `push_image` 会在推送时校验架构，
+> 非 amd64 会跳过并告警。切换用 `MOGO_DOCKER_CONTEXT=default bash deploy/production/switch-base-image-arch.sh amd64`
+> （见 3.2 前置 1）；缺失时该脚本会从 `base-images/images/amd64/*.tar` load 补齐。
 
 ---
 
 ## 4. 步骤 B：远端推送 + 启动（一条命令）
 
 ```bash
-cd /Users/cooper/mogo
+cd /Users/cooper/Github/mogo
 # 常规重部署（镜像内容未变时跳过推送；内容变了只告警）
-bash deploy/production/deploy-remote-push.sh --check
+LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --check
 
 # 代码有更新、需要把本地新镜像覆盖到远端同名 tag 时（关键！）
-bash deploy/production/deploy-remote-push.sh --force-push --check
+LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --force-push --check
 ```
+
+> `LOCAL_CONTEXT` 指定**本地构建源** context（默认值仍是已下线的 `kiri`，不传会在
+> `docker --context kiri inspect` 处失败，2026-11-20 实测）。远端 context 由
+> `remote.env` 的 `DOCKER_CONTEXT=mogo-remote` 决定，两者不要混淆。
 
 > ⚠️ **代码更新只跑不带 `--force-push` 的命令，代码不会上线**：用 `MOGO_VERSION=latest`
 > 时远端早就存在同名 tag，旧版脚本直接跳过；现在改为按**内容指纹（`RootFS.Layers` 层摘要序列）**
@@ -173,16 +212,24 @@ bash deploy/production/deploy-remote-push.sh --force-push --check
 4. **注入 `.env` 部署变量**：`MOGO_PROFILE=prod`、`MOGO_PLATFORM=linux/amd64`、
    `MOGO_PULL_POLICY=never`、`MOGO_DATA_BACKEND=panweidb`、`MOGO_VERSION`、`PANWEIDB_*`、
    `MOGO_REDIS_URL` 等。这样 `up -d` 不会去 registry 拉取（离线安全）。
-   另有两类变量**只对本次 compose 调用 export、不写回 `.env`**：远端绝对路径的网关配置
-   （`MOGO_NGINX_CONF` 等）与 `MOGO_DSH_RUNTIME_HOST_IMAGE=ghcr.io/mogoai/dsh-runtime-host:${MOGO_VERSION}`
-   ——后者必须跟随本次推送的版本，`.env` 里那个 dev 固定 tag（如 `dsh-0.2.2-rc.1`）会被 compose
-   原样带到远端，daemon 里没有该 tag，`up -d` 直接 `No such image`（2026-11-07 踩过）。
+   ⚠️ 这些值写进 `.env` 后脚本**不会自动还原**，部署完成后要按步骤 E 改回本地语义。
+   另有两类变量**只对本次 compose 调用 export、不写回 `.env`**：
+   ① 远端绝对路径的网关配置（`MOGO_NGINX_CONF` 等）；
+   ② **全部 `MOGO_*_IMAGE` 引用**——远端 up 实际是在**本机仓库目录**执行
+   `docker --context mogo-remote compose ...`，compose 读的是**本机 `.env`**，
+   里面每个服务的镜像覆盖（本地 Harbor `127.0.0.1:8080/movo/...`、dev 固定 tag 等）
+   都会被原样带到远端，而远端 daemon 只有推送的 `ghcr.io/mogoai/<svc>:${MOGO_VERSION}`，
+   `up -d` 直接报拉取失败（2026-11-07 先踩 dsh-runtime-host，2026-11-20 又踩
+   `MOGO_SANDBOX_MANAGER_IMAGE` 指向 Harbor → 远端去 ghcr.io 拉 sandbox-manager 报
+   `denied`）。脚本现显式对齐 7 个应用镜像 + sandbox 三件套 + redis/weaviate/mongo/panweidb。
 5. **推送镜像**（按镜像 ID 比对，不再只看 tag 是否存在）：
-   - 基础镜像 4 个（alpine/nginx/redis/weaviate）、应用镜像 7 个 `:${MOGO_VERSION}`，均带**架构安全网**（非 amd64 跳过）。
+   - 基础镜像 4 个（alpine/nginx/redis/weaviate）、应用镜像 **10 个**（7 核心 + sandbox 三件套）`: ${MOGO_VERSION}`，均带**架构安全网**（非 amd64 跳过）。
    - `本地 ID == 远端 ID` → 跳过；`本地无镜像` → 告警并保留远端；`仅远端缺失` → 直接推送。
    - `两端都有但 ID 不同` → **默认只告警**（记入 stale 清单，不推送）；加 `--force-push` 才覆盖远端 tag。
    - 传输方式：≤ `PUSH_STREAM_MAX_MB`（默认 200）走 `save|load` 管道；更大的镜像走
-     **本地导出 tar → scp → 远端本地 `docker load`**，并校验远端镜像 ID 与本地一致。
+     **本地导出 tar → scp → 远端本地 `docker load`**，并校验远端镜像**层指纹（RootFS.Layers）**
+     与本地一致（注意：OrbStack 与远端 daemon 的存储引擎不同，**镜像 ID 天然不等**，
+     比对必须看层指纹而不是 ID）。
 6. **同步网关配置到远端**：把 `deploy/docker/nginx.conf`、`deploy/canary/nginx-canary.conf`、
    `deploy/tls/*.pem` **scp** 到远端 `/home/bonc/mogo-deploy/`，并以**远端绝对路径**
    注入 `MOGO_NGINX_CONF` 等变量（覆盖 `.env` 里的相对路径，仅本次 compose 调用生效，**不污染 `.env`**）。
@@ -209,8 +256,31 @@ bash deploy/production/deploy-remote-push.sh --force-push --check
 
 ```bash
 PUSH_KEEP_TARS=1 PUSH_TMP_DIR=/Users/cooper/.workbuddy/tmp/mogo-push-images \
-  bash deploy/production/deploy-remote-push.sh --force-push --check
+  LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --force-push --check
 ```
+
+> ⚠️ **scp 中断会在远端 `/home/bonc/mogo-deploy/images/` 残留 tar，脚本退出时只清
+> 【本地】`PUSH_TMP_DIR`，不会清远端残留**。实测 2026-11-20：历次失败在远端堆了
+> **12 个 tar 共 11GB，直接把 30GB 的根分区顶到 100%**，后续所有 scp 全部
+> `Failure`，连 docker load 都跑不动。每次大镜像推送失败后必须清远端：
+>
+> ```bash
+> # 远端残留检查 + 清理（确认无进行中传输后执行）
+> ssh bonc@172.17.5.96 'ls -l /home/bonc/mogo-deploy/images/; df -h /'
+> ssh bonc@172.17.5.96 'rm -f /home/bonc/mogo-deploy/images/*.tar'
+> ssh bonc@172.17.5.96 'docker image prune -f'   # 顺手回收 load 失败留下的悬空层
+> ```
+>
+> scp 反复 `Broken pipe / Can't assign requested address` 时（1GB+ 镜像常见），
+> 不必和脚本管道较劲，直接手动三段式（rsync --partial 抗断流实测远好于 scp）：
+>
+> ```bash
+> docker --context default save ghcr.io/mogoai/<svc>:latest -o /tmp/<svc>.tar
+> SSHPASS='<密码>' sshpass -e rsync -e "ssh -o ServerAliveInterval=30" \
+>   --partial --progress /tmp/<svc>.tar bonc@172.17.5.96:/home/bonc/mogo-deploy/images/
+> sshpass -e ssh bonc@172.17.5.96 'docker load -i /home/bonc/mogo-deploy/images/<svc>.tar && rm -f /home/bonc/mogo-deploy/images/<svc>.tar'
+> # 然后重跑部署（脚本按层指纹比对会判定"内容一致"直接跳过该镜像）
+> ```
 
 若链路实在太慢，可走**增量层发布**：只把改动过的文件 scp 到远端，基于远端现有镜像
 `FROM ghcr.io/mogoai/<svc>:latest` + `COPY` 一层重建同名 tag，再跑不带 `--force-push` 的
@@ -233,7 +303,7 @@ PUSH_KEEP_TARS=1 PUSH_TMP_DIR=/Users/cooper/.workbuddy/tmp/mogo-push-images \
 
 ## 5. 步骤 C：验证 & 日常运维命令
 
-所有远端命令都显式带 `--context mogo-remote`（本机 Kiri 的 `default` context 可能被脚本切到 `mogo-remote`，显式指定最稳）：
+所有远端命令都显式带 `--context mogo-remote`（本机 `default`（OrbStack）context 可能被脚本切到 `mogo-remote`，显式指定最稳）：
 
 ```bash
 # 服务状态（含依赖顺序）
@@ -275,17 +345,47 @@ bash deploy/production/prune-old-app-images.sh
 # 预览将删除哪些（不真正删）
 bash deploy/production/prune-old-app-images.sh --dry-run
 
-# 同时清理本地 kiri 旧 commit tag（⚠️ 见下方注意）
+# 同时清理本地（OrbStack default）旧 commit tag（⚠️ 见下方注意）
 bash deploy/production/prune-old-app-images.sh --local
 ```
 
-`prune-old-app-images.sh` 只清理 `ghcr.io/mogoai/<7 应用>` 下 tag ≠ 当前 `MOGO_VERSION`（默认 `latest`）
-的镜像；**绝不动**基础镜像、`mesc-*`、其他命名空间。被运行中容器引用的会**跳过并告警**，
+`prune-old-app-images.sh` 只清理 `ghcr.io/mogoai/<10 应用>` 下 tag ≠ 当前 `MOGO_VERSION`（默认 `latest`）
+的镜像（10 = 7 核心 + sandbox-manager/egress/script，与 push 脚本的 `APP_IMAGES` 必须保持一致，
+2026-11-20 曾因两边都缺 sandbox 三件套，prune 把刚推上去、刚启动的镜像当旧版本删掉并移除了容器）；
+**绝不动**基础镜像、`mesc-*`、其他命名空间。被运行中容器引用的会**跳过并告警**，
 被已停止容器引用的先移除容器再删 —— 不会破坏在跑服务。
 
-> ⚠️ **`--local` 注意**：本机 Kiri 若正跑着 dev 栈且引用了旧 tag（如 `:8e17ab15`），
+> ⚠️ **`--local` 注意**：本机若正跑着 dev 栈且引用了旧 tag（如 `:8e17ab15`），
 > `--local` 会因"被运行容器引用"而跳过删除，实际清不掉。需先停本机 dev 栈
 > （`docker compose down`）再清，或先把本机栈改用 `:latest` 重启释放引用。
+
+---
+
+## 6.5 步骤 E：部署完成后恢复本地开发环境
+
+推送脚本把 `MOGO_PROFILE=prod`、`MOGO_PLATFORM=linux/amd64`、`MOGO_PULL_POLICY=never` 等
+prod 值写进了本机 `.env`，且**不会自动还原**；基础镜像也被切到了 amd64。本地要继续
+test/arm64 开发，必须手动复位（2026-11-20 固化）：
+
+```bash
+# 1) 基础镜像切回 arm64
+MOGO_DOCKER_CONTEXT=default bash deploy/production/switch-base-image-arch.sh arm64
+
+# 2) .env 改回 test 语义（把脚本注入的 prod 值还原）
+sed -i.bak \
+  -e 's/^MOGO_PROFILE=prod/MOGO_PROFILE=test/' \
+  -e 's|^MOGO_PLATFORM=linux/amd64|MOGO_PLATFORM=linux/arm64|' \
+  -e '/^MOGO_PULL_POLICY=never$/d' \
+  .env && rm -f .env.bak
+
+# 3) context 切回本地 OrbStack，重启本地 test 栈
+docker context use default
+./mogo --lang zh-CN --profile test up
+```
+
+> 若本机原本没设过 `MOGO_USE_EXTERNAL_DB` / `MOGO_PULL_POLICY`，第 2 步的删除行按实际
+> 情况增减；最稳妥的做法是**部署前先备份 `.env`**（`cp .env /tmp/mogo-env.bak.$$`），
+> 部署后 diff 确认再还原。
 
 ---
 
@@ -294,15 +394,19 @@ bash deploy/production/prune-old-app-images.sh --local
 | # | 现象 | 根因 | 处理 / 现状 |
 | --- | --- | --- | --- |
 | 1 | 远端容器起不来，gateway 报 `failed to mount ... not a directory: directory onto file` | gateway 的 nginx 配置用**本机相对路径** `./deploy/docker/nginx.conf` 做 bind mount；远端 Linux 不存在该 Mac 路径，docker 自动建成**目录**，于是"目录挂文件"失败 | **已固化进脚本**：先 `scp` 配置到远端 `/home/bonc/mogo-deploy/`，再用**远端绝对路径**注入 `MOGO_NGINX_CONF` 覆盖 `.env` 的相对路径。不要再改回相对路径。 |
-| 2 | 应用镜像灌入远端后跑不起来 / 架构不匹配 | 本地 Mac 是 arm64，未强制 amd64 构建，产物为 arm64，远端 amd64 无法运行 | **必须** `DOCKER_DEFAULT_PLATFORM=linux/amd64` 构建；脚本推送前校验架构，非 amd64 跳过。 |
+| 2 | 应用镜像灌入远端后跑不起来 / 架构不匹配 | 本地 Mac 是 arm64，未强制 amd64 构建，产物为 arm64，远端 amd64 无法运行 | **必须**用 `MOGO_PLATFORM=linux/amd64` 构建（compose v5.5.0 起 `DOCKER_DEFAULT_PLATFORM` 已失效，见 #4）；脚本推送前校验架构，非 amd64 跳过。 |
 | 3 | `up -d` 离线环境仍去拉镜像失败 | 未注入 `MOGO_PULL_POLICY=never` / `MOGO_PLATFORM` | 脚本已注入 `.env`；主 compose 用 `${MOGO_PULL_POLICY:-missing}` 和 `${MOGO_PLATFORM:-}` 接收。 |
-| 4 | `docker compose build --platform` 报错不支持 | compose build 不支持该参数 | 改用环境变量 `DOCKER_DEFAULT_PLATFORM=linux/amd64`。 |
+| 4 | `docker compose build --platform` 报错不支持 / `DOCKER_DEFAULT_PLATFORM` 报 `build.platforms does not support` | compose build 不支持 `--platform`；compose v5.5.0 起更连 `DOCKER_DEFAULT_PLATFORM=linux/amd64` 都直接拒绝（`service admin-web build.platforms does not support …`） | 改用服务级 platform 变量 **`MOGO_PLATFORM=linux/amd64`**（`docker-compose.yml` 里 `platform: ${MOGO_PLATFORM:-}`）。旧手册这里写的是 `DOCKER_DEFAULT_PLATFORM`，已作废。 |
 | 5 | 误以为 `base-images/` 是成品镜像可直接 load | 实际是离线依赖包（apt/pip/playwright/docling），应用镜像需从源码 build | 见步骤 A.1。 |
 | 6 | `down` 后同栈其他容器掉网 | `down` 删除 compose 网络，引用旧网络 ID 的容器失联 | 重建必须 `down` 紧接着 `up` 一起做（见步骤 C）。 |
 | 7 | 早期 `deploy-remote.sh` 报 `ref: unbound variable` | bash `set -u` 在命令替换+失败 if 后误报局部变量未绑定 | 已用 `${var:-}` 兜底修复（脚本已稳定）。 |
 | 8 | `no such service: document-parser` | build 服务名是 `document-api`（`document-worker` 复用其镜像） | 构建用 `document-api`，见步骤 A.2。 |
 | 9 | 部署脚本一路 `✓`、容器也 healthy，但**新代码没上线** | 旧版 `push_image` 只看远端有没有同名 tag；`:latest` 一直存在就永远跳过，本地重构建的镜像从未推送，`up -d` 自然换不了镜像 | **已修**：改为按镜像 ID 比对，内容不同默认醒目告警并列出 stale 清单；上线改动必须加 `--force-push`（或改版本化 tag，见 4.2）。`--check` 还会校验运行容器绑定的镜像 ID。回归测试见 `deploy/tests/test_deploy_push_guard.py`。 |
 | 10 | 大镜像 `save\|load` 推送到一半 `broken pipe`，甚至打断 VPN | 4GB 镜像经 SSH 管道长时间传输，链路抖动即断；实测该 VPN 仅约 0.8MB/s，全量 9.6GB 需数小时 | **已修**：超过 `PUSH_STREAM_MAX_MB` 自动改 tar + scp + 远端本地 `docker load`，并校验镜像 ID；配合 `PUSH_KEEP_TARS=1` 可断点续传，或用 4.1 的增量层发布。 |
+| 11 | 远端 up 报 `ghcr.io/mogoai/sandbox-manager:latest` 拉取 `denied`（离线拉不到）；或 prune 后刚推的镜像/刚起的容器消失 | push 脚本 `APP_IMAGES` 与 prune 脚本保留清单**都只列了 7 个核心应用**，缺 sandbox 三件套；而 `deployment-observer` 无 profile、up 必起，用的正是 sandbox-manager 镜像。prune 又把不在保留清单里的 `:latest` 当旧版本删、并移除引用它的容器 | **已修（2ac8a55d）**：两边清单都补 sandbox-manager/egress/script；push 脚本显式对齐全部 `MOGO_*_IMAGE`（远端 up 读本机 `.env`，任何 Harbor/dev-tag 覆盖都会被带到远端）；prune 补「被运行中容器引用→跳过」的实现（此前只是注释承诺）。 |
+| 12 | scp 反复 `Failure` / `Can't assign requested address`，且远端 `df -h /` 显示 100% | 历次 scp 中断在远端 `/home/bonc/mogo-deploy/images/` 残留 tar（脚本只清本地临时目录），11GB 堆满 30GB 根分区 | 清远端残留 `rm -f .../images/*.tar` + `docker image prune -f`（实测回收 25.68GB）；大镜像改手动 rsync `--partial` 三段式（见 4.1）。 |
+| 13 | 校验架构循环输出全 `MISSING`，或 inspect 报 `chat-apiatest: No such image` | zsh 下 `"$s:latest"` 的 `:l` 被当作历史/参数修饰符吃掉，拼出 `chat-apiatest` | 循环里用 `${s}` 花括号写法 `"ghcr.io/mogoai/${s}:latest"`。 |
+| 14 | 部署完成后本地 `./mogo up` 起不来 / 拉到 prod 拓扑 | 推送脚本把 `MOGO_PROFILE=prod` 等写进本机 `.env` 且**不还原**；基础镜像也停在 amd64；context 可能被切到 mogo-remote | 按步骤 E 复位：切回 arm64、`.env` 改回 test、`docker context use default`。 |
 
 ---
 
@@ -338,7 +442,7 @@ bash deploy/production/prune-old-app-images.sh --local
 - `remote.env` 含远端 SSH 密码、`.env` 含 PanWeiDB 密码，二者均已 gitignore，**禁止提交**到仓库。
 - 脚本自动把网关配置 scp 到远端 `bonc` HOME 下的 `mogo-deploy/`，请确保该目录权限合理。
 - 远端是离线环境，所有镜像必须来自本地推送；不要指望 `up -d` 时联网拉取。
-- 本机 Kiri 作为构建源，可能同时跑着 dev 栈（用旧 commit tag）。清理本机旧镜像前先确认不影响本地开发（见步骤 D 注意）。
+- 本机 OrbStack（default context，原 Kiri）作为构建源，可能同时跑着 dev 栈（用旧 commit tag）。清理本机旧镜像前先确认不影响本地开发（见步骤 D 注意）。
 - Docker daemon 访问等同于宿主机 root，远端 `bonc` 用户需有 docker 执行权限。
 
 ---
@@ -349,8 +453,12 @@ bash deploy/production/prune-old-app-images.sh --local
 
 | 环境 | 架构 | Docker Context | 用途 |
 |------|------|----------------|------|
-| **Kiri** (本地开发) | arm64 | `kiri` | 本地开发、测试 |
-| **172.17.5.96** (远程生产) | amd64 | `mogo-remote` | 生产部署 |
+| **OrbStack**（本地开发，原 Kiri 已下线） | arm64 | `default` | 本地开发、测试、amd64 交叉构建源 |
+| **172.17.5.96**（远程生产） | amd64 | `mogo-remote` | 生产部署 |
+
+> Kiri 引擎于 2026-11 下线（`~/.kiri` socket 不存在、Applications 无）。本手册的本地侧命令
+> 一律用 `docker --context default`，脚本参数用 `LOCAL_CONTEXT=default`（push）与
+> `MOGO_DOCKER_CONTEXT=default`（switch-base-image-arch）。两个脚本的默认值仍是 `kiri`，不传会失败。
 
 ### 关键注意
 
@@ -370,15 +478,15 @@ bash deploy/production/prune-old-app-images.sh --local
 
 4. **Context 切换**：
    ```bash
-   # 切换到 arm64 本地开发
-   docker context use kiri
+   # 切换到 arm64 本地开发（Kiri 已下线，本地引擎现为 OrbStack 的 default）
+   docker context use default
    
    # 切换到 amd64 远程生产
    docker context use mogo-remote
    ```
 
 5. **文档对应**：
-   - `docs/dev-build-guide.md` → arm64 本地开发**现行**指南（2026-11-08 起，原名 `docs/dory-dev-build-guide.md`；当前运行端为 `kiri`，dory 引擎已下线，操作 dory 须先恢复引擎）
+   - `docs/dev-build-guide.md` → arm64 本地开发**现行**指南（2026-11-08 起，原名 `docs/dory-dev-build-guide.md`；当前运行端为 **OrbStack（default context）**，kiri / dory 引擎均已下线）
    - `docs/kiri-dev-build-guide.md` → Kiri 时代 arm64 指南（已停用，仅历史）
    - `deploy/production/REMOTE-PUSH-DEPLOY.md` → amd64 架构部署指南（本文档）
-   - 注：本文 §构建命令仍显式使用 `--context kiri`，因为 Kiri 侧保留了 buildx 缓存与 `mogo-local-reg`；该生产推送路径始终固定在 kiri，未随本地开发栈的临时迁移变动，如需调整请单独评估。
+   - 注：2026-11-20 起本路线的本地构建源已从 kiri 迁移到 OrbStack（kiri 引擎下线）。原先「固定在 kiri 以复用 buildx 缓存与 mogo-local-reg」的说法已失效——OrbStack 同样保留本地镜像与构建缓存，构建产物与推送路径不受影响。迁移方式即：所有命令显式 `--context default`，脚本传 `LOCAL_CONTEXT=default` / `MOGO_DOCKER_CONTEXT=default`。
