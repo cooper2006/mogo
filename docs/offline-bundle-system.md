@@ -225,6 +225,34 @@ RUN set -eux; \
 | `admin-api` | 2m40s | 1s |
 | `user-web` | 7m57s | 0.5s |
 
+### 架构切换后是否仍然离线（2026-11-20 实测）
+
+切到 amd64 后**离线同样成立**，前提是 bundle 里带了 `amd64/` 子目录（构建脚本本来就双架构打包）：
+
+| bundle | amd64 内容（2026-11-20 实测） |
+| --- | --- |
+| `services/admin-api/pip-wheels-bundle.tar.gz` | 73 wheels |
+| `services/chat-api/pip-wheels-bundle.tar.gz` | 146 wheels |
+| `services/document-parser/pip-wheels-bundle.tar.gz` | 209 wheels |
+| `services/chat-api/apt-packages-bundle.tar.gz` | 124 deb |
+| `services/document-parser/apt-packages-bundle.tar.gz` | 202 deb |
+| 三个 `pnpm-store-bundle.tar.gz` | `pnpm-cli/amd64/pnpm` + 72,487 个 store 文件 |
+
+验证方式（新 `offline-bundles` 结构下）：
+
+```bash
+grep -E "Installing (apt packages|pip wheels|playwright browsers) offline for amd64" /tmp/amd64.log
+grep -cE "Get:[0-9]+ http|Fetched [0-9.]+ .*B in|Downloading .*\.whl" /tmp/amd64.log   # 期望 0
+```
+
+实测结果：`Installing pip wheels offline for amd64 (73 wheels)`，全文 **0** 条真实下载记录；
+playwright 侧在改造前的 amd64 构建里也是 `Browsers installed from the offline bundle`。
+
+> 两个坑：① **必须先 `switch-base-image-arch.sh amd64`**，否则 buildkit 会拿本地 arm64 基础镜像
+> 去做 amd64 构建（apt 装 arm64 deb、pip 报 `No matching distribution found`）；
+> ② **构建命令必须显式给 `MOGO_*_IMAGE`**，否则 compose 把 `.env` 里 arm64 的 commit tag 覆盖成 amd64。
+> 前端两个镜像在 amd64 下还需宿主机预构建 `dist`（QEMU 跑 vite 会崩，见下节）。
+
 ### QEMU 下的 vite / esbuild 崩溃（与 bundle 无关，但同属 amd64 离线构建）
 
 即便依赖全离线，`pnpm run build` 仍可能在 QEMU 下 9 秒内崩掉：

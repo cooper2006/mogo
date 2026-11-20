@@ -105,14 +105,19 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 
 ### 3.2 构建命令（必须 amd64）
 
+> ⚠️ **必须显式指定 `MOGO_*_IMAGE`**：compose 会按 `.env` 解析镜像名，而 `.env` 里是**本地 arm64 的
+> commit tag**。漏传就会把那个 arm64 tag 覆盖成 amd64，导致本地栈下次 `up` 拿不到 arm64 镜像。
+> 下面命令已为 10 个服务显式指定 `:latest`；只做单服务验证时把镜像名改成 `:amd64check` 之类的一次性 tag。
+>
+> 已发生过的恢复办法：`docker image tag $(docker inspect <运行中容器> --format '{{.Image}}') <registry>/<svc>:<原 tag>`。
+
 **前置（缺一不可）**：
 
-1. 基础镜像干净名切到 amd64：
-   `bash deploy/production/switch-base-image-arch.sh amd64`（context 默认 orbstack）
-   （默认 context 已是 `orbstack`；要切别的引擎再显式传）。否则 QEMU 构建会报
+1. 基础镜像干净名切到 amd64：`bash deploy/production/switch-base-image-arch.sh amd64`
+   （context 默认 `orbstack`，无需传参）。不切的话 QEMU 构建会报
    `InvalidBaseImagePlatform: node:24-bookworm-slim was pulled with platform "linux/arm64"`。
    构建完成后本地 dev 需切回 `... arm64`（见步骤 E）。
-2. 生成 pnpm 离线包（见 3.1），否则三个 Node 服务的 bind mount 会报 "not found"。
+2. 生成 pnpm 离线包（见 3.1），否则三个 Node 服务的 `offline-bundles` 阶段 `COPY` 会报 "not found"。
 3. **在宿主机原生预构建两个前端 `dist`**。QEMU 下 vite/esbuild 的 Go runtime 会崩在
    `runtime/lfstack.go`（`fatal error: lfstack.push` / `The service was stopped`），
    `GOMAXPROCS=1 GODEBUG=asyncpreemptoff=1` 实测无效。`dist` 是架构无关的纯静态产物，
