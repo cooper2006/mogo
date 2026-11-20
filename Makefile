@@ -38,6 +38,13 @@ lint: ## 清单键×代码读取点双向一致性
 check-common: ## common.py vendored 一致性校验
 	$(PYTHON) scripts/check_common_sync.py
 
+check-pg-compat: ## 057 兼容层能力清单：聚合阶段 + cursor 方法双维度扫描
+	$(PYTHON) scripts/check_pg_compat_pipeline_stages.py
+	$(PYTHON) scripts/check_pg_compat_cursor_methods.py
+
+check-sandbox-images: ## 062 T021：sandbox-manager 镜像 tag 与运行栈对齐机检
+	$(PYTHON) scripts/check_sandbox_image_alignment.py
+
 compose-config: ## compose 语法校验
 	docker compose -f docker-compose.yml config --quiet
 

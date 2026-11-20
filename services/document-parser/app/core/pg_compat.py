@@ -100,6 +100,31 @@ UNSUPPORTED_STAGE_EXPLANATIONS: dict[str, str] = {
     "replaceRoot": "PanWeiDB 无此阶段；请改用 project 重命名字段",
 }
 
+#: Cursor / Collection 层面的方法表面（057 能力清单第二维度，2026-11-20 补）。
+#: 为什么需要：aggregate 阶段清单只覆盖管道，**cursor 方法缺口**曾于 2026-11-20
+#: 直接造成线上 500（``PgCursor`` 缺 ``hint()`` → 会话列表 AttributeError）。
+#: 约定（057 FR-增量）：兼容层新增方法必须是「等价实现」或「显式 no-op」，
+#: **禁止**靠 AttributeError 在运行期暴露；本清单即该约定的可枚举来源。
+#: 值 = 语义说明；``CURSOR_METHOD_NOOP`` 标记语义安全的忽略项。
+SUPPORTED_CURSOR_METHODS: dict[str, str] = {
+    "sort": "等价：ORDER BY（接受 (key, dir) 与 dict 形式）",
+    "limit": "等价：LIMIT",
+    "skip": "等价：OFFSET",
+    "hint": "no-op：MongoDB 只影响执行计划、不改变结果集；PG 无等价提示",
+    "to_list": "等价：取数（length 参数截断）",
+    "explain": "显式 raise：EXPLAIN 输出形状与本兼容层不同（见 UNSUPPORTED_CURSOR_METHODS）",
+    "collation": "显式 raise：排序规则由库级 lc_collate 决定（见 UNSUPPORTED_CURSOR_METHODS）",
+}
+
+#: 语义安全的显式 no-op 方法（调用后必须返回 self，不改变结果集）
+CURSOR_METHOD_NOOP: frozenset[str] = frozenset({"hint"})
+
+#: 明确不支持、调用即抛 ``PgCompatUnsupported`` 的 cursor 方法
+UNSUPPORTED_CURSOR_METHODS: dict[str, str] = {
+    "explain": "PG 的 EXPLAIN 输出结构与本兼容层返回形状不同；请直接在 SQL 侧分析",
+    "collation": "PanWeiDB 排序规则由库级 lc_collate 决定，无逐查询覆盖语义",
+}
+
 
 def new_backend_id() -> str:
     """生成新记录主键：时间有序 32-hex（阶段 2 终态）。

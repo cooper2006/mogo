@@ -222,4 +222,13 @@ GET /api/v1/admin/compatibility/pipeline-support
 ### 验证
 
 - 修复后会话列表接口恢复 200；chat-api 全量单测通过。
-- 遗留（不计本次交付）：cursor 维度的 manifest 常量与扫描规则尚未落盘，登记为下一轮 057 增量项。
+- **已落地（2026-11-20 本轮补完）**：
+  - 能力清单常量 `SUPPORTED_CURSOR_METHODS` / `CURSOR_METHOD_NOOP` / `UNSUPPORTED_CURSOR_METHODS`
+    落在三份 `app/core/pg_compat.py`（由 `scripts/pg/sync_pg_compat.py` 生成同步副本，parity 20 passed）；
+  - `PgCursor` 对未支持方法补**显式 raise**（`explain` / `collation` → `PgCompatUnsupported`），
+    不再以 `AttributeError` 形式暴露；
+  - 静态扫描 `scripts/check_pg_compat_cursor_methods.py`：能力清单从 `pg_compat.py` **AST 读取**
+    （不维护第二份常量），支持 `--staged`、行内豁免 `# pg-compat-exempt: <理由>`，全仓扫描当前 exit 0；
+  - 接线：`.githooks/pre-commit`（暂存文件）+ `make check-pg-compat`（全量）；
+  - 回归：`services/chat-api/tests/core/test_pg_compat_cursor_manifest.py`（10 项，含幽灵条目/遗漏条目/
+    no-op 语义/显式 raise）与 `deploy/tests/test_pg_compat_cursor_scan.py`（7 项，含检出与豁免行为）。

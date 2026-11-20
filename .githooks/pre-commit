@@ -47,6 +47,11 @@ if [[ -f "$SCAN_DIR/check_pg_compat_pipeline_stages.py" ]]; then
   echo "→ 检查暂存文件中的聚合管道阶段（057）..."
   (cd "$SCRIPT_DIR" && python3 "$SCAN_DIR/check_pg_compat_pipeline_stages.py" --staged) || exit 1
 fi
+# 057 第二维度：cursor 方法面（2026-11-20 PgCursor 缺 hint() 致会话列表 500 后补）
+if [[ -f "$SCAN_DIR/check_pg_compat_cursor_methods.py" ]]; then
+  echo "→ 检查暂存文件中的 cursor 方法调用（057）..."
+  (cd "$SCRIPT_DIR" && python3 "$SCAN_DIR/check_pg_compat_cursor_methods.py" --staged) || exit 1
+fi
 if [[ -f "$SCAN_DIR/check_fail_open_patterns.py" ]]; then
   echo "→ 检查暂存文件中的 fail-open 反模式（059）..."
   (cd "$SCRIPT_DIR" && python3 "$SCAN_DIR/check_fail_open_patterns.py" --staged) || exit 1

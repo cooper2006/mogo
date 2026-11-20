@@ -584,7 +584,7 @@
 
 | 编号 | 特性 | 文档 | 覆盖 | 状态 |
 |---|---|---|---|---|
-| 062 | offline-package-auto-collection（离线包自动收集与导出解堵） | spec / plan / tasks / checklist / quickstart 五件套 | FR-001..008 · SC-001..006 · 用户方案 A（导出解堵）+ B（自动收集接线）+ C（环境对齐） | **Partially Implemented（2026-11-20 复核）**：A 导出解堵已落地（`export_to` 按 store 实际 kind 条件校验，空 store 可导出）；B 技能三路径仍无 `record_skill` 生产调用方（pip/npm/apt 类仍空）；C 已由 024 承接（镜像 tag 统一派生 + 部署侧 `COMPOSE_PROFILES=sandbox`） |
+| 062 | offline-package-auto-collection（离线包自动收集与导出解堵） | spec / plan / tasks / checklist / quickstart 五件套 | FR-001..008 · SC-001..006 · 用户方案 A（导出解堵）+ B（自动收集接线）+ C（环境对齐） | **Implemented（2026-11-20 复核，25/25 附证据）**：A 导出解堵（按 store 实际 kind 条件校验）；B 收集接线（包源卷 + 准备容器挂载/缓存变量 + pip·npm·apt 落卷 + `kind=skill` 记录）经卷内实测与 24 项单测确认；C 对齐由同一 `MOGO_VERSION` 派生 + `check_sandbox_image_alignment.py` 机检 |
 
 **要点**：A 导出按 store 内容条件校验镜像 + admin-api 透传下游 4xx（承接 025 状态码透传硬约束）；B 准备容器/插件运行时挂共享包源卷、pip/npm/apt 缓存落卷不进镜像层、成功写 `kind=skill` 记录；C 沙箱镜像 tag 从统一版本变量派生消除 `8ecaf61e` 滞后于 `ba636c34` 的环境漂移。**特性数**：磁盘新增 062 目录 → **61 个特性（001–062，054 由其他会话在途未计入既有 60 口径，本表仅登记 062 新增）**。checklist 生成时不预勾，待 reviewer 按证据勾选。
 
@@ -684,12 +684,14 @@
 | 024 | deployment-hardening | FR 增量五组：① 三环境 profile 语义固化（dev=mongo / test=arm64+栈外 panweidb / prod=amd64），`MOGO_PLATFORM` 只由 profile 决定、test 恒启 external overlay；② 配置漂移门禁（`config_drift.py` 210 FAIL→0、`verify_release_artifact.py`、三份 config 同名同值）；③ `./mogo build` 必须自动构建带 profile 的 sandbox 镜像；④ 离线远端 amd64 推送约束表（构建源 OrbStack、`MOGO_PLATFORM` 取代已失效的 `DOCKER_DEFAULT_PLATFORM`、10 镜像清单两边同源、远端 up 必带 sandbox profile、`.env` 镜像名必须对齐、层指纹比对、远端 tar 残留清理）；⑤ secrets 一致性五条硬要求（md5 比对 / 备份 / 校验 / 确认 / 重启清单含 observer） | `1a17d6b4` `95aded49` `77986f54` `2ac8a55d` `7389306b` `dbfd23cc` `cc12e54c` |
 | 025 | api-contract-hardening | 旧路径调用复发实例：admin-api `_backend_url` 拼 `/api/external-tools` → 308（`urllib` 不跟随）；FR 增量「BASE URL 拼接集中到单一 helper + 新增调用点 review 必查 `/api/v1`」 | `b8bffbf2` |
 | 056 | unified-approval-kernel | R-7 影子票据恒空的三层根因（开关注入缺失 / admin-api 调旧路径 308 / tenantId 空串恒空）+ 四条 FR 增量（开关由 compose 注入且默认 false、跨服务直连 `/api/v1`、租户过滤缺省回落当前身份、前端两态文案） | `b8bffbf2` |
-| 057 | pg-compat-capability-list | 能力清单维度扩展：**cursor API 表面**纳入可枚举与静态扫描范围；`PgCursor` 缺 `hint()` 致会话列表 500，修复为显式 no-op；新增「兼容层新增方法必须显式 no-op 或显式 raise」约束 | `df23510b` |
-| 062 | offline-package-auto-collection | 状态口径更正为 **Partially Implemented**：US1 导出解堵已落地（`export_to` 按 store 实际 kind 条件校验，空 store 可导出）；新增部署拓扑 FR（生产 `up` 必须启 sandbox profile，否则「无法读取离线包源」+ 连带审批中心 10s 超时）；US2/US3 技能三路径仍无 `record_skill` 生产调用方，tasks 如实保留未勾 | `7389306b` `f849c52e` |
+| 057 | pg-compat-capability-list | 能力清单维度扩展并**已落地**：`SUPPORTED_CURSOR_METHODS`/`CURSOR_METHOD_NOOP`/`UNSUPPORTED_CURSOR_METHODS` 三常量进三份 pg_compat；`explain`/`collation` 补显式 raise（不再 AttributeError）；扫描器 `check_pg_compat_cursor_methods.py`（AST 读取清单 + `--staged` + 行内豁免）接入 pre-commit 与 `make check-pg-compat`；回归 10 + 7 项 | `df23510b` · 本次提交 |
+| 062 | offline-package-auto-collection | **状态：Draft → Implemented（25/25 附证据）**。导出解堵（按 store 实际 kind 条件校验，空 store 可导出）+ 收集接线（包源卷 / 准备容器挂载与缓存变量 / pip·npm·apt 落卷 / `kind=skill` 记录）经卷内实测与单测确认；新增部署拓扑 FR（生产 `up` 必须启 sandbox profile）；Phase C 对齐语义=同一次 `up` 由同一 `MOGO_VERSION` 派生，并新增机检脚本 `check_sandbox_image_alignment.py`。**并更正本轮初次回填的错误结论**（曾误记「技能三路径未接线」——`record()` 以别名导入，按字面量搜索漏判） | `7389306b` `f849c52e` |
 
 **口径说明**：
 - **062 的 `Status` 仍为 `Draft`**，本轮只在 `INDEX.md` 与 spec 的「落地更正」节标注 Partially Implemented；`tasks.md` 25 项保持 `[ ]`（未实证不预勾）。
 - 057 的 cursor 维度 manifest 常量与扫描规则**尚未落盘**，已在该 spec 内登记为下一轮增量项，不计入本次交付。
 - 024 的 secrets 同步能力**已实现并有回归测试**（`deploy/tests/test_deploy_push_guard.py` 24 passed），非规划态。
 
-**本轮文档变更**：`specs/024-*/spec.md`（+5 节）· `specs/062-*/spec.md`（+3 节）· `specs/057-*/spec.md`（+1 节）· `specs/056-*/spec.md`（+1 节）· `specs/007-*/spec.md`（+1 节）· `specs/025-*/spec.md`（+1 节）· `specs/005-*/spec.md`（+1 节）· `specs/018-*/spec.md`（+1 节）· `specs/INDEX.md`（本节 + 062 行状态更正）。**代码零改动**；`tasks.md` 一律未改（未实证不预勾）。
+**本轮文档变更**：`specs/024-*/spec.md`（+5 节）· `specs/062-*/spec.md`（+3 节，状态改 Implemented）· `specs/057-*/spec.md`（+1 节）· `specs/056-*/spec.md`（+1 节）· `specs/007-*/spec.md`（+1 节）· `specs/025-*/spec.md`（+1 节）· `specs/005-*/spec.md`（+1 节）· `specs/018-*/spec.md`（+1 节）· `specs/INDEX.md`（本节 + 062 行状态更正）。
+>
+> **后续补齐（同日第二轮，非「零改动」）**：057 的 cursor 能力清单与扫描器**已落盘**（3 份 `pg_compat.py` + 新脚本 + pre-commit/Makefile 接线 + 17 项回归）；062 的 `tasks.md` **25/25 勾选并逐条附证据**（含导出 200/30.3MB 实测、卷内 pip=10/npm=4/apt 类 >0、2 条 `kind=skill` 记录、sandbox tag 对齐机检 exit 0），并更正本轮初次回填把「技能三路径」误判为未接线的结论。
