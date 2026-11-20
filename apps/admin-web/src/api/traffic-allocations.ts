@@ -47,7 +47,9 @@ export interface QuotaProject {
   note: string;
   memberUserIds: string[];
   memberCount: number;
-  status: 'active' | 'disabled' | 'deleted';
+  // 064: 项目状态实际由 chat-api 维护为 active | archived（PATCH /projects 只接受这两个值），
+  // disabled / deleted 为历史遗留取值，保留以兼容旧数据。
+  status: 'active' | 'archived' | 'disabled' | 'deleted';
   // list 接口附带：该项目已配置的周期额度（未配置时为 0 / 空串）
   quotaTokens?: number;
   period?: QuotaPeriod;

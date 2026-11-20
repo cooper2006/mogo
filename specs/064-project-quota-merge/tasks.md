@@ -8,6 +8,7 @@
 - [x] T001 `TrafficAllocationsPage.vue` 恢复 `n-tab-pane name="project"`：迁移 ProjectsPage 的项目表格（列 + 编辑额度 / 清除），数据源 `fetchProjectsWithUsage()`。
 - [x] T002 周期选项统一为 `monthly|daily|hourly`（复用本页 `periodOptions`），移除 `weekly`。
 - [x] T003 保存 / 清除调用 `updateProjectQuotaPolicy` / `deleteProjectQuotaPolicy`，成功后刷新项目列表并提示。
+- [x] T003b 补齐原 ProjectsPage 的「已归档」分组：project tab 底部加 `n-collapse` 只读清单（`archivedProjects` = `status !== 'active'`，含 archived/disabled/deleted 三态文案，无编辑/清除按钮）；`QuotaProject.status` 类型补 `'archived'`（chat-api PATCH /projects 只接受 active|archived）。
 
 ## M2 — 入口与深链收敛（R-1 / R-4）
 

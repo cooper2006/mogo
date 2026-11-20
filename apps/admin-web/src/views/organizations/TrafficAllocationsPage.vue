@@ -236,8 +236,8 @@
 
       <n-tab-pane name="project" :tab="t('项目额度')">
         <n-spin :show="projectsLoading">
-          <n-empty v-if="!projectsLoading && !activeProjects.length" :description="t('暂无项目')" />
-          <div v-else class="scope-list project-list">
+          <n-empty v-if="!projectsLoading && !activeProjects.length && !archivedProjects.length" :description="t('暂无项目')" />
+          <div v-if="activeProjects.length" class="scope-list project-list">
             <div v-for="item in activeProjects" :key="item.id" class="scope-row">
               <div class="scope-main">
                 <strong>{{ item.name }}</strong>
@@ -254,6 +254,24 @@
             </div>
           </div>
         </n-spin>
+
+        <!-- 064: 已归档 / 停用项目只读清单（原 ProjectsPage 的 archivedRows，不带操作按钮） -->
+        <n-collapse v-if="archivedProjects.length" class="archived-projects">
+          <n-collapse-item :title="`${t('已归档')} (${archivedProjects.length})`" name="archived">
+            <div class="scope-list project-list">
+              <div v-for="item in archivedProjects" :key="item.id" class="scope-row">
+                <div class="scope-main">
+                  <strong>{{ item.name }}</strong>
+                  <span class="scope-meta">
+                    {{ projectStatusLabel(item) }} · {{ t('成员') }} {{ item.memberCount ?? 0 }} · {{ projectQuotaLabel(item) }}
+                    · {{ t('用量') }} {{ formatTokens(item.usage?.totalTokens ?? 0) }}
+                    · {{ t('成本') }} ${{ (item.usage?.totalCostUsd ?? 0).toFixed(4) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </n-collapse-item>
+        </n-collapse>
       </n-tab-pane>
     </n-tabs>
   </n-modal>
@@ -262,7 +280,7 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { NButton, NPagination, NProgress, NSpace, NSpin, NTimeline, NTimelineItem, useMessage, type DataTableColumns } from 'naive-ui';
+import { NButton, NCollapse, NCollapseItem, NPagination, NProgress, NSpace, NSpin, NTimeline, NTimelineItem, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import { t } from '@/composables/i18n';
 import { formatAdminShortDateTime } from '@/composables/adminTimezone';
@@ -322,6 +340,8 @@ const savingProject = ref(false);
 const editingProject = ref<ProjectWithUsage | null>(null);
 const projectForm = reactive({ quotaTokens: 0, period: 'monthly' as QuotaPeriod });
 const activeProjects = computed(() => projectRows.value.filter((row) => row.status === 'active'));
+// 064: 已归档 / 停用项目——从原 ProjectsPage 的 archivedRows 迁来，只读展示
+const archivedProjects = computed(() => projectRows.value.filter((row) => row.status !== 'active'));
 
 const filters = reactive({ keyword: '' });
 const orgForm = reactive({
@@ -624,6 +644,14 @@ async function openScopes(tab: 'team' | 'project' = 'team') {
   } catch (error) {
     message.error((error as Error).message || t('加载部门额度失败'));
   }
+}
+
+/** 项目状态文案（已归档区域用；active 不会出现在该区域）。 */
+function projectStatusLabel(row: ProjectWithUsage) {
+  if (row.status === 'active') return t('正常');
+  if (row.status === 'archived') return t('已归档');
+  if (row.status === 'disabled') return t('停用');
+  return t('已删除');
 }
 
 /** 项目额度展示：无策略时给出未配置文案，否则额度 + 周期。 */
@@ -948,6 +976,10 @@ onMounted(async () => {
 .project-list {
   max-height: 420px;
   overflow-y: auto;
+}
+
+.archived-projects {
+  margin-top: 12px;
 }
 
 .project-name-row {

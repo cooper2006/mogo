@@ -14,6 +14,8 @@ image.
 
 - 「项目管理」菜单节点移除，旧地址 `/projects`（含 `?open=quota` 深链）重定向到流量分配页并自动打开项目额度视图，书签与概览页的额度层跳转不失效；菜单管理的路由清单中不再出现该节点。
 
+- 原「项目管理」页底部的**已归档项目清单**在并入后补回：项目额度 tab 下方新增可折叠的「已归档 (N)」只读区（归档 / 停用 / 已删除三态文案，无编辑与清除按钮），数据源同前（`projects-with-usage` 本就返回 archived 项目）；同时把前端 `QuotaProject.status` 类型补上真实的 `archived`（此前只声明了 `disabled` / `deleted`）。
+
 - 修复 `deploy/config/{dev,staging,prod}.yml` 中 210 处 `codeRef` 行号漂移：行号索引改为按
 - 字段名大小写归一后从 `services/<svc>/app/core/config.py` 实际首次声明行重建，
 - `deploy/cli/config-lint.sh --env all` 由 FAIL 210 转为 OK。
