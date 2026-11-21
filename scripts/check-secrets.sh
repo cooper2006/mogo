@@ -30,6 +30,8 @@ ALLOWLIST_PATHS=(
   "tests/"
   "tests/fixtures/"
   ".qualityforge/"
+  # QA Playwright 测试固件（qa/）：伪造测试凭据，与 tests/、.qualityforge/ 同类
+  "qa/"
   "node_modules/"
   # 文档里的示例（占位符而非真实密钥）
   "docs/"
