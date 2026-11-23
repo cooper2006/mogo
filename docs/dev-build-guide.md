@@ -342,6 +342,9 @@ git pull && ./mogo build && bash scripts/sync_env_image_tags.sh && ./mogo up
 - **`make env-sync-tag` 不能放在 `./mogo up` 之前**：它执行 `--from-running`，对齐的是**运行栈** tag；
   up 之前运行栈还是旧 tag，会把旧 tag 写回 `.env`，up 后 `.env` 落后一个提交
   （2026-11-20 实测出现过的「.env 与运行栈不一致」脏状态，见 §9.1）。
+- 验证：`up` 后跑 `make check-sandbox-images`——Kiri 下 `./mogo up` 有已知怪癖：
+  `sandbox-manager` / `sandbox-egress` 可能残留旧 tag（2026-11-23 两次复现）；
+  失败即 `./mogo up --force-recreate sandbox-manager sandbox-egress` 归位，再复跑一次机检。
 - 验证（可选）：`bash scripts/sync_env_image_tags.sh --check` rc=0 即 `.env` 与运行栈一致。
 ---
 
