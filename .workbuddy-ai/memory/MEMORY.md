@@ -2,38 +2,39 @@
 
 > 一页版要诀（已入仓、团队共享）：`docs/runbooks/build-release-cheatsheet.md`；
 > 详细：`deploy/production/REMOTE-PUSH-DEPLOY.md`、`docs/offline-bundle-system.md`。
-> 只记「容易忘、忘了就踩坑」的口径。**本文件已入库（团队共享），不放凭据/内部数据。**
+> 只记容易忘的口径；**已入库，不放凭据**
 
 ## 一、离线 bundle / 构建加速（2026-11-20 定型）
 
-- bundle 在服务目录内（apt/pip/playwright/pnpm-store/docling-models 五类 `*-bundle.tar.gz`），
-  **不入库**；缺失先跑 `scripts/*_bundle.sh save && pack`（pnpm 用 `scripts/pnpm_store_bundle.sh`）。
+- bundle 在服务目录（apt/pip/playwright/pnpm-store/docling 五类 `*-bundle.tar.gz`），**不入库**；
+  缺失跑 `scripts/*_bundle.sh save && pack`（pnpm 用 `scripts/pnpm_store_bundle.sh`）。
 - 每个 Dockerfile 有 `FROM ... AS offline-bundles` 解包阶段，主阶段 `--mount=type=bind,from=offline-bundles`。
   **禁止改回** `source=*bundle.tar.gz` —— 会让 RUN 每次 cache miss，1~3 秒退化到 3~17 分钟。
   守卫：`deploy/tests/test_offline_bundle_cache.py`。
 - 覆盖 6 个 Dockerfile / 10 个应用镜像（含 `user-web/Dockerfile.prod`；无 `.prod` 那个是 dev-only npm 镜像，别误判）。
 - 挂载只读：RUN 里不能 `rm` 解包目录（exit 1）；占位 bundle 靠 `|| true` + 目录判断回退联网。
 - 排查构建慢：`buildx history ls`（看 cached%）→ `history logs <id>`；离线生效看 `Installing ... offline`。
+- buildx 坑（kiri）：`credsStore=osxkeychain` 缺 helper → 临时 `DOCKER_CONFIG`（去 credsStore + 拷 buildx/contexts）；
+  buildkit 镜像用 `docker.1ms.run/moby/buildkit:buildx-stable-1` retag；FROM 超时给 builder 配 docker.io mirror
+  （`--buildkitd-config` + `COMPOSE_BUILDER`）。
 
 ## 二、本地 registry = Harbor（地址 127.0.0.1:8080/movo，项目 movo）
 
-- Harbor 在 `~/harbor`；挂了就用 `cd ~/harbor && docker compose up -d`；
-  `curl http://127.0.0.1:8080/v2/` 返回 **401 = 正常**；admin 密码见 `~/harbor/harbor.yml`。
-  曾出现 nginx 退出 + jobservice 循环，push 被拒、`up` 卡拉取。
-- 命名口径：**本地 arm64 用 commit tag**（如 `:999527c2`）；**`:latest` = 发布版 amd64**，
-  同一 repo 的 `:latest` 不要混架构。
+- Harbor 在 `~/harbor`；挂了 `cd ~/harbor && docker compose up -d`；`curl /v2/` 返 **401=正常**；
+  密码见 `~/harbor/harbor.yml`。nginx 退出 + jobservice 循环 → push 被拒、`up` 卡拉取。
+- 命名：**本地 arm64 用 commit tag**；**`:latest`=发布版 amd64**，同 repo 不混架构。
 - 脚本变量：`REMOTE_IMAGE_REGISTRY`（推送分发名）、`APP_IMAGE_REGISTRY`（旧镜像清理），
   二者默认取 `MOGO_IMAGE_REGISTRY`（`.env` 里 = `127.0.0.1:8080/movo`）。
   **不要再硬编码 `ghcr.io/mogoai`**（永远拉不到的分发名）。
-- 省传输：远端/local 已有同内容镜像时，`docker tag <旧名> <新名>` 原地改名即可，零传输。
+- 省传输：已有同内容镜像时 `docker tag` 原地改名，零传输。
 
 ## 三、本地构建
 
 - 构建源 = **Kiri**（2026-11-23 从 OrbStack 全量迁回；Kiri 开源、OrbStack 闭源）。
   三个脚本默认 context = **`kiri`**，日常无需传参；换引擎再传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
-- 架构：**本地 test 构建 = `MOGO_PLATFORM=linux/arm64`（默认）**，只有给远端的**发布构建**
-  才用 `linux/amd64`。compose v5.5.0 已拒绝 `DOCKER_DEFAULT_PLATFORM`，也不支持 `build --platform`。
-- 应用镜像 **10 个** = 7 核心 + sandbox 三件套；`./mogo build` 自动加 sandbox 两 profile；缺了会让远端 up 失败/误删镜像。
+- 架构：**本地 test = `linux/arm64`（默认）**，只有远端发布用 `linux/amd64`。compose v5.5.0
+  拒绝 `DOCKER_DEFAULT_PLATFORM`、不支持 `build --platform`。
+- 应用镜像 **10 个** = 7 核心 + sandbox 三件套；`./mogo build` 自动带全；缺了远端 up 失败/误删镜像。
 - 前端 `dist` 必须宿主机预构建（QEMU 下 vite/esbuild 崩），构建带 `MOGO_PREBUILT_DIST=true`。
 - **tag 随 HEAD 变、`.env` 不参与 CLI**：`up/build` 按 `git HEAD` 派生 tag，`.env` 只影响直接 compose；
   对齐用 `scripts/sync_env_image_tags.sh [--from-running|--check]`（=`make env-sync-tag`）。
@@ -49,10 +50,9 @@
   会备份 + md5 校验 + 重启（含 `deployment-observer`）。
 - 部署脚本改 `.env` 为 prod 值且**不还原**：收尾要恢复 `MOGO_PROFILE=test`、
   `MOGO_PLATFORM=linux/arm64`、删 `MOGO_PULL_POLICY`，并 `docker context use default`。
-- 大镜像失败会在远端 `~/mogo-deploy/images/` 残留 tar 打满分区，需手动清 + `docker image prune -f`。
+- 大镜像失败会在远端 `~/mogo-deploy/images/` 残留 tar 打满分区，需清 + prune。
 
 ## 五、通用坑
 
-- **zsh**：`"$s:latest"` 里的 `:l` 是参数修饰符，会产出 `chat-apiatest` 这类怪名 →
-  一律写 `"${s}:latest"`（复发两次）。
-- pytest `tmp_path` 用例需 `--basetemp`（沙箱 shim 冲突）。
+- **zsh**：`"$s:latest"` 的 `:l` 是修饰符 → `chat-apiatest` 怪名；一律用 `"${s}:latest"`。
+- pytest `tmp_path` 需 `--basetemp`（shim 冲突）。
