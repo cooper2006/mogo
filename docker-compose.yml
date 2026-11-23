@@ -112,6 +112,7 @@ x-dsh-runtime-host-template: &dsh-runtime-host-template
     bootstrap:
       condition: service_completed_successfully
   networks:
+    - _host
     - public
     - backend
   healthcheck:
@@ -852,6 +853,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
+      - _host
       - public
       - backend
     healthcheck:
@@ -1065,6 +1067,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
+      - _host
       - public
       - backend
     healthcheck:
@@ -1144,6 +1147,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
+      - _host
       - public
       - backend
     healthcheck:
@@ -1198,6 +1202,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
+      - _host
       - public
       - backend
     # worker 没有 HTTP 端口，探活的判据是「celery 进程还在、control 通道能应答」：
@@ -1371,6 +1376,7 @@ services:
       admin-web:
         condition: service_healthy
     networks:
+      - _host
       - public
       # backend 用于 /dsh-web/ 反代（转发到 dsh-runtime-host:3080）；
       # dsh-runtime-host 同时挂在 public 网络以访问外部模型 API。
@@ -1636,6 +1642,12 @@ secrets:
   mongo_keyfile:
     file: ${MOGO_MONGO_KEYFILE_HOST_FILE:-./secrets/mongo_keyfile}
 networks:
+  # Kiri 0.2.2 多网络容器只按「首网络」安装默认路由：首网络是 internal 的
+  # backend 时整条默认路由缺失，宿主/外网地址（含 host.docker.internal =
+  # 198.19.248.254）一律 ENETUNREACH，admin-api /models/discover 因此 502。
+  # 网络按名字字母序附加，`_`(0x5F) 排在 b/p 之前，故 _host 成为首网络、
+  # 把默认路由带回来。它非 internal，不改变这些容器的既有出网边界。
+  _host:
   public:
   backend:
     internal: true
