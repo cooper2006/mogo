@@ -451,6 +451,7 @@ test('a non-409 POST failure stops the run with one local failure notice and zer
         authToken: 'token-1',
         userId: 'user-1',
         mainId: 'main-1',
+        tenantId: 'tenant-1',
         viewerAuthor: { user_id: 'user-1', display_name: 'Viewer', avatar_url: null },
         locale: 'en',
         timezone: 'UTC',
