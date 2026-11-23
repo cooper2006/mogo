@@ -22,6 +22,13 @@ export function useChatArtifactActions(options: {
     if (document.object_path && ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm', 'html'].includes(document.type)) {
       return options.openFilePreview(document)
     }
+    // 演示文稿不能走下面的无差别文件预览兜底：只有确有在线数据（blueprint /
+    // deck_ir）时才打开演示编辑器，否则只下载，避免给出点不动的在线编辑入口。
+    if (document.type === 'ppt' || document.type === 'pptx') {
+      return document.bundle?.preview_metadata?.blueprint_artifact_path || document.bundle?.deck_ir_artifact?.object_path
+        ? options.openPresentationEditor(document, message)
+        : options.downloadDocument(document)
+    }
     if (document.object_path) return options.openFilePreview(document)
     if (document.local_artifact_id) {
       return /\.(?:py|js|jsx|ts|tsx|vue|sh|bash|css|scss|json|jsonc|ya?ml|xml|sql|toml|go|rs|java|c|h|cpp|hpp|md|txt|csv|tsv)$/i.test(document.filename || '')
@@ -29,11 +36,6 @@ export function useChatArtifactActions(options: {
         : options.openDocumentEditor(document, message, index)
     }
     if (['pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm'].includes(document.type)) return options.downloadDocument(document)
-    if (document.type === 'ppt' || document.type === 'pptx') {
-      return document.bundle?.preview_metadata?.blueprint_artifact_path || document.bundle?.deck_ir_artifact?.object_path
-        ? options.openPresentationEditor(document, message)
-        : options.downloadDocument(document)
-    }
     return options.openDocumentEditor(document, message, index)
   }
   function onArtifactEditPresentation(artifact: ArtifactItem, message: ChatMessage) {

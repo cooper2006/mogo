@@ -29,7 +29,7 @@ export type ToolCapabilityKey =
   | 'execution.v3.activity.call_tools'
 
 function toolCapability(item: ExecutionItemV3): ToolCapabilityKey | null {
-  const name = toolName(item).toLowerCase().replace(/[^a-z0-9]+/g, '_')
+  const name = String(item.payload?.name || item.payload?.display_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_')
   if (/(?:^|_)(todo_write|update_plan|write_plan)(?:_|$)/.test(name)) return 'execution.v3.activity.update_plan'
   if (/(?:^|_)(browser|navigate|click|fill|press|screenshot)(?:_|$)/.test(name)) return 'execution.v3.activity.use_browser'
   if (/(?:^|_)(web_search|search_web|internet_search|external_search)(?:_|$)/.test(name)) return 'execution.v3.activity.search_web'
@@ -54,6 +54,37 @@ export function toolCapabilityKeys(items: ExecutionItemV3[]): ToolCapabilityKey[
 export function toolName(item: ExecutionItemV3): string {
   return String(item.payload?.display_name || item.payload?.name || '').trim() || 'tool'
 }
+/**
+ * 一组被折叠的工具调用应显示的主导能力：优先取仍在 running 的那条，
+ * 否则取出现次数最多的能力，全空时退回通用 "调用工具" 标签。
+ */
+export function groupToolCapability(items: ExecutionItemV3[]): ToolCapabilityKey {
+  const active = [...items].reverse().find(item => item.status === 'running')
+  if (active) return toolActionLabelKey(active)
+  const counts = new Map<ToolCapabilityKey, number>()
+  for (const item of items) {
+    const key = toolActionLabelKey(item)
+    counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  return [...counts].sort((left, right) => right[1] - left[1])[0]?.[0]
+    || 'execution.v3.activity.call_tools'
+}
+
+/**
+ * 面向用户的工具显示名。插件工具可能只有短原生名（如 greet），
+ * 此时展示它，让“调用工具”不再匿名；内部 adapter 标识与内置动作标签不外露。
+ */
+export function toolDisplayName(item: ExecutionItemV3): string {
+  const displayName = String(item.payload?.display_name || '').replace(/\s+/g, ' ').trim()
+  const adapterName = String(item.payload?.name || '').trim()
+  const pluginName = String(item.payload?.plugin_name || '').trim()
+  if (pluginName && /^[a-z][a-z0-9_]{1,79}$/i.test(adapterName)) return adapterName
+  if ((!displayName || displayName === adapterName) && toolCapability(item) === null
+    && /^[a-z][a-z0-9]{1,39}$/i.test(adapterName)) return adapterName
+  if (!displayName || displayName === adapterName || /^[a-z][a-z0-9]*(?:[_.:-][a-z0-9]+)+$/i.test(displayName)) return ''
+  return displayName.slice(0, 80)
+}
+
 
 /** Localized, user-facing action label; raw adapter tool names remain audit metadata only. */
 export function toolActionLabelKey(item: ExecutionItemV3): ToolCapabilityKey {
@@ -104,6 +135,17 @@ function compactValue(value: unknown): string {
     return visible.join(' · ')
   }
   return ''
+}
+function commandSummary(value: unknown): string {
+  const command = typeof value === 'string' ? value.trim() : ''
+  if (!command) return ''
+  return command
+    .replace(/((?:^|\s)(?:--?(?:token|password|passwd|secret|api-key)|--header|-H)\s+)(?:"[^"]*"|'[^']*'|[^\s;&|]+)/gi, '$1[redacted]')
+    .replace(/(\b(?:authorization|x-api-key|api[_-]?key|access[_-]?token|token|password|passwd|secret)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s;&|]+)/gi, '$1[redacted]')
+    .replace(/(https?:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[redacted]@')
+    .replace(/([?&](?:token|api[_-]?key|password|secret)=)[^\s&#]+/gi, '$1[redacted]')
+    .replace(/\s+/g, ' ')
+    .slice(0, DETAIL_LIMIT)
 }
 
 function narrativeText(item: ExecutionItemV3): string {
@@ -221,12 +263,23 @@ export function toolCallSummary(item: ExecutionItemV3): string {
     if (fileValue) return friendlyFileValue(fileValue)
   }
   if (action === 'execution.v3.activity.search_code') return searchCodeSummary(args)
-  if (action === 'execution.v3.activity.run_commands') return compactValue(args.description).slice(0, DETAIL_LIMIT)
+  if (action === 'execution.v3.activity.run_commands') {
+    const command = commandSummary(args.command)
+    const description = compactValue(args.description)
+    return [command, description].filter(Boolean).join(' · ').slice(0, DETAIL_LIMIT)
+  }
   if (action === 'execution.v3.activity.update_plan') return ''
-  const description = compactValue(args.description)
-  return description || toolCallDetail(item)
+  const fallbackFile = filePathArgumentValue(args)
+  if (fallbackFile) return friendlyFileValue(fallbackFile).slice(0, DETAIL_LIMIT)
+  return compactValue(args.description).slice(0, DETAIL_LIMIT)
 }
 
+export function commandStatusLabelKey(item: ExecutionItemV3): string | null {
+  if (toolActionLabelKey(item) !== 'execution.v3.activity.run_commands') return null
+  if (item.status === 'running') return 'execution.v3.command_running'
+  if (item.status === 'failed') return 'execution.v3.command_failed'
+  return 'execution.v3.command_completed'
+}
 /** A schema-agnostic, redacted view of supplied call arguments for the detail list. */
 export function toolCallDetail(item: ExecutionItemV3): string {
   const args = normalizedArguments(item)

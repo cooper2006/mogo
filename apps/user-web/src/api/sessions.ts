@@ -1,5 +1,12 @@
 import axios from 'axios'
 
+/** 共享会话中一条消息的作者标识；与后端 ChatMessageAuthor 对应。 */
+export type ChatMessageAuthor = {
+  user_id: string
+  display_name: string | null
+  avatar_url: string | null
+}
+
 export type ChatMessage = {
   role: string
   content: string

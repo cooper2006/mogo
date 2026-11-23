@@ -581,3 +581,55 @@ export async function fetchOrgSkills(keyword = '', category = '', page = 1, page
   })
   return dataOf<{ items: OrgSkillItem[]; total: number }>(res) || { items: [], total: 0 }
 }
+
+/**
+ * DSH 插件提供的技能（P 系列 plugin runtime）。
+ * 与 fetchSelectableSkills 分开：插件技能走 /dsh-plugins/personal/*，
+ * 由插件事先声明可用性，前端在 7140ef24 合并中丢失了这两个入口。
+ */
+export async function fetchSelectablePluginSkills(payload: {
+  scope?: 'all' | 'user' | 'organization'
+  keyword?: string
+  cursor?: string
+  limit?: number
+}): Promise<SelectableSkillPage> {
+  const res = await api.get('/dsh-plugins/personal/selectable-skills', {
+    params: {
+      scope: payload.scope || 'all',
+      keyword: payload.keyword || '',
+      cursor: payload.cursor || '0',
+      limit: payload.limit || 20,
+    },
+    timeout: 15000,
+  })
+  const data = dataOf<SelectableSkillPage>(res) || { items: [], nextCursor: '', hasMore: false }
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    nextCursor: String(data.nextCursor || ''),
+    hasMore: Boolean(data.hasMore),
+  }
+}
+
+/** DSH 插件提供的斜杠命令，路由与规格同 fetchSelectablePluginSkills。 */
+export async function fetchSelectablePluginCommands(payload: {
+  scope?: 'all' | 'user' | 'organization'
+  keyword?: string
+  cursor?: string
+  limit?: number
+}): Promise<SelectableSkillPage> {
+  const res = await api.get('/dsh-plugins/personal/selectable-commands', {
+    params: {
+      scope: payload.scope || 'all',
+      keyword: payload.keyword || '',
+      cursor: payload.cursor || '0',
+      limit: payload.limit || 20,
+    },
+    timeout: 15000,
+  })
+  const data = dataOf<SelectableSkillPage>(res) || { items: [], nextCursor: '', hasMore: false }
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    nextCursor: String(data.nextCursor || ''),
+    hasMore: Boolean(data.hasMore),
+  }
+}

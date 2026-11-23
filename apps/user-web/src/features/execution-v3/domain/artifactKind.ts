@@ -7,10 +7,15 @@ export interface ArtifactIdentity {
   url?: string
   signed_url?: string
   content_type?: string
+  /** 演示文稿类工件内嵌的 bundle；决定 pptx 是否具备在线编辑能力。 */
+  bundle?: {
+    preview_metadata?: { blueprint_artifact_path?: string }
+    deck_ir_artifact?: { object_path?: string }
+  } | null
 }
 
 const SUPPORTED_KINDS = new Set([
-  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'md', 'txt', 'html',
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm', 'ppt', 'pptx', 'md', 'txt', 'html',
   'presentation_preview_bundle', 'email_draft', 'code_diff',
 ])
 
@@ -27,6 +32,7 @@ const MIME_KINDS: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.ms-excel': 'xls',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-excel.sheet.macroenabled.12': 'xlsm',
   'application/vnd.ms-powerpoint': 'ppt',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
   'text/markdown': 'md',

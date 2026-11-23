@@ -31,7 +31,15 @@ export function resolveArtifact(kind: string): ArtifactDescriptor {
 }
 
 export function resolveArtifactPresentation(artifact: ArtifactIdentity): ArtifactDescriptor {
-  return resolveArtifact(resolveArtifactKind(artifact))
+  const kind = resolveArtifactKind(artifact)
+  // 演示文稿只有在确有在线数据（blueprint 或 deck_ir）时才提供编辑/预览/导出，
+  // 否则会给出点不动或误导的“在线编辑”入口，只保留下载。
+  if (kind === 'ppt' || kind === 'pptx') {
+    const blueprint = artifact.bundle?.preview_metadata?.blueprint_artifact_path
+      || artifact.bundle?.deck_ir_artifact?.object_path
+    if (!blueprint) return { icon: ICON_PPT, labelKey: 'artifact.pptx', actions: ['download'] }
+  }
+  return resolveArtifact(kind)
 }
 
 export function resolveArtifactIcon(type: string): string {
@@ -40,15 +48,16 @@ export function resolveArtifactIcon(type: string): string {
 
 // ---- Built-in registrations ----
 registerArtifact('pdf',  { icon: ICON_PDF,  labelKey: 'artifact.pdf',  actions: ['preview', 'download'] })
-registerArtifact('docx', { icon: ICON_DOCX, labelKey: 'artifact.docx', actions: ['edit', 'download'] })
-registerArtifact('doc',  { icon: ICON_DOCX, labelKey: 'artifact.docx', actions: ['edit', 'download'] })
-registerArtifact('xlsx', { icon: ICON_XLSX, labelKey: 'artifact.xlsx', actions: ['download'] })
-registerArtifact('xls',  { icon: ICON_XLSX, labelKey: 'artifact.xlsx', actions: ['download'] })
+registerArtifact('docx', { icon: ICON_DOCX, labelKey: 'artifact.docx', actions: ['preview', 'download'] })
+registerArtifact('doc',  { icon: ICON_DOCX, labelKey: 'artifact.docx', actions: ['preview', 'download'] })
+registerArtifact('xlsx', { icon: ICON_XLSX, labelKey: 'artifact.xlsx', actions: ['preview', 'download'] })
+registerArtifact('xls',  { icon: ICON_XLSX, labelKey: 'artifact.xlsx', actions: ['preview', 'download'] })
+registerArtifact('xlsm', { icon: ICON_XLSX, labelKey: 'artifact.xlsx', actions: ['preview', 'download'] })
 registerArtifact('pptx', { icon: ICON_PPT,  labelKey: 'artifact.pptx', actions: ['edit', 'preview', 'export', 'download'] })
 registerArtifact('ppt',  { icon: ICON_PPT,  labelKey: 'artifact.pptx', actions: ['edit', 'preview', 'export', 'download'] })
 registerArtifact('presentation_preview_bundle',
                           { icon: ICON_PPT,  labelKey: 'artifact.pptx', actions: ['edit', 'preview', 'export'] })
-registerArtifact('md',   { icon: ICON_MD,   labelKey: 'artifact.md',   actions: ['copy', 'download'] })
+registerArtifact('md',   { icon: ICON_MD,   labelKey: 'artifact.md',   actions: ['preview', 'copy', 'download'] })
 registerArtifact('txt',  { icon: ICON_TXT,  labelKey: 'artifact.txt',  actions: ['download'] })
 registerArtifact('html', { icon: ICON_HTML, labelKey: 'artifact.html', actions: ['preview', 'download'] })
 registerArtifact('email_draft',
