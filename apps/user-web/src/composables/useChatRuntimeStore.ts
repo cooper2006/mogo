@@ -2,7 +2,7 @@ import { computed, reactive, ref } from 'vue'
 import { fetchOrgBilling } from '../api/auth'
 import { uploadChatDocument, uploadChatImage, type UploadedDocument, type UploadedImage } from '../api/chat'
 import { getSession, type ChatMessage, type SessionDetail } from '../api/sessions'
-import { fetchChatMessageEvents, startChatStream, type ChatStreamHandle } from './useChatStream'
+import { ChatStreamHttpError, fetchChatMessageEvents, startChatStream, type ChatStreamHandle } from './useChatStream'
 import { startSessionLiveStream, type SessionLiveAccessRevokedReason, type SessionLiveExecutionEvent, type SessionLiveStreamHandle } from './useSessionLiveStream'
 import { getLocale, t } from './i18n'
 import { resumeBrowserInterventionTaskUntilSettled } from './tasks/browserInterventionTaskFlow'
@@ -50,6 +50,8 @@ export type RuntimeMessage = {
   _id?: string
   _execV3?: ExecutionStoreV3
   _provisionalTextByItem?: Record<string, string>
+  /** 流被链路中断（非用户停止、非会话过期）的时刻，用于展示"连接已中断"。 */
+  _connectionLostAt?: number
   _backendSid?: string
   message_id?: string
   execution_events?: any[]
@@ -578,6 +580,8 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
   const applyAssistantEvent = (ev: ExecutionEventV3, options: { fromBackend?: boolean } = {}) => {
     const msg = findRuntimeMessage(pane, assistantMsg._id)
     if (!msg || !isExecutionEventV3(ev)) return
+    // 收到后端事件即证明链路已恢复，撤掉"连接已中断"标记。
+    if (options.fromBackend) msg._connectionLostAt = undefined
     const accepted = applyRuntimeV3Event(ensureExecV3(msg), ev)
     markBackendTerminal(backendStream, ev, Boolean(options.fromBackend))
     if (!accepted) return
@@ -608,6 +612,7 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
     while (!ctrl.signal.aborted) {
       try {
         const recovered = await fetchChatMessageEvents(messageId, after, { authToken: input.authToken })
+        assistantMsg._connectionLostAt = undefined
         for (const ev of recovered.events) applyAssistantEvent(ev, { fromBackend: true })
         after = recovered.next_cursor
         backendStream.cursor = recovered.next_cursor
@@ -635,8 +640,9 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
     ctrl.signal.addEventListener('abort', () => handle.abort())
     await handle.done
     if (!ctrl.signal.aborted && !backendStream.terminalReceived) {
-      // A proxy may close a streaming response cleanly. Verify the backend run
-      // reached a terminal state instead of treating EOF as task completion.
+      // 代理可能干净地关闭流（chunked 未收尾）。先标记连接丢失，再校验后端是否
+      // 真的到达终态，避免把 EOF 误判成任务完成。
+      assistantMsg._connectionLostAt = Date.now()
       await recoverDisconnectedStream(true)
     }
     if (pane.sessionId && input.userId && input.authToken) {
@@ -669,6 +675,8 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
     // stream via chatRuntime.reset(); recovering there would surface a bogus
     // "connection interrupted" row and re-poll with the already-cleared token.
     if (error?.name !== 'AbortError' && !ctrl.signal.aborted) {
+      // 非 HTTP 错误才是链路问题；后端明确回错码时不该显示"连接已中断"。
+      if (!(error instanceof ChatStreamHttpError)) assistantMsg._connectionLostAt = Date.now()
       const recovered = await recoverDisconnectedStream().catch(() => false)
       await recordLocalStreamError(assistantMsg, ctrl, input, error, recovered)
     }

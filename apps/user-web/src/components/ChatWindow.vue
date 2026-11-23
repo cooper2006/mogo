@@ -152,6 +152,8 @@ interface Message {
   content: string
   _id?: string
   _execV3?: ExecutionStoreV3
+  /** 流被链路中断的时刻；非用户停止、非会话过期，用于展示"连接已中断"。 */
+  _connectionLostAt?: number
   /** Backend chat session id captured from streaming response header */
   _backendSid?: string
   /** Question answers attached to the assistant turn (populated by projection) */
@@ -2247,6 +2249,7 @@ function formatErrorMessage(raw: string): string {
               <ExecutionViewV3
                 :store="ensureExecV3(msg)"
                 :live="isAssistantGenerating(idx, msg)"
+                :connection-lost-at="msg._connectionLostAt"
                 @resolve-permission="(rid: string, dec: 'allow'|'deny'|'always_allow') => onPermissionResolve(msg, rid, dec)"
               />
             </div>

@@ -3,6 +3,23 @@
 import type { ExecutionEventV3 } from '../features/execution-v3/domain/protocol'
 import { notifyAuthExpiredFromResponse, notifyAuthExpiredFromResponseAsync } from '../api/authExpiry'
 import { createStreamReadiness } from './tasks/streamReadiness'
+import { ChatStreamConnectionLostError, heartbeatDeadline } from './chatStreamHeartbeat'
+
+/**
+ * 非 2xx 的 chat-completions 响应。`code` 是 FastAPI dict-detail 里的错误码，
+ * 调用方按 status + code 区分服务端契约，不要依赖展示文案。
+ */
+export class ChatStreamHttpError extends Error {
+  status: number
+  code: string | null
+
+  constructor(status: number, code: string | null, message: string) {
+    super(message)
+    this.name = 'ChatStreamHttpError'
+    this.status = status
+    this.code = code
+  }
+}
 
 export interface ChatStreamRequest {
   messages: any[]
@@ -32,22 +49,32 @@ function buildChatStreamHeaders(opts: { authToken?: string | null }): Record<str
   return headers
 }
 
-/** 从失败响应体中提取人类可读的错误文案；解析失败时回退到状态码文案。 */
-async function readChatStreamError(resp: Response): Promise<string> {
+/**
+ * 从失败响应体中提取错误码与人类可读文案；解析失败时回退到状态码文案。
+ * `code` 兼容 FastAPI 的 dict-detail 与顶层两种契约，纯空白归一化为 null，
+ * 供调用方按 status + code 判定服务端语义。
+ */
+async function readChatStreamError(resp: Response): Promise<{ code: string | null; message: string }> {
   const fallback = `Request failed: ${resp.status}`
+  const normalizeCode = (value: unknown): string | null => {
+    if (typeof value !== 'string') return null
+    const trimmed = value.trim()
+    return trimmed || null
+  }
   try {
     if (String(resp.headers.get('content-type') || '').includes('application/json')) {
       const payload = await resp.json()
       const detail = payload?.detail
-      if (typeof detail === 'string' && detail.trim()) return detail.trim()
-      if (detail?.message) return String(detail.message)
-      if (payload?.message) return String(payload.message)
-      return fallback
+      const code = normalizeCode(detail?.code) ?? normalizeCode(payload?.code)
+      if (typeof detail === 'string' && detail.trim()) return { code, message: detail.trim() }
+      if (detail?.message) return { code, message: String(detail.message) }
+      if (payload?.message) return { code, message: String(payload.message) }
+      return { code, message: fallback }
     }
-    return (await resp.text()).trim() || fallback
+    return { code: null, message: (await resp.text()).trim() || fallback }
   } catch {
     // Ignore parse failures and keep the status-based fallback.
-    return fallback
+    return { code: null, message: fallback }
   }
 }
 
@@ -68,12 +95,29 @@ function captureStreamHeaders(resp: Response, handle: ChatStreamHandle, opts: {
 }
 
 /** 按行读取 NDJSON 响应体并逐条派发事件，尾部残行同样按完整事件处理。 */
-async function pumpChatStreamBody(body: NonNullable<Response['body']>, onEvent: (ev: ExecutionEventV3) => void): Promise<void> {
+async function pumpChatStreamBody(
+  body: NonNullable<Response['body']>,
+  onEvent: (ev: ExecutionEventV3) => void,
+  heartbeat?: { received: () => void; expired: () => boolean } | null,
+): Promise<void> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
   while (true) {
-    const { done, value } = await reader.read()
+    let chunk: { done: boolean; value?: Uint8Array }
+    try {
+      chunk = await reader.read()
+    } catch (error) {
+      // 截止时间到期时我们在本地 abort，read() 只会抛出底层的 'aborted'。
+      // 这种中止是我们自己触发的，必须还原成可识别的连接丢失错误，
+      // 否则上游会把它当成用户主动停止而静默吞掉。
+      if (heartbeat?.expired()) throw new ChatStreamConnectionLostError()
+      throw error
+    }
+    if (heartbeat?.expired()) throw new ChatStreamConnectionLostError()
+    const { done, value } = chunk
+    // 任何字节都证明链路仍在传输，包括服务端的心跳注释行。
+    heartbeat?.received()
     if (done) break
     buffer += decoder.decode(value, { stream: true })
     const lines = buffer.split('\n')
@@ -123,11 +167,23 @@ export function startChatStream(
       // Await the expiry dispatch: handleAuthExpired aborts this very stream, and
       // the caller must observe aborted before it classifies the failure below.
       await notifyAuthExpiredFromResponseAsync(resp, Boolean(opts.authToken))
-      if (!resp.ok) throw new Error(await readChatStreamError(resp))
+      if (!resp.ok) {
+        const { code, message } = await readChatStreamError(resp)
+        throw new ChatStreamHttpError(resp.status, code, message)
+      }
       captureStreamHeaders(resp, handle, opts)
       readiness.settle()
       if (!resp.body) throw new Error('No response body')
-      await pumpChatStreamBody(resp.body, onEvent)
+      // 响应头声明了心跳间隔时，用它给读取加一道截止时间：服务端至少每
+      // interval 秒发一行，静默超过阈值说明连接被中间代理切断，而不是
+      // 任务仍在推理。此时主动 abort 并抛出可识别的连接丢失错误。
+      const heartbeat = heartbeatDeadline(resp, ctrl)
+      try {
+        await pumpChatStreamBody(resp.body, onEvent, heartbeat)
+      } finally {
+        heartbeat?.close()
+      }
+      if (heartbeat?.expired()) throw new ChatStreamConnectionLostError()
     } finally {
       readiness.settle()
     }

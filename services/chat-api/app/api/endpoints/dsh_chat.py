@@ -16,7 +16,7 @@ from app.core.ids import is_valid_backend_id
 from app.core.quota_policy import QuotaExceededError, assert_quota_available
 from app.core.tenant import resolve_tenant_id
 from app.dsh_runtime.application import dsh_runtime_application
-from app.dsh_runtime.chat_service import ConversationBusyError
+from app.dsh_runtime.chat_service import ConversationBusyError, STREAM_HEARTBEAT_SECONDS
 from app.dsh_runtime.conversation import ConversationRepository
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.errors import DshRuntimeError
@@ -385,6 +385,9 @@ async def _start_chat_completions(
             "X-Message-Id": turn.message_id,
             "X-Execution-Protocol": "3",
             "X-Agent-Kernel": "dsh",
+            # 客户端据此设置读取截止时间：服务端至少每隔这么长时间发一行注释，
+            # 超过即说明连接被中间代理切断，而不是任务本身运行缓慢。
+            "X-Chat-Heartbeat-Seconds": str(STREAM_HEARTBEAT_SECONDS),
         },
     )
 
