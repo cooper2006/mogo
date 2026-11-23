@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# ⚠️ 2026-11-23：本地 k3s / k8s 未启用，用户明确表示暂不启用。
+# 本脚本保留为历史资料 / 未来参考，当前环境无 k3s 节点，请勿执行。
+# 日常开发走 Kiri 上的 Compose 栈（见 docs/dev-build-guide.md）。
+
 # k3s 本地开发部署：构建镜像 → 导出 tar → 传入 k3s 节点 → containerd 导入 → apply manifests → 验证
 #
 # Why this exists: 本地开发场景需要把代码改动推到 Kiri 上的 k3s 集群（节点容器 kiri-k8s）

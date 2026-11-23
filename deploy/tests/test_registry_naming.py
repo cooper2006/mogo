@@ -2,8 +2,8 @@
 
 锁三件事，避免回退成历史上的错误写法：
 
-1. **默认本地 context = `orbstack`**：kiri 引擎已下线，脚本默认值若回到 `kiri`，
-   不带参数运行会直接连不上（`docker --context kiri inspect` 失败）。
+1. **默认本地 context = `kiri`**：2026-11-23 从 OrbStack 全量迁回 Kiri（开源），
+   脚本默认值若变回 `orbstack`，不带参数运行会连到错的引擎。
 2. **registry 前缀只能来自变量**：`REMOTE_IMAGE_REGISTRY`（推送）/ `APP_IMAGE_REGISTRY`
    （清理），默认取 `MOGO_IMAGE_REGISTRY`。硬编码 `ghcr.io/mogoai` 是永远拉不到的
    分发名，切换后会让清理逻辑静默失效（2026-11-20 实测 prune 匹配不到任何镜像）。
@@ -29,10 +29,10 @@ def _read(rel: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_default_local_context_is_orbstack() -> None:
-    assert 'LOCAL_CONTEXT="${LOCAL_CONTEXT:-orbstack}"' in _read(PUSH)
-    assert 'LOCAL_CONTEXT="${LOCAL_CONTEXT:-orbstack}"' in _read(PRUNE)
-    assert 'CTX="${MOGO_DOCKER_CONTEXT:-orbstack}"' in _read(SWITCH)
+def test_default_local_context_is_kiri() -> None:
+    assert 'LOCAL_CONTEXT="${LOCAL_CONTEXT:-kiri}"' in _read(PUSH)
+    assert 'LOCAL_CONTEXT="${LOCAL_CONTEXT:-kiri}"' in _read(PRUNE)
+    assert 'CTX="${MOGO_DOCKER_CONTEXT:-kiri}"' in _read(SWITCH)
 
 
 def test_no_hardcoded_ghcr_registry_in_commands() -> None:

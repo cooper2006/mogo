@@ -2,9 +2,9 @@
 
 > 目的：把构建时"需要从互联网（尽量国内源）下载的文件"缓存到 `base-images/` 目录，**按 `amd64` / `arm64` 分架构保存**，再按架构生成 tar 文件，构建时离线使用，避免重复下载、加速本地/CI 构建。
 >
-> 环境说明（2026-11-20 更新）：本地开发栈跑在 **OrbStack** 上（`docker context ls` 里
-> `orbstack` 与 `default` 指向同一 daemon），`deploy/production/` 下三个脚本的默认
-> context 亦是 `orbstack`，日常无需传参。镜像统一用本地 Harbor `127.0.0.1:8080/movo`。
+> 环境说明（2026-11-23 更新）：本地开发栈跑在 **Kiri** 上（完全开源；已从闭源的 OrbStack
+> 全量迁回），全局默认 context 与 `deploy/production/` 下三个脚本的默认值均为 `kiri`，
+> 日常无需传参。镜像统一用本地 Harbor `127.0.0.1:8080/movo`。
 > 本文的 bundle 路径是宿主机共享文件，**不随引擎/context 变化，不需要迁移**；
 > 完整流程见 [`docs/dev-build-guide.md`](dev-build-guide.md)。
 
@@ -116,7 +116,7 @@ scripts/apt_packages_bundle.sh pack <service>                   # 仅重新打�
 
 ```bash
 mkdir -p base-images/pnpm-store/pnpm-cli/arm64
-docker --context orbstack cp \
+docker --context kiri cp \
   'mogo-dsh-runtime-host-1:/app/node_modules/.pnpm/@pnpm+exe.linux-arm64@12.14.0/node_modules/@pnpm/exe.linux-arm64/pnpm' \
   base-images/pnpm-store/pnpm-cli/arm64/pnpm
 chmod 0755 base-images/pnpm-store/pnpm-cli/arm64/pnpm
@@ -136,7 +136,7 @@ scripts/pnpm_store_bundle.sh status
 
 # 备选：从 BuildKit cache mount 导出 store。注意这会覆盖 fetch 的结果，
 # 且 cache 只含「那一次构建实际装过的包」，通常不完整。
-DOCKER_BIN=/opt/homebrew/bin/docker MOGO_DOCKER_CONTEXT=orbstack \
+DOCKER_BIN=/opt/homebrew/bin/docker MOGO_DOCKER_CONTEXT=kiri \
   scripts/pnpm_store_bundle.sh save
 ```
 
@@ -366,7 +366,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml \
 # 4) 重启 dev 栈（--no-build 复用镜像；镜像 digest 变化会自动重建对应容器）
 #    ./mogo CLI 会自动把 MOGO_VERSION 注入为 git HEAD 短哈希，不用显式传；
 #    .env 里的 MOGO_VERSION 不参与 CLI 路径（见 dev-build-guide.md §10 FAQ）。
-#    context 默认 orbstack（无需显式传）；上一步 build 也要用同一个 context。
+#    context 默认 kiri（无需显式传）；上一步 build 也要用同一个 context。
 ./mogo --profile dev up --no-build
 ```
 

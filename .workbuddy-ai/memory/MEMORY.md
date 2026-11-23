@@ -29,8 +29,8 @@
 
 ## 三、本地构建
 
-- 构建源 = **OrbStack**（kiri 引擎已下线）。三个脚本的默认 context 已是 **`orbstack`**
-  （2026-11-20 改），日常无需传参；要换引擎再显式传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
+- 构建源 = **Kiri**（2026-11-23 从 OrbStack 全量迁回；Kiri 开源、OrbStack 闭源）。
+  三个脚本默认 context = **`kiri`**，日常无需传参；换引擎再传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
 - 架构：**本地 test 构建 = `MOGO_PLATFORM=linux/arm64`（默认）**，只有给远端的**发布构建**
   才用 `linux/amd64`。compose v5.5.0 已拒绝 `DOCKER_DEFAULT_PLATFORM`，也不支持 `build --platform`。
 - 应用镜像 **10 个** = 7 核心 + sandbox 三件套；`./mogo build` 自动加 sandbox 两 profile；缺了会让远端 up 失败/误删镜像。
@@ -40,7 +40,7 @@
 
 ## 四、远端推送（离线 amd64 服务器 172.17.5.96）
 
-- 命令：`bash deploy/production/deploy-remote-push.sh --check`（context 默认 orbstack）；
+- 命令：`bash deploy/production/deploy-remote-push.sh --check`（context 默认 kiri）；
   `--force-push` 才覆盖远端同名 tag，`--sync-secrets` 同步两端密钥。
 - 比对看 **`RootFS.Layers` 层指纹**（跨存储引擎镜像 ID 天然不等）。
 - 远端 `up -d` 必须带 `COMPOSE_PROFILES=...,sandbox`：否则「离线包管理」读不到源（30s 超时）、

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# panweidb_up.sh — PanWeiDB (orbstack 容器) 一键拉起脚本
+# panweidb_up.sh — PanWeiDB (本地 kiri 容器) 一键拉起脚本（历史脚本，已被 compose 取代）
 #
 # ⚠️ 已被 compose 取代（2026-10-22）：PanWeiDB 现在由 docker-compose.yml 的
 #    `panweidb` 服务管理（profile: panweidb），入口是 deploy/panweidb/entrypoint.sh，
@@ -41,7 +41,7 @@
 #   bash scripts/pg/panweidb_up.sh --reinit   # 清空 data 目录，从头初始化（数据全丢！）
 #   bash scripts/pg/panweidb_up.sh --status   # 只打印状态，不改动
 #
-# 注意：本脚本操作 orbstack 里的 panweidb 容器，属运维操作；--reinit 会清空数据。
+# 注意：本脚本操作 kiri 里的 panweidb 容器，属运维操作；--reinit 会清空数据。
 
 set -euo pipefail
 
@@ -338,7 +338,7 @@ AUTH="$APP_USER:$APP_PW"
 echo "完成。连接方式（按客户端所在位置选择）："
 echo "  宿主机（裸进程 / 本机脚本）："
 echo "    postgresql://${AUTH}@127.0.0.1:$HOST_PORT/$APP_DB"
-echo "  另一个 Docker 容器（在 orbstack 网络内）："
+echo "  另一个 Docker 容器（在本地 Docker 网络内）："
 echo "    postgresql://${AUTH}@host.docker.internal:$HOST_PORT/$APP_DB"
 echo "  备用（容器真实 IP，重启容器后可能变化）："
 echo "    postgresql://${AUTH}@$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CONTAINER" 2>/dev/null || echo '<容器IP>'):$HOST_PORT/$APP_DB"

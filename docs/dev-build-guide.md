@@ -1,8 +1,8 @@
 # 本地开发环境：离线加速构建与重启服务
 
-> **状态**：现行指南（本地开发栈 = **OrbStack** 上的 Docker Compose）。
-> **引擎**：本地 Docker 引擎为 **OrbStack**（`docker context ls` 里 `orbstack` 与 `default`
-> 指向同一 daemon）；`deploy/production/` 下三个脚本的默认 context 亦是 `orbstack`，
+> **状态**：现行指南（本地开发栈 = **Kiri** 上的 Docker Compose）。
+> **引擎**：本地 Docker 引擎为 **Kiri**（完全开源；2026-11-23 已从闭源的 OrbStack 全量迁回，
+> 容器 / 卷 / 镜像均已迁移）。`deploy/production/` 下三个脚本的默认 context 亦是 `kiri`，
 > 日常**无需传任何 context 参数**。
 > **镜像仓库**：镜像统一用本地 Harbor `127.0.0.1:8080/movo`（见 §1.2）。
 > **版本基线**：`./mogo` CLI 自动取 `git rev-parse --short HEAD` 作为 tag，**不必显式传 `MOGO_VERSION`**（§7 / §10）。
@@ -12,7 +12,7 @@
 本文档覆盖「离线 bundle → 加载基础镜像 → 启动 / 离线构建 → 健康确认 → 排障」的完整流程，
 面向内网 / 离线环境下跑 mogo 自托管开发环境的工程师。
 
-**2026-11-20 实测基线**（arm64 / OrbStack）：
+**2026-11-20 实测基线**（arm64；2026-11-23 迁回 Kiri 后口径不变）：
 
 | 场景 | 结果 |
 |---|---|
@@ -28,7 +28,7 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| Docker context | `orbstack`（`default` 等价） | 脚本默认值已改为 `orbstack`；要换引擎再传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT` |
+| Docker context | `kiri`（全局默认已切到 kiri） | 三个脚本默认值均为 `kiri`；要换引擎再传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT` |
 | 宿主架构 | arm64（Apple Silicon） | 本地开发 / 演练一律 `linux/arm64` |
 | 发布架构 | `linux/amd64` | **仅**给离线远端服务器构建时使用（`MOGO_PLATFORM=linux/amd64`） |
 
@@ -123,8 +123,8 @@ MOGO_VERSION=latest          # 仅「绕过 CLI 直接用 docker compose」时�
 ```bash
 cd /Users/cooper/Github/mogo
 
-# 1) context 与引擎（默认已是 orbstack，无需传参）
-docker context show                       # → orbstack 或 default（同一 daemon）
+# 1) context 与引擎（默认已是 kiri，无需传参）
+docker context show                       # → kiri
 docker info --format '{{.ServerVersion}} {{.Architecture}}'   # → ... arm64
 
 # 2) 版本基线：CLI 自动注入 git HEAD，无需显式带 MOGO_VERSION
@@ -250,7 +250,7 @@ MOGO_BASE_IMAGE_POLICY=local ./mogo up
 
 参数说明：
 
-1. **不用传 context** —— 默认 `orbstack`；要指向别的引擎才传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
+1. **不用传 context** —— 默认 `kiri`；要指向别的引擎才传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
 2. `MOGO_BASE_IMAGE_POLICY=local` —— **推荐**。禁用联网拉基础镜像，缺任一个会在创建容器**之前**
    失败并报出镜像名。不设则用默认 `reuse`：本地有就复用，缺了会尝试联网，国内网络下容易挂住。
 3. **`MOGO_VERSION` 不用传** —— CLI 先 `export MOGO_VERSION="${MOGO_VERSION:-$(git rev-parse --short HEAD)}"`，
@@ -468,5 +468,5 @@ docker volume ls --format '{{.Name}}' | grep '^mogo_'
 | [`deploy/production/REMOTE-PUSH-DEPLOY.md`](../deploy/production/REMOTE-PUSH-DEPLOY.md) | 离线远端（amd64）推送部署全流程 |
 | [`docs/environments.md`](environments.md) | dev / test / prod 三环境变量与 profile 对照 |
 
-*最后更新：2026-11-20（引擎统一为 OrbStack、镜像统一到本地 Harbor、离线 bundle 改为前置解包阶段；
-按实测重写耗时与排障，移除双引擎迁移期的历史内容）*
+*最后更新：2026-11-23（本地引擎从 OrbStack 迁回 Kiri —— Kiri 完全开源；三个脚本默认 context 回到 `kiri`。
+2026-11-20 的 Harbor 命名、离线 bundle 前置解包、实测耗时与排障口径保留）*

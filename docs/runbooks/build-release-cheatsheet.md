@@ -18,7 +18,7 @@
 
 补充两条相关硬约束：
 
-- **内容比对看层指纹**（`RootFS.Layers`），不是镜像 ID —— OrbStack 与远端存储引擎不同，ID 天然不等。
+- **内容比对看层指纹**（`RootFS.Layers`），不是镜像 ID —— Kiri 与远端存储引擎不同，ID 天然不等。
 - **两端共享外部 PanWeiDB 时 `deployment-secrets` 必须一致**，否则模型 API Key 解密失败（`--sync-secrets` 修复）。
 
 ---
@@ -29,17 +29,17 @@
 
 ```bash
 cd /Users/cooper/Github/mogo
-# 本地 test 构建（arm64）：context 默认已是 orbstack（kiri 引擎下线），无需传参
+# 本地 test 构建（arm64）：context 默认 kiri（2026-11-23 从 OrbStack 迁回），无需传参
 ./mogo build
 
 # 发布版（amd64，给远端）：显式覆盖平台 + 用宿主机预构建的前端 dist
 MOGO_PLATFORM=linux/amd64 MOGO_PREBUILT_DIST=true \
-  docker --context orbstack compose -f docker-compose.yml -f docker-compose.build.yml \
+  docker --context kiri compose -f docker-compose.yml -f docker-compose.build.yml \
   --profile single-host --profile sandbox --profile sandbox-image build
 ```
 
 - **本地 test = `linux/arm64`**（默认），**只有发布构建才用 `linux/amd64`**。写反了会在 arm64 宿主机上跑 amd64 镜像，或远端跑不动 arm64 镜像。
-- context 默认 `orbstack`（2026-11-20 起）；要换引擎显式传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
+- context 默认 `kiri`（2026-11-23 起；Kiri 开源）；要换引擎显式传 `LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`。
 
 - 应用镜像 **10 个** = 7 核心 + `sandbox-manager` / `sandbox-egress` / `sandbox-script`。缺 sandbox 三件套 → 远端 up 失败、prune 误删在跑镜像。
 - 前端 `dist` 必须在宿主机预构建（QEMU 下 vite/esbuild 崩）。
@@ -84,7 +84,7 @@ bash deploy/production/switch-base-image-arch.sh amd64     # 6 个干净名基�
 # ⚠️ 必须显式指定镜像名，否则 compose 会用 .env 里 arm64 的 commit tag，把它覆盖成 amd64
 APT_OFFLINE_INSTALL=true PIP_OFFLINE_INSTALL=true INSTALL_SYSTEM_DEPS_AT_BUILD=true \
 MOGO_PLATFORM=linux/amd64 MOGO_ADMIN_API_IMAGE=127.0.0.1:8080/movo/admin-api:amd64check \
-  docker --context orbstack compose -f docker-compose.yml -f docker-compose.build.yml \
+  docker --context kiri compose -f docker-compose.yml -f docker-compose.build.yml \
   --profile single-host build --progress=plain admin-api 2>&1 | tee /tmp/amd64.log
 
 grep -E "offline for amd64|falling back to the network" /tmp/amd64.log   # 离线标志

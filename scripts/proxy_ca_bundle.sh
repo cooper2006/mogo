@@ -87,8 +87,27 @@ cmd_export() {
   fi
 
   mkdir -p "$(dirname "${CA_CACHE}")"
-  if ! docker exec "${container}" cat /etc/ssl/certs/orbstack-root.crt > "${CA_CACHE}"; then
+  # 2026-11-23：本地引擎从 OrbStack 迁到 Kiri，证书名不再固定。
+  # 可用 PROXY_CA_CERT_PATH 显式指定，否则按常见路径探测；Kiri 默认不注入代理 CA，
+  # 探测不到时保留已有的 base-images/ca/proxy-root.crt 缓存即可。
+  local cert_path="${PROXY_CA_CERT_PATH:-}"
+  if [[ -z "${cert_path}" ]]; then
+    local candidate
+    for candidate in \
+      /etc/ssl/certs/orbstack-root.crt \
+      /etc/ssl/certs/kiri-root.crt \
+      /etc/ssl/certs/proxy-root.crt \
+      /usr/local/share/ca-certificates/proxy-root.crt; do
+      if docker exec "${container}" test -r "${candidate}" 2>/dev/null; then
+        cert_path="${candidate}"
+        break
+      fi
+    done
+  fi
+  if [[ -z "${cert_path}" ]] \
+     || ! docker exec "${container}" cat "${cert_path}" > "${CA_CACHE}"; then
     printf 'Could not read the proxy CA from %s.\n' "${container}" >&2
+    printf 'Set PROXY_CA_CERT_PATH to the in-container cert path; existing cache is kept.\n' >&2
     return 1
   fi
   printf 'Stored %s (%s bytes).\n' "${CA_CACHE}" "$(wc -c < "${CA_CACHE}" | tr -d ' ')"

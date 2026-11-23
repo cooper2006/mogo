@@ -1,14 +1,14 @@
 # k3s 本地开发部署指南
 
-> **状态：可选备用（非默认本地开发栈）**。本地开发默认走 **OrbStack**（`docker context ls` 的 `orbstack` / `default`）上的 Docker Compose 栈（见 [`docs/dev-build-guide.md`](dev-build-guide.md)）。本指南仅在「改动需要真实 k8s 集群验证」时使用：k8s manifest / 网络策略 / PVC / hostPort 等只能在 k3s 里看效果，或回归测试 A5（本体权限容器内 e2e）。用完即走——`kiri k8s start` 临时拉起、验证完 `kiri k8s stop` 收掉，**不常驻**。
+> **状态：当前未启用，且暂不启用（2026-11-23 用户明确）**。本地开发只走 **Kiri**（`docker context ls` 的 `kiri`）上的 Docker Compose 栈（见 [`docs/dev-build-guide.md`](dev-build-guide.md)），**不启用 k8s / k3s**。
 >
-> ⚠️ **2026-11-20 引擎变更**：本地默认引擎已是 **OrbStack**（`kiri` 已下线）。
-> 本文正文中的 `kiri k8s ...` 命令属旧引擎的 k3s 拉起方式，**需按当前引擎的等价做法替换**
-> （k3s 部分未随引擎迁移重写）；与本地日常开发无关，仅在做真实集群验证时参考。
+> ⚠️ **不要执行** `kiri k8s start`、`scripts/k3s-rebuild-deploy.sh` 或本文其它拉起 / 部署命令：
+> 目前没有 k3s 节点，执行只会报错或把本机端口占用搞乱。本文保留为**历史资料 / 未来若决定启用时的参考**，
+> 本轮刷新文档时**没有验证其中任何 k8s 步骤在当前环境仍可用**。
 >
-> 目的：把代码改动推到 Kiri 上的 k3s 集群（节点容器 `kiri-k8s`）跑起来做本地验证。
-> **不涉及生产部署逻辑** —— `deploy/production/*` 完全不动。
-> 配套脚本：`scripts/k3s-rebuild-deploy.sh`
+> 原文定位（历史）：本指南曾用于在 Kiri 的 k3s 节点容器（`kiri-k8s`）里验证 k8s manifest /
+> 网络策略 / PVC / hostPort 及回归 A5；与生产部署无关 —— `deploy/production/*` 完全不动。
+> 配套脚本 `scripts/k3s-rebuild-deploy.sh` 同样处于未启用状态。
 
 ---
 

@@ -2,6 +2,8 @@
 # =============================================================================
 # mogo 远程部署 —— 推送「本地已构建镜像」到离线远端 daemon
 # -----------------------------------------------------------------------------
+# 2026-11-23：本地引擎已从 OrbStack 迁回 Kiri（Kiri 完全开源；OrbStack 闭源）。
+# 容器 / 卷 / 镜像已全量迁移，本脚本默认 LOCAL_CONTEXT=kiri。
 # 前置：应用镜像已在本机 docker context（默认 LOCAL_CONTEXT，见下）按 AMD64 +
 #       当前代码离线构建完成（见 docker-compose.build.yml + base-images/ 离线依赖包）。
 # 本脚本只负责：
@@ -48,7 +50,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${ROOT_DIR}"
 
 DOCKER_BIN="${DOCKER_BIN:-docker}"
-LOCAL_CONTEXT="${LOCAL_CONTEXT:-orbstack}"
+LOCAL_CONTEXT="${LOCAL_CONTEXT:-kiri}"
 OVERRIDE="docker-compose.prod-external-panweidb.yml"
 ENV_FILE="${ROOT_DIR}/.env"
 PLATFORM="linux/amd64"

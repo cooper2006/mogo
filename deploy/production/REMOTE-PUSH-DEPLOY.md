@@ -4,7 +4,7 @@
 > 下次执行直接照本手册跑，无需重新摸索。
 >
 > ⚠️ **与 `README.md`（Portainer Stack 离线 tar 路线）是两套独立流程**，不要混用。
-> 本路线适用：镜像在**本地 OrbStack（default context）已构建好**，通过 **docker context over SSH**
+> 本路线适用：镜像在**本地 Kiri（kiri context）已构建好**，通过 **docker context over SSH**
 > 把镜像直接 push 到离线远端并 `up -d`。无需走 `prepare-release.sh` 打包 tar，
 > 也无需 Portainer。
 
@@ -14,7 +14,7 @@
 
 ```
 ┌────────────────────┐         docker context over SSH        ┌───────────────────────────┐
-│  本地 Mac (OrbStack) │  save | load  (镜像流)  +  scp 配置     │  生产远端 172.17.5.96:22    │
+│  本地 Mac (Kiri)     │  save | load  (镜像流)  +  scp 配置     │  生产远端 172.17.5.96:22    │
 │  arm64 宿主          │ ─────────────────────────────────────▶ │  amd64 / Docker 26.1.3     │
 │  构建源 = amd64 镜像 │                                         │  离线（无外网出口）          │
 └────────────────────┘                                         └───────────────────────────┘
@@ -62,10 +62,9 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 
 - [ ] **本地 docker + compose 插件** 已安装（`docker compose version` 可用）。
 - [ ] **sshpass** 已安装（`brew install hudochenkov/sshpass/sshpass` 或等价源），用于密码方式 SSH 登录远端。
-- [ ] **本地构建源 context**：Kiri 引擎已下线（2026-11-20 核实），现用 **OrbStack（`default` context）**。
-      本手册所有本地侧命令都要显式传 `docker --context default`，推送/切换脚本传
-      **`LOCAL_CONTEXT=default`**（push 脚本）与 **`MOGO_DOCKER_CONTEXT=default`**（switch-base-image-arch.sh）——
-      两个脚本的默认 context 已改为 **`orbstack`**（2026-11-20），一般无需传参；要换引擎再显式覆盖。
+- [ ] **本地构建源 context**：2026-11-23 已从 OrbStack 全量迁回 **Kiri**（完全开源；容器 / 卷 / 镜像均已迁移）。
+      本地侧命令用 `docker --context kiri`，推送/切换脚本的默认值也已是 **`kiri`**
+      （`LOCAL_CONTEXT` / `MOGO_DOCKER_CONTEXT`），一般无需传参；要换引擎再显式覆盖。
 - [ ] **`base-images/` 离线依赖包已缓存**（见步骤 A），build 时离线取 apt/pip/playwright/docling。
 - [ ] **`deploy/production/remote.env` 存在且 `chmod 600`**（含远端 SSH 密码）；已加 `.gitignore`，**禁止提交**。
       ⚠️ 密码含 `$` `#` 等特殊字符时**必须用单引号**（脚本用 `. file` source 本文件，
@@ -114,7 +113,7 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 **前置（缺一不可）**：
 
 1. 基础镜像干净名切到 amd64：`bash deploy/production/switch-base-image-arch.sh amd64`
-   （context 默认 `orbstack`，无需传参）。不切的话 QEMU 构建会报
+   （context 默认 `kiri`，无需传参）。不切的话 QEMU 构建会报
    `InvalidBaseImagePlatform: node:24-bookworm-slim was pulled with platform "linux/arm64"`。
    构建完成后本地 dev 需切回 `... arm64`（见步骤 E）。
 2. 生成 pnpm 离线包（见 3.1），否则三个 Node 服务的 `offline-bundles` 阶段 `COPY` 会报 "not found"。
@@ -164,7 +163,7 @@ docker --context default compose \
 - `MOGO_PLATFORM=linux/amd64`：服务级 platform（新版 compose 唯一有效路径），取代已失效的 `DOCKER_DEFAULT_PLATFORM`。
 - `MOGO_PREBUILT_DIST=true`：两个前端跳过容器内 `pnpm run build`，直接使用宿主机 `dist`
   （`apps/*/.dockerignore` 已放开 `dist/`）。默认 `false`，本地 arm64 dev 行为完全不变。
-- `--context default`：Kiri 已下线，构建发生在本地 OrbStack（务必显式指定，避免误用远端 context）。
+- `--context kiri`：构建发生在本地 Kiri（务必显式指定，避免误用远端 context）。
 - `--profile single-host`：`dsh-runtime-host` 默认带 `single-host` profile，需显式启用。
 - **`--profile sandbox` / `--profile sandbox-image`**：`sandbox-egress` / `sandbox-script` 带 profile，
   不加会跳过构建 → 远端 up 时报缺镜像。`sandbox-manager` 无 profile 但 `deployment-observer` 必须用它。
@@ -191,7 +190,7 @@ done
 
 > 基础镜像（`alpine:3.21` / `nginx:...` / `redis:...` / `semitechnologies/weaviate:1.25.7`）
 > 也需是 amd64 且为**规范名**存在于本地 daemon。脚本 `push_image` 会在推送时校验架构，
-> 非 amd64 会跳过并告警。切换用 `bash deploy/production/switch-base-image-arch.sh amd64`（context 默认 orbstack）
+> 非 amd64 会跳过并告警。切换用 `bash deploy/production/switch-base-image-arch.sh amd64`（context 默认 kiri）
 > （见 3.2 前置 1）；缺失时该脚本会从 `base-images/images/amd64/*.tar` load 补齐。
 
 ---
@@ -213,7 +212,7 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --force-push 
 LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --sync-secrets
 ```
 
-> `LOCAL_CONTEXT` 指定**本地构建源** context，默认 **`orbstack`**（2026-11-20 起；
+> `LOCAL_CONTEXT` 指定**本地构建源** context，默认 **`kiri`**（2026-11-23 起；
 > 此前默认 `kiri`，引擎下线后不传会直接失败）。要指向别的引擎（如 `default`）再显式传。
 > 远端 context 由 `remote.env` 的 `DOCKER_CONTEXT=mogo-remote` 决定，两者不要混淆。
 
@@ -259,7 +258,7 @@ LOCAL_CONTEXT=default bash deploy/production/deploy-remote-push.sh --sync-secret
    - `两端都有但指纹不同` → **默认只告警**（记入 stale 清单，不推送）；加 `--force-push` 才覆盖远端 tag。
    - 传输方式：≤ `PUSH_STREAM_MAX_MB`（默认 200）走 `save|load` 管道；更大的镜像走
      **本地导出 tar → scp → 远端本地 `docker load`**，并校验远端镜像**层指纹（RootFS.Layers）**
-     与本地一致（注意：OrbStack 与远端 daemon 的存储引擎不同，**镜像 ID 天然不等**，
+     与本地一致（注意：Kiri 与远端 daemon 的存储引擎不同，**镜像 ID 天然不等**，
      比对必须看层指纹而不是 ID）。
 7. **同步网关配置到远端**：把 `deploy/docker/nginx.conf`、`deploy/canary/nginx-canary.conf`、
    `deploy/tls/*.pem` **scp** 到远端 `/home/bonc/mogo-deploy/`，并以**远端绝对路径**
@@ -379,7 +378,7 @@ cd ~/harbor && docker compose up -d       # nginx 退出 / jobservice 重启循�
 
 ## 5. 步骤 C：验证 & 日常运维命令
 
-所有远端命令都显式带 `--context mogo-remote`（本机 `default`（OrbStack）context 可能被脚本切到 `mogo-remote`，显式指定最稳）；涉及服务清单的 `compose` 子命令还要带 `COMPOSE_PROFILES=sandbox`，否则看不到 sandbox 三个服务：
+所有远端命令都显式带 `--context mogo-remote`（本机 `kiri` context 可能被脚本切到 `mogo-remote`，显式指定最稳）；涉及服务清单的 `compose` 子命令还要带 `COMPOSE_PROFILES=sandbox`，否则看不到 sandbox 三个服务：
 
 ```bash
 # 服务状态（含依赖顺序）
@@ -427,7 +426,7 @@ bash deploy/production/prune-old-app-images.sh
 # 预览将删除哪些（不真正删）
 bash deploy/production/prune-old-app-images.sh --dry-run
 
-# 同时清理本地（OrbStack default）旧 commit tag（⚠️ 见下方注意）
+# 同时清理本地（Kiri）旧 commit tag（⚠️ 见下方注意）
 bash deploy/production/prune-old-app-images.sh --local
 ```
 
@@ -450,7 +449,7 @@ prod 值写进了本机 `.env`，且**不会自动还原**；基础镜像也被�
 test/arm64 开发，必须手动复位（2026-11-20 固化）：
 
 ```bash
-# 1) 基础镜像切回 arm64（context 默认 orbstack，无需传）
+# 1) 基础镜像切回 arm64（context 默认 kiri，无需传）
 bash deploy/production/switch-base-image-arch.sh arm64
 
 # 2) .env 改回 test 语义（把脚本注入的 prod 值还原）
@@ -460,7 +459,7 @@ sed -i.bak \
   -e '/^MOGO_PULL_POLICY=never$/d' \
   .env && rm -f .env.bak
 
-# 3) context 切回本地 OrbStack，重启本地 test 栈
+# 3) context 切回本地 Kiri，重启本地 test 栈
 docker context use default
 ./mogo --lang zh-CN --profile test up
 ```
@@ -530,7 +529,7 @@ docker context use default
 - `remote.env` 含远端 SSH 密码、`.env` 含 PanWeiDB 密码，二者均已 gitignore，**禁止提交**到仓库。
 - 脚本自动把网关配置 scp 到远端 `bonc` HOME 下的 `mogo-deploy/`，请确保该目录权限合理。
 - 远端是离线环境，所有镜像必须来自本地推送；不要指望 `up -d` 时联网拉取。
-- 本机 OrbStack（default context，原 Kiri）作为构建源，可能同时跑着 dev 栈（用旧 commit tag）。清理本机旧镜像前先确认不影响本地开发（见步骤 D 注意）。
+- 本机 Kiri（kiri context；2026-11-23 从 OrbStack 迁回）作为构建源，可能同时跑着 dev 栈（用旧 commit tag）。清理本机旧镜像前先确认不影响本地开发（见步骤 D 注意）。
 - Docker daemon 访问等同于宿主机 root，远端 `bonc` 用户需有 docker 执行权限。
 
 ---
@@ -541,14 +540,13 @@ docker context use default
 
 | 环境 | 架构 | Docker Context | 用途 |
 |------|------|----------------|------|
-| **OrbStack**（本地开发，原 Kiri 已下线） | arm64 | `default` | 本地开发、测试、amd64 交叉构建源 |
+| **Kiri**（本地开发；2026-11-23 从 OrbStack 迁回） | arm64 | `kiri` | 本地开发、测试、amd64 交叉构建源 |
 | **172.17.5.96**（远程生产） | amd64 | `mogo-remote` | 生产部署 |
 
-> Kiri 引擎于 2026-11 下线（`~/.kiri` socket 不存在、Applications 无）。本手册的本地侧命令
-> 用 `docker --context orbstack`（= OrbStack，`default` 亦指向同一 daemon），三个脚本的
-> 默认 context 已是 `orbstack`，无需传参；如指向别的引擎再用 `LOCAL_CONTEXT`（push）与
-> `MOGO_DOCKER_CONTEXT`（默认 `orbstack`）。三个脚本的默认 context 均已改为 `orbstack`，
-> 一般无需传参。
+> 2026-11-23：本地引擎已从 OrbStack（闭源）全量迁回 Kiri（完全开源），
+> 容器 / 卷 / 镜像均已迁移。本手册的本地侧命令用 `docker --context kiri`，三个脚本的
+> 默认 context 均为 `kiri`，无需传参；如指向别的引擎再用 `LOCAL_CONTEXT`（push）与
+> `MOGO_DOCKER_CONTEXT`。
 
 ### 关键注意
 
@@ -569,15 +567,17 @@ docker context use default
 
 4. **Context 切换**：
    ```bash
-   # 切换到 arm64 本地开发（Kiri 已下线，本地引擎现为 OrbStack 的 default）
-   docker context use default
+   # 切换到 arm64 本地开发（2026-11-23 起本地引擎为 Kiri）
+   docker context use kiri
    
    # 切换到 amd64 远程生产
    docker context use mogo-remote
    ```
 
 5. **文档对应**：
-   - `docs/dev-build-guide.md` → arm64 本地开发**现行**指南（2026-11-08 起，原名 `docs/dory-dev-build-guide.md`；当前运行端为 **OrbStack（default context）**，kiri / dory 引擎均已下线）
+   - `docs/dev-build-guide.md` → arm64 本地开发**现行**指南（2026-11-08 起，原名 `docs/dory-dev-build-guide.md`；当前运行端为 **Kiri（kiri context；2026-11-23 从 OrbStack 迁回）**，dory 已停用）
    - `docs/kiri-dev-build-guide.md` → Kiri 时代 arm64 指南（已停用，仅历史）
    - `deploy/production/REMOTE-PUSH-DEPLOY.md` → amd64 架构部署指南（本文档）
-   - 注：2026-11-20 起本路线的本地构建源已从 kiri 迁移到 OrbStack（kiri 引擎下线）。原先「固定在 kiri 以复用 buildx 缓存与 mogo-local-reg」的说法已失效——OrbStack 同样保留本地镜像与构建缓存，构建产物与推送路径不受影响。迁移方式即：命令用 `docker --context orbstack`；脚本默认 context 已改为 `orbstack`（2026-11-20），无需每次传 `LOCAL_CONTEXT`。
+   - 注：2026-11-23 起本地构建源从 OrbStack **迁回 Kiri**（Kiri 开源 / OrbStack 闭源），
+     容器 / 卷 / 镜像已全量迁移；原先「固定在 kiri 以复用 buildx 缓存与 mogo-local-reg」
+     的口径恢复有效。命令用 `docker --context kiri`，三个脚本默认 context 已回到 `kiri`。
