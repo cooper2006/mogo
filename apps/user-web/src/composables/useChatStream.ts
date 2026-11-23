@@ -1,7 +1,7 @@
 // Thin wrapper around POST /chat/completions that pumps NDJSON lines into a callback.
 
 import type { ExecutionEventV3 } from '../features/execution-v3/domain/protocol'
-import { notifyAuthExpiredFromResponse } from '../api/authExpiry'
+import { notifyAuthExpiredFromResponse, notifyAuthExpiredFromResponseAsync } from '../api/authExpiry'
 import { createStreamReadiness } from './tasks/streamReadiness'
 
 export interface ChatStreamRequest {
@@ -120,7 +120,9 @@ export function startChatStream(
         body: JSON.stringify(body),
         signal: ctrl.signal,
       })
-      notifyAuthExpiredFromResponse(resp, Boolean(opts.authToken))
+      // Await the expiry dispatch: handleAuthExpired aborts this very stream, and
+      // the caller must observe aborted before it classifies the failure below.
+      await notifyAuthExpiredFromResponseAsync(resp, Boolean(opts.authToken))
       if (!resp.ok) throw new Error(await readChatStreamError(resp))
       captureStreamHeaders(resp, handle, opts)
       readiness.settle()

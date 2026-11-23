@@ -665,15 +665,21 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
       })
     }
   } catch (error: any) {
-    if (error?.name !== 'AbortError') {
+    // An aborted transport is never a network failure. Session expiry aborts the
+    // stream via chatRuntime.reset(); recovering there would surface a bogus
+    // "connection interrupted" row and re-poll with the already-cleared token.
+    if (error?.name !== 'AbortError' && !ctrl.signal.aborted) {
       const recovered = await recoverDisconnectedStream().catch(() => false)
       await recordLocalStreamError(assistantMsg, ctrl, input, error, recovered)
     }
   } finally {
     // Returning here intentionally overrides any error/value from the try block
-    // only when this operation was superseded; see control-flow note above.
-    // eslint-disable-next-line no-unsafe-finally -- intentional early return when operation superseded
-    if (pane.operationId !== operationId) return
+    // only when this operation was superseded or the pane was dropped by a login
+    // reset. reset() clears state.panes without bumping operationId, so pane
+    // identity is the only reliable signal; refreshing afterwards would fire
+    // secondary requests with the token that reset just cleared.
+    // eslint-disable-next-line no-unsafe-finally -- intentional early return when superseded
+    if (pane.operationId !== operationId || !state.panes.includes(pane)) return
     // Transport completion owns the running flag. Clear it before any optional
     // refresh callback so a slow or failed sidebar/billing request can never
     // leave the composer stuck in its loading state.

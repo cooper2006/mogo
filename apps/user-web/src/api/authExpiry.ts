@@ -38,14 +38,24 @@ export function notifyAuthExpired(reason?: string): void {
   window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
 }
 
-export function notifyAuthExpiredFromResponse(response: Response, authenticated: boolean): void {
-  if (authenticated && response.status === 401) {
-    void response
-      .clone()
-      .json()
-      .then((body) => notifyAuthExpired(describeAuthFailure(body)))
-      .catch(() => notifyAuthExpired('401 Unauthorized'))
+/**
+ * 解析 401 响应体后再派发过期事件。
+ *
+ * 调用方若依赖"过期事件已派发"这一前置条件（例如在途流依赖 ``handleAuthExpired``
+ * 先中止本地请求），必须 await 本函数。否则 ``response.clone().json()`` 的解析会与
+ * 紧随其后的失败处理形成竞态，令中止晚于错误处理，从而多走一次断线恢复。
+ */
+export async function notifyAuthExpiredFromResponseAsync(response: Response, authenticated: boolean): Promise<void> {
+  if (!authenticated || response.status !== 401) return
+  try {
+    notifyAuthExpired(describeAuthFailure(await response.clone().json()))
+  } catch {
+    notifyAuthExpired('401 Unauthorized')
   }
+}
+
+export function notifyAuthExpiredFromResponse(response: Response, authenticated: boolean): void {
+  void notifyAuthExpiredFromResponseAsync(response, authenticated)
 }
 
 export function installAuthExpiryInterceptor(client: AxiosInstance): void {
