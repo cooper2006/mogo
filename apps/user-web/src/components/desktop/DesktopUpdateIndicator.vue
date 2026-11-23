@@ -90,9 +90,9 @@ async function primaryAction() {
 .desktop-update-popover__error { max-height:80px; overflow:auto; margin:12px 0 0; color: var(--mg-danger-text); font-size:12px; line-height:1.5; }
 .desktop-update-popover__action { width:100%; min-height:40px; margin-top:14px; border:0; border-radius:10px; background: var(--mg-brand); color: #fff; font-size:13px; font-weight:600; cursor:pointer; }
 .desktop-update-popover__action:hover { background: var(--mg-brand); }
-:global(html.theme-dark) .desktop-update-trigger { background: #1e3a5f; color: var(--mg-brand-text); }
-:global(html.theme-dark) .desktop-update-popover { border-color: var(--mg-brand-soft-border); background:rgba(15,23,42,.98); color: var(--mg-text-2); }
-:global(html.theme-dark) .desktop-update-popover__heading strong { color: var(--mg-text-1); }
-:global(html.theme-dark) .desktop-update-popover__heading p { color: var(--mg-text-3); }
-:global(html.theme-dark) .desktop-update-popover__track { background: #334155; }
+:global(html.theme-dark .desktop-update-trigger) { background: #1e3a5f; color: var(--mg-brand-text); }
+:global(html.theme-dark .desktop-update-popover) { border-color: var(--mg-brand-soft-border); background:rgba(15,23,42,.98); color: var(--mg-text-2); }
+:global(html.theme-dark .desktop-update-popover__heading strong) { color: var(--mg-text-1); }
+:global(html.theme-dark .desktop-update-popover__heading p) { color: var(--mg-text-3); }
+:global(html.theme-dark .desktop-update-popover__track) { background: #334155; }
 </style>

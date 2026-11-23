@@ -274,32 +274,32 @@ const emit = defineEmits<{
 .desktop-window-chrome__icon-button svg { width:18px; height:18px; }
 .desktop-window-chrome__badge { position:absolute; top:1px; right:1px; min-width:14px; height:14px; border: 1px solid #fff; border-radius:7px; background: var(--mg-brand); padding:0 3px; color: #fff; font-size:8px; line-height:12px; }
 
-:global(html.theme-dark) .desktop-window-chrome__sidebar {
+:global(html.theme-dark .desktop-window-chrome__sidebar) {
   border-color: var(--mg-brand-soft-border);
   background: var(--mg-bg-app);
 }
 
-:global(html.theme-dark) .desktop-window-chrome__content {
+:global(html.theme-dark .desktop-window-chrome__content) {
   border-color: var(--mg-brand-soft-border);
   background: rgba(17, 24, 39, 0.96);
 }
 
-:global(html.theme-dark) .desktop-window-chrome__brand,
-:global(html.theme-dark) .desktop-window-chrome__title {
+:global(html.theme-dark .desktop-window-chrome__brand),
+:global(html.theme-dark .desktop-window-chrome__title) {
   color: var(--mg-text-1);
 }
 
-:global(html.theme-dark) .desktop-window-chrome__back-button {
+:global(html.theme-dark .desktop-window-chrome__back-button) {
   color: var(--mg-text-2);
 }
 
-:global(html.theme-dark) .desktop-window-chrome__back-button:hover {
+:global(html.theme-dark .desktop-window-chrome__back-button:hover) {
   background: var(--mg-bg-app);
   color: var(--mg-brand-text);
 }
 
-:global(html.theme-dark) .desktop-window-chrome__icon-button { color: var(--mg-text-3); }
-:global(html.theme-dark) .desktop-window-chrome__icon-button:hover:not(:disabled) { background: var(--mg-bg-app); color: var(--mg-brand-text); }
+:global(html.theme-dark .desktop-window-chrome__icon-button) { color: var(--mg-text-3); }
+:global(html.theme-dark .desktop-window-chrome__icon-button:hover:not(:disabled)) { background: var(--mg-bg-app); color: var(--mg-brand-text); }
 
 @media (max-width: 1100px) {
   .desktop-window-chrome {

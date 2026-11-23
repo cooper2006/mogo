@@ -92,7 +92,7 @@ function openFileByKeyboard(event: KeyboardEvent) {
 .assistant-markdown :deep(.assistant-file-reference:hover) { border-color: var(--mg-brand-soft-border); background: var(--mg-brand-soft); color: var(--mg-brand-text); }
 .assistant-markdown :deep(.assistant-file-reference:focus-visible) { outline:2px solid #3b82f6; outline-offset:2px; }
 
-:global(html.theme-dark) .assistant-markdown {
+:global(html.theme-dark .assistant-markdown) {
   --assistant-code-bg: #0f172a;
   --assistant-code-header-bg: #182235;
   --assistant-code-border: #2a3850;
@@ -100,9 +100,9 @@ function openFileByKeyboard(event: KeyboardEvent) {
   --assistant-code-label: #94a3b8;
   --assistant-code-text: #e2e8f0;
 }
-:global(html.theme-dark) .assistant-markdown :deep(.assistant-inline-code) { border-color: var(--mg-brand-soft-border); background: var(--mg-bg-app); color: var(--mg-text-2); }
-:global(html.theme-dark) .assistant-markdown :deep(.assistant-file-reference) { border-color: var(--mg-brand-soft-border); background: var(--mg-bg-app); color: var(--mg-brand-text); }
-:global(html.theme-dark) .assistant-markdown :deep(.assistant-file-reference:hover) { border-color: #3b6fa8; background: #143052; color: var(--mg-brand-text); }
+:global(html.theme-dark .assistant-markdown .assistant-inline-code) { border-color: var(--mg-brand-soft-border); background: var(--mg-bg-app); color: var(--mg-text-2); }
+:global(html.theme-dark .assistant-markdown .assistant-file-reference) { border-color: var(--mg-brand-soft-border); background: var(--mg-bg-app); color: var(--mg-brand-text); }
+:global(html.theme-dark .assistant-markdown .assistant-file-reference:hover) { border-color: #3b6fa8; background: #143052; color: var(--mg-brand-text); }
 
 .assistant-markdown-compact {
   font-size: 14px;
