@@ -637,6 +637,9 @@ def quota_thread(frozen, monkeypatch):
         "total_points": 1000,
         "used_points": 0,
         "org_name": "Acme",
+        # 020 FR-035/036/037：points_unlimited 缺省视为 True 会短路用量统计，
+        # 显式声明有限额度组织，冻结边界（per-caller user_id 过滤）才真正被测。
+        "points_unlimited": False,
     }))
     harness.run(harness.db.token_usage_logs.insert_many([
         {"tenant_id": TENANT, "user_id": OWNER_ID, "total_tokens": 300,

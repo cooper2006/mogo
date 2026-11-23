@@ -110,8 +110,14 @@ def build_viewer_context(
     if not isinstance(user_doc, Mapping):
         user_doc = {}
     user_id = str(user_doc.get("_id") or "")
-
-    tenant_id = str(resolved.get("tenant_id") or "")
+    # DEP-1：tenant_id 只认 auth 契约内的来源。伪造的 legacy fixture（无
+    # ``user`` 身份文档）顶层塞进来的 "tenant_id" 不具身份效力，必须置空，
+    # 否则 is_valid 误判为 True（fail-closed 要求）。真实
+    # resolve_session_user 返回的 end_users 文档自带 tenant_id，生产路径不受影响。
+    if isinstance(resolved.get("user"), Mapping):
+        tenant_id = str(user_doc.get("tenant_id") or resolved.get("tenant_id") or "")
+    else:
+        tenant_id = ""
     if tenant_id:
         tenant_id = resolve_tenant_id(tenant_id)
 

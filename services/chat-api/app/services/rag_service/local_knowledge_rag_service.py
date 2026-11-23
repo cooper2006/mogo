@@ -136,6 +136,10 @@ class LocalKnowledgeRAGService:
             created_at = row.get("created_at")
             recency_bonus = 0.0
             if isinstance(created_at, datetime):
+                if created_at.tzinfo is None:
+                    # 防御：历史/种子数据可能写 naive 时间戳，统一按 UTC 解释，
+                    # 避免 aware(now) - naive 的 TypeError（frozen boundary guard）。
+                    created_at = created_at.replace(tzinfo=timezone.utc)
                 delta_h = max(0.0, (now - created_at).total_seconds() / 3600.0)
                 recency_bonus = max(0.0, 1.0 - min(delta_h / (24.0 * 14.0), 1.0)) * 0.08
             final_score = score + recency_bonus
