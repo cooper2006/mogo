@@ -325,6 +325,24 @@ playwright 解包 622 MB 并做真实启动校验 —— 这些都是真实工�
 - 只想重建单个服务可用 `docker compose build <svc>`，但它绕过 CLI 的基础镜像预解析、
   自动 prune 与健康检查，不作为常规路径。
 
+### 7.4 标准更新流程（.env / 运行栈 / HEAD 三者一致）
+
+提交代码后 HEAD 变化，CLI 派生的镜像 tag（`git rev-parse --short HEAD`）随之变化。
+日常更新按四步走，两种等价写法：
+
+```bash
+# 方案 A（推荐）：sync 放 up 之后 —— 此时运行栈已在新 tag，--from-running 把 .env 对齐到新 tag
+git pull && ./mogo build && ./mogo up && make env-sync-tag
+
+# 方案 B：sync 放 up 之前 —— 用脚本默认模式（对齐 git HEAD 短哈希，而非运行栈）
+git pull && ./mogo build && bash scripts/sync_env_image_tags.sh && ./mogo up
+```
+
+- 热缓存下 `./mogo build` 每服务约 1–3 s；冷缓存全量约 9 分钟（2026-11-23 Kiri 实测 8m58s），属正常。
+- **`make env-sync-tag` 不能放在 `./mogo up` 之前**：它执行 `--from-running`，对齐的是**运行栈** tag；
+  up 之前运行栈还是旧 tag，会把旧 tag 写回 `.env`，up 后 `.env` 落后一个提交
+  （2026-11-20 实测出现过的「.env 与运行栈不一致」脏状态，见 §9.1）。
+- 验证（可选）：`bash scripts/sync_env_image_tags.sh --check` rc=0 即 `.env` 与运行栈一致。
 ---
 
 ## 8. 旧镜像清理
@@ -418,9 +436,14 @@ A：不用手工。CLI 走的是 `git HEAD` 派生的 tag，**根本不读 `.env
 「直接 `docker compose`」和 drift 比对。要对齐时跑：
 
 ```bash
-scripts/sync_env_image_tags.sh --from-running   # 或 make env-sync-tag
+scripts/sync_env_image_tags.sh --from-running   # 或 make env-sync-tag（须在 ./mogo up 之后）
+scripts/sync_env_image_tags.sh                 # 默认：对齐 git HEAD 短哈希（up 前用这个）
 scripts/sync_env_image_tags.sh --check          # 只检查
 ```
+
+> ⚠️ `--from-running` 对齐的是**运行栈**的 tag：`./mogo up` 之前跑会把旧 tag 写回 `.env`，
+> 导致 up 后 `.env` 落后一个提交。标准流程：`git pull → ./mogo build → ./mogo up → make env-sync-tag`，
+> 或 up 前用不带参数的默认模式（git HEAD），详见 §7.4。
 
 **Q：`.env` 里的 `MOGO_VERSION=latest` 要跟每次提交同步吗？**
 A：不用。它只在「绕过 CLI 直接 `docker compose`」时生效；走 CLI 时会被导出的 git HEAD 覆盖。
