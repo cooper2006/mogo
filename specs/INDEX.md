@@ -706,3 +706,20 @@
 **本轮文档变更**：`specs/024-*/spec.md`（+5 节）· `specs/062-*/spec.md`（+3 节，状态改 Implemented）· `specs/057-*/spec.md`（+1 节）· `specs/056-*/spec.md`（+1 节）· `specs/007-*/spec.md`（+1 节）· `specs/025-*/spec.md`（+1 节）· `specs/005-*/spec.md`（+1 节）· `specs/018-*/spec.md`（+1 节）· `specs/INDEX.md`（本节 + 062 行状态更正）。
 >
 > **后续补齐（同日第二轮，非「零改动」）**：057 的 cursor 能力清单与扫描器**已落盘**（3 份 `pg_compat.py` + 新脚本 + pre-commit/Makefile 接线 + 17 项回归）；062 的 `tasks.md` **25/25 勾选并逐条附证据**（含导出 200/30.3MB 实测、卷内 pip=10/npm=4/apt 类 >0、2 条 `kind=skill` 记录、sandbox tag 对齐机检 exit 0），并更正本轮初次回填把「技能三路径」误判为未接线的结论。
+
+---
+
+## 十六、2026-11-23 复核增补（standard 深度全量 QA · Kiri 权威环境 · 63 特性口径）
+
+> 来源：`docs/QA-AUDIT-STANDARD-2026-11-23-r6.md`。按「文档留档不回改」原则，上方各节保留原文，**对外权威口径以本节为准**。
+
+- **特性数**：磁盘 **63 个**（001–053 + 055–064；054 资源中心仍由其它会话在途、未落盘）。
+- **五件套**：`quickstart.md` 本轮补齐 **060 / 061 / 063 / 064** 四份（11-17 登记的两件缺口「060/061 缺 quickstart + checklists」中的 quickstart 已闭环；060/061 的 `checklists/requirements.md` 仍为 reviewer-owned 合规留白），现 **63/63 齐**。
+- **tasks.md 勾选**：**1879/1891 = 99.37%**；100% 勾选 **61/63**，部分勾选 **2 份**：017 41/46（切换演练与真实浏览器 E2E 待维护窗口）、024 112/119（余 7 项需真实远端环境）。**049 T025 本轮补勾**（`tests/memory/test_project_member_audit.py` 早已实现且 13 用例全绿，属漏勾非漏做）。
+- **061 落地确认**：`APPROVAL_KERNEL_ENABLED` 生产开关已置 `true`（`.env` L151 + 运行容器注入），`docs/runbooks/approval-kernel-cutover.md` 在档；11-21 r5 的「K6 对账作业无 mongod exit 2」口径不变。
+- **权威运行环境**：**Kiri**（`orb` 命令与 OrbStack.app 已不在本机，ad966b2e 起引擎已迁 Kiri）。14 业务容器全 healthy，drift-check 0 漂移（55 项），baseline-check **63/0 PASS**。
+- **本轮代码修复（QA 审计后最小修复，逐条见 r6 报告 §修复记录）**：
+  1. `local_knowledge_rag_service.py`：naive `created_at` 统一按 UTC 解释（frozen boundary guard `test_rag_search_scoping` 转绿）；
+  2. `test_frozen_boundary_guards.py` quota 夹具：组织显式 `points_unlimited: False`（020 FR-035 缺省语义落地后冻结边界才真正被测，`test_quota_summary_scoping` 转绿）；
+- **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 **代码/测试/生产门禁侧继续成立**（D4 六项、drift 0、baseline 63-0、A–E 双轮回归全过、pytest 零新增失败且净降 3 例）；剩余 SDD 过程债务：060/061 `checklists/requirements.md` reviewer 评审留白、054 未落盘（在途）、**49/63 spec `Status` 字段仍为 Draft**（实际已实现，属状态字段滞后治理债，不阻塞）。
+- **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 **代码/测试/生产门禁侧继续成立**（D4 六项、drift 0、baseline 63-0、A–E 双轮回归全过、pytest 零新增失败且净降 3 例）；剩余 SDD 过程债务：060/061 `checklists/requirements.md` reviewer 评审留白、054 未落盘（在途）、约 41 份 spec `Status` 字段滞后（治理债，不阻塞）。

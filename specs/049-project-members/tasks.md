@@ -92,7 +92,7 @@
 > 覆盖或删除该审计钩子**，也不得漏改 `FEATURE_AUDIT_EVENTS` 的 `"049"` 白名单分组。
 > 对应 spec FR-011。
 
-- [ ] T025 [P] 成员变更审计回归用例（017 C-7 / SC-14 口径）：
+- [x] T025 [P] 成员变更审计回归用例（017 C-7 / SC-14 口径）：
   - 覆盖 `project.member.granted`（新增）/ `project.member.revoked`（移除）/ 一次 PATCH 同时增删最多两条；
   - 「空 diff 不发」「只改 `title` / `status` 不发」；
   - **审计桥抛异常时 PATCH 仍返回成功且响应码 / 响应结构不变**（失败只留观测日志、不阻断）；
@@ -101,6 +101,9 @@
     `tests/memory/test_memory_endpoints.py` 的**真实契约** `{session, user, tenant_id, org_id}`，
     不伪造 `user_id` / `role` / `is_workspace_member` 字段。
   - 落点：`services/chat-api/tests/memory/test_project_member_audit.py`（017 T038）。
+  > 证据（r6 2026-11-23 补勾）：`tests/memory/test_project_member_audit.py` 已存在且 13 用例全覆盖上述口径
+  > （granted/revoked/同增删双事件/空 diff/仅 title/仅 status/桥异常不阻断/403/400/500 上限/049 白名单/真实桥），
+  > `MONGODB_URI=mongodb://127.0.0.1:27018 pytest tests/memory/test_project_member_audit.py -q` 全绿（rc=0）。
 
 ---
 
