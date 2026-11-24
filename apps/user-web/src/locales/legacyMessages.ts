@@ -29,6 +29,7 @@ export const legacyMessages = {
   'legacy.copy_message': { zh: '复制消息', en: 'Copy message' },
   'legacy.copy': { zh: '复制', en: 'Copy' },
   'legacy.create_scheduled_task': { zh: '创建定时任务', en: 'Create a scheduled task' },
+  'legacy.failed_to_load_scheduled_tasks': { zh: '加载定时任务失败', en: 'Failed to load scheduled tasks' },
 
   // ── 能力前置配置引导 ──
   'legacy.set_up_internal_knowledge_first': { zh: '请先配置内部知识库', en: 'Set up internal knowledge first' },

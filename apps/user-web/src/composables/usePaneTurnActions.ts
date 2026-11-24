@@ -63,7 +63,7 @@ export function usePaneTurnActions(options: {
       ...payload,
       authToken: options.authToken() || null,
       userId: options.userId(),
-      mainId: options.mainId(),
+      tenantId: options.mainId(),
       viewerAuthor: profile
         ? {
             user_id: String(profile.userId ?? options.userId() ?? ''),

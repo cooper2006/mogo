@@ -23,6 +23,7 @@ import {
   deleteSession,
   forkSession,
   listSessionsPaged,
+  markSessionRead,
   pinSession,
   searchSessions,
   updateDesktopProjectStatus,
@@ -53,8 +54,9 @@ import { useDesktopToolTabs } from './composables/desktop/useDesktopToolTabs'
 import { clearDesktopAuthSession, restoreDesktopAuthToken } from './composables/desktop/desktopAuthSession'
 import { useNetworkStatus } from './composables/useNetworkStatus'
 import { AppsOutline, SettingsOutline } from '@vicons/ionicons5'
-import ChatViewTabs from './components/chat/ChatViewTabs.vue'
+import AppChatPanes from './components/AppChatPanes.vue'
 import SessionShareDialog from './components/session/SessionShareDialog.vue'
+import type { AppChatPaneActions } from './components/chat/appChatPaneActions'
 import AppMessageBridge from './components/AppMessageBridge.vue'
 import { useAppMessage } from './composables/appMessage'
 import { useSessionShareLanding } from './composables/useSessionShareLanding'
@@ -1904,7 +1906,6 @@ const sessionShareLanding = useSessionShareLanding({
 // P3 三期-a：会话分享弹窗状态（server 共享闭环的「发起分享」入口）。
 const sessionShareOpen = ref(false)
 const sessionShareMode = ref<'owner' | 'participant'>('owner')
-const sessionShareMembersRevision = ref(0)
 
 /** 当前会话是否可分享：需登录、有当前会话、且执行位置为 server（本地不提供 desktop/远端 sandbox 分享）。 */
 const canShareSession = computed(() => {
@@ -1921,9 +1922,10 @@ function openSessionShare(): void {
   sessionShareOpen.value = true
 }
 
-/** 成员被移除 / 链接被撤销 / 退出共享后：刷新共享列表与成员版本。 */
+/** 成员被移除 / 链接被撤销 / 退出共享后：刷新共享列表，并让当前会话的成员计数器自增。 */
 function handleSessionShareMutated(): void {
-  sessionShareMembersRevision.value += 1
+  const pane = chatRuntime.panes.value.find((item) => item.sessionId === currentSessionId.value)
+  if (pane) chatRuntime.notifyMembersChanged(pane.key)
   void loadSharedSessions(true)
 }
 
@@ -2395,6 +2397,7 @@ async function selectSession(sessionId: string) {
   navigateTo('chat')
   if (currentSessionId.value === sessionId) return
   const pane = await chatRuntime.selectSession(sessionId, userId, getTenantId(), authToken.value || null)
+  void markSessionRead(sessionId, userId, getTenantId(), authToken.value || null).catch(() => undefined)
   if (canUseCode.value) await codeRuntime.attach(pane.key, sessionId)
   closeSessionSearch()
 }
@@ -2572,6 +2575,36 @@ onBeforeUnmount(() => {
   window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
   systemThemeMedia?.removeEventListener('change', handleSystemThemeChange)
 })
+
+/** 面板动作表：把各 pane 的交互统一转交给 App.vue 里的既有处理器。 */
+const chatPaneActions: AppChatPaneActions = {
+  send: (key, payload) => handlePaneSend(key, payload),
+  stop: (key) => handlePaneStop(key),
+  setPaneView: (key, view) => chatRuntime.setPaneView(key, view),
+  openShare: () => openSessionShare(),
+  openSkills: () => openSkillsPage(),
+  openTools: () => openToolsPage(),
+  openKnowledge: () => openKnowledgePage(),
+  scheduleMessage: (payload) => openScheduledTasks({ prompt: payload.prompt, sessionId: payload.sessionId, create: true }),
+  clearIntervention: (key) => chatRuntime.clearPaneIntervention(key),
+  approvalDecided: () => refreshSessionSummaries(),
+  chooseCodeWorkspace: (key) => openProjectCreate(key),
+  selectCodeWorkspace: (key, workspace) => selectBoundProject(key, workspace),
+  clearCodeWorkspace: (key) => codeRuntime.clear(key),
+  codeWorktree: (key, enabled) => codeRuntime.setWorktree(key, enabled),
+  codeSourceRef: (key, fullRef) => codeRuntime.setSourceRef(key, fullRef),
+  codeBranchUpdated: (key, branch) => codeRuntime.setWorkspaceBranch(key, branch),
+  codeApproval: (key, approvalId, decision, scope) => codeRuntime.decide(key, approvalId, decision, scope),
+  closeCodePanel: () => hideDesktopTools(),
+  selectDesktopTool: (id) => selectDesktopTool(id),
+  closeDesktopTool: (id) => closeDesktopTool(id),
+  openDesktopTool: (kind) => openDesktopTool(kind),
+  openDesktopFileTab: (path) => openDesktopFileTab(path),
+  openDesktopDiffTab: (path, changes) => openDesktopDiffTab(path, changes),
+  codeWorkspaceChange: () => refreshDesktopWorkspaceSummary(),
+  reviewCodeChanges: (changes, path) => reviewCodeChanges(changes, path),
+  openCodeFile: (path) => openCodeFile(path),
+}
 </script>
 
 <template>
@@ -3545,12 +3578,28 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </div>
-          <div
-            v-for="pane in visibleChatPanes"
-            v-show="pane.key === activeChatKey"
-            :key="pane.key"
-            class="flex h-full w-full flex-col"
+          <AppChatPanes
+            :panes="visibleChatPanes"
+            :active-key="activeChatKey"
+            :code-state-for="codeRuntime.stateFor"
+            :user-id="getUserId() || undefined"
+            :tenant-id="getTenantId()"
+            :auth-token="authToken"
+            :project-workspaces="projectWorkspaces"
+            :project-workspaces-loading="projectWorkspacesLoading"
+            :desktop-browser-request="desktopBrowserRequest"
+            :desktop-tool-tabs-for="desktopToolTabsFor"
+            :desktop-active-tool-for="desktopActiveToolFor"
+            :desktop-available-tools="desktopAvailableTools"
+            :desktop-code-review-path="desktopCodeReviewPath"
+            :desktop-code-review-changes="desktopCodeReviewChanges"
+            :desktop-code-file-path="desktopCodeFilePath"
+            :agent-policy="userProfile?.agentPolicy"
+            :can-share="canShareSession"
+            :actions="chatPaneActions"
           >
+            <template #default="{ pane }">
+            <div class="flex h-full w-full flex-col">
             <ChatViewTabs
               :view="pane.activeView"
               @update:view="(view: 'chat' | 'trajectory') => chatRuntime.setPaneView(pane.key, view)"
@@ -3568,16 +3617,6 @@ onBeforeUnmount(() => {
                 </button>
               </template>
             </ChatViewTabs>
-            <SessionShareDialog
-              v-if="sessionShareOpen && currentSessionId"
-              v-model:show="sessionShareOpen"
-              :mode="sessionShareMode"
-              :session-id="currentSessionId"
-              :members-revision="sessionShareMembersRevision"
-              @left="handleSessionShareLeft"
-              @removed="handleSessionShareMutated"
-              @revoked="handleSessionShareMutated"
-            />
             <div class="relative min-h-0 flex-1">
             <div v-show="pane.activeView !== 'trajectory'" class="h-full w-full">
             <ChatWindow
@@ -3589,6 +3628,7 @@ onBeforeUnmount(() => {
               :tenant-id="getTenantId()"
               :auth-token="authToken"
               :running="pane.running"
+              :busy-notice="pane.busyNotice"
               :stopping="pane.stopping || codeRuntime.stateFor(pane.key).stopping"
               :active-intervention="pane.activeIntervention"
               :code-workspace="codeRuntime.stateFor(pane.key).workspace"
@@ -3646,7 +3686,19 @@ onBeforeUnmount(() => {
             />
             </div>
             </div>
-          </div>
+            </div>
+            </template>
+          </AppChatPanes>
+          <SessionShareDialog
+            v-if="sessionShareOpen && currentSessionId"
+            v-model:show="sessionShareOpen"
+            :mode="sessionShareMode"
+            :session-id="currentSessionId"
+            :members-revision="currentSessionId ? chatRuntime.membersRevisionFor(currentSessionId) : undefined"
+            @left="handleSessionShareLeft"
+            @removed="handleSessionShareMutated"
+            @revoked="handleSessionShareMutated"
+          />
           </div>
         </template>
       </div>

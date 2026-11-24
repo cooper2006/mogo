@@ -3,6 +3,7 @@
 // per line) to match the backend's /browser/recording/stream route.
 
 import { createApiClient } from './client'
+import { t } from '../composables/i18n'
 import type { CompositeStep, Locator } from './compositeSkill'
 
 const api = createApiClient({ baseURL: '/askai-api/api', timeout: 15000 })
@@ -139,14 +140,15 @@ export function streamRecording(
 
 // 各事件类型的 instruction 文案构建器。
 const STEP_INSTRUCTION_BUILDERS: Record<string, (ev: RecordingEvent, name: string) => string> = {
-  click: (_ev, name) => (name ? `点击 ${name}` : '点击目标控件'),
+  click: (_ev, name) => (name ? t('recording.click', { target: name }) : t('recording.click_fallback')),
   fill: (ev, name) => {
     const val = ev.value || ''
     const preview = val.length <= 40 ? val : val.slice(0, 40) + '…'
-    return val ? `在 ${name || '输入框'} 输入 ${preview}` : `聚焦 ${name || '输入框'}`
+    const target = name || t('recording.input_fallback')
+    return val ? t('recording.fill', { target, value: preview }) : t('recording.fill_focus', { target })
   },
-  navigate: (ev) => `打开 ${ev.url || '页面'}`,
-  select: (_ev, name) => (name ? `选择 ${name}` : '选择下拉项'),
+  navigate: (ev) => t('recording.navigate', { url: ev.url || t('recording.page_fallback') }),
+  select: (_ev, name) => (name ? t('recording.select', { target: name }) : t('recording.select_fallback')),
 }
 
 // 构建单个事件的 instruction 文案；未知类型返回空串。

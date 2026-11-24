@@ -63,4 +63,6 @@ export const shortcutMessages = {
   'shortcuts.remove_group': { zh: '删除分组', en: 'Remove group' },
   'shortcuts.rename_group': { zh: '重命名分组', en: 'Rename group' },
   'shortcuts.group_name': { zh: '分组名称', en: 'Group name' },
+  // 快捷指令「技能」条目生成的任务提示语（shortcutGuideResolver.resourcePrompt）。
+  'promptGuide.skill_task': { zh: '请使用 Skill「{label}」完成以下任务：', en: 'Use the Skill “{label}” to complete this task:' },
 } as const

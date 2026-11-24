@@ -1,5 +1,5 @@
 import { watch, type Ref } from 'vue'
-import type { SessionSummary } from '../api/sessions'
+import { markSessionRead, type SessionSummary } from '../api/sessions'
 import type { SessionLiveAccessRevokedReason } from './useSessionLiveStream'
 import type { useChatRuntimeStore } from './useChatRuntimeStore'
 import type { useDshCodeRuntime } from './code/useDshCodeRuntime'
@@ -43,14 +43,14 @@ export function useAppSessionController(options: {
       options.navigateToChat()
       return
     }
-    // Clear a shared row's unread marker immediately; the server read cursor
-    // catches up when selectSession fetches the conversation.
+    // 清除本地共享未读标记；服务端已读状态在打开会话时由 markSessionRead 显式推进。
     if (sharedSessions.value.some(session => session.id === sessionId && session.shared_unread)) {
       sharedSessions.value = sharedSessions.value.map(session => (
         session.id === sessionId ? { ...session, shared_unread: false } : session
       ))
     }
     const pane = await chatRuntime.selectSession(sessionId, userId, options.mainId(), options.authToken() || null)
+    void markSessionRead(sessionId, userId, options.mainId(), options.authToken() || null).catch(() => undefined)
     options.navigateToChat()
     if (options.canUseCode() && pane.codeProject?.workspace_id && !codeRuntime.stateFor(pane.key).session) {
       codeRuntime.beginRestore(pane.key)

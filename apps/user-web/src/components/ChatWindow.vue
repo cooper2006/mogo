@@ -68,6 +68,8 @@ const props = defineProps<{
   active: boolean
   running?: boolean
   stopping?: boolean
+  /** T8：会话忙（他人正在运行 / 手动介入模式）的瞬时提示，不进消息流。 */
+  busyNotice?: string | null
   codeWorkspace?: DshWorkspace | null
   codeWorkspaces?: readonly DshWorkspace[]
   codeWorkspacesLoading?: boolean
@@ -2566,6 +2568,14 @@ function formatErrorMessage(raw: string): string {
                 >
                   {{ t('去配置') }}
                 </button>
+              </div>
+              <div
+                v-if="props.busyNotice"
+                class="mx-6 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800"
+                role="status"
+                aria-live="polite"
+              >
+                {{ props.busyNotice }}
               </div>
             </div>
           </transition>

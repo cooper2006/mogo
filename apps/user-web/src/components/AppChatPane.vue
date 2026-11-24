@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue'
+import { defineAsyncComponent } from 'vue'
+import ChatViewTabs from './chat/ChatViewTabs.vue'
 import ChatWindowLoadError from './ChatWindowLoadError.vue'
 import type { ChatRuntimePane } from '../composables/useChatRuntimeStore'
 import type { CodePaneState } from '../composables/code/useDshCodeRuntime'
 import type { AgentPolicySnapshot } from '../api/auth'
 import type { DshTaskChangeSet, DshWorkspace } from '../platform/types'
 import type { DesktopToolLauncherKind, DesktopToolTab } from './desktop/desktopToolTabs'
-import { capabilities } from '../platform'
+import { t } from '../composables/i18n'
 
 defineOptions({ inheritAttrs: false })
 
@@ -19,14 +20,15 @@ const ChatWindow = defineAsyncComponent({
   },
 })
 
+const SessionTrajectoryView = defineAsyncComponent(() => import('../features/execution-v3/components/SessionTrajectoryView.vue'))
+
 const props = defineProps<{
   pane: ChatRuntimePane
-  serverRunUnattached: boolean
   codeState: CodePaneState
   active: boolean
   userId?: string
-  mainId?: string
-  authToken: string
+  tenantId?: string
+  authToken?: string
   projectWorkspaces: readonly DshWorkspace[]
   projectWorkspacesLoading: boolean
   desktopBrowserRequest: number
@@ -37,58 +39,78 @@ const props = defineProps<{
   desktopCodeReviewChanges: DshTaskChangeSet | null
   desktopCodeFilePath: string
   agentPolicy?: AgentPolicySnapshot
+  /** P3 三期-a：当前会话可分享时在标签栏右端显示分享入口。 */
+  canShare?: boolean
 }>()
 
-const localFolderUnavailable = computed(() => Boolean(
-  capabilities.localWorkspacePicker && props.pane.codeProject?.workspace_id &&
-  props.projectWorkspaces.find(workspace => workspace.workspace_id === props.pane.codeProject?.workspace_id)?.status !== 'ok',
-))
+const emit = defineEmits<{
+  (e: 'update:view', view: 'chat' | 'trajectory'): void
+  (e: 'share'): void
+}>()
 </script>
 
 <template>
-  <ChatWindow
-    v-bind="$attrs"
-    :initial-messages="pane.messages"
-    :session-id="pane.sessionId || undefined"
-    :model-instance-id="pane.modelInstanceId || undefined"
-    :active="active"
-    :shared="pane.shared"
-    :user-id="userId"
-    :main-id="mainId"
-    :auth-token="authToken"
-    :running="pane.running"
-    :server-run-unattached="serverRunUnattached"
-    :foreign-run="pane.foreignRun"
-    :foreign-run-finished="pane.foreignRunFinished"
-    :refreshing-session="pane.refreshingSession"
-    :busy-notice="pane.busyNotice"
-    :stopping="pane.stopping || codeState.stopping"
-    :active-intervention="pane.activeIntervention"
-    :code-workspace="codeState.workspace"
-    :code-workspaces="projectWorkspaces"
-    :code-workspaces-loading="projectWorkspacesLoading"
-    :code-session="codeState.session"
-    :code-events="codeState.events"
-    :code-approvals="codeState.approvals"
-    :code-approval-busy="codeState.approvalBusy"
-    :code-error="codeState.error"
-    :code-workspace-busy="codeState.busy"
-    :code-worktree="codeState.worktree"
-    :code-source-ref="codeState.sourceRef"
-    :code-permission-mode="codeState.permissionMode"
-    :code-history-read-only="pane.executionLocation !== 'server' && !codeState.session"
-    :code-history-restoring="codeState.restoring"
-    :code-history-location="pane.executionLocation === 'server' ? undefined : pane.executionLocation"
-    :code-history-project="pane.codeProject"
-    :code-history-local-folder-unavailable="localFolderUnavailable"
-    :desktop-browser-request="desktopBrowserRequest"
-    :browser-session-id="pane.sessionId || pane.key"
-    :desktop-tool-tabs="desktopToolTabs"
-    :desktop-active-tool="desktopActiveTool"
-    :desktop-available-tools="active ? desktopAvailableTools : []"
-    :desktop-code-review-path="active ? desktopCodeReviewPath : ''"
-    :desktop-code-review-changes="active ? desktopCodeReviewChanges : null"
-    :desktop-code-file-path="active ? desktopCodeFilePath : ''"
-    :agent-policy="agentPolicy"
-  />
+  <div class="flex h-full w-full flex-col">
+    <ChatViewTabs
+      :view="props.pane.activeView"
+      @update:view="(view) => emit('update:view', view)"
+    >
+      <template #actions>
+        <button
+          v-if="props.active && props.canShare"
+          type="button"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-blue-600"
+          :aria-label="t('session.share.action')"
+          :title="t('session.share.action')"
+          @click="emit('share')"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m8 6 4-4 4 4M12 2v13"/></svg>
+        </button>
+      </template>
+    </ChatViewTabs>
+    <div class="relative min-h-0 flex-1">
+      <div v-show="props.pane.activeView !== 'trajectory'" class="h-full w-full">
+        <ChatWindow
+          v-bind="$attrs"
+          :initial-messages="props.pane.messages"
+          :session-id="props.pane.sessionId || undefined"
+          :model-instance-id="props.pane.modelInstanceId || undefined"
+          :active="props.active"
+          :user-id="props.userId"
+          :tenant-id="props.tenantId"
+          :auth-token="props.authToken"
+          :running="props.pane.running"
+          :busy-notice="pane.busyNotice"
+          :stopping="pane.stopping || codeState.stopping"
+          :active-intervention="props.pane.activeIntervention"
+          :code-workspace="props.codeState.workspace"
+          :code-workspaces="props.projectWorkspaces"
+          :code-workspaces-loading="props.projectWorkspacesLoading"
+          :code-session="props.codeState.session"
+          :code-events="props.codeState.events"
+          :code-approvals="props.codeState.approvals"
+          :code-approval-busy="props.codeState.approvalBusy"
+          :code-error="props.codeState.error"
+          :code-workspace-busy="props.codeState.busy"
+          :code-worktree="props.codeState.worktree"
+          :code-source-ref="props.codeState.sourceRef"
+          :code-history-read-only="props.pane.executionLocation !== 'server' && !props.codeState.session"
+          :code-history-location="props.pane.executionLocation === 'server' ? undefined : props.pane.executionLocation"
+          :code-history-project="props.pane.codeProject"
+          :desktop-browser-request="props.desktopBrowserRequest"
+          :browser-session-id="props.pane.sessionId || props.pane.key"
+          :desktop-tool-tabs="props.desktopToolTabs"
+          :desktop-active-tool="props.desktopActiveTool"
+          :desktop-available-tools="props.active ? props.desktopAvailableTools : []"
+          :desktop-code-review-path="props.active ? props.desktopCodeReviewPath : ''"
+          :desktop-code-review-changes="props.active ? props.desktopCodeReviewChanges : null"
+          :desktop-code-file-path="props.active ? props.desktopCodeFilePath : ''"
+          :agent-policy="props.agentPolicy"
+        />
+      </div>
+      <div v-show="props.pane.activeView === 'trajectory'" class="absolute inset-0">
+        <SessionTrajectoryView :messages="props.pane.messages" />
+      </div>
+    </div>
+  </div>
 </template>

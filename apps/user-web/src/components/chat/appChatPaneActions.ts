@@ -7,7 +7,12 @@ import type { DocumentInfo } from './types'
 export interface AppChatPaneActions {
   send(key: string, payload: PaneSendPayload): unknown
   stop(key: string): unknown
-  refreshSession(sessionId: string): unknown
+  /** P3：切换 pane 的视图标签（chat / trajectory）。 */
+  setPaneView(key: string, view: 'chat' | 'trajectory'): unknown
+  /** P3 三期-a：打开会话分享弹窗。 */
+  openShare(): unknown
+  /** 以下为 mogo 侧预留动作，当前 movo 界面未接线，可缺省。 */
+  refreshSession?(sessionId: string): unknown
   openSkills(): unknown
   openTools(): unknown
   openKnowledge(): unknown
@@ -18,9 +23,9 @@ export interface AppChatPaneActions {
   selectCodeWorkspace(key: string, workspace: DshWorkspace): unknown
   clearCodeWorkspace(key: string): unknown
   codeWorktree(key: string, enabled: boolean): unknown
-  startLocalCodeTask(): unknown
+  startLocalCodeTask?(): unknown
   codeSourceRef(key: string, fullRef: string): unknown
-  codePermissionMode(key: string, mode: CodePermissionMode): unknown
+  codePermissionMode?(key: string, mode: CodePermissionMode): unknown
   codeBranchUpdated(key: string, branch: string): unknown
   codeApproval(key: string, approvalId: string, decision: 'approved' | 'rejected', scope: 'once' | 'session'): unknown
   closeCodePanel(): unknown
@@ -29,7 +34,7 @@ export interface AppChatPaneActions {
   openDesktopTool(kind: DesktopToolLauncherKind): unknown
   openDesktopFileTab(path: string): unknown
   openDesktopDiffTab(path: string, changes?: DshTaskChangeSet): unknown
-  openDesktopPreviewTab(document: DocumentInfo): unknown
+  openDesktopPreviewTab?(document: DocumentInfo): unknown
   codeWorkspaceChange(): unknown
   reviewCodeChanges(changes: DshTaskChangeSet, path?: string): unknown
   openCodeFile(path: string): unknown

@@ -1,5 +1,6 @@
 import type { EffectiveShortcuts, ShortcutEntry, ShortcutGroup, ShortcutPreferences } from '../../api/shortcuts'
 import { promptGuideCategories, promptGuideIcons, type PromptGuideCategory, type PromptGuideItem } from './promptGuideConfig'
+import { t } from '../../composables/i18n'
 
 const iconFallback = promptGuideIcons.document
 const categoryMeta = new Map(promptGuideCategories.map(category => [category.key, category]))
@@ -125,6 +126,6 @@ function iconKeyFor(icon: string): string {
 }
 
 function resourcePrompt(entry: ShortcutEntry): string {
-  if (entry.type === 'skill') return `请使用 Skill「${entry.label}」完成以下任务：`
+  if (entry.type === 'skill') return t('promptGuide.skill_task', { label: entry.label })
   return ''
 }

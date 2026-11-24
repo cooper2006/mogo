@@ -6,6 +6,7 @@ import { orchestrationMessages } from './orchestrationMessages'
 import { pluginEnvironmentMessages } from './pluginEnvironmentMessages'
 import { reviewWorkflowMessages } from './reviewWorkflowMessages'
 import { legacyMessages } from './legacyMessages'
+import { recordingMessages } from './recordingMessages'
 // A1 合并回退修复：以下 locale 模块此前从未接入聚合入口。
 // 放在 spread 最前，让已有条目保持优先。
 import { additionalMessages } from './additionalMessages'
@@ -102,6 +103,7 @@ export const messages = {
   ...ontologyGrantMessages,
   ...orchestrationMessages,
   ...reviewWorkflowMessages,
+  ...recordingMessages,
   ...legacyMessages,
   'chat.question.title': { zh: '需要你的回答', en: 'Your input is needed' },
   'chat.question.subtitle': { zh: '回答后，助手会继续处理当前问题', en: 'The assistant will continue after you answer' },
@@ -336,6 +338,7 @@ export const messages = {
   'app.sidebar.search_chats': { zh: '搜索对话', en: 'Search chats' },
   'app.sidebar.history': { zh: '历史记录', en: 'History' },
   'app.sidebar.session_running': { zh: '会话正在执行', en: 'Session is running' },
+  'app.chat.session_busy_notice': { zh: '该会话正由其他用户执行，请等待结束或刷新后再发送', en: 'This session is running for another user. Wait for it to finish or refresh before sending.' },
   'app.sidebar.session_unread': { zh: '会话有新结果', en: 'Session has new results' },
   'app.sidebar.session_needs_assistance': { zh: '当前会话需要人工协助', en: 'This session needs human assistance' },
   'app.sidebar.session_needs_assistance_short': { zh: '需要协助', en: 'Help needed' },

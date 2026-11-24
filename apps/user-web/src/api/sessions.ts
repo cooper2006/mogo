@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { KnowledgeReference } from './knowledgeReferences'
 
 /** 共享会话中一条消息的作者标识；与后端 ChatMessageAuthor 对应。 */
 export type ChatMessageAuthor = {
@@ -22,6 +23,17 @@ export type ChatMessage = {
   scheduled_job_id?: string
   scheduled_run_id?: string
   created_at?: string
+  /** T8 共享会话：发起人 user_id 与展示用作者信息。 */
+  user_id?: string
+  author?: ChatMessageAuthor
+  /** T8：前端本地乐观行 id 与后端权威 id 的映射键。 */
+  legacy_key?: string
+  /** 快照内消息顺序号（后端递增），用于稳定排序。 */
+  seq?: number
+  /** T8：用户行附带的知识库引用。 */
+  knowledge_references?: KnowledgeReference[]
+  /** 用户提问卡片的结构化答案（回放用）。 */
+  question_answers?: any[]
 }
 
 export type DocumentInfo = {
@@ -54,6 +66,8 @@ export type SessionSummary = {
     run_id: string
     message_id: string
     source: 'scheduled' | string
+    /** T8：发起该运行的用户，用于判断外来运行是否属于自己。 */
+    initiator_user_id?: string
     status: 'running' | 'suspended' | string
     scheduled_job_id?: string
     started_at?: string
@@ -85,6 +99,8 @@ export type SessionDetail = SessionSummary & {
   access: 'owner' | 'shared'
   owner_user_id: string
   participant_count: number
+  /** T6：会话 SSE 出控制帧时下发的续传游标；缺省表示需冷重连。 */
+  live_cursor?: string
 }
 
 export type SessionSearchResult = SessionSummary & {
@@ -353,11 +369,10 @@ export async function createSession(
 }
 
 export async function getSession(sessionId: string, userId: string, tenantId?: string, authToken?: string | null): Promise<SessionDetail> {
-  // 022 FR-15（T032）：GET 只读；已读标记（scheduled_unread）走显式 POST。
+  // 022 FR-15（T032）：GET 保持只读；已读标记由打开会话的宿主显式调用 markSessionRead。
   const query = new URLSearchParams({ userId })
   if (tenantId) query.set('tenantId', tenantId)
   const response = await client.get(`/askai-api/api/sessions/${sessionId}?${query.toString()}`, { headers: authHeaders(authToken) })
-  await markSessionRead(sessionId, userId, tenantId, authToken).catch(() => undefined)
   return response.data?.data
 }
 
