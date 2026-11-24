@@ -63,9 +63,23 @@ async function main() {
   }
   process.once('SIGTERM', () => { void shutdown().then(() => process.exit(0)) })
   process.once('SIGINT', () => { void shutdown().then(() => process.exit(0)) })
+  // 隔离池 spawn 的子进程必须常驻：pool 依赖子进程在多次请求（seed-export、
+  // trusted-session、createSession）间保持存活。node 退出由 active handle 决定，
+  // pending promise / top-level await 单独不够；HTTP server 在连接关闭后可能不再
+  // 保持事件循环。显式持有 ref 的 interval（active handle）确保进程常驻，直到
+  // SIGTERM/SIGINT 调 runtime.stop() → process.exit(0)（interval 随之消失）。
+  // 否则子进程 code=0 自然退出，IsolatedPluginRuntimePool 的 byRuntime 被 exit
+  // 钩子删除，后续跨副本 seed handoff 报 "runtime not found"。
+  setInterval(() => {}, 1 << 30)
+  await new Promise(() => {})
 }
 
-main().catch(error => {
+// 必须是 top-level await（而非 floating 的 main().catch）：ESM 的 floating promise
+// 不会保持 node 事件循环，main 内 `await new Promise` 也挂不住进程。top-level await
+// main() 让 node 在 main pending 期间保持，子进程常驻直到 SIGTERM/SIGINT 调 stop。
+try {
+  await main()
+} catch (error) {
   process.stderr.write(`[askai-dsh-runtime] ${error instanceof Error ? error.message : String(error)}\n`)
   process.exitCode = 1
-})
+}
