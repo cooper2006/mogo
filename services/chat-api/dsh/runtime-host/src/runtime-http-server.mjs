@@ -470,6 +470,13 @@ export class RuntimeHttpServer {
     if (parts[3] === 'sessions' && parts[4] !== undefined) {
       const sessionId = decodeURIComponent(parts[4])
       if (request.method === 'GET' && parts.length === 5) return sendJson(response, 200, await runtime.describeLiveSession(sessionId))
+      // chat-api 插件安装器在安装前后各取一次 session 能力快照做差分；
+      // 上游 runtime-http-server 有该路由，本地重构漏接导致安装报
+      // "route not found"。能力快照由 kernel-runtime 的
+      // managedSessionCapabilities 提供（sessionPluginCapabilities）。
+      if (request.method === 'GET' && parts[5] === 'plugin-capabilities' && parts.length === 6) {
+        return sendJson(response, 200, await runtime.managedSessionCapabilities(sessionId))
+      }
       if (request.method === 'POST' && parts[5] === 'resume') return sendJson(response, 200, await runtime.resumeSession(sessionId))
       if (request.method === 'POST' && parts[5] === 'send') {
         return sendJson(response, 202, await runtime.send({ sessionId, ...await readJson(request) }))

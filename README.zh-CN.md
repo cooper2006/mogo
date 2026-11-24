@@ -521,6 +521,8 @@ MOGO 将 DeepSeek Harness（DSH）Agent 内核**钉版到确切的 release train
 
 `0.1.7-rc.2` → `0.2.0-rc.2` 这次又踩到第二个坑：**绝不要拿内核版本字符串做分支判断**。产品代码（`src/official-host/installation.mjs`）本就用可持续的方式判定 preset 平面形态——解析实际安装的是哪个 preset 包（`isPresetRegistryTrain`）——但有个测试把等价判断写成了 `ASKAI_DSH_KERNEL_VERSION === '0.1.7-rc.2'`，于是版本一变就静默跌回旧 train 分支，去断言一个已经不存在的 `@deepseek-ai/dsh-agent-presets` 包。请按**解析出的包身份**分支，而不是版本字面量。
 
+`0.2.2-rc.5` 这次踩到第三个坑：**Runtime Host 的 `/health` 必须同时报告 `version` 和 `lockedVersion`**。chat-api 的插件安装/预检（`installer.py`、`preflight.py`）拿这两个字段比对版本一致性；`src/host-protocol.mjs` 若把版本硬编码成常量、或只回 `version` 不回 `lockedVersion`，安装就会报 `dsh_runtime_version_mismatch: installed …, locked unknown`（400）。正确做法是让两者都从包清单动态解析——`version` 取 `@deepseek-ai/dsh/package.json` 的 `version`，`lockedVersion` 取本目录 `package.json` 的 `dependencies['@deepseek-ai/dsh']`，并用 `ok: installed === locked` 表达一致性；`official-host/installation.mjs` 同时导出 `assertLockedDshVersion` 供 `tests/dsh-version-lock.test.mjs` 校验。**升级 train 后务必跑 `node --test tests/dsh-version-lock.test.mjs`**：该测试会同时断言版本一致性与两个字段的存在，能挡住"只改调用方、漏改 health 契约"的移植回归。
+
 ### 配置
 
 默认本地部署不需要 `.env` 文件。如需修改对外端口、规范地址、镜像版本或卷前缀：

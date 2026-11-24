@@ -29,6 +29,7 @@ import {
   sessionCreationLineage,
 } from './official-host/session-state.mjs'
 import { capabilityToolContracts, modelToolContracts } from './official-host/tool-contract-inventory.mjs'
+import { sessionPluginCapabilities } from './official-host/plugin-capability-snapshot.mjs'
 import { DshWorkspaceService } from './workspace-service.mjs'
 import { cancelSessionWork } from './session-cancellation.mjs'
 import { DesktopApprovalBroker } from './desktop-approval-broker.mjs'
@@ -391,6 +392,14 @@ export class KernelRuntime {
       modelTools: modelToolContracts(assembly.tools),
       capabilityTools: capabilityToolContracts(this.#ctx.tools.schemas(scopeOf(agent.ctx))),
     }
+  }
+
+  // chat-api 插件安装器在安装前后对比 session 能力（baseline / activated），
+  // 以确定插件引入了哪些 skills / commands / clientModules 等。上游直接把
+  // sessionPluginCapabilities 暴露成这个方法；本地重构时漏接，导致
+  // GET .../plugin-capabilities 返回 route not found。
+  async managedSessionCapabilities(sessionId) {
+    return await sessionPluginCapabilities(this.#ctx, this.#requireAgent(sessionId))
   }
 
   async disposeSession(sessionId) {
