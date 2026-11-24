@@ -16,6 +16,13 @@ services:
       args:
         MOGO_PIP_INDEX_URL: ${MOGO_PIP_INDEX_URL:-}
 
+  # deployment-observer 与 sandbox-manager 共用同一个镜像
+  # （MOGO_SANDBOX_MANAGER_IMAGE）。两者必须各带一份相同的 build 段：
+  # sandbox-manager 带 profiles:["sandbox"]，COMPOSE_PROFILES 不含 sandbox 时
+  # 会被 compose 跳过，此时靠无 profile 的 deployment-observer 提供该镜像。
+  # 因此不要为了「同一个镜像只建一次」删掉其中一份——那会让默认 profile 下
+  # 根本没有服务构建该镜像（verify: `COMPOSE_PROFILES=dev` 的 build 计划里会
+  # 完全消失）。重复只发生在 sandbox 与默认 profile 同时启用时。
   deployment-observer:
     pull_policy: build
     build:

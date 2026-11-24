@@ -1,5 +1,17 @@
 FROM node:24-bookworm-slim AS node-runtime
 
+# Offline bundle unpack stage (contract: scripts/pip_wheels_bundle.sh). Same shape
+# as services/chat-api/Dockerfile: the ~334MB tar is unpacked into a named stage
+# and bind-mounted into the final stage's RUN, so the tar never lands in an image
+# layer and repeated builds hit this stage's cache. Without it the pip bootstrap
+# below always went to the public index (see 557bb062 for the measured cost).
+FROM python:3.13-slim-bookworm AS offline-bundles
+COPY pip-wheels-bundle.tar.gz /tmp/bundles/pip-wheels-bundle.tar.gz
+RUN set -eux; \
+    mkdir -p /out/pip; \
+    tar -xzf /tmp/bundles/pip-wheels-bundle.tar.gz -C /out/pip 2>/dev/null || true; \
+    rm -rf /tmp/bundles
+
 FROM python:3.13-slim-bookworm
 
 ARG MOGO_PIP_INDEX_URL=
@@ -29,7 +41,9 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # follows the same bundle contract -- run `bash scripts/proxy_ca_bundle.sh
 # pack` once after cloning.
 ARG TARGETARCH
-RUN --mount=type=bind,source=proxy-root.crt,target=/tmp/proxy-root.crt \
+ARG PIP_OFFLINE_INSTALL=true
+RUN --mount=type=bind,from=offline-bundles,source=/out/pip,target=/tmp/pip-wheels \
+    --mount=type=bind,source=proxy-root.crt,target=/tmp/proxy-root.crt \
     set -eux; \
     pip_cert_args=""; \
     if [ -s /tmp/proxy-root.crt ]; then \
@@ -39,7 +53,18 @@ RUN --mount=type=bind,source=proxy-root.crt,target=/tmp/proxy-root.crt \
     else \
         echo "No proxy root CA in the build context; pip uses its own bundle."; \
     fi; \
-    python -m pip install --no-cache-dir --upgrade ${pip_cert_args} pip setuptools wheel; \
+    wheel_arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    pip_args=""; \
+    if [ "${PIP_OFFLINE_INSTALL}" = "true" ] && [ -d "/tmp/pip-wheels/${wheel_arch}" ]; then \
+        pip_args="--no-index --find-links=/tmp/pip-wheels/${wheel_arch}"; \
+        echo "Installing pip/setuptools/wheel offline for ${wheel_arch} ($(find /tmp/pip-wheels/${wheel_arch} -name '*.whl' | wc -l) wheels)"; \
+    elif [ -n "${MOGO_PIP_INDEX_URL}" ]; then \
+        pip_args="--index-url ${MOGO_PIP_INDEX_URL}"; \
+        echo "No offline wheel bundle for ${wheel_arch}; using ${MOGO_PIP_INDEX_URL}."; \
+    else \
+        echo "No offline wheel bundle for ${wheel_arch} and no MOGO_PIP_INDEX_URL; using the public index."; \
+    fi; \
+    python -m pip install --no-cache-dir ${pip_args} --upgrade ${pip_cert_args} pip setuptools wheel; \
     rm -f /tmp/combined-ca.crt
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
