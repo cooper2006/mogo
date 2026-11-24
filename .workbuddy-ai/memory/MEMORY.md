@@ -4,6 +4,13 @@
 > 详细：`deploy/production/REMOTE-PUSH-DEPLOY.md`、`docs/offline-bundle-system.md`。
 > 只记容易忘的口径；**已入库，不放凭据**
 
+## 〇、Kiri builder 口径（2026-11-24，官方文档 docs.runkiri.com/docker/builds/）
+
+- **官方唯一 builder = `kiri-build`**（`kiri setup` 注册在 `kiri` context；node `kiri-build0`；容器 `buildx_buildkit_kiri-build0`；缓存卷 `buildx_buildkit_kiri-build0_state`；docker-container driver + default-load=true）。手工重建命令：`docker buildx create --name kiri-build --driver docker-container --driver-opt default-load=true kiri`。
+- **不要**用 `BUILDX_BUILDER=kiri` / `docker --context kiri buildx use kiri`：context 名下无同名 builder 时 buildx 会自动建一个叫 `kiri` 的实例，与 `kiri-build` 指向同一 node → Builds 视图 history **任务记两份**。这就是"过段时间又两个 builder"的根因。发现多余 `kiri` 实例就删它，保留 `kiri-build`。
+- buildx CLI 的 `ls/inspect/history/create` 在本机 kiri context 下**会卡死 SIGTERM**；不影响 `docker compose build`。查 builder 直接看 `~/.docker/buildx/instances/`（定义文件）+ `docker ps --filter name=buildx_buildkit`，别依赖 CLI。容器被删后下次构建会按实例定义自动重建，缓存卷不丢。
+- 项目脚本里 `BUILDX_BUILDER` 默认值 `kiri-bk2`（k3s 脚本 / pnpm_store_bundle.sh）是别的场景，**本地别沿用**。
+
 ## 一、离线 bundle / 构建加速（2026-11-20 定型）
 
 - bundle 在服务目录（apt/pip/playwright/pnpm-store/docling 五类 `*-bundle.tar.gz`），**不入库**；
