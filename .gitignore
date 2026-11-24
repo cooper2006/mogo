@@ -487,3 +487,6 @@ docs/pending-review/amd64-build-*/
 
 # 本地存储密钥与运行时状态（file-url-signing.key 等签名密钥，禁止入库）
 storage/
+
+# Kiri 迁移（2026-11-23）：本地端口 override，不入库
+docker-compose.override.yml
