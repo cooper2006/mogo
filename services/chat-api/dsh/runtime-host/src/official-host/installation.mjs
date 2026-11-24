@@ -9,6 +9,15 @@ async function readManifest(path) {
   return JSON.parse(await readFile(path, 'utf8'))
 }
 
+// 校验已安装的 DSH 版本是否与 host 声明的锁定版本一致（供版本一致性测试与
+// 上游移植语义使用；health 的 lockedVersion 由 host-protocol.mjs 提供）。
+export function assertLockedDshVersion(actualVersion, hostManifest) {
+  const expectedVersion = hostManifest.dependencies?.['@deepseek-ai/dsh']
+  if (typeof expectedVersion !== 'string' || !expectedVersion || expectedVersion !== actualVersion) {
+    throw new Error(`Installed DSH ${actualVersion} does not match the MOVO Runtime lock ${expectedVersion ?? 'missing'}`)
+  }
+}
+
 async function resolveShippedPresetRoot(candidates) {
   for (const candidate of candidates) {
     try {
