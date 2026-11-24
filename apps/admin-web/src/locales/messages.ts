@@ -257,6 +257,7 @@ export const messages = {
   '0 表示不限额': { 'zh-CN': '0 表示不限额', 'en-US': '0 means unlimited' },
   '填写 0 或留空表示不限额；不限额时不限制成员与企业用量。': { 'zh-CN': '填写 0 或留空表示不限额；不限额时不限制成员与企业用量。', 'en-US': 'Leave blank or set 0 for unlimited — no cap on the organization or its members.' },
   '成员默认 Token': { 'zh-CN': '成员默认 词元', 'en-US': 'Member Default Tokens' },
+  'Token 配额必须是 0 到 9007199254740991 之间的整数': { 'zh-CN': 'Token 配额必须是 0 到 9007199254740991 之间的整数', 'en-US': 'Token quota must be an integer between 0 and 9007199254740991' },
 
   // === 布局 (BasicLayout.vue) ===
   '进入管理后台': { 'zh-CN': '进入管理后台', 'en-US': 'Enter Admin' },

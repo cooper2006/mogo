@@ -55,6 +55,44 @@ class SetupQuotaValidationTests(IsolatedAsyncioTestCase):
                 operator="admin",
             )
 
+    async def test_rejects_quota_above_max_safe_integer(self) -> None:
+        # JS 安全整数上限：超过后数值精度丢失，必须拒绝。
+        with self.assertRaisesRegex(ValueError, "不能超过 9007199254740991"):
+            await configure_setup_quotas(
+                tenant_id="test-main-id",
+                total_tokens=9007199254740992,
+                default_user_tokens=0,
+                period="monthly",
+                timezone_name="Asia/Shanghai",
+                operator="admin",
+            )
+
+    async def test_rejects_non_integer_quota(self) -> None:
+        # 浮点配额无效（安全整数校验），必须拒绝。
+        with self.assertRaisesRegex(ValueError, "必须是整数"):
+            await configure_setup_quotas(
+                tenant_id="test-main-id",
+                total_tokens=100.5,
+                default_user_tokens=0,
+                period="monthly",
+                timezone_name="Asia/Shanghai",
+                operator="admin",
+            )
+
+    async def test_max_safe_integer_quota_is_accepted(self) -> None:
+        # 边界值本身合法：应放行到 DB 层。
+        db = _FakeDB()
+        with mock.patch("app.services.setup_quota.get_db", return_value=db):
+            await configure_setup_quotas(
+                tenant_id="test-main-id",
+                total_tokens=9007199254740991,
+                default_user_tokens=0,
+                period="monthly",
+                timezone_name="Asia/Shanghai",
+                operator="admin",
+            )
+        self.assertEqual(db._col.update_count + db._col.insert_count, 3)
+
     async def test_zero_total_tokens_is_unlimited(self) -> None:
         # 0 means "unlimited" — it must NOT be rejected in the validation layer
         # before touching the database. We mock ``get_db`` so the test is

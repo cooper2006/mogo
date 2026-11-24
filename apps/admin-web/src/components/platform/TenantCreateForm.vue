@@ -46,12 +46,12 @@
           </n-form-item>
         </div>
 
-        <n-form-item :label="t('企业总 Token')">
-          <n-input-number v-model:value="form.quota.totalTokens" :min="0" :placeholder="t('0 表示不限额')" style="width: 100%" />
+        <n-form-item :label="t('企业总 Token')" path="quota.totalTokens" :rule="quotaRule">
+          <n-input-number v-model:value="form.quota.totalTokens" :min="0" :max="MAX_SAFE_QUOTA" :placeholder="t('0 表示不限额')" style="width: 100%" />
         </n-form-item>
         <p class="field-hint">{{ t('填写 0 或留空表示不限额；不限额时不限制成员与企业用量。') }}</p>
-        <n-form-item :label="t('成员默认 Token')">
-          <n-input-number v-model:value="form.quota.defaultUserTokens" :min="0" :placeholder="t('0 表示不限额')" style="width: 100%" />
+        <n-form-item :label="t('成员默认 Token')" path="quota.defaultUserTokens" :rule="quotaRule">
+          <n-input-number v-model:value="form.quota.defaultUserTokens" :min="0" :max="MAX_SAFE_QUOTA" :placeholder="t('0 表示不限额')" style="width: 100%" />
         </n-form-item>
       </n-collapse-item>
     </n-collapse>
@@ -76,6 +76,9 @@ const emit = defineEmits<{
   submit: [payload: TenantCreatePayload];
   cancel: [];
 }>();
+
+// JS 安全整数上限：超过后数值精度丢失，后端与前端都拒绝（0 仍表示不限额）。
+const MAX_SAFE_QUOTA = 9007199254740991;
 
 const formRef = ref<FormInst | null>(null);
 
@@ -117,6 +120,18 @@ const passwordRule: FormItemRule = {
   trigger: ['blur', 'input'],
   validator: (_rule, value: string) => {
     if (String(value ?? '').trim().length < 6) return new Error(t('管理员密码至少 6 位'));
+    return true;
+  },
+};
+
+// 配额必须是安全整数且 >= 0（0 表示不限额）；null/空由表单视为不限额，放行。
+const quotaRule: FormItemRule = {
+  trigger: ['blur', 'input'],
+  validator: (_rule, value: number | null) => {
+    if (value === null || value === undefined) return true;
+    if (!Number.isSafeInteger(value) || value < 0 || value > MAX_SAFE_QUOTA) {
+      return new Error(t('Token 配额必须是 0 到 9007199254740991 之间的整数'));
+    }
     return true;
   },
 };

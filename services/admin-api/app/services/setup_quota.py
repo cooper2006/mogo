@@ -27,10 +27,16 @@ async def configure_setup_quotas(
     when both are non-zero, the per-user default must not exceed the org
     total.
     """
-    if total_tokens < 0:
-        raise ValueError("企业总 Token 不能为负数")
-    if default_user_tokens < 0:
-        raise ValueError("员工默认 Token 不能为负数")
+    # JS 安全整数上限：超过后前端/JSON 精度丢失，前后端统一拒绝。
+    # 0 表示不限额（decision 12），因此合法区间为 0..MAX_SAFE_TOKEN_QUOTA。
+    max_safe_quota = 9007199254740991
+    for label, value in (("企业总 Token", total_tokens), ("员工默认 Token", default_user_tokens)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{label}必须是整数")
+        if value < 0:
+            raise ValueError(f"{label}不能为负数")
+        if value > max_safe_quota:
+            raise ValueError(f"{label}不能超过 {max_safe_quota}（超过后数值精度无法保证）")
     if total_tokens > 0 and default_user_tokens > 0 and default_user_tokens > total_tokens:
         raise ValueError("员工默认 Token 不能超过企业总 Token")
 
