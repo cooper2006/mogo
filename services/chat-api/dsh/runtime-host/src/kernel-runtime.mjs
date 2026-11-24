@@ -437,6 +437,7 @@ export class KernelRuntime {
     }
   }
   managedPluginInspect(spec, registry) { return this.#managedPlugins.inspect(spec, registry) }
+  managedPluginManifest(name) { return this.#managedPlugins.manifest(name) }
   managedPluginInstall(spec, options) { return this.#managedPlugins.install(spec, options) }
   managedPluginEnable(name, enabled) { return this.#managedPlugins.enable(name, enabled) }
   managedPluginRemove(name) { return this.#managedPlugins.remove(name) }

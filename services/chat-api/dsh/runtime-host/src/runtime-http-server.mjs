@@ -554,6 +554,9 @@ export class RuntimeHttpServer {
       if (request.method === 'POST' && parts[4] === 'inspect' && parts.length === 5) {
         return sendJson(response, 200, await runtime.managedPluginInspect(body.spec, body.registry))
       }
+      if (request.method === 'POST' && parts[4] === 'manifest' && parts.length === 5) {
+        return sendJson(response, 200, await runtime.managedPluginManifest(body.name))
+      }
       if (request.method === 'POST' && parts[4] === 'install' && parts.length === 5) {
         return sendJson(response, 200, await runtime.managedPluginInstall(body.spec, body))
       }
