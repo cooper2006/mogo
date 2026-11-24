@@ -90,7 +90,7 @@ class ProjectIdResolver:
         if self._redis is not None:
             try:
                 value = self._redis.get(self._key(session_id))
-            except Exception:
+            except Exception:  # fail-open-exempt: 项目归属解析失败按 miss 处理并告警，不参与门禁 (061 A6)
                 logger.warning("project id resolver read failed; treating as miss")
                 return None
             return str(value) if value else None

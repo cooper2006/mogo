@@ -79,7 +79,7 @@ class SessionAffinityCache:
         if self._redis is not None:
             try:
                 value = self._redis.get(key)
-            except Exception:
+            except Exception:  # fail-open-exempt: 缓存读失败按 miss 处理并告警，不改变会话准入结果 (061 A6)
                 logger.warning(
                     "session affinity cache read failed; treating as miss",
                     extra={"event": "dsh.session_affinity.read_failed"},

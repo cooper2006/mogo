@@ -89,7 +89,7 @@ class DurableProjectionWriter:
                         item = await asyncio.wait_for(self._queue.get(), timeout=timeout)
                     else:
                         item = await self._queue.get()
-                except asyncio.TimeoutError:
+                except asyncio.TimeoutError:  # fail-open-exempt: 批量落盘超时先持久化再清空批次继续，非决策路径 (061 A6)
                     await self._persist(batch)
                     batch, deadline = [], None
                     continue

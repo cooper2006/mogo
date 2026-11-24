@@ -366,7 +366,7 @@ class ApprovalKernel:
                         {"outbox_id": row["outbox_id"]},
                         {"$set": {"status": status}, "$inc": {"attempts": 1}},
                     )
-                except Exception:  # pragma: no cover - outbox 整体不可用
+                except Exception:  # pragma: no cover - outbox 整体不可用; fail-open-exempt: 审计 outbox 单条重放失败仅跳过该条，不改变审批判定 (061 A6)
                     logger.error(
                         "approval.audit_outbox_unavailable outbox_id=%s: %s",
                         row.get("outbox_id"), exc,

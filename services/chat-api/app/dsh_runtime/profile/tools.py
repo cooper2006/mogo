@@ -229,7 +229,7 @@ class ToolProfileCompiler:
                 output_schema = normalize_mcp_schema(
                     discovered.get("outputSchema"), object_root=False, schema_name="outputSchema",
                 )
-            except McpSchemaCompatibilityError as error:
+            except McpSchemaCompatibilityError as error:  # fail-open-exempt: 单个工具 schema 不兼容隔离该子工具并告警 (061 A6)
                 logger.warning(
                     "mcp_tool_schema_incompatible tool=%s tool_id=%s reason=%s",
                     native_name, tool_id, error,
@@ -262,7 +262,7 @@ class ToolProfileCompiler:
                     version=self._version(payload),
                     **payload,
                 )
-            except (ValidationError, TypeError, ValueError) as error:
+            except (ValidationError, TypeError, ValueError) as error:  # fail-open-exempt: 单个协议工具定义非法仅隔离该子工具 (061 A6)
                 # A protocol-authored name/description outside the DSH contract
                 # must isolate this child tool only.
                 logger.warning(

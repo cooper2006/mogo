@@ -38,7 +38,7 @@ async def profile_without_unavailable_plugins(
         }
         try:
             probe = await transport.request("POST", "/v1/runtimes", json=probe_payload)
-        except DshTransportError as error:
+        except DshTransportError as error:  # fail-open-exempt: 可选插件运行时不可用仅告警并跳过该插件 (061 A6)
             logger.warning("optional_plugin_runtime_unavailable name=%s error=%s", plugin.get("name"), error)
             continue
         try:

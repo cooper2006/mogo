@@ -112,7 +112,7 @@ def build_issuer_from_env(
         return ServiceTokenIssuer(
             vault, service_id, leeway_seconds=leeway_seconds
         )
-    except ServiceCredentialError:
+    except ServiceCredentialError:  # fail-open-exempt: 凭据命名回退链的一环，pass 后继续尝试下一命名 (061 A6)
         pass
 
     # 2) 历史命名回退（例如 ADMIN_BACKEND_SERVICE_TOKEN）
@@ -122,7 +122,7 @@ def build_issuer_from_env(
             continue
         try:
             secret = _normalize_secret(value)
-        except ServiceCredentialError:
+        except ServiceCredentialError:  # fail-open-exempt: 历史凭据名候选循环，continue 仅跳过无效候选 (061 A6)
             continue
         previous = str(environ_map.get(f"{name}_PREVIOUS", "") or "").strip()
         previous_secret = ""

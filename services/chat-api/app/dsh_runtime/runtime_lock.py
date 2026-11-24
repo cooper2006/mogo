@@ -119,7 +119,7 @@ class RuntimeLock:
                 ex=self._ttl,
             )
             return token if acquired else None
-        except Exception:
+        except Exception:  # fail-open-exempt: 锁获取失败走既有无协调降级并告警，非审批判定 (061 A6)
             logger.warning(
                 "runtime creation lock acquire failed; proceeding uncoordinated",
                 extra={

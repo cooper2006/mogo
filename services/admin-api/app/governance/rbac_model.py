@@ -69,7 +69,7 @@ def parse_codes(raw_codes: Iterable[str]) -> set[str]:
     for raw in raw_codes:
         try:
             normalized.add(str(PermissionCode.parse(raw)))
-        except ValueError:
+        except ValueError:  # fail-open-exempt: 单条角色值非法跳过，其他条目继续校验 (061 A6)
             continue
     return normalized
 
@@ -122,7 +122,7 @@ def has_permission(granted: set[str], required: str) -> bool:
     for raw in granted:
         try:
             have = PermissionCode.parse(raw)
-        except ValueError:
+        except ValueError:  # fail-open-exempt: 单条角色值非法跳过，其他条目继续校验 (061 A6)
             continue
         if have.resource != need.resource:
             continue

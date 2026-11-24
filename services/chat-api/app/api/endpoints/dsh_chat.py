@@ -240,12 +240,18 @@ async def _start_chat_completions(
     # **工具级**拦截在真实工具调用点执行：`EnterpriseToolService._authorize` 经
     # `run_pre_tool_use` 用真实 toolName/arguments 求值同一套规则（按工具名配置的
     # deny_tool/require_field 在那里才真正命中，2026-10-03 009 修复）。
+    # A3：审批 token 只接受内部可信 turn context（例如浏览器 resume 端点注入），
+    # 客户端可控的 ChatRequest.output_spec 绝不能进入这里。目前 chat 侧没有可信
+    # token 来源，因此为空串——门禁链路打通但语义与现状完全一致（fail-closed 不变）。
+    trusted_selection_context = dict(trusted_turn_context or {})
     try:
         skill_selection = await admit_skill_selection(
             tenant_id=tenant_id,
             user_id=user_id,
             selected_skill_id=selected_skill_id,
             tool="dsh_turn",
+            approval_token=str(trusted_selection_context.get("approval_token") or ""),
+            approval_action_id=str(trusted_selection_context.get("approval_action_id") or ""),
             request={
                 "text": text,
                 "selected_skill_id": selected_skill_id,
@@ -355,6 +361,9 @@ async def _start_chat_completions(
             selected_writing_skill_id=skill_selection.selected_writing_skill_id,
             selected_skill_id=skill_selection.selected_skill_id,
             project_id=project_id,
+            # 061 R-6 / A4：gate 消费放行的票据号透传到 turn_context，
+            # 最终写入浏览器动作回执 ActionReceipt.ticket_id。
+            approval_ticket_id=getattr(skill_selection, "approval_ticket_id", ""),
             # 051 FR-003 / D1：新建会话声明的员工档案（None = 未声明/已存在会话）。
             employee_profile=new_employee_profile,
         )

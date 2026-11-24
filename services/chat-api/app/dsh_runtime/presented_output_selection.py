@@ -22,7 +22,7 @@ def selected_paths(events: list[dict[str, Any]], conversation: Path, conversatio
             declared = PurePosixPath(item['path'])
             try:
                 relative = declared.relative_to(runtime_root) if declared.is_absolute() else declared
-            except ValueError:
+            except ValueError:  # fail-open-exempt: 单条相对路径解析失败跳过该候选，不影响选择决策 (061 A6)
                 continue
             if not relative.parts or '..' in relative.parts:
                 continue
@@ -31,7 +31,7 @@ def selected_paths(events: list[dict[str, Any]], conversation: Path, conversatio
                 resolved = candidate.resolve(strict=True)
                 if not resolved.is_relative_to(conversation.resolve()) or not resolved.is_file():
                     continue
-            except (OSError, RuntimeError):
+            except (OSError, RuntimeError):  # fail-open-exempt: 单条路径读取失败跳过候选，非门禁判定 (061 A6)
                 continue
             if resolved not in seen:
                 seen.add(resolved)

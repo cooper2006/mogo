@@ -1,7 +1,10 @@
 import asyncio
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from app.dsh_runtime import plugin_command_runner as module
+from app.dsh_runtime.contracts import KernelEventEnvelope, KernelEventSource
+from app.dsh_runtime.events import KernelEventProjector
 
 
 class Gateway:
@@ -23,7 +26,7 @@ class Gateway:
 
 
 class Events:
-    def project(self, event, *, message_id):
+    def project(self, event, *, message_id, assistant_kind=None):
         return None
 
 
@@ -34,6 +37,10 @@ class Registry:
         self.aborted = False
 
     async def publish_standalone(self, message_id, row, *, publish_live=True):
+        self.rows.append((message_id, row, publish_live))
+        return {**row, "stream_seq": len(self.rows)}
+
+    async def publish_kernel(self, message_id, row, *, publish_live=True):
         self.rows.append((message_id, row, publish_live))
         return {**row, "stream_seq": len(self.rows)}
 
@@ -174,3 +181,84 @@ def test_native_success_with_persistence_failure_waits_for_durable_recovery(monk
     assert not registry.finished
     assert not runner._finalizer.calls
     assert [row[1]["type"] for row in registry.rows] == ["run.started"]
+
+
+def test_mid_turn_commentary_does_not_override_final_answer(monkeypatch):
+    """Replay must classify a continued text reply as commentary, never final."""
+    monkeypatch.setattr(module, "DurableKernelEventWriter", Writer)
+    monkeypatch.setattr(module, "TurnStateFinalizer", Finalizer)
+
+    async def authorized(**kwargs):
+        return ({"name": "plugin"}, {"name": "render"})
+
+    monkeypatch.setattr(module, "require_plugin_command", authorized)
+
+    def envelope(event_id, cursor, type_, payload):
+        return KernelEventEnvelope(
+            event_id=event_id, runtime_id="runtime", session_id="native-session",
+            profile_version="profile", cursor=cursor, type=type_,
+            occurred_at=datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc),
+            payload=payload,
+            source=KernelEventSource(
+                kernel_version="0.1.0-rc.6", native_event_type="test",
+            ),
+        )
+
+    # A text-only reply followed by a tool call: the turn continues, so the
+    # live classifier must label the reply "commentary". Without the classifier
+    # the projector would default it to "final_answer" and clobber the answer.
+    native_events = [
+        envelope("e8", 8, "agent.message.completed", {
+            "turn": 1, "step": 1,
+            "message": {"content": [{"type": "text", "text": "let me double-check"}]},
+        }),
+        envelope("e9", 9, "tool.call.started", {
+            "callId": "call-1", "name": "search", "arguments": "{}",
+        }),
+    ]
+
+    class CommentaryGateway(Gateway):
+        async def events_once(self, session_id, after_cursor):
+            self.calls.append(("events", session_id, after_cursor))
+            return native_events
+
+    class RecordingEvents:
+        def __init__(self):
+            self.projector = KernelEventProjector()
+            self.assistant_kinds = []
+
+        def project(self, event, *, message_id, assistant_kind=None):
+            self.assistant_kinds.append(assistant_kind)
+            return self.projector.project(
+                event, message_id=message_id, assistant_kind=assistant_kind,
+            )
+
+    events = RecordingEvents()
+    registry = Registry()
+    runner = module.PluginCommandRunner(
+        gateway=CommentaryGateway(), conversations=object(), bindings=Bindings(),
+        events=events, turn_events=registry,
+    )
+    binding = {"kernel_session_id": "native-session", "binding_id": "binding",
+               "tenant_id": "tenant", "user_id": "user", "conversation_id": "conversation"}
+    status = asyncio.run(runner.run(
+        binding=binding, message_id="assistant-commentary", text="/render slide",
+        selected_command_id="dsh_plugin_command:reference", live_stream=module.LiveTurnStream(),
+    ))
+
+    assert status == "completed"
+    # The classifier's kind reached the projector.
+    assert events.assistant_kinds[0] == "commentary"
+    # Mid-turn chatter never overwrites the command's final answer.
+    assert runner._finalizer.calls[0]["assistant"].content == "Command output"
+    published = [row[1] for row in registry.rows]
+    commentary = next(
+        row for row in published
+        if row.get("type") == "item.completed" and row.get("item_kind") == "commentary"
+    )
+    assert commentary["payload"]["text"] == "let me double-check"
+    assert not any(
+        row.get("item_kind") == "final_answer"
+        and row.get("payload", {}).get("text") == "let me double-check"
+        for row in published
+    )

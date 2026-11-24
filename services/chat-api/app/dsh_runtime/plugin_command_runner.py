@@ -16,9 +16,15 @@ from app.dsh_runtime.events.turn_channel import TurnEventRegistry
 from app.dsh_runtime.gateway import DshAgentKernelGateway
 from app.dsh_runtime.profile.plugin_command_selection import require_plugin_command
 from app.dsh_runtime.turn_finalization import TurnAssistantProjection, TurnStateFinalizer
+from app.dsh_runtime.turn_reply_buffer import classified_turn_events
 
 
 logger = logging.getLogger(__name__)
+
+
+async def _aiter(items):
+    for item in items:
+        yield item
 
 
 def _event(message_id: str, kind: str, payload: dict[str, Any], *, item_kind: str = "") -> dict[str, Any]:
@@ -87,8 +93,11 @@ class PluginCommandRunner:
                 raise ValueError("DSH command returned an invalid result")
             status = "completed" if result.get("kind") == "success" else "failed"
             answer = str(result.get("text") or "")
-            for event in await self._gateway.events_once(session_id, before):
-                projected = self._events.project(event, message_id=message_id)
+            native_events = await self._gateway.events_once(session_id, before)
+            async for event, assistant_kind in classified_turn_events(_aiter(native_events), before):
+                projected = self._events.project(
+                    event, message_id=message_id, assistant_kind=assistant_kind,
+                )
                 if projected and projected.get("type") in {"run.started", "run.completed", "run.failed", "run.cancelled"}:
                     projected = None
                 if projected:

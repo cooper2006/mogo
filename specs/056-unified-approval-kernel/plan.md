@@ -107,6 +107,6 @@ Phase 1 (types/skeleton) ──┬── Phase 2 (core impl) ──┬── Pha
 
 ## 回滚方案
 
-- Kernel 模块以 feature flag `APPROVAL_KERNEL_ENABLED`（默认 True）控制开关
+- Kernel 模块以 feature flag `APPROVAL_KERNEL_ENABLED` 默认 False（061 OQ5 更正；.env 显式 true 开启，兼容 MOGO_FLAG_APPROVAL_KERNEL_ENABLED）控制开关
 - Flag=False 时所有 public method 转发到旧实现（shim 层），零行为变化
 - 若发现严重 bug，回滚到上一版本 commit + 设置 flag=False 即可恢复

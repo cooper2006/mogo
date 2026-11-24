@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 _KERNEL_TURN_CONTEXT_KEYS = frozenset({
     "knowledge_qa_enabled", "knowledge_base_ids", "images", "documents", "browser_resume",
-    "selected_writing_skill_id", "selected_skill_id",
+    "selected_writing_skill_id", "selected_skill_id", "approval_ticket_id",
 })
 
 

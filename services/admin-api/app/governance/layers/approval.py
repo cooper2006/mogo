@@ -256,7 +256,7 @@ class ApprovalLayer:
                 source=self._kernel_source(), source_id=action_id,
                 tenant_id=ctx.tenant_id, token=token, actor_id=ctx.actor(),
             )
-        except ApprovalNotFoundError:
+        except ApprovalNotFoundError:  # fail-open-exempt: 票据不存在回退 legacy 状态机，061 双路由设计 (061 A6)
             return None
         except ApprovalError as exc:
             return GateVerdict(

@@ -14,8 +14,9 @@ import os
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 
-from app.services import tenant_purge
+from app.services import tenant_lifecycle, tenant_purge
 
 
 def _repo_root() -> Path:
@@ -953,7 +954,7 @@ def test_run_purge_orders_vectors_files_before_mongo(monkeypatch) -> None:
     async def spy_files(tenant_id):
         order.append("files")
 
-    async def spy_mongo(tenant_id):
+    async def spy_mongo(tenant_id, deleted=None):
         order.append("mongo")
 
     monkeypatch.setattr(tenant_purge, "_phase_vectors", spy_vectors)
@@ -983,7 +984,7 @@ def test_vector_phase_sees_documents_before_mongo_deletes_them(monkeypatch) -> N
     async def vectors_reads_list(tenant_id):
         captured["docs"] = await tenant_purge._list_knowledge_document_ids(tenant_id)
 
-    async def mongo_deletes(tenant_id):
+    async def mongo_deletes(tenant_id, deleted=None):
         # Mimic the phase that deletes knowledge_documents (TENANT_SCOPED list).
         mem["knowledge_documents"].docs.clear()
 
@@ -998,3 +999,113 @@ def test_vector_phase_sees_documents_before_mongo_deletes_them(monkeypatch) -> N
     assert captured["docs"] == ["doc-1"], (
         "vectors phase must run before mongo deletes knowledge_documents"
     )
+
+
+# ---------------------------------------------------------------------------
+# DS-1 (2026-11-24): failure INSIDE the non-transactional mongo phase
+# ---------------------------------------------------------------------------
+
+
+def _patch_lifecycle(monkeypatch, mem: _Mem) -> None:
+    """Point ``restore_tenant`` at the same in-memory DB; silence audit writes."""
+    monkeypatch.setattr(tenant_lifecycle, "get_db", lambda: mem)
+
+    async def no_audit(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(tenant_lifecycle, "_record_audit", no_audit)
+
+
+def _mongo_partial_failure(monkeypatch, mem: _Mem) -> str:
+    """Run a purge where the 2nd scoped collection throws; return its name."""
+    _patch(monkeypatch, mem)
+    _patch_lifecycle(monkeypatch, mem)
+
+    async def ok(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(tenant_purge, "_phase_vectors", ok)
+    monkeypatch.setattr(tenant_purge, "_phase_files", ok)
+
+    failed = tenant_purge.TENANT_SCOPED_COLLECTIONS[1]
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError(f"mongo write failed on {failed}")
+
+    monkeypatch.setattr(mem[failed], "delete_many", boom)
+    asyncio.run(tenant_purge.run_purge(MAIN_ID, "task-mongo-partial", actor="platform"))
+    return failed
+
+
+def test_mongo_phase_partial_failure_records_deleted_collections(monkeypatch) -> None:
+    """A mid-mongo exception keeps ``archived`` + releases the lock, but stamps
+    the exact prefix of swept collections so restore refuses to resurrect a
+    tenant whose data is partly gone (DS-1).
+    """
+    mem = _Mem()
+    _seed(mem)
+    failed = _mongo_partial_failure(monkeypatch, mem)
+
+    first = tenant_purge.TENANT_SCOPED_COLLECTIONS[0]
+    tenant = mem["tenants"].docs[0]
+    assert tenant["status"] == "archived", "FR-033: tenant must stay archived"
+    assert "purge_lock" not in tenant, "lock must be released so the purge can be retried"
+    assert tenant["purge_failed"] is True
+    assert tenant["purge_deleted_collections"] == [first], (
+        "only collections that completed delete_many before the failure are recorded"
+    )
+    assert tenant["purge_failed_at"] is not None
+    assert "mongo write failed" in tenant["archive_reason"], "archive_reason text is reused"
+    assert failed not in tenant["purge_deleted_collections"]
+    assert tenant_purge._task_store.get(f"{MAIN_ID}:task-mongo-partial")["status"] == "failed"
+    # Collections after the throwing one were never swept (data intact).
+    assert mem["organizations"].docs and mem["chat_messages"].docs
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(tenant_lifecycle.restore_tenant(MAIN_ID, actor="platform"))
+    assert exc.value.status_code == 409
+    assert "purge failed" in str(exc.value.detail).lower()
+    assert first in str(exc.value.detail), "detail must be diagnostic about what was deleted"
+
+
+def test_purge_retry_success_clears_failure_markers_and_allows_restore(monkeypatch) -> None:
+    """A successful retry clears every DS-1 marker; an archived tenant with
+    those markers cleared can be restored again.
+    """
+    mem = _Mem()
+    _seed(mem)
+    _mongo_partial_failure(monkeypatch, mem)
+
+    with pytest.raises(HTTPException):
+        asyncio.run(tenant_lifecycle.restore_tenant(MAIN_ID, actor="platform"))
+
+    # Retry: all phases succeed this time.
+    async def ok(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(tenant_purge, "_phase_mongo", ok)
+    asyncio.run(tenant_purge.run_purge(MAIN_ID, "task-mongo-retry", actor="platform"))
+
+    tenant = mem["tenants"].docs[0]
+    assert tenant["status"] == "purged"
+    for field in ("purge_failed", "purge_deleted_collections", "purge_failed_at"):
+        assert field not in tenant, f"{field} must be cleared on a successful retry"
+
+    # Re-archive the tombstone in the fake to exercise the restore guard with
+    # cleared markers (successful purge itself is terminal and cannot restore).
+    tenant["status"] = "archived"
+    result = asyncio.run(tenant_lifecycle.restore_tenant(MAIN_ID, actor="platform"))
+    assert result["status"] == "active"
+    assert mem["tenants"].docs[0]["status"] == "active"
+
+
+def test_legacy_archived_tenant_without_failure_markers_restores(monkeypatch) -> None:
+    """Pre-DS-1 tenants carry no ``purge_failed`` field and still restore."""
+    mem = _Mem()
+    _seed(mem)  # no purge_failed / purge_deleted_collections / purge_failed_at
+    _patch(monkeypatch, mem)
+    _patch_lifecycle(monkeypatch, mem)
+
+    result = asyncio.run(tenant_lifecycle.restore_tenant(MAIN_ID, actor="platform"))
+    assert result["status"] == "active"
+    assert mem["tenants"].docs[0]["status"] == "active"

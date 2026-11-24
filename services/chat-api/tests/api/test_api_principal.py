@@ -88,7 +88,13 @@ def test_invalid_service_token_falls_back_to_user_session(monkeypatch) -> None:
     )
 
     async def fake_resolve_session_user(_authorization):
-        return {"tenant_id": "tenant-a", "user": {"_id": "user-a"}}
+        # DS-2: use the real resolve_session_user shape — the identity guard
+        # reads session/user documents, not the derived top-level tenant.
+        return {
+            "session": {"tenant_id": "tenant-a"},
+            "user": {"_id": "user-a", "tenant_id": "tenant-a"},
+            "tenant_id": "tenant-a",
+        }
 
     monkeypatch.setattr(principal_module, "resolve_session_user", fake_resolve_session_user)
 

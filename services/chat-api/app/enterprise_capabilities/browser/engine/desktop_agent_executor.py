@@ -1267,6 +1267,7 @@ class DesktopAgentBrowserExecutor:
             goal=step_goal_for_display,
             original_request=original_user_request,
             lang=lang,
+            approval_ticket_id=str(runtime_output_spec.get("approval_ticket_id") or ""),
         )
         alternative_target_recovery = AlternativeTargetRecovery()
         completed_target_recovery = CompletedTargetRecovery()

@@ -511,17 +511,31 @@ async def get_purge_status(tenant_id: str, task_id: str = "") -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-async def _phase_mongo(tenant_id: str) -> None:
+async def _phase_mongo(tenant_id: str, deleted: list[str] | None = None) -> None:
+    """Sweep every tenant-scoped collection.
+
+    ``deleted`` is an optional accumulator: each collection that was
+    successfully swept appends its name *after* ``delete_many`` returns, so a
+    mid-phase exception leaves an exact prefix of completed collections. The
+    caller records that prefix on the tenant row (``_record_purge_failure``)
+    so a partial, non-transactional mongo purge cannot be mistaken for a safe
+    restore — the default ``None`` keeps every existing caller (and test that
+    calls this directly) source-compatible.
+    """
     db = get_db()
     # Key-only collections are resolved through the tenant's sessions, so they
     # must be swept BEFORE the scoped pass deletes ``chat_sessions``.
     await _purge_key_only_collections(db, tenant_id)
     for collection in TENANT_SCOPED_COLLECTIONS:
         result = await db[collection].delete_many({"tenant_id": tenant_id})
+        if deleted is not None:
+            deleted.append(collection)
         if result.deleted_count:
             logger.info("purge %s: deleted %d row(s) from %s", tenant_id, result.deleted_count, collection)
     for collection in TENANT_GOVERNANCE_COLLECTIONS:
         result = await db[collection].delete_many({"tenant_id": tenant_id})
+        if deleted is not None:
+            deleted.append(collection)
         if result.deleted_count:
             logger.info("purge %s: deleted %d governance row(s) from %s", tenant_id, result.deleted_count, collection)
     # NOTE: the tombstone (``status = purged``) is deliberately NOT written
@@ -756,6 +770,12 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
     # mongo 全删——否则 `_record_purge_failure` 释放锁后 restore 会把租户
     # 翻回 active，得到「活跃但空数据」租户。短路到失败处理，保留全部
     # mongo 行供重试收敛（与 :728 注释承诺一致）。
+    # DS-1: the mongo sweep is not transactional. Track exactly which
+    # collections were already deleted so a mid-phase failure can be
+    # recorded on the tenant and restore refuses to resurrect a tenant
+    # whose data is partly gone. Declared before the short-circuit so the
+    # upstream-failure path also has an (empty) list to record.
+    deleted_collections: list[str] = []
     if errors:
         logger.error(
             "purge %s: upstream phases failed (%s); aborting before mongo delete",
@@ -765,7 +785,7 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
     else:
         await _task_store.mark_persisted(tenant_id, task_id, "mongo", "running")
         try:
-            await _phase_mongo(tenant_id)
+            await _phase_mongo(tenant_id, deleted_collections)
             await _task_store.mark_persisted(tenant_id, task_id, "mongo", "done")
         except Exception as exc:
             logger.exception("purge %s: mongo phase failed", tenant_id)
@@ -781,7 +801,7 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
         # FR-033: a partial failure MUST abort and leave the tenant ``archived``
         # with the reason recorded — it must NOT become a tombstone, otherwise
         # the 30-day reaper destroys the only evidence of the failure.
-        await _record_purge_failure(tenant_id, error_text)
+        await _record_purge_failure(tenant_id, error_text, deleted_collections)
         # SC-007: the failed purge is a lifecycle operation and must be
         # traceable even though the tenant survives as ``archived``.
         await _audit_purge(tenant_id, actor, "failure", {"error": error_text[:500]})
@@ -800,7 +820,16 @@ async def run_purge(tenant_id: str, task_id: str, actor: str) -> None:
         {"tenant_id": tenant_id, "status": "archived", "purge_lock": "active"},
         {
             "$set": {"status": "purged", "purged_at": datetime.now(timezone.utc), "updated_at": datetime.now(timezone.utc)},
-            "$unset": {"purge_lock": "", "purge_lock_at": ""},
+            # DS-1: a successful retry clears every failure marker so the
+            # tenant can be restored (and the flags cannot go stale after a
+            # later successful purge).
+            "$unset": {
+                "purge_lock": "",
+                "purge_lock_at": "",
+                "purge_failed": "",
+                "purge_deleted_collections": "",
+                "purge_failed_at": "",
+            },
         },
     )
 
@@ -818,11 +847,19 @@ async def _audit_purge(tenant_id: str, actor: str, result: str, detail: dict[str
     )
 
 
-async def _record_purge_failure(tenant_id: str, error_text: str) -> None:
+async def _record_purge_failure(
+    tenant_id: str, error_text: str, deleted_collections: list[str] | None = None
+) -> None:
     """FR-033: keep the tenant ``archived`` and record why the purge failed.
 
     Only transitions rows that have not already become a tombstone, so a
     concurrent success cannot be downgraded back to ``archived``.
+
+    DS-1: also stamp ``purge_failed`` together with the exact prefix of mongo
+    collections that were already swept before the failure. ``restore_tenant``
+    refuses such a tenant (a partial mongo purge makes a restore unsafe) until
+    a successful retry clears these markers. The optional ``deleted_collections``
+    keeps the signature backward compatible for direct callers.
     """
     now = datetime.now(timezone.utc)
     db = get_db()
@@ -833,6 +870,9 @@ async def _record_purge_failure(tenant_id: str, error_text: str) -> None:
                 "status": "archived",
                 "archive_reason": f"purge failed: {error_text}"[:500],
                 "updated_at": now,
+                "purge_failed": True,
+                "purge_deleted_collections": list(deleted_collections or []),
+                "purge_failed_at": now,
             },
             "$unset": {"purged_at": "", "purge_lock": "", "purge_lock_at": ""},
         },

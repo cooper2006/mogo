@@ -37,7 +37,7 @@ def imported_plugin_record(spec: str) -> tuple[str, str]:
     for path in (root / "collections").glob("plugin-*.json"):
         try:
             row = json.loads(path.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
+        except (ValueError, OSError):  # fail-open-exempt: 单条离线包解析失败跳过，非审批路径 (061 A6)
             continue
         digest = str(row.get("archiveDigest") or "")
         archive = root / "plugin-archives" / f"{digest}.tgz"

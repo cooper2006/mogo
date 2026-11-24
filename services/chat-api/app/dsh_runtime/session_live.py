@@ -695,7 +695,7 @@ class SessionLiveService:
         self._claims_reconciled = True
         try:
             await self.reconcile_session_claims(session_id)
-        except Exception:
+        except Exception:  # fail-open-exempt: best-effort 收敛失败不改数据，由启动扫描重试，不阻断实时流 (061 A6)
             # Best effort by design: a failed convergence mutates nothing
             # and retries through the startup sweep or a later service
             # instance; the live stream must never be blocked by recovery.

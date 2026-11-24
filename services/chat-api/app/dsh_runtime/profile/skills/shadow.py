@@ -100,7 +100,7 @@ async def fetch_rollout_plan(skill_id: str) -> Optional[dict[str, Any]]:
         if not data.get("skill_id"):
             return None
         return data
-    except Exception:  # noqa: BLE001 - 影子读取必须 fail-soft
+    except Exception:  # noqa: BLE001 - 影子读取必须 fail-soft; fail-open-exempt: 影子 canary 失败按禁用处理，不影响主链 (061 A6)
         logger.warning("canary plan fetch failed (shadow disabled)", extra={"skill_id": skill_id})
         return None
 

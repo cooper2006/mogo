@@ -73,7 +73,12 @@ def confirmed(effect_contract: EffectContract) -> EffectReceipt:
 
 
 def _patch_gate(monkeypatch, data: dict) -> None:
+    from app.core import db as db_module
     from app.services import gatekeeper_client as client_module
+
+    # 纯逻辑用例：HookRuleStore 为 fake，get_db 仅用于构造参数，
+    # 打桩避免依赖本机 MONGODB_URI。
+    monkeypatch.setattr(db_module, "get_db", lambda: object(), raising=False)
 
     class _FakeGate:
         async def evaluate(self, **kwargs):
@@ -174,3 +179,141 @@ def test_record_stamps_approval_ticket():
         assert row3 is not None and row3.ticket_id == ""
 
     asyncio.run(_run_record())
+
+
+def test_ticket_flows_from_selection_to_action_receipt_end_to_end(monkeypatch):
+    """A4 e2e（全 mock）：gate ticket -> admit selection -> prepare_turn
+    -> kernel turn_context -> browser output_spec -> ActionReceipt.ticket_id。
+    """
+    from types import SimpleNamespace
+
+    from app.dsh_runtime import chat_service as chat_service_module
+    from app.dsh_runtime import turn_admission as admission_module
+    from app.dsh_runtime.chat_service import DshChatService
+    from app.dsh_runtime.turn_admission import admit_skill_selection
+    from app.dsh_runtime.turn_runner import kernel_turn_context
+    from app.enterprise_capabilities.browser import service as browser_service
+    from app.enterprise_capabilities.runtime.contracts import CapabilityExecutionContext
+
+    # 1) 真实 admit_skill_selection：gate 消费放行返回 kernel 票据。
+    async def _noop(*args, **kwargs):
+        return None
+
+    class _FakeStore:
+        def __init__(self, db=None) -> None:
+            pass
+
+        async def rules_in_scope(self, **kwargs):
+            return []
+
+    from app.dsh_runtime.hooks import integration as integration_module
+    from app.dsh_runtime.hooks import store as store_module
+
+    monkeypatch.setattr(store_module, "HookRuleStore", _FakeStore)
+    monkeypatch.setattr(integration_module, "audit_hook_execution", _noop)
+    monkeypatch.setattr(admission_module, "record_position_policy_event", _noop)
+    _patch_gate(monkeypatch, {
+        "decision": "allow", "layer": "gatekeeper",
+        "detail": {"ticket_id": "tk-e2e-1", "approval_route": "kernel"},
+    })
+    selection = asyncio.run(admit_skill_selection(
+        tenant_id="t1", user_id="u1", selected_skill_id="", tool="dsh_turn",
+        request={"harness_mode": "thick", "gatekeeper_ready": True},
+    ))
+    assert selection.approval_ticket_id == "tk-e2e-1"
+
+    # 2) 真实 prepare_turn（依赖全 fake）：票据写入 turn_context。
+    captured_turn_context: dict = {}
+
+    class _Gate:
+        async def require(self, **kwargs):
+            return None
+
+    class _Profiles:
+        async def publish_model_profile(self, **kwargs):
+            return SimpleNamespace(profile_version="pv-e2e", model_instance_id="model-e2e")
+
+    class _Conversations:
+        async def create(self, **kwargs):
+            return {"_id": "conv-e2e"}
+
+        async def append_message(self, **kwargs):
+            return None
+
+        async def mark_active_run(self, **kwargs):
+            return None
+
+    class _Coordinator:
+        async def create_binding(self, **kwargs):
+            return {"binding_id": "bind-e2e", "kernel_session_id": "ks-e2e", "execution_location": "server"}
+
+    class _Bindings:
+        async def claim_turn_authorized(self, *args, **kwargs):
+            captured_turn_context.update(kwargs["turn_context"])
+            return {"binding_id": "bind-e2e", "active_turn": {}, "conversation_id": "conv-e2e"}
+
+    class _Runner:
+        async def run(self, **kwargs):
+            captured_turn_context.update(kwargs["turn_context"])
+            return "completed"
+
+    chat = object.__new__(DshChatService)
+    chat._topic_admission = _Gate()
+    chat._profiles = _Profiles()
+    chat._conversations = _Conversations()
+    chat._coordinator = _Coordinator()
+    chat._bindings = _Bindings()
+    chat._turn_runner = _Runner()
+    chat._turn_events = None
+    chat._tasks = {}
+    chat._live_streams = {}
+    chat._turn_outcomes = {}
+    # 显式证明 chat 侧不依赖真实 DB。
+    monkeypatch.setattr(chat_service_module, "get_db", lambda: object(), raising=False)
+    asyncio.run(chat.prepare_turn(
+        tenant_id="t1", user_id="u1", conversation_id=None, text="do it",
+        model_instance_id="model-e2e", timezone_name="UTC", images=[], documents=[],
+        approval_ticket_id=selection.approval_ticket_id,
+    ))
+    kernel_ctx = kernel_turn_context(captured_turn_context)
+    assert kernel_ctx["approval_ticket_id"] == "tk-e2e-1"
+
+    # 3) 真实 browser_task 一直到 CapabilityInputs 构造点：票据进 output_spec。
+    class _Stop(Exception):
+        pass
+
+    captured_spec: dict = {}
+
+    class _FakeInputs:
+        def __init__(self, **kwargs):
+            captured_spec.update(kwargs["output_spec"])
+            raise _Stop()
+
+    monkeypatch.setattr(browser_service, "CapabilityInputs", _FakeInputs)
+    monkeypatch.setattr(browser_service.agent_registry, "get", lambda _user: object())
+    monkeypatch.setattr(browser_service.egress_guard, "missing_target", _noop)
+    ctx = CapabilityExecutionContext(
+        tenant_id="t1", user_id="u1", conversation_id="conv-e2e",
+        kernel_session_id="ks-e2e", profile_version="pv-e2e", action_id="act-e2e",
+        turn_context={**kernel_ctx, "browser_resume": {"run_id": "run-e2e", "node_id": "node-e2e"}},
+    )
+    try:
+        asyncio.run(browser_service.browser_task({"operation": "read", "objective": "x"}, ctx))
+    except _Stop:
+        pass
+    assert captured_spec["approval_ticket_id"] == "tk-e2e-1"
+
+    # 4) 执行侧构造 BrowserActionHistory -> ActionReceipt.ticket_id。
+    async def _finish():
+        store = FakeReceiptStore()
+        hist = BrowserActionHistory(
+            actor_id="u1", attempt_id="run-e2e", store=store,
+            goal="commit", original_request="x", lang="en",
+            approval_ticket_id=str(captured_spec.get("approval_ticket_id") or ""),
+        )
+        c = contract(operation="e2e")
+        await hist.preflight(contract=c, observation=observation())
+        row = await hist.record(confirmed(c), observation())
+        assert row is not None and row.ticket_id == "tk-e2e-1"
+
+    asyncio.run(_finish())

@@ -98,6 +98,9 @@ async def browser_task(arguments: dict[str, Any], context: CapabilityExecutionCo
             "resume_node_id": node_id,
             "suspension_id": str(resume.get("suspension_id") or ""),
             "resume_signal": dict(resume.get("resume_signal") or {}),
+            # 061 R-6 / A4：kernel turn context 中的审批票据透传到执行子 agent，
+            # 最终写入 ActionReceipt.ticket_id；无审批时为空串。
+            "approval_ticket_id": str(context.turn_context.get("approval_ticket_id") or ""),
             "input_artifacts": authorize_nested_artifact_refs(dict(arguments.get("inputs") or {}), user_id=context.user_id),
             # Preserve a full minute for result projection before the
             # Capability Gateway's immutable 300-second hard deadline.

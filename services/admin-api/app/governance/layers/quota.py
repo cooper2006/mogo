@@ -43,7 +43,7 @@ async def default_credit_checker(tenant_id: str, user_id: str) -> Optional[str]:
             return None
         user = await db["end_users"].find_one({"_id": user_id}) if user_id else None
         summary = await get_quota_summary(tenant_id, user or {})
-    except Exception:
+    except Exception:  # fail-open-exempt: 既有设计仅预算探测 fail-open，门禁自身拒绝路径仍 fail-closed (061 A6)
         # Fail-open **only** for the budget probe itself: an unreadable quota row
         # must not block tool calls. (The gate's own denial path stays fail-closed.)
         return None

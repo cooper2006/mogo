@@ -306,6 +306,8 @@ async def admit_skill_selection(
     tool: str = "",
     request: Optional[dict[str, Any]] = None,
     session_id: str = "",
+    approval_token: str = "",
+    approval_action_id: str = "",
 ) -> TurnSkillSelection:
     """Authorize one opaque control-plane Skill id before Profile execution.
 
@@ -345,6 +347,8 @@ async def admit_skill_selection(
             tool=tool,
             request=request,
             session_id=session_id,
+            approval_token=approval_token,
+            approval_action_id=approval_action_id,
         )
         redacted_request = gate_plan.redacted_request
         approval_ticket_id = gate_plan.ticket_id

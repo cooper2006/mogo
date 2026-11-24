@@ -27,7 +27,7 @@ async def skill_execution_is_allowed(*, row: dict[str, Any], tenant_id: str, use
     for node in workflow_nodes(row):
         try:
             capability = workflow_capability_for_node(node).capability_ref
-        except LookupError:
+        except LookupError:  # fail-open-exempt: 能力查找失败跳过该候选，后续 execution_is_allowed 仍 fail-closed (061 A6)
             continue
         if not await execution_is_allowed(main_id=tenant_id, user_id=user_id, capability=capability):
             return False

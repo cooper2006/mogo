@@ -19,7 +19,7 @@ async def proxy_plugin_stream(service, grant, browser: WebSocket) -> None:
         runtime = await service._coordinator.ensure_runtime(
             tenant_id=grant.tenant_id, profile_version=grant.profile_version,
         )
-    except HTTPException:
+    except HTTPException:  # fail-open-exempt: WS 握手鉴权失败关闭连接并返回，属显式拒绝 (061 A6)
         await browser.close(code=1008)
         return
     base = service._runtime_host_url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
@@ -40,7 +40,7 @@ async def proxy_plugin_stream(service, grant, browser: WebSocket) -> None:
                             await upstream.send(message["text"])
                         elif message.get("bytes") is not None:
                             await upstream.send(message["bytes"])
-                except WebSocketDisconnect:
+                except WebSocketDisconnect:  # fail-open-exempt: 客户端断连属正常终止，非异常放行 (061 A6)
                     return
 
             async def to_browser() -> None:

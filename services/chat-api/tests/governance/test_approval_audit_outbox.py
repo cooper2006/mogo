@@ -213,3 +213,126 @@ async def test_park_failure_does_not_raise(env):
     env.outbox.fail_inserts = True
     ticket = await _issue(env)
     assert ticket.ticket_id
+
+
+# ---------------------------------------------------------------------------
+# DS-3 (2026-11-24): audit DB separation without touching any kernel copy
+# ---------------------------------------------------------------------------
+
+
+async def _issue_on(kernel):
+    return await kernel.issue(
+        source=ApprovalSource.TOOL, source_id="act-audit-db", tenant_id="t-1",
+        actor_id="requester-1", approver_id="approver-1",
+        deadline=FIXED_NOW + timedelta(minutes=5),
+    )
+
+
+@pytest.mark.asyncio
+async def test_events_target_audit_db_with_zero_business_writes(monkeypatch):
+    """配了审计库后，kernel._events() 惰性 try-import 命中 get_audit_db：
+    直接审计写入只落审计库，业务库 gate_events 零新增。五份 kernel 副本不改。
+    """
+    import app.core.db as core_db
+
+    business_db, audit_db = FakeDB(), FakeDB()
+    monkeypatch.setattr(core_db, "get_db", lambda: business_db)
+    monkeypatch.setattr(core_db, "get_audit_db", lambda: audit_db)
+    kernel = ApprovalKernel(clock=lambda: FIXED_NOW)
+
+    assert kernel._events() is audit_db[ak.GATE_EVENTS_COLLECTION]
+    ticket = await _issue_on(kernel)
+    assert ticket.ticket_id
+    assert len(audit_db[ak.GATE_EVENTS_COLLECTION].docs) == 1
+    assert audit_db[ak.GATE_EVENTS_COLLECTION].docs != {}
+    assert business_db[ak.GATE_EVENTS_COLLECTION].docs == {}, "业务库零新增"
+    assert business_db[ak.AUDIT_OUTBOX_COLLECTION].docs == {}
+
+
+@pytest.mark.asyncio
+async def test_park_then_flush_writes_audit_db(monkeypatch):
+    """park 仍在业务库 outbox（租户键扫描需要），flush 回放必须写审计库。"""
+    import app.core.db as core_db
+
+    business_db, audit_db = FakeDB(), FakeDB()
+    audit_db[ak.GATE_EVENTS_COLLECTION].fail_inserts = True
+    monkeypatch.setattr(core_db, "get_db", lambda: business_db)
+    monkeypatch.setattr(core_db, "get_audit_db", lambda: audit_db)
+    kernel = ApprovalKernel(clock=lambda: FIXED_NOW)
+
+    await _issue_on(kernel)
+    parked = await business_db[ak.AUDIT_OUTBOX_COLLECTION].find({}).to_list()
+    assert len(parked) == 1, "park 落在业务库 outbox"
+    assert audit_db[ak.GATE_EVENTS_COLLECTION].docs == {}
+
+    audit_db[ak.GATE_EVENTS_COLLECTION].fail_inserts = False
+    assert await kernel.flush_audit_outbox() == 1
+    assert len(audit_db[ak.GATE_EVENTS_COLLECTION].docs) == 1
+    assert business_db[ak.GATE_EVENTS_COLLECTION].docs == {}
+    assert await business_db[ak.AUDIT_OUTBOX_COLLECTION].find({}).to_list() == []
+
+
+def test_get_audit_db_falls_back_to_business_db_without_config(monkeypatch):
+    """无 MONGODB_AUDIT_DB → get_audit_db() 解析到 MONGODB_DB（业务库），
+    与未配置审计库的历史部署完全兼容。
+    """
+    import app.core.db as core_db
+
+    class _FakeClient:
+        def __init__(self) -> None:
+            self.names: list[str] = []
+
+        def __getitem__(self, name: str):
+            self.names.append(name)
+            return object()
+
+        def close(self) -> None:
+            pass
+
+    client = _FakeClient()
+
+    def fake_init_db() -> None:
+        core_db._client = client
+
+    monkeypatch.setattr(core_db, "init_db", fake_init_db)
+    monkeypatch.setattr(core_db, "is_panweidb_backend", lambda: False)
+    monkeypatch.setattr(core_db, "_client", None)
+    monkeypatch.setattr(core_db, "_audit_db", None)
+
+    settings = core_db.get_settings()
+    monkeypatch.setattr(settings, "MONGODB_DB", "biz-db")
+    monkeypatch.setattr(settings, "MONGODB_AUDIT_DB", "")
+    monkeypatch.setattr(core_db, "get_settings", lambda: settings)
+
+    core_db.get_audit_db()
+    assert client.names[-1] == "biz-db"
+
+
+def test_get_audit_db_uses_configured_audit_database(monkeypatch):
+    """配了 MONGODB_AUDIT_DB → get_audit_db() 指向独立库，不再回退业务库。"""
+    import app.core.db as core_db
+
+    class _FakeClient:
+        def __init__(self) -> None:
+            self.names: list[str] = []
+
+        def __getitem__(self, name: str):
+            self.names.append(name)
+            return object()
+
+        def close(self) -> None:
+            pass
+
+    client = _FakeClient()
+    monkeypatch.setattr(core_db, "init_db", lambda: setattr(core_db, "_client", client))
+    monkeypatch.setattr(core_db, "is_panweidb_backend", lambda: False)
+    monkeypatch.setattr(core_db, "_client", None)
+    monkeypatch.setattr(core_db, "_audit_db", None)
+
+    settings = core_db.get_settings()
+    monkeypatch.setattr(settings, "MONGODB_DB", "biz-db")
+    monkeypatch.setattr(settings, "MONGODB_AUDIT_DB", "audit-db")
+    monkeypatch.setattr(core_db, "get_settings", lambda: settings)
+
+    core_db.get_audit_db()
+    assert client.names[-1] == "audit-db"

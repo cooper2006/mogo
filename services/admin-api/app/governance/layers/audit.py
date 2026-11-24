@@ -34,7 +34,7 @@ class AuditLayer:
     async def ensure_indexes(self) -> None:
         try:
             db = _get_db()
-        except Exception:
+        except Exception:  # fail-open-exempt: 审计写入失败不阻断响应，事件丢失由审计层自身治理 (061 A6)
             return
         collection = db[GATE_EVENTS_COLLECTION]
         await collection.create_index([("tenant_id", 1), ("occurred_at", -1)], name="gate_events_tenant_time")

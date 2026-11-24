@@ -25,9 +25,12 @@ logger = logging.getLogger(__name__)
 
 _client: Any = None
 _db: Any = None
+#: DS-3：审批审计库（mongo database / panweidb schema），与业务库分开缓存。
+_audit_db: Any = None
 
 #: PanWeiDB 模式的门面缓存（避免每次 get_db 重建集合缓存）。
 _pg_db: Any = None
+_pg_audit_db: Any = None
 
 
 def is_panweidb_backend() -> bool:
@@ -83,7 +86,7 @@ async def init_backend() -> None:
 
 def close_db() -> None:
     """关闭 MongoDB 客户端（幂等）。"""
-    global _client, _db
+    global _client, _db, _audit_db
     if _client is not None:
         _client.close()
         from app.core import resilience
@@ -91,17 +94,19 @@ def close_db() -> None:
         resilience.release_pool(resilience.MONGO_DEPENDENCY)
     _client = None
     _db = None
+    _audit_db = None
 
 
 async def close_backend() -> None:
     """按当前后端关闭连接资源（关闭路径统一入口）。"""
     if is_panweidb_backend():
-        global _pg_db
+        global _pg_db, _pg_audit_db
         from app.core import pg
 
         await pg.close_async_pg()
         pg.close_pg()
         _pg_db = None
+        _pg_audit_db = None
         return
     close_db()
 
@@ -145,3 +150,40 @@ def get_db() -> Any:
     from app.core.hex32_db import AsyncHex32Collection, Hex32Database
 
     return Hex32Database(_db, AsyncHex32Collection)
+
+
+def get_audit_db() -> Any:
+    """DS-3：审批审计库（022 FR-17 / D4 的 chat-api 侧补齐）。
+
+    * mongo：独立 database ``MONGODB_AUDIT_DB``，未配置回退 ``MONGODB_DB``。
+    * panweidb：独立 schema ``effective_panweidb_audit_schema``，未配置回退
+      业务 schema（``config.py:411-417`` 已存在该属性）。
+
+    与 admin-api ``core/db.py:133-163`` 同构：五份 approval_kernel 副本的
+    ``_events()`` 会以 try-import 自动命中这里，直写与 outbox 回放同时切到
+    审计库，无需改任何副本（改副本必然引入字节漂移）。``_audit`` 仍是
+    fail-open 不阻断判权 —— 隔离只改变写入目标，不改变判权语义。
+    """
+    global _audit_db, _pg_audit_db
+    if is_panweidb_backend():
+        from app.core import pg
+        from app.core.pg_compat import PgDatabase
+
+        pool = pg.get_async_pool()
+        if pool is None:
+            raise RuntimeError(
+                "PanWeiDB 连接池尚未初始化：启动时应 await app.core.db.init_backend()"
+            )
+        if _pg_audit_db is None:
+            _pg_audit_db = PgDatabase(pool, get_settings().effective_panweidb_audit_schema)
+        return _pg_audit_db
+
+    if _audit_db is None:
+        init_db()
+        if _client is None:
+            raise RuntimeError("MongoDB is not initialized")
+        settings = get_settings()
+        _audit_db = _client[settings.effective_audit_db or settings.MONGODB_DB]
+    from app.core.hex32_db import AsyncHex32Collection, Hex32Database
+
+    return Hex32Database(_audit_db, AsyncHex32Collection)

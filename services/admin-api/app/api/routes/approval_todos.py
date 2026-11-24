@@ -10,11 +10,11 @@
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
+from app.common.approval_mirror import approval_kernel_enabled
 from app.security import gatekeeper as gk
 from app.security.service_token import ServiceTokenHeader
 
@@ -69,8 +69,7 @@ async def list_unified_approval_todos(
             "total": len(todos),
             # 诚实标注数据源状态，避免前端把空列表误读为「无待办」。
             "shadowOnly": True,
-            "kernelEnabled": os.environ.get("APPROVAL_KERNEL_ENABLED", "").strip().lower()
-            in {"1", "true", "yes", "on"},
+            "kernelEnabled": approval_kernel_enabled(),
         },
     }
 
@@ -93,7 +92,14 @@ async def list_admin_approval_todos(
     from app.common.approval_kernel import ApprovalKernel
     from app.core.db import get_db
 
-    tenant_id = str(tenantId or "").strip() or str(current_user.get("tenant_id") or "default")
+    # 租户隔离：管理端只能查看当前登录管理员所属企业的数据。
+    # 参照 analytics._resolve_main_scope（analytics.py:63-71）的范式：
+    # 显式请求的 tenantId 非空且不等于当前租户一律 403；空值回落当前租户。
+    own_tenant_id = str(current_user.get("tenant_id") or "default")
+    requested_tenant_id = str(tenantId or "").strip()
+    if requested_tenant_id and requested_tenant_id != own_tenant_id:
+        raise HTTPException(status_code=403, detail="无权限查看其他企业数据")
+    tenant_id = requested_tenant_id or own_tenant_id
     kernel = ApprovalKernel(db=get_db(), audit_db=get_db())
     todos = await kernel.list_todos(
         tenant_id=tenant_id,
@@ -121,7 +127,6 @@ async def list_admin_approval_todos(
             ],
             "total": len(todos),
             "shadowOnly": True,
-            "kernelEnabled": os.environ.get("APPROVAL_KERNEL_ENABLED", "").strip().lower()
-            in {"1", "true", "yes", "on"},
+            "kernelEnabled": approval_kernel_enabled(),
         },
     }

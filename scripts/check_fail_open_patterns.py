@@ -37,13 +37,33 @@ from _scan_common import iter_python_files, parse_scan_args
 # 豁免注释标记（与 fail_open_guard.py 保持一致）
 FAIL_OPEN_EXEMPT_COMMENT = "fail-open-exempt:"
 
-# 060 G6 / OQ6=A：模式 5/6 仅在治理/审批目录树内启用（目录段名为
-# ``governance`` 或路径/文件名含 ``approval``），其余目录不报，避免噪声。
+# 060 G6 / OQ6=A / 061 A6：模式 5/6 仅在治理/审批/门禁相关目录树内启用，
+# 其余目录不报，避免噪声。路径段（含文件名去 .py）命中任一即纳入：
+# governance / dsh_runtime / turn_admission / skills / gatekeeper / hooks，
+# 以及路径段包含 ``approval`` 的历史判据。
+_GOVERNANCE_SCOPE_SEGMENTS = frozenset({
+    "governance", "dsh_runtime", "turn_admission", "skills", "gatekeeper", "hooks",
+})
+
+
 def _in_governance_scope(py_file) -> bool:
-    parts = [p.lower() for p in Path(str(py_file)).parts]
-    if "governance" in parts:
+    parts = [
+        part[:-3] if part.endswith(".py") else part
+        for part in (p.lower() for p in Path(str(py_file)).parts)
+    ]
+    if any(part in _GOVERNANCE_SCOPE_SEGMENTS for part in parts):
         return True
-    return any("approval" in p for p in parts)
+    return any("approval" in part for part in parts)
+
+
+def _dotted_name(node: ast.AST | None) -> str | None:
+    """Name / Attribute -> dotted key（``self.allowed`` 等属性型兜底也要识别）。"""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        base = _dotted_name(node.value)
+        return f"{base}.{node.attr}" if base else None
+    return None
 
 
 def is_exempt(node: ast.AST, source: str) -> bool:
@@ -85,31 +105,72 @@ def find_fail_open_patterns(root_dir: str, *, staged: bool = False) -> list[dict
             # 模式 5 / 6：治理/审批目录内的 except 吞异常与变量型 allow 兜底。
             # 作用域限定见 _in_governance_scope（OQ6=A）。
             if isinstance(node, ast.ExceptHandler) and governance_scope:
+                # A6：退出判据只看 except body 顶层，避免嵌套 if / 内层函数里的
+                # return 把真正的吞异常路径误判为"已有决策"。
+                top_level = list(node.body)
+
+                def _is_decisive_exit(stmt: ast.stmt) -> bool:
+                    if isinstance(stmt, ast.Raise):
+                        return True
+                    return (
+                        isinstance(stmt, ast.Return)
+                        and stmt.value is not None
+                        and isinstance(stmt.value, ast.Constant)
+                        and bool(stmt.value.value)
+                    )
+
+                has_exit = any(_is_decisive_exit(stmt) for stmt in top_level)
+                has_pass = any(isinstance(stmt, ast.Pass) for stmt in top_level)
+                has_return_none = any(
+                    isinstance(stmt, ast.Return)
+                    and (
+                        stmt.value is None
+                        or (isinstance(stmt.value, ast.Constant) and stmt.value.value is None)
+                    )
+                    for stmt in top_level
+                )
+                has_continue = any(isinstance(stmt, ast.Continue) for stmt in top_level)
+                if not has_exit and not is_exempt(node, source):
+                    if has_pass:
+                        violations.append({
+                            "file": str(py_file),
+                            "line": node.lineno,
+                            "pattern": "Pattern 5: except ... : pass",
+                            "context": "exception swallowed without decision in a governance path",
+                        })
+                    if has_return_none:
+                        violations.append({
+                            "file": str(py_file),
+                            "line": node.lineno,
+                            "pattern": "Pattern 5: except ... : return None",
+                            "context": "implicit allow via None return in a governance path",
+                        })
+                    if has_continue:
+                        violations.append({
+                            "file": str(py_file),
+                            "line": node.lineno,
+                            "pattern": "Pattern 5: except ... : continue",
+                            "context": "exception swallowed by continue in a governance path",
+                        })
+
+                # A6：变量型 allow 除 Name 外也覆盖 Attribute（self.allowed 等）。
                 inner = [st for stmt in node.body for st in ast.walk(stmt)]
-                has_exit = any(isinstance(st, (ast.Return, ast.Raise)) for st in inner)
-                has_pass = any(isinstance(st, ast.Pass) for st in inner)
-                if has_pass and not has_exit and not is_exempt(node, source):
-                    violations.append({
-                        "file": str(py_file),
-                        "line": node.lineno,
-                        "pattern": "Pattern 5: except ... : pass",
-                        "context": "exception swallowed without decision in a governance path",
-                    })
-                allowed_true = {
-                    target.id
+                allowed_from_var = {
+                    name
                     for st in inner
                     if isinstance(st, ast.Assign)
                     and isinstance(st.value, ast.Constant)
                     and st.value.value is True
                     for target in st.targets
-                    if isinstance(target, ast.Name)
+                    if (name := _dotted_name(target)) is not None
                 }
                 returned = {
-                    st.value.id
+                    name
                     for st in inner
-                    if isinstance(st, ast.Return) and isinstance(st.value, ast.Name)
+                    if isinstance(st, ast.Return)
+                    and (name := _dotted_name(st.value)) is not None
                 }
-                if allowed_true & returned and not is_exempt(node, source):
+                if allowed_from_var & returned and not is_exempt(node, source):
                     violations.append({
                         "file": str(py_file),
                         "line": node.lineno,

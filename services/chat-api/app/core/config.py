@@ -171,6 +171,9 @@ class Settings(BaseSettings):
     # MongoDB
     MONGODB_URI: str = ""
     MONGODB_DB: str = "mogo_dev"
+    # DS-3：审批审计独立库（mongo database）。留空回退 MONGODB_DB，与
+    # admin-api 的 ASKAI_ADMIN_AUDIT_DB / MONGODB_AUDIT_DB 口径对齐。
+    MONGODB_AUDIT_DB: str = ""
     # ── 数据后端开关（MongoDB → PanWeiDB 迁移，见
     # docs/mongo-to-panweidb-migration-plan.md）────────────────────────
     # 留空 = "mongo"（默认，行为与迁移前完全一致）；"panweidb" 走 openGauss 内核
@@ -415,6 +418,11 @@ class Settings(BaseSettings):
             or os.getenv("PANWEIDB_AUDIT_SCHEMA", "")
             or self.effective_panweidb_schema
         )
+
+    @property
+    def effective_audit_db(self) -> str:
+        """DS-3：MongoDB 审计库名；未配置时为空，由 ``get_audit_db`` 回退业务库。"""
+        return self.MONGODB_AUDIT_DB or os.getenv("MONGODB_AUDIT_DB", "") or ""
 
     class Config:
         env_file = ".env"

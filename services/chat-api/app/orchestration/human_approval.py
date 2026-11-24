@@ -571,7 +571,7 @@ class RunDriver:
             try:
                 loaded = load_orchestration_document(run["definition_document"])
                 graph = loaded.definition.to_graph()
-            except Exception:  # noqa: BLE001 - 定义损坏时仍保留 timeout 终态与事件
+            except Exception:  # noqa: BLE001 - 定义损坏时仍保留 timeout 终态与事件; fail-open-exempt: 单条损坏定义跳过，终态仍保留 (061 A6)
                 continue
             for downstream in sorted(graph.downstream_closure(item["node_id"])):
                 existing = (run.get("outcomes") or {}).get(downstream)

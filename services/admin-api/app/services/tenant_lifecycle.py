@@ -153,13 +153,32 @@ async def restore_tenant(tenant_id: str, *, actor: str) -> dict[str, Any]:
             status_code=status.HTTP_409_CONFLICT,
             detail="Tenant purge in progress; restore is not allowed until it completes",
         )
+    # DS-1: a purge may have failed *inside* the mongo phase after deleting
+    # some collections. The row stays ``archived`` and the lock is released so
+    # the purge can be retried, but the data is now partial — restoring here
+    # would yield an active tenant with missing collections. Require a
+    # successful retry (which clears these markers) before allowing restore.
+    # Old tenants carry no ``purge_failed`` field and pass this check.
+    if tenant.get("purge_failed") is True:
+        deleted = tenant.get("purge_deleted_collections") or []
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Tenant purge failed with partially deleted data; "
+                f"retry the purge before restore (deleted_collections={deleted!r}, "
+                f"failed_at={tenant.get('purge_failed_at')!r})"
+            ),
+        )
 
-    # CAS the restore itself: require status=archived AND no active purge lock.
-    # A purge that claimed the lock between the read above and this update will
-    # make matched_count==0, so we abort instead of racing it.
+    # CAS the restore itself: require status=archived, no active purge lock and
+    # no recorded purge failure. A purge that claimed the lock (or stamped a
+    # failure) between the read above and this update makes matched_count==0,
+    # so we abort instead of racing it. ``$ne: True`` also matches legacy rows
+    # with no field at all, so this is safe for pre-DS-1 data.
     db = get_db()
     claimed = await db[TENANT_COLLECTION].update_one(
-        {"_id": tenant["_id"], "status": "archived", "purge_lock": {"$ne": "active"}},
+        {"_id": tenant["_id"], "status": "archived", "purge_lock": {"$ne": "active"},
+         "purge_failed": {"$ne": True}},
         {"$set": {"status": "active", "updated_at": _utcnow()},
          "$unset": {"archived_at": "", "archive_reason": ""}},
     )

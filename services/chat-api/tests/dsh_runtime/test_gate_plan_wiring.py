@@ -16,9 +16,14 @@ from app.dsh_runtime.turn_admission import GatePlan, run_gate_plan
 
 
 def _patch(monkeypatch, events: list, *, decision: str = "allow") -> None:
+    from app.core import db as db_module
     from app.dsh_runtime.hooks import integration as integration_module
     from app.dsh_runtime.hooks import store as store_module
     from app.services import gatekeeper_client as client_module
+
+    # 纯逻辑用例：HookRuleStore 本身就是 fake，get_db 只被调用构造参数，
+    # 打桩后无需本机配置 MONGODB_URI（否则 client 初始化即失败）。
+    monkeypatch.setattr(db_module, "get_db", lambda: object(), raising=False)
 
     class _FakeStore:
         def __init__(self, db=None) -> None:
@@ -127,10 +132,12 @@ def test_run_gate_plan_floor_breach_fails_closed(monkeypatch) -> None:
 
 def test_admit_skill_selection_enforces_gate_plan_after_hook(monkeypatch) -> None:
     """The tool path runs the 001 gate plan after the PreToolUse hook passes."""
+    from app.core import db as db_module
     from app.dsh_runtime.hooks import store as store_module
     from app.dsh_runtime.hooks import integration as integration_module
 
     events: list = []
+    monkeypatch.setattr(db_module, "get_db", lambda: object(), raising=False)
 
     class _FakeStore:
         def __init__(self, db=None) -> None:
@@ -244,9 +251,12 @@ def test_admit_skill_selection_consumes_redacted_request(monkeypatch) -> None:
     """001 FR-7 修复：001 脱敏层产出的 redacted_request 必须被 admit 透传，
     否则"脱敏产出无消费方"、明文 PII 照常进入后端。"""
     from app.dsh_runtime.hooks import store as store_module
+    from app.core import db as db_module
     from app.dsh_runtime.hooks import integration as integration_module
     from app.services import gatekeeper_client as client_module
     from app.dsh_runtime import turn_admission
+
+    monkeypatch.setattr(db_module, "get_db", lambda: object(), raising=False)
 
     async def _fake_audit(outcome, **kwargs):
         return None
@@ -299,3 +309,56 @@ def test_admit_skill_selection_consumes_redacted_request(monkeypatch) -> None:
     )
     assert selection.redacted_request is not None
     assert selection.redacted_request["text"] == "请联系 138****0000"
+
+
+def _capture_gate(monkeypatch, seen: dict, events: list) -> None:
+    """Replace the gate stub with one that records the evaluated arguments."""
+    from app.services import gatekeeper_client as client_module
+
+    class _CaptureGate:
+        async def evaluate(self, **kwargs):
+            seen.update(kwargs)
+            return {"decision": "allow", "layer": "gatekeeper"}
+
+    _patch(monkeypatch, events)
+    monkeypatch.setattr(client_module, "gatekeeper_client", _CaptureGate())
+
+
+def test_admit_skill_selection_passes_resume_token_to_gatekeeper(monkeypatch) -> None:
+    """A3：可选审批 token 经 admit -> run_gate_plan -> gatekeeper.evaluate 透传。"""
+    events: list = []
+    seen: dict = {}
+    _capture_gate(monkeypatch, seen, events)
+    asyncio.run(
+        turn_admission.admit_skill_selection(
+            tenant_id="t1",
+            user_id="u1",
+            selected_skill_id="",
+            tool="dsh_turn",
+            request={"harness_mode": "thick", "gatekeeper_ready": True},
+            approval_token="resume-token-1",
+            approval_action_id="approval-action-1",
+        )
+    )
+    assert seen["approval_token"] == "resume-token-1"
+    assert seen["approval_action_id"] == "approval-action-1"
+
+
+def test_admit_skill_selection_without_token_keeps_legacy_behaviour(monkeypatch) -> None:
+    """空 token 是缺省路径：链路打通但不制造 token，legacy/fail-closed 语义不变。"""
+    events: list = []
+    seen: dict = {}
+    _capture_gate(monkeypatch, seen, events)
+    selection = asyncio.run(
+        turn_admission.admit_skill_selection(
+            tenant_id="t1",
+            user_id="u1",
+            selected_skill_id="",
+            tool="dsh_turn",
+            request={"harness_mode": "thick", "gatekeeper_ready": True},
+        )
+    )
+    assert seen["approval_token"] == ""
+    assert seen["approval_action_id"] == ""
+    assert selection.approval_ticket_id == ""
+    assert ("gate.plan.resolved", "dsh_turn") in [(a, t) for (a, t, _d) in events]

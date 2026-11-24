@@ -507,6 +507,7 @@ async def prepare_session(s):
         goal=s.step_goal_for_display,
         original_request=s.original_user_request,
         lang=s.lang,
+        approval_ticket_id=str(s.runtime_output_spec.get("approval_ticket_id") or ""),
     )
     s.alternative_target_recovery = api.AlternativeTargetRecovery()
     s.completed_target_recovery = api.CompletedTargetRecovery()

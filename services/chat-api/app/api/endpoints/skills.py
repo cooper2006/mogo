@@ -292,7 +292,7 @@ async def _extract_text_from_object(object_path: str) -> str:
     finally:
         try:
             os.remove(tmp_path)
-        except Exception:
+        except Exception:  # fail-open-exempt: 可选技能元数据解析失败跳过，非门禁路径 (061 A6)
             pass
 
 
@@ -614,7 +614,7 @@ def _extract_workflow_steps_from_text(text: str, max_steps: int) -> List[str]:
     for candidate in candidates:
         try:
             parsed = json.loads(candidate)
-        except Exception as exc:
+        except Exception as exc:  # fail-open-exempt: 文本解析辅助逐项容错，已记录日志，非门禁判定 (061 A6)
             log_print(f"[api.endpoints.skills._extract_workflow_steps_from_text] suppressed {type(exc).__name__}: {exc}", flush=True)
             continue
         raw_steps: Any = parsed.get("steps") if isinstance(parsed, dict) else parsed
@@ -651,7 +651,7 @@ def _extract_json_object(text: str) -> Dict[str, Any]:
     for candidate in candidates:
         try:
             parsed = json.loads(candidate)
-        except Exception as exc:
+        except Exception as exc:  # fail-open-exempt: JSON 解析辅助逐项容错，已记录日志，非门禁判定 (061 A6)
             log_print(f"[api.endpoints.skills._extract_json_object] suppressed {type(exc).__name__}: {exc}", flush=True)
             continue
         if isinstance(parsed, dict):
@@ -801,7 +801,7 @@ def _extract_workflow_nodes_from_text(text: str, max_nodes: int) -> List[Dict[st
     for candidate in candidates:
         try:
             parsed = json.loads(candidate)
-        except Exception as exc:
+        except Exception as exc:  # fail-open-exempt: 节点解析辅助逐项容错，已记录日志，非门禁判定 (061 A6)
             log_print(f"[api.endpoints.skills._extract_workflow_nodes_from_text] suppressed {type(exc).__name__}: {exc}", flush=True)
             continue
         raw_nodes = parsed.get("nodes") if isinstance(parsed, dict) else parsed
@@ -1560,7 +1560,7 @@ async def generate_skill(payload: SkillGenerateRequest) -> ApiResponse:
                 text = await _extract_text_from_object(obj)
                 if text:
                     sources_text.append(text)
-            except Exception as exc:
+            except Exception as exc:  # fail-open-exempt: 技能生成辅助逐项容错，已记录日志，非门禁判定 (061 A6)
                 log_print(f"[api.endpoints.skills.generate_skill] suppressed {type(exc).__name__}: {exc}", flush=True)
                 continue
         combined = _truncate("\n\n".join(sources_text))

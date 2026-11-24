@@ -2,6 +2,7 @@ from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
 import hmac
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -13,6 +14,44 @@ from app.security.service_token import ServiceTokenHeader
 from app.core.config import get_settings
 from app.core.tenant import resolve_tenant_id
 from app.services.end_user_session import resolve_session_user
+
+
+def _identity_tenant(resolved: Mapping[str, Any]) -> str:
+    """Derive the caller's tenant from the *identity* documents, fail-closed.
+
+    DS-2: ``resolve_session_user`` returns the raw session document together
+    with the authoritative ``end_users`` document, but the legacy top-level
+    ``tenant_id`` is just the **normalized session value**. If the session row
+    carried no tenant, ``resolve_tenant_id`` silently turns it into ``default``
+    and ``tenant_scope_filter`` then matches every keyless historical row —
+    an identity-resolution failure becoming a read of all unowned data.
+
+    The same codebase already uses the fail-closed shape in
+    ``app/memory/viewer.py:109-122`` (only trust the auth-contract documents,
+    never a fabricated/derived top-level key). Mirror it here at the API
+    boundary, and keep the legacy compatibility exactly where it belongs:
+
+    * authoritative user tenant present but raw session tenant empty → reject;
+    * both normalized values present but different → reject;
+    * both empty (pre-tenant rows) or explicit ``default`` → stay ``default``.
+
+    Pure function over ``resolved`` — no DB access, so a rejection happens
+    before any further query can leak keyless rows. The stable ``detail`` code
+    follows the ``billing.py`` ``TenantIdRequiredError``/400 precedent: callers
+    can map it without parsing prose or leaking internal identity data.
+    """
+    session = resolved.get("session")
+    user = resolved.get("user")
+    session_raw = str(session.get("tenant_id") or "").strip() if isinstance(session, Mapping) else ""
+    user_raw = str(user.get("tenant_id") or "").strip() if isinstance(user, Mapping) else ""
+
+    if user_raw and not session_raw:
+        raise HTTPException(status_code=401, detail="identity_tenant_mismatch")
+    session_norm = resolve_tenant_id(session_raw)
+    user_norm = resolve_tenant_id(user_raw)
+    if session_norm != user_norm:
+        raise HTTPException(status_code=401, detail="identity_tenant_mismatch")
+    return session_norm
 
 
 @dataclass(frozen=True)
@@ -133,6 +172,11 @@ async def require_api_principal(
     except _gk.GatekeeperDenied as exc:
         raise HTTPException(status_code=401, detail=str(exc.reason)) from exc
     if claim is not None:
+        # DS-2 调用面核对：gatekeeper 显式允许空 tenant（兼容既有内部调用方，
+        # security/gatekeeper.py:195-199），admin-api 的转发客户端大多在 query
+        # 带 tenantId（dsh_plugins.py / tools.py），个别只在 body 带（模型连通性
+        # 探测）。服务令牌是可信服务信道、不是身份解析失败，此处保留 default
+        # 兼容语义，不套用 _identity_tenant 的 end_user 身份守卫。
         tenant_id = resolve_tenant_id(str(claim.tenant_id or tenant_hint))
         return ApiPrincipal(kind="admin_service", tenant_id=tenant_id)
 
@@ -144,7 +188,7 @@ async def require_api_principal(
     resolved = await resolve_session_user(authorization)
     principal = ApiPrincipal(
         kind="end_user",
-        tenant_id=resolve_tenant_id(resolved["tenant_id"]),
+        tenant_id=_identity_tenant(resolved),
         user_id=str(resolved["user"].get("_id") or ""),
     )
     await _assert_end_user_scope(request, principal)
@@ -158,7 +202,7 @@ async def require_end_user_principal(
     resolved = await resolve_session_user(authorization)
     principal = ApiPrincipal(
         kind="end_user",
-        tenant_id=resolve_tenant_id(resolved["tenant_id"]),
+        tenant_id=_identity_tenant(resolved),
         user_id=str(resolved["user"].get("_id") or ""),
     )
     await _assert_end_user_scope(request, principal)

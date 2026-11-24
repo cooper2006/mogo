@@ -157,6 +157,7 @@ class DshChatService:
         claim_token: str | None = None,
         user_message_id: str | None = None,
         employee_profile: "EmployeeProfile | None" = None,
+        approval_ticket_id: str = "",
     ) -> PreparedTurn:
         gate = self._topic_admission
         if gate is None:
@@ -174,6 +175,9 @@ class DshChatService:
             # when a capability semantically selects prior-turn evidence. The
             # DSH Host allowlist deliberately filters this field.
             "user_request": text,
+            # 061 R-6 / A4：审批票据随 turn 一路透传到浏览器执行侧；
+            # 无审批/legacy 路径为空串（零行为变化）。
+            "approval_ticket_id": str(approval_ticket_id or ""),
         }
         # Trusted selection references. The Host resolves these opaque IDs
         # only against its immutable Runtime Profile; arbitrary instructions
@@ -523,7 +527,7 @@ class DshChatService:
             return await authorizer.authorize_read(
                 conversation_id, tenant_id=tenant_id, user_id=user_id
             )
-        except SessionReadDeniedError:
+        except SessionReadDeniedError:  # fail-open-exempt: None 表示授权已失效，调用方据此终止流（fail-closed）(061 A6)
             return None
 
     async def stream(self, turn: PreparedTurn, *, tenant_id: str, user_id: str) -> AsyncIterator[str]:
@@ -658,7 +662,7 @@ class DshChatService:
                         )
                     )
                 await self._gateway.dispose_session(str(binding["kernel_session_id"]))
-            except Exception as exc:
+            except Exception as exc:  # fail-open-exempt: dispose 逐 binding 容错，标记 pending 后继续，不参与门禁判定 (061 A6)
                 log_print(f"[dsh_runtime.chat_service.dispose_conversation] suppressed {type(exc).__name__}: {exc}", flush=True)
                 await self._bindings.mark_disposed(str(binding["binding_id"]), pending=True)
                 continue

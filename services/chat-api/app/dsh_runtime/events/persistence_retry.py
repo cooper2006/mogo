@@ -138,7 +138,7 @@ def _operation_failure_is_retryable(error: OperationFailure) -> bool:
     try:
         if error.has_error_label("RetryableWriteError"):
             return True
-    except (AttributeError, TypeError):
+    except (AttributeError, TypeError):  # fail-open-exempt: 错误对象结构异常时跳过重试分类，不改变终态 (061 A6)
         pass
     if int(error.code or 0) in _RETRYABLE_OPERATION_CODES:
         return True

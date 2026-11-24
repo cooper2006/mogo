@@ -50,11 +50,16 @@ class ScheduledDshExecution:
         # 上下文，否则 require_field 规则会因空 payload 恒拒绝（001 审计，2026-10-03）。
         # tool 为轮次动作 dsh_turn；工具级拦截在 EnterpriseToolService._authorize
         # 用真实 toolName/arguments 求值（2026-10-03 009 修复）。
+        # A3：仅从服务端保存的 job 文档读取可选审批 token（非客户端 ChatRequest.output_spec）；
+        # 目前无来源则为空串，门禁行为与现状完全一致。
+        job_turn_context = dict(job.get("turn_context") or {})
         selection = await admit_skill_selection(
             tenant_id=tenant_id,
             user_id=user_id,
             selected_skill_id=selected,
             tool="dsh_turn",
+            approval_token=str(job_turn_context.get("approval_token") or ""),
+            approval_action_id=str(job_turn_context.get("approval_action_id") or ""),
             request={
                 "job_id": str(job.get("_id") or job.get("id") or ""),
                 "selected_skill_id": selected,
@@ -91,7 +96,8 @@ class ScheduledDshExecution:
             ).strip() or None,
             selected_writing_skill_id=selection.selected_writing_skill_id,
             selected_skill_id=selection.selected_skill_id,
-            selected_command_id=selection.selected_command_id,
+            # 061 R-6 / A4：gate 消费放行的票据号透传到 turn_context。
+            approval_ticket_id=getattr(selection, "approval_ticket_id", ""),
         )
         await self._mark_started(
             job=job,

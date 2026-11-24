@@ -110,7 +110,7 @@ class DshRuntimeHostManager:
                             self._config.startup_timeout_seconds,
                         )
                         return
-                except (httpx.HTTPError, ValueError):
+                except (httpx.HTTPError, ValueError):  # fail-open-exempt: 轮询探测失败后重试，不参与审批判定 (061 A6)
                     pass
                 await asyncio.sleep(0.05)
         elapsed = asyncio.get_running_loop().time() - started_at
