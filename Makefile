@@ -8,6 +8,7 @@
 #   make release-verify   # 发布前校验（镜像 digest + 运行态漂移）
 #   make drift           # 运行态漂移检查（需要 docker）
 #   make check-common    # common.py vendored 一致性
+#   make clean-old-images # 删除旧 tag 的应用镜像（保留 .env 当前 tag）
 #   make lint            # config-lint 单独跑
 #
 # 约定：所有目标退出码即门禁结论；-j 并行只在安全时开启。
@@ -16,7 +17,7 @@ PYTHON ?= python3
 SHELL  ?= /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 
-.PHONY: help qa release-verify drift lint check-common compose-config clean
+.PHONY: help qa release-verify drift lint check-common compose-config clean clean-old-images
 
 help: ## 打印可用目标
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F ':.*?## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -47,6 +48,9 @@ check-sandbox-images: ## 062 T021：sandbox-manager 镜像 tag 与运行栈对�
 
 env-sync-tag: ## 把 .env 的 MOGO_*_IMAGE tag 对齐到运行栈（默认）或 git HEAD
 	bash scripts/sync_env_image_tags.sh --from-running
+
+clean-old-images: ## 删除旧 tag 的应用镜像（保留 .env 指向的那一套）
+	bash scripts/clean_old_images.sh
 
 compose-config: ## compose 语法校验
 	docker compose -f docker-compose.yml config --quiet

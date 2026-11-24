@@ -56,7 +56,9 @@ CACHE_DIR="base-images/pip-wheels"
 # own bundle inside its own build context, mirroring apt_packages_bundle.sh.
 # document-parser additionally has requirements-docling.txt (the Docling/Torch
 # stack) and is the only one that preinstalls torch from the PyTorch CPU index.
-SERVICE_LIST="${SERVICE_LIST:-document-parser chat-api admin-api}"
+# sandbox-manager 走下面各函数的默认分支即可：基镜像同为 python:3.13-slim-bookworm，
+# 只有 requirements.txt（无 extra / 无 test closure / 不预装 torch）。
+SERVICE_LIST="${SERVICE_LIST:-document-parser chat-api admin-api sandbox-manager}"
 
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 
@@ -166,7 +168,7 @@ Usage:
   scripts/pip_wheels_bundle.sh verify [image]                   Check an image's packages
 
 Arguments:
-  service     One or more of: document-parser chat-api admin-api
+  service     One or more of: document-parser chat-api admin-api sandbox-manager
               (default: all of them)
 
 Environment:
@@ -290,9 +292,14 @@ PY
 emit_requirement_split() {
   local staging="$1"
   shift
-  local sdist_names=("$@")
+  local -a sdist_names=()
+  if [[ "$#" -gt 0 ]]; then sdist_names=("$@"); fi
 
-  python3 - "${staging}" "${sdist_names[@]}" <<'PY'
+  # $(...) 之外的空数组展开：bash 在 `set -u` 下对 "${arr[@]}" 空数组会报
+  # "unbound variable"，而 sandbox-manager 的 3 个 pin 全部有 wheel，sdist 名单
+  # 第一次为空就在这里中断（原来的三个服务都至少有一个 sdist-only pin，所以
+  # 这条路径此前从未被走到）。
+  python3 - "${staging}" ${sdist_names[@]+"${sdist_names[@]}"} <<'PY'
 import json, sys, pathlib
 
 staging = pathlib.Path(sys.argv[1])
@@ -465,7 +472,7 @@ pip_download_into() {
 
       # [5/5] test-runner closure (requirements-test.txt). Pure-python packages
       # (pytest 9.1.1, pytest-asyncio 1.4.0, pluggy, iniconfig, packaging) that
-      # the in-image `python -m pytest` needs but that the production closure
+      # the in-image 'python -m pytest' needs but that the production closure
       # deliberately does not carry. Fetched with --no-deps + --only-binary so
       # the resolver does not pull the whole production graph; the Dockerfile
       # test layer (INSTALL_TEST_DEPS_AT_BUILD) installs these offline via the
@@ -797,7 +804,10 @@ cmd_pack() {
   printf '\n'
   warn_if_stale "${services[@]}" || true
   printf '\nRebuild to use them:\n'
-  printf '  docker compose -f docker-compose.yml -f docker-compose.build.yml build document-api chat-api admin-api\n'
+  printf '  docker compose -f docker-compose.yml -f docker-compose.build.yml build document-api chat-api admin-api sandbox-manager\n'
+  # sandbox-manager carries profiles:[sandbox]; on default profiles it is skipped,
+  # and deployment-observer builds the very same image instead.
+  printf '  (sandbox-manager is under profiles:[sandbox]; on default profiles build deployment-observer for the same image)\n'
   printf 'The COPY layer re-executes only when a bundle changes; same bundle = cached.\n'
 }
 

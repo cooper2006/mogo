@@ -15,6 +15,7 @@ services:
       dockerfile: Dockerfile
       args:
         MOGO_PIP_INDEX_URL: ${MOGO_PIP_INDEX_URL:-}
+        PIP_OFFLINE_INSTALL: ${PIP_OFFLINE_INSTALL:-true}
 
   # deployment-observer 与 sandbox-manager 共用同一个镜像
   # （MOGO_SANDBOX_MANAGER_IMAGE）。两者必须各带一份相同的 build 段：
@@ -30,6 +31,7 @@ services:
       dockerfile: Dockerfile
       args:
         MOGO_PIP_INDEX_URL: ${MOGO_PIP_INDEX_URL:-}
+        PIP_OFFLINE_INSTALL: ${PIP_OFFLINE_INSTALL:-true}
 
   sandbox-egress:
     pull_policy: build
