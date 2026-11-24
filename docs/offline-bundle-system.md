@@ -199,7 +199,7 @@ RUN set -eux; \
   否则 RUN 以 `exit 1` 失败（`rm: cannot remove … Read-only file system`）。
 - 判断条件不能再依赖 tar 体积：占位 bundle 解包后是空目录，用 `-d /tmp/x/${arch}` 即可。
 
-适用服务（**2026-11-20 起 6 个 Dockerfile 全部改造完毕，覆盖全部 10 个应用镜像**）：
+适用服务（**2026-11-24 起 8 个 Dockerfile 全部改造完毕，覆盖全部 10 个应用镜像**；11-20 先完成前 6 个，11-24 补齐 sandbox-script 与 sandbox-manager，后者此前仍走公网 pip）：
 
 | Dockerfile | bundle | 对应镜像 |
 | --- | --- | --- |
@@ -209,6 +209,12 @@ RUN set -eux; \
 | `services/chat-api/dsh/runtime-host/Dockerfile` | pnpm / apt | `dsh-runtime-host` |
 | `apps/admin-web/Dockerfile` | pnpm | `admin-web` |
 | `apps/user-web/Dockerfile.prod` | pnpm | `user-web` |
+| `services/chat-api/Dockerfile.sandbox-script` | pip | `sandbox-script` |
+| `services/sandbox-manager/Dockerfile` | pip | `sandbox-manager`（`deployment-observer` 共用同一镜像） |
+
+> 后两行由 `0e04e17b`（sandbox-script）与 `68df430d`（sandbox-manager）补齐。
+>
+> ⚠️ `sandbox-manager` 与 `deployment-observer` 在 `docker-compose.build.yml` 里是两个 build 段、共用 `MOGO_SANDBOX_MANAGER_IMAGE`，**两段都必须带 `PIP_OFFLINE_INSTALL: ${PIP_OFFLINE_INSTALL:-true}`**，否则默认 profile 下只有 observer 构建该镜像时会回公网。pip bundle 的 `SERVICE_LIST` 已含 `sandbox-manager`（`scripts/pip_wheels_bundle.sh`），bundle 约 12.4 MiB / 每架构 19 wheel。
 
 > ⚠️ `apps/user-web/Dockerfile`（无 `.prod`）是**仅 dev** 的 `vite dev` 镜像，用 `npm install`，
 > compose 构建**不引用**它。判断前端包管理器看 `pnpm-lock.yaml` 与 `Dockerfile.prod`，

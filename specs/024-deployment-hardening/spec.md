@@ -353,3 +353,36 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 - **事实**：模型 API Key 等凭文以 `MODEL_CONFIG_SECRET` 加密后写入数据后端。两端若共享同一外部 PanWeiDB，而 `deployment-secrets` 卷各自独立 bootstrap（随机值不同），则**任一侧重录的凭文到另一侧必然解密失败**（远端实测：用户端对话报「模型 API Key 解密失败」，本地同账号正常）。
 - **FR 增量（部署脚本）**：每次运行 MUST 比对两端 `deployment-secrets/runtime.env` 的 md5 并在不一致时告警；`--sync-secrets` 才执行覆盖，且 MUST 满足：① 覆盖前备份到远端 `~/runtime.env.pre-sync-<时间戳>.bak`；② 覆盖后 md5 校验；③ 交互确认（非 tty 需 `--yes`）；④ 远端独有键先告警（覆盖即丢失）；⑤ 重启清单 MUST 含 `deployment-observer`（其 token 缓存在内存，健康检查每次重读文件，不同步重启会 401 转 unhealthy）。
 - **验证**：临时卷演练「不一致 → 告警 → 备份 → 覆盖 → md5 一致」全链路；远端 13 容器 healthy；`deploy/tests/test_deploy_push_guard.py` 新增 4 条契约测试（24 passed）。
+
+---
+
+## 落地更正：构建期离线 bundle 全覆盖与构建成功后旧镜像清理（2026-11-20 ~ 2026-11-24，`557bb062` `8c4bc17f` `b713c840` `0e04e17b` `68df430d`）
+
+> 本节反向写回 11-20 至 11-24 **构建链**的已落地改动。属构建期依赖离线化（宿主机 `base-images/` 里的 wheel/deb/pnpm store 服务于镜像构建），与 062 spec 的**运行期**离线包源（沙箱内 Skill/插件安装）是两套体系，两者口径不得混用（权威对照见 `docs/offline-bundle-system.md`）。原 FR/SC 正文保留不动。
+
+### 1. 解包前置到独立 `offline-bundles` 阶段（`557bb062` `8c4bc17f`）
+
+- **根因**：原写法在主阶段用 `--mount=type=bind,source=*.tar.gz` 挂 bundle，导致所在 RUN **每次构建都 cache miss**（同平台重复构建仅 5~10% 命中），apt/pip/playwright/pnpm 全量重跑。
+- **改造**：每个用到 bundle 的 Dockerfile 新增 `FROM <base> AS offline-bundles`，在独立阶段 `COPY` + `tar -xzf` 解包到 `/out/<kind>`；主阶段改用 `--mount=type=bind,from=offline-bundles` 只读挂载，解包产物不进最终镜像、不受主阶段缓存失效影响。判断条件由 `du -sb bundle > 1024` 改为「解包目录存在」（占位 bundle 解包后为空目录，仍回退联网）。
+- **实测收益**（arm64 bundle 与代码未变）：chat-api 3m24s→1.2s、dsh-runtime-host 16m→3s、document-parser 17m23s→2s、admin-web 12m21s→1s、admin-api 2m40s→1s、user-web 7m57s→0.5s。
+- **FR 增量**：使用离线 bundle 的构建 MUST 把 tar 解包放在独立命名阶段并经 bind mount 消费，不得在主阶段直接挂 tar.gz；离线判定 MUST 基于解包目录存在而非 tar 体积。
+
+### 2. 覆盖口径由 6 个 Dockerfile 扩到 8 个（`0e04e17b` `68df430d`）
+
+- 11-20 口径为「6 个 Dockerfile 覆盖全部 10 个应用镜像」（chat-api / admin-api / document-parser / dsh-runtime-host / admin-web / user-web），**不含** sandbox 两件套（当时走公网 pip）。11-24 补齐：
+  - `0e04e17b`：`Dockerfile.sandbox-script` 接入 pip wheel bundle + `PIP_OFFLINE_INSTALL` 判定，不再回公网 pip。
+  - `68df430d`：`services/sandbox-manager/Dockerfile` 加 `offline-bundles` 阶段 + `PIP_OFFLINE_INSTALL`；`docker-compose.build.yml` 的 sandbox-manager 与 deployment-observer 两个 build 段各补 `PIP_OFFLINE_INSTALL: ${PIP_OFFLINE_INSTALL:-true}`（**两者共用 `MOGO_SANDBOX_MANAGER_IMAGE`，必须各带一份**）。`SERVICE_LIST` 纳入 sandbox-manager，bundle 12.4 MiB / arm64·amd64 各 19 wheel。
+- **FR 增量**：共用同一镜像的多个 build 目标 MUST 各自携带相同的离线构建参数；应用镜像涉及的每个构建上下文 MUST 有对应 bundle 且纳入 `SERVICE_LIST`。
+- **验证**：真机 `./mogo build` 日志出现 `Installing requirements.txt offline for arm64 (19 wheels)`，sandbox-manager 构建未回公网。
+
+### 3. 构建期 Python 依赖离线化的两处硬约束（`68df430d`）
+
+- **Dockerfile 阶段顺序**：`FROM <base> AS offline-bundles` 必须在主阶段 `FROM` **之前**，主阶段必须另起一个 `FROM`。若把主阶段指令留在 `offline-bundles` 阶段内，其 `--mount=from=offline-bundles` 会自引用，BuildKit 报 `circular dependency detected on stage: offline-bundles`（真机 build 实测失败后修复）。
+- **bash 3.2 空数组**：`pip_wheels_bundle.sh` 的 `emit_requirement_split` 对空 sdist 名单（sandbox-manager 3 个 pin 全有 wheel）需用 `${arr[@]+"${arr[@]}"}` 展开，否则 macOS bash 3.2 `set -u` 报 unbound variable。
+
+### 4. 旧 tag 应用镜像清理固化为命令（`68df430d`）
+
+- Makefile 新增 `clean-old-images` 目标 → `scripts/clean_old_images.sh`；按 `.env` 的 `MOGO_*_IMAGE=<repo>:<8位hex>` 正则取当前 tag（11 行 tag → 10 个去重 repo，document-api/document-worker 共用 repo），保留该 tag、删除同 repo 其余旧 tag；infra 语义版本 tag 不匹配正则、不会误删；占用中的镜像跳过；支持 `--dry-run` / `--keep`。
+- **标准更新链**：`build && up && make env-sync-tag && make clean-old-images`（先对齐 `.env` tag 再清理，避免误删当前镜像）。
+- **Docker 27 repo 查询坑**：不能写 `docker images "$REPO"`（`127.0.0.1:8080/movo/...` 带 registry 前缀的位置参数在 Docker 27.5.1 匹配不到任何镜像，`--filter reference=` 同样失效），须用 `docker images --format '{{.Repository}}|{{.Tag}}' | grep -F "${repo}|"`；`docker ps --filter ancestor=` 不受影响。
+- **验证**：真机打临时旧 tag `sandbox-manager:aaaaaaaa`，脚本正确 `[plan]` → `[del]` 删除并保留 `8885e93c`；清理后 11 应用容器全 healthy。

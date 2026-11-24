@@ -723,3 +723,17 @@
   2. `test_frozen_boundary_guards.py` quota 夹具：组织显式 `points_unlimited: False`（020 FR-035 缺省语义落地后冻结边界才真正被测，`test_quota_summary_scoping` 转绿）；
 - **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 **代码/测试/生产门禁侧继续成立**（D4 六项、drift 0、baseline 63-0、A–E 双轮回归全过、pytest 零新增失败且净降 3 例）；剩余 SDD 过程债务：060/061 `checklists/requirements.md` reviewer 评审留白、054 未落盘（在途）、**49/63 spec `Status` 字段仍为 Draft**（实际已实现，属状态字段滞后治理债，不阻塞）。
 - **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 **代码/测试/生产门禁侧继续成立**（D4 六项、drift 0、baseline 63-0、A–E 双轮回归全过、pytest 零新增失败且净降 3 例）；剩余 SDD 过程债务：060/061 `checklists/requirements.md` reviewer 评审留白、054 未落盘（在途）、约 41 份 spec `Status` 字段滞后（治理债，不阻塞）。
+
+---
+
+## 十七、2026-11-24 构建链离线覆盖与旧镜像清理反向刷新
+
+> **性质**：不新增特性，按 11-20 ~ 11-24 **已落地**的构建链改动反向刷新受影响 spec，补「落地更正」节与 FR 增量，不重写原 FR/SC 正文。权威操作手册为 `docs/offline-bundle-system.md`。
+> **范围界定**：仅构建期依赖离线化（宿主机 `base-images/` 服务镜像构建）；与 062 的运行期离线包源是两套体系，062 spec 本轮不改。
+
+| 编号 | 特性 | 本轮回填内容 | 对应提交 |
+|---|---|---|---|
+| 024 | deployment-hardening | 新增「落地更正：构建期离线 bundle 全覆盖与构建成功后旧镜像清理」节：① 解包前置到独立 `offline-bundles` 阶段（重复构建 3m~17m → 0.5~3s，判定由 tar 体积改为解包目录存在）；② 离线覆盖由 6 个 Dockerfile 扩到 8 个（+ sandbox-script / sandbox-manager，共用镜像的 sandbox-manager 与 deployment-observer 两 build 段各带 `PIP_OFFLINE_INSTALL`）；③ 两处硬约束（阶段顺序防 BuildKit 循环依赖、bash 3.2 空 sdist 数组展开）；④ `make clean-old-images` 固化（保留 `.env` 当前 tag、删同 repo 旧 tag，含 Docker 27 registry 前缀 repo 查询坑）；附真机验证（离线 19 wheels、临时旧 tag `[del]`、11 容器 healthy） | `557bb062` `8c4bc17f` `b713c840` `0e04e17b` `68df430d` |
+
+**本轮文档变更**：`specs/024-deployment-hardening/spec.md`（+1 节，含 4 小节）· `specs/INDEX.md`（本节）· `docs/offline-bundle-system.md`（同步覆盖口径：第 202 行 6 → 8 个 Dockerfile，覆盖表补 sandbox-script / sandbox-manager 两行及 `PIP_OFFLINE_INSTALL` 两段共用镜像告警）。
+**未改动的相邻文档（说明理由）**：062 spec 保持原样——其 FR 覆盖运行期包源，构建期 bundle 不应并入；INDEX §16 末尾两条重复的「SDD 结论」为既有瑕疵，本轮不回改。
