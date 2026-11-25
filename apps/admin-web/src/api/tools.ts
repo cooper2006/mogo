@@ -68,11 +68,22 @@ function toolTestTimeoutMs(payload?: ToolPayload): number {
   return Math.max(10000, Math.ceil((safeTimeoutSeconds + 10) * 1000));
 }
 
-export async function testTool(id: string, input: Record<string, any>, timeoutSeconds?: number): Promise<Record<string, any>> {
+export async function testTool(
+  id: string,
+  input: Record<string, any>,
+  timeoutSeconds?: number,
+  approval?: { token: string; actionId: string },
+): Promise<Record<string, any>> {
   const timeout = Number(timeoutSeconds || 15);
+  // 001 FR-2 resume：携带已批准的一次性票据重入，admin-api _enforce_gate 会消费它。
+  const payload: Record<string, any> = { input };
+  if (approval?.token) {
+    payload.approvalToken = approval.token;
+    payload.approvalActionId = approval.actionId;
+  }
   const { data } = await apiClient.post<Record<string, any>>(
     `/api/v1/tools/${id}/test`,
-    { input },
+    payload,
     { timeout: Math.max(10000, Math.ceil(((Number.isFinite(timeout) && timeout > 0 ? timeout : 15) + 10) * 1000)) },
   );
   return data;

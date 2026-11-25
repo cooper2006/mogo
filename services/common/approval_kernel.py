@@ -147,6 +147,10 @@ class ApprovalError(Exception):
 
     def __init__(self, message: str = "", **detail: Any) -> None:
         super().__init__(message)
+        # 允许调用方通过 code=... 覆盖默认错误码（如 ApprovalError("...", code="self_approval")）。
+        # 同时保留在 self.detail 中供上层透传额外上下文。
+        if "code" in detail:
+            self.code = str(detail["code"])
         self.detail = detail
 
 
@@ -452,22 +456,33 @@ class ApprovalKernel:
         source: ApprovalSource,
         source_id: str,
         tenant_id: str,
-        token: str,
+        token: str = "",
         actor_id: str,
         approved: bool,
         reason: str = "",
+        ticket_id: str = "",
     ) -> ApprovalOutcome:
-        """审批人决策（approve/deny），带身份校验 + revision 原子推进（056 R-1/R-2/R-5）。"""
+        """审批人决策（approve/deny），带身份校验 + revision 原子推进（056 R-1/R-2/R-5）。
+
+        定位票据有两种方式（其余校验/会签/原子 CAS/审计全部共用）：
+        - ``token``（内部 /gatekeeper/decide，持一次性票据原文）→ token_hash 匹配；
+        - ``ticket_id``（管理端 JWT 决策，只有票据 ID、无原文）→ ticket_id 匹配。
+        二者都带 tenant_id + source + state 约束，避免越权定位。
+        """
         collection = self._tickets()
-        doc = await collection.find_one(
-            {
-                "source": source.value,
-                "source_id": str(source_id),
-                "tenant_id": str(tenant_id),
-                "token_hash": _token_hash(token),
-                "state": {"$in": _DECIDABLE_STATES},
-            }
-        )
+        locator: dict[str, Any] = {
+            "source": source.value,
+            "tenant_id": str(tenant_id),
+            "state": {"$in": _DECIDABLE_STATES},
+        }
+        if ticket_id:
+            locator["ticket_id"] = str(ticket_id)
+            if source_id:
+                locator["source_id"] = str(source_id)
+        else:
+            locator["source_id"] = str(source_id)
+            locator["token_hash"] = _token_hash(token)
+        doc = await collection.find_one(locator)
         if doc is None:
             raise ApprovalNotFoundError("approval ticket not found or not pending", source_id=str(source_id))
         approver = str(doc.get("approver_id") or "")

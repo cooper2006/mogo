@@ -275,7 +275,7 @@
                         <div class="section-title">{{ t('测试输入') }}</div>
                         <div class="section-muted">{{ t('根据入参定义填写一次真实调用。') }}</div>
                       </div>
-                      <n-button type="primary" :loading="testing" :disabled="!toolId" @click="runDebug">
+                      <n-button type="primary" :loading="testing" :disabled="!toolId" @click="runDebug()">
                         <template #icon><ToolIcon name="play" /></template>
                         {{ t('运行测试') }}
                       </n-button>
@@ -364,7 +364,7 @@
               </n-form-item>
             </template>
 
-            <n-button block type="primary" :loading="testing" @click="runDebug">
+            <n-button block type="primary" :loading="testing" @click="runDebug()">
               <template #icon><ToolIcon name="play" /></template>
               {{ t('运行测试') }}
             </n-button>
@@ -384,6 +384,14 @@
               <n-button v-if="canInferOutputSchema" block secondary size="small" @click="inferOutputSchemaFromTest">
                 <template #icon><ToolIcon name="schema" /></template>
                 {{ t('从响应生成出参定义') }}
+              </n-button>
+              <n-button v-if="approvalPending" block type="primary" size="small" @click="goApprovalCenter">
+                <template #icon><ToolIcon name="approval" /></template>
+                {{ t('前往审批中心') }}
+              </n-button>
+              <n-button v-if="approvalPending" block secondary size="small" :loading="testing" @click="runDebug(true)">
+                <template #icon><ToolIcon name="refresh" /></template>
+                {{ t('携带审批重试') }}
               </n-button>
             </div>
 
@@ -659,6 +667,8 @@ const debugMcpArguments = ref('{}');
 const lastRequest = ref<Record<string, unknown>>({});
 const testResult = ref<Record<string, any> | null>(null);
 const lastTestConfigSignature = ref('');
+/** 001 门禁挂起凭据：409 后保存，供「去审批」与「携带审批重试」使用。 */
+const approvalPending = ref<{ token: string; actionId: string; ticketId: string } | null>(null);
 
 const form = reactive<ToolPayload>({
   name: '',
@@ -1516,23 +1526,37 @@ function isTimeoutError(error: unknown, rawMessage: string): boolean {
   return /timeout|timed out|超时/i.test(rawMessage);
 }
 
+/** 001 六层门禁挂起时从 409 detail 提取审批凭据（无则不设置）。 */
+function readApprovalDetail(error: unknown): { token: string; actionId: string; ticketId: string } | null {
+  if (!error || typeof error !== 'object') return null;
+  const detail = (error as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
+  if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return null;
+  const d = detail as Record<string, unknown>;
+  const token = typeof d.approval_token === 'string' ? d.approval_token : '';
+  const actionId = typeof d.approval_action_id === 'string' ? d.approval_action_id : '';
+  const ticketId = typeof d.approval_ticket_id === 'string' ? d.approval_ticket_id : '';
+  return token || ticketId ? { token, actionId, ticketId } : null;
+}
+
 /** 组装测试失败结果：超时与一般失败使用不同错误码与文案。 */
 function buildFailureResult(error: unknown, startedAt: number) {
   const timeout = isTimeoutError(error, readErrorDetail(error));
   const errorMessage = timeout
     ? t('请求超时', { seconds: timeoutSecondsOf(form.config.timeoutSeconds) })
     : (readErrorDetail(error) || t('测试失败'));
+  const approval = readApprovalDetail(error);
+  approvalPending.value = approval;
   return {
     success: false,
     status: 'failed',
-    errorCode: timeout ? 'timeout' : 'request_failed',
+    errorCode: approval ? 'require_approval' : (timeout ? 'timeout' : 'request_failed'),
     message: errorMessage,
     responseSummary: errorMessage,
     durationMs: Math.round(performance.now() - startedAt),
   };
 }
 
-async function runDebug() {
+async function runDebug(withApproval = false) {
   if (!toolId.value) {
     message.warning(t('请先保存工具，再执行测试。'));
     return;
@@ -1544,8 +1568,12 @@ async function runDebug() {
     lastRequest.value = input;
     const payload = buildPayload();
     await updateTool(toolId.value, payload);
-    testResult.value = await testTool(toolId.value, input, timeoutSecondsOf(payload.config.timeoutSeconds));
+    const approval = withApproval && approvalPending.value
+      ? { token: approvalPending.value.token, actionId: approvalPending.value.actionId }
+      : undefined;
+    testResult.value = await testTool(toolId.value, input, timeoutSecondsOf(payload.config.timeoutSeconds), approval);
     lastTestConfigSignature.value = JSON.stringify(payload);
+    approvalPending.value = null; // 一次性票据消费后清除
   } catch (error) {
     const failure = buildFailureResult(error, startedAt);
     testResult.value = failure;
@@ -1553,6 +1581,16 @@ async function runDebug() {
   } finally {
     testing.value = false;
   }
+}
+
+/** 跳审批中心，聚焦本次挂起的票据。 */
+function goApprovalCenter() {
+  const id = approvalPending.value?.ticketId;
+  if (!id) {
+    message.warning(t('审批票据不可用，请重新测试。'));
+    return;
+  }
+  router.push({ path: '/approvals-center', query: { tab: 'todos', ticket_id: id } });
 }
 
 function getUrlPath(value: unknown) {

@@ -50,6 +50,11 @@ const focusRequestId = computed(() =>
   typeof route.query.source_id === 'string' && route.query.source_id ? route.query.source_id : null,
 );
 
+/** 061 工具测试 409 → 审批中心：聚焦待办列表中的具体票据。 */
+const focusTicketId = computed(() =>
+  typeof route.query.ticket_id === 'string' && route.query.ticket_id ? route.query.ticket_id : null,
+);
+
 const sourceTypeLabel: Record<ApprovalSourceType, string> = {
   tool: '工具审批',
   portal: '申领审批',
@@ -94,6 +99,10 @@ const columns = [
       actionSpace([{ label: '查看', icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]),
   },
 ];
+
+/** 061：深链 ticket_id 命中行添加高亮类，便于用户定位。 */
+const rowClassName = (row: ApprovalTodo) =>
+  focusTicketId.value && row.ticketId === focusTicketId.value ? 'ticket-focused-row' : '';
 
 async function load() {
   loading.value = true;
@@ -155,6 +164,18 @@ watch(
   },
 );
 
+/** 061：从工具测试 409 深链过来时，自动切到统一待办并聚焦票据。 */
+watch(
+  () => route.query.ticket_id,
+  (value) => {
+    if (value) {
+      activeTab.value = 'todos';
+      load();
+    }
+  },
+  { immediate: true },
+);
+
 onMounted(load);
 </script>
 
@@ -191,6 +212,7 @@ onMounted(load);
               :columns="columns"
               :data="items"
               :row-key="(row: ApprovalTodo) => row.ticketId"
+              :row-class-name="rowClassName"
               :pagination="{ pageSize: 20 }"
               :bordered="false"
             />
@@ -206,3 +228,10 @@ onMounted(load);
     </NTabs>
   </div>
 </template>
+
+<style scoped>
+.ticket-focused-row {
+  background-color: var(--n-color-target-warning, rgba(247, 186, 0, 0.12)) !important;
+  border-left: 3px solid var(--n-color-target-warning, #f0a020);
+}
+</style>

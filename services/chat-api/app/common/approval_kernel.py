@@ -147,6 +147,10 @@ class ApprovalError(Exception):
 
     def __init__(self, message: str = "", **detail: Any) -> None:
         super().__init__(message)
+        # 允许调用方通过 code=... 覆盖默认错误码（如 ApprovalError("...", code="self_approval")）。
+        # 同时保留在 self.detail 中供上层透传额外上下文。
+        if "code" in detail:
+            self.code = str(detail["code"])
         self.detail = detail
 
 

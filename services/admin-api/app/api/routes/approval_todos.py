@@ -14,6 +14,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
+from pydantic import BaseModel
+
 from app.common.approval_mirror import approval_kernel_enabled
 from app.security import gatekeeper as gk
 from app.security.service_token import ServiceTokenHeader
@@ -128,5 +130,67 @@ async def list_admin_approval_todos(
             "total": len(todos),
             "shadowOnly": True,
             "kernelEnabled": approval_kernel_enabled(),
+        },
+    }
+
+
+class AdminApprovalDecision(BaseModel):
+    approved: bool
+    reason: str = ""
+
+
+@router.post("/todos/{ticket_id}/decide")
+async def decide_admin_approval_todo(
+    ticket_id: str,
+    payload: AdminApprovalDecision,
+    current_user: dict = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """管理端 JWT 审批决策（056 R-1 / 061 OQ1=A）。
+
+    与内部 ``/gatekeeper/decide``（service token + 一次性票据原文）互补：浏览器
+    侧只有票据 ID，故走 ``ApprovalKernel.decide(ticket_id=...)`` 定位分支。
+    审计、会签、revision 原子推进、no-self-approval 全部复用 kernel 既有逻辑。
+    租户隔离在这里强制：只能决策当前管理员所属租户的票据。
+    """
+    from app.common.approval_kernel import (
+        ApprovalError,
+        ApprovalKernel,
+        ApprovalSource,
+    )
+    from app.core.db import get_db
+
+    tenant_id = str(current_user.get("tenant_id") or "default")
+    actor_id = str(current_user.get("user_id") or current_user.get("id") or "")
+    db = get_db()
+    doc = await db["approval_tickets"].find_one(
+        {"ticket_id": str(ticket_id), "tenant_id": tenant_id}
+    )
+    if doc is None:
+        # 越权或不存在：统一 404，不泄漏其它租户票据是否存在。
+        raise HTTPException(status_code=404, detail="approval_ticket_not_found")
+    source_raw = str(doc.get("source") or ApprovalSource.TOOL.value)
+    try:
+        source = ApprovalSource(source_raw)
+    except ValueError:
+        source = ApprovalSource.TOOL
+    try:
+        outcome = await ApprovalKernel(db=db, audit_db=db).decide(
+            source=source,
+            source_id=str(doc.get("source_id") or ""),
+            tenant_id=tenant_id,
+            ticket_id=str(ticket_id),
+            actor_id=actor_id,
+            approved=bool(payload.approved),
+            reason=str(payload.reason or ""),
+        )
+    except ApprovalError as exc:
+        raise HTTPException(status_code=409, detail=f"approval_kernel_{exc.code}") from exc
+    return {
+        "code": 0,
+        "message": "success",
+        "data": {
+            "ticketId": outcome.ticket_id,
+            "state": outcome.state.value,
+            "revision": outcome.revision,
         },
     }
