@@ -24,6 +24,7 @@ const ASKAI_PRESET_ROOT = resolve(RUNTIME_HOST_ROOT, 'config', 'agent-presets')
 export class OfficialDshHostComposition {
   #ctx
   #inventory
+  #activationDiagnostics = []
 
   constructor({ storageRoot, webSearchProvider, plugins = [] }) {
     this.storageRoot = resolve(storageRoot)
@@ -49,12 +50,12 @@ export class OfficialDshHostComposition {
       for (const plugin of this.availablePlugins) {
         const item = active.get(plugin.name)
         if (!item?.enabled || item.version !== plugin.version || item.error) {
-          throw new Error(`DSH plugin ${plugin.name} did not activate in this Runtime Profile`)
+          throw new Error(`DSH plugin ${plugin.name} did not activate in this Runtime Profile${this.#diagnosticSuffix()}`)
         }
         for (const row of item.rows ?? []) {
           const entry = this.#inventory.entries.find(candidate => candidate.entryId === row.entryId)
           if (!entry || (entry.enabled && entry.fiberPhase !== 'active')) {
-            throw new Error(`DSH plugin ${plugin.name} row ${row.rowId} did not become active (${entry?.fiberPhase ?? 'missing'})`)
+            throw new Error(`DSH plugin ${plugin.name} row ${row.rowId} did not become active (${entry?.fiberPhase ?? 'missing'})${this.#diagnosticSuffix()}`)
           }
         }
       }
@@ -108,6 +109,10 @@ export class OfficialDshHostComposition {
       isPresetRegistryTrain: installation.isPresetRegistryTrain,
       webAppPatches,
       hostRoot: RUNTIME_HOST_ROOT,
+      // 带插件的运行时（插件安装校验 / 插件会话）才装配 web 平面服务：
+      // web 平台插件（如 dsh-prime-memory）声明 inject ['webServer','connection']，
+      // 缺这两个服务时插件行会停在 pending。
+      pluginWeb: (this.plugins?.length ?? 0) > 0,
     })
     const overlays = [...resolvePresetModules([...presetIsolation.patches, ...askaiOverlay], installation)]
     const managedProfile = await prepareManagedProfile({
@@ -124,6 +129,7 @@ export class OfficialDshHostComposition {
       },
       undefined,
     )
+    this.#activationDiagnostics = await readActivationDiagnostics(appBoot, this.#ctx)
     this.installation = installation
     this.presetIsolation = presetIsolation
     const gateway = this.#ctx.get('pluginInventory')
@@ -144,6 +150,12 @@ export class OfficialDshHostComposition {
       presetIsolationRows: this.presetIsolation.disabledIds,
       ...this.#inventory,
     }
+  }
+
+  #diagnosticSuffix() {
+    return this.#activationDiagnostics.length === 0
+      ? ''
+      : `\n${this.#activationDiagnostics.join('\n')}`
   }
 
   async dispose() {
@@ -168,4 +180,20 @@ async function healModuleFallback(appBoot, installation, moduleHome) {
     return
   }
   await heal(installation.dshManifestPath, moduleHome)
+}
+
+// DSH 内核只在启动期把未激活行的诊断写进 stderr（形如
+// "dsh-memory (dsh-prime-memory): pending (waiting for services: connection, webServer)"）。
+// 这里再取一次，把缺失的服务名带回 MOGO 的错误信息——否则上层只看到
+// "row ... did not become active (pending)"，无从判断插件缺什么。
+async function readActivationDiagnostics(appBoot, ctx) {
+  if (typeof appBoot.auditStartupEntries !== 'function') return []
+  const lines = []
+  try {
+    await appBoot.auditStartupEntries(ctx, 'askai-dsh-host', line => lines.push(line))
+  } catch {
+    // 必需行未激活时该 API 抛 StartupError；内核启动阶段已经报过一次，
+    // 这里不再重复中断 Host 启动。
+  }
+  return lines
 }

@@ -15,7 +15,7 @@ export const ASKAI_ENTERPRISE_PRESET_ID = 'askai-enterprise'
 // 回退 standard）。因此此处只透传 web-app 已有的条目，不再伪造 code 条目。
 // 旧 train（0.1.2–0.1.6）的 preset 由 roster 行（`dsh-agent-presets`）通过 roots 加载，
 // 不需要这里。
-async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot, hostFeatures, isPresetRegistryTrain, webAppPatches, hostRoot }) {
+async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot, hostFeatures, isPresetRegistryTrain, webAppPatches, hostRoot, pluginWeb }) {
   const rosterRows = isPresetRegistryTrain ? [] : [{
     id: 'agent-presets',
     name: '@deepseek-ai/dsh-agent-presets',
@@ -66,6 +66,23 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
       config: { backend: 'json' },
     },
     { id: 'workspace', name: '@deepseek-ai/dsh-workspace' },
+    // 插件运行时（web 平面插件）需要 `webServer` / `connection` 两个服务，
+    // 否则声明了它们的插件行会一直停在 fiberPhase: pending。
+    // - `dsh-host-webserver` 提供 webServer（自带 HTTP 监听，仅 127.0.0.1）。
+    // - `dsh-client-connection` 提供 connection；它 inject 的是 credentials，
+    //   并在 webServer 出现后再挂 /api 通道（ctx.inject 延迟生效，无需排序）。
+    // 0.2.x 内核已无 `webRuntime` 服务（改由 dsh-web-app 提供 `webApp`），
+    // 故此处不再声明 inject: ['webRuntime']。
+    ...(pluginWeb ? [{
+      id: 'plugin-web-server',
+      name: '@deepseek-ai/dsh-host-webserver',
+      config: { host: '127.0.0.1', port: 0 },
+    },
+    {
+      id: 'plugin-client-connection',
+      name: '@deepseek-ai/dsh-client-connection',
+      config: { trustedHosts: [] },
+    }] : []),
     { id: 'plugin-inventory', name: '@deepseek-ai/dsh-host-plugin-inventory' },
   ]
 }
@@ -171,6 +188,7 @@ export async function buildAskaiHostOverlay({
   isPresetRegistryTrain = false,
   webAppPatches = [],
   hostRoot = undefined,
+  pluginWeb = false,
 }) {
   const sessionRoot = resolve(storageRoot)
   const runtimeHome = resolve(storageRoot, 'dsh-home')
@@ -183,6 +201,7 @@ export async function buildAskaiHostOverlay({
     isPresetRegistryTrain,
     webAppPatches,
     hostRoot,
+    pluginWeb,
   })
   // 禁用行必须保持**顶层 patch 行**形状（`{ id, disabled }`）才能覆盖官方 bundle 的
   // 同名行；`planOverlayRows` 会把已存在的 id 降级为只带 config，故不经它处理。

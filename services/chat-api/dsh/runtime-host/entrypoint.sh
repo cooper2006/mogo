@@ -24,6 +24,17 @@ fi
 # volume Docker copies the owner from the image (node), so the root branch is
 # only a safety net. It must stay conditional — running `chown` as a non-root
 # user would fail and `set -eu` would abort the start-up.
+# 把主 host .pnpm/ 中未 hoisted 的 @deepseek-ai/dsh-* 内核包 symlink 到
+# /app/host-profile-home/node_modules/@deepseek-ai/，让所有 isolate profile 通过
+# Node 目录遍历都能解析到（这些包不是 dsh-runtime-host 的直接依赖，pnpm 不会
+# hoist 它们；但它们是 DSH kernel 的内部模块，plugin 运行时 import 时会向上查找）。
+#
+# 必须放在下面的 uid 分支之前：`docker run -u 0` 会在该分支里 exec 掉脚本，
+# 放到分支之后就永远不会执行到这里。脚本自身在 root 下运行会把目录 chown 回 node。
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+node "${script_dir}/src/bootstrap-kernel-modules.mjs" \
+  || echo "[askai-dsh-runtime] WARNING: kernel module bootstrap failed" >&2
+
 if [ "$(id -u)" = "0" ]; then
   mkdir -p /data/dsh-runtime
   chown -R node:node /data/dsh-runtime
