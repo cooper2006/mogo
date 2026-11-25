@@ -1,3 +1,7 @@
+export const HOST_TURN_CONTEXT_ALLOWED = Object.freeze(new Set([
+  'knowledge_qa_enabled', 'knowledge_base_ids', 'images', 'documents', 'browser_resume', 'writing_style',
+]))
+
 export function resolveSkillTurnContext(modelProfile, value) {
   const input = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {}
   const profile = modelProfile?.skillProfile
@@ -37,9 +41,18 @@ export function resolveSkillTurnContext(modelProfile, value) {
     if (style === undefined) throw new Error('selected writing standard is unavailable in this immutable Runtime Profile')
     input.writing_style = { name: style.name, instructions: style.instructions }
   }
-  delete input.selected_skill_id
-  delete input.selected_writing_skill_id
-  return { context: input, skillName, selectedSkill }
+  // Host boundary allowlist: only fields the host runtime itself consumes may
+  // cross this boundary. Capability / governance fields owned by the chat-api
+  // side (user_request, approval_ticket_id, language) are stripped here so the
+  // strict turnContext validation downstream never reports them as unknown
+  // fields. selected_* skill refs were resolved above and are dropped too.
+  const context = {}
+  for (const key of Object.keys(input)) {
+    if (HOST_TURN_CONTEXT_ALLOWED.has(key)) {
+      context[key] = input[key]
+    }
+  }
+  return { context, skillName, selectedSkill }
 }
 
 export function invokeSelectedSkill(skillName, text) {
