@@ -1499,6 +1499,13 @@ function readErrorDetail(error: unknown): string {
   if (!error || typeof error !== 'object') return '';
   const record = error as { response?: { data?: { detail?: unknown } }; message?: unknown };
   const detail = record.response && record.response.data && record.response.data.detail;
+  // 001 六层门禁拒绝时 detail 是对象 {layer, reason, approval_token,...}（409）。
+  // String(object) 会得到 "[object Object]"，用户看不到「已挂起等待审批」等可执行原因。
+  // 与 SkillPublishDialog 同口径：优先 detail.reason，其次 detail 字符串，最后 axios message。
+  if (detail && typeof detail === 'object') {
+    const reason = (detail as { reason?: unknown }).reason;
+    if (typeof reason === 'string' && reason.trim()) return reason.trim();
+  }
   const message = typeof record.message === 'string' ? record.message : '';
   return String(detail || message || '').trim();
 }
