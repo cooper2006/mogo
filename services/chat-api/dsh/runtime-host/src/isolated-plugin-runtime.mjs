@@ -11,6 +11,11 @@ function childEnvironment(token) {
   const names = [
     'PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT',
     'TEMP', 'TMP', 'TMPDIR', 'NODE_ENV', 'DSH_TELEMETRY_DISABLED',
+    // /tmp is a noexec tmpfs in the container: native loaders that copy a .node
+    // into a /tmp cache then dlopen it fail with "failed to map segment from
+    // shared object". The host disables that cache via NARB_DISABLE_NATIVE_CACHE;
+    // isolated children must inherit it or plugin install fails at host prep.
+    'NARB_DISABLE_NATIVE_CACHE', 'NARB_NATIVE_CACHE_DIR',
   ]
   const env = Object.fromEntries(names.filter(name => process.env[name] !== undefined)
     .map(name => [name, process.env[name]]))
