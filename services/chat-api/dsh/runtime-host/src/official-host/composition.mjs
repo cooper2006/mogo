@@ -1,5 +1,5 @@
 import { basename, dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 import { loadAssociatedAppBoot, resolveDshInstallation } from './installation.mjs'
@@ -94,13 +94,25 @@ export class OfficialDshHostComposition {
     // 负责从 webAppPatches 提取 preset 条目行 + registry 行，注册进
     // agentPresets service。webAppPatches 全量透传给 overlay，overlay
     // 内部分类使用。
+    // 插件运行时（插件安装校验 / 插件会话）必须装配官方 web 平面。
+    // 插件面板的 HTML 由 frontend-static 提供、__DSH_BOOT__ 由 client-modules
+    // 注入、浏览器 cookie 由 connection.authorizeIndex 签发；手写 webserver /
+    // client-modules / connection 三行只能提供插件声明所需服务，`/` 仍是 404，
+    // NativePluginWeb 的 browserCookie 握手必然失败。web-app 的补丁清单
+    // （含 presets/ 子补丁）作为 overlay 层追加在官方 base 之后。
+    const browserSurface = (this.plugins?.length ?? 0) > 0
     const askaiOverlay = await buildAskaiHostOverlay({
       storageRoot: this.storageRoot,
       askaiPresetRoot: ASKAI_PRESET_ROOT,
       shippedPresetRoot: installation.shippedPresetRoot,
       declarativePresets: presetIsolation.declarative,
       webSearchProvider: this.webSearchProvider,
-      occupiedIds: collectInsertedEntryIds(basePatches),
+      occupiedIds: browserSurface
+        ? new Set([
+            ...collectInsertedEntryIds(basePatches),
+            ...collectInsertedEntryIds(webAppPatches),
+          ])
+        : collectInsertedEntryIds(basePatches),
       hostFeatures: {
         subagentModelSelection: installation.canResolveDependency(
           '@deepseek-ai/dsh-tool-subagent/model-selection-settings',
@@ -109,12 +121,12 @@ export class OfficialDshHostComposition {
       isPresetRegistryTrain: installation.isPresetRegistryTrain,
       webAppPatches,
       hostRoot: RUNTIME_HOST_ROOT,
-      // 带插件的运行时（插件安装校验 / 插件会话）才装配 web 平面服务：
-      // web 平台插件（如 dsh-prime-memory）声明 inject ['webServer','connection']，
-      // 缺这两个服务时插件行会停在 pending。
-      pluginWeb: (this.plugins?.length ?? 0) > 0,
+      browserSurface,
     })
-    const overlays = [...resolvePresetModules([...presetIsolation.patches, ...askaiOverlay], installation)]
+    const overlays = [
+      ...(browserSurface ? webAppPatches : []),
+      ...resolvePresetModules([...presetIsolation.patches, ...askaiOverlay], installation),
+    ]
     const managedProfile = await prepareManagedProfile({
       appBoot, installation, moduleHome, overlays,
     })
@@ -125,6 +137,7 @@ export class OfficialDshHostComposition {
       managedProfile.patches,
       async ctx => {
         ctx.provide('profileContext', managedProfile.context)
+        if (browserSurface) await provideHostCmdline(ctx, installation)
         await ctx.plugin(appBoot.PluginPackages, { resolution: managedProfile.resolution })
       },
       undefined,
@@ -164,6 +177,18 @@ export class OfficialDshHostComposition {
     this.#inventory = undefined
     if (ctx !== undefined) await ctx.fiber.dispose()
   }
+}
+
+// dsh-web-app 的 startup 行在 inject: [cmdlineArgs] 后解析 `dsh --profile web`
+// 参数族并发布 webStartup；嵌入宿主没有 launcher，由这里提供确定参数：
+// 回环地址、OS 分配的端口、不自动打开浏览器。
+async function provideHostCmdline(ctx, installation) {
+  const entry = installation.resolveDependency('@deepseek-ai/dsh-cmdline')
+  const { provideCmdline } = await import(pathToFileURL(entry).href)
+  provideCmdline(ctx, {
+    args: ['--host', '127.0.0.1', '--port', '0', '--no-open'],
+    exit: code => { process.exitCode = code },
+  })
 }
 
 async function healModuleFallback(appBoot, installation, moduleHome) {

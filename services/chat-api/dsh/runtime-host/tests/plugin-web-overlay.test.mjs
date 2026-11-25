@@ -9,22 +9,28 @@ const options = {
 }
 
 const rows = overlay => new Map(overlay.flatMap(patch => patch.insert ?? []).map(row => [row.id, row]))
+const patches = overlay => new Map(overlay.filter(patch => patch.insert === undefined).map(row => [row.id, row]))
 
-test('native DSH web services are composed only for plugin runtimes', async () => {
+test('native DSH web rows come from dsh-web-app, not a hand-written overlay', async () => {
   const base = await buildAskaiHostOverlay(options)
-  const plugin = await buildAskaiHostOverlay({ ...options, pluginWeb: true })
+  // 真实组合里 web-app 的 insert 行已在 occupiedIds 中（composition 传入），
+  // 这里模拟同样条件，验证 overlay 只下发 config 补丁。
+  const plugin = await buildAskaiHostOverlay({
+    ...options,
+    browserSurface: true,
+    occupiedIds: new Set(['web-runtime']),
+  })
 
-  assert.equal(rows(base).has('plugin-web-server'), false)
-  assert.equal(rows(base).has('plugin-client-connection'), false)
-  assert.equal(rows(base).has('plugin-client-modules'), false)
-  assert.equal(rows(plugin).get('plugin-web-server').name, '@deepseek-ai/dsh-host-webserver')
-  assert.equal(rows(plugin).get('plugin-web-server').config.host, '127.0.0.1')
-  assert.equal(rows(plugin).get('plugin-web-server').config.port, 0)
-  // clientModules 服务缺失时能力快照的 clientModules 恒为空，
-  // 插件面板会被判为「无独立前端」而无法发起。
-  assert.equal(rows(plugin).get('plugin-client-modules').name, '@deepseek-ai/dsh-client-modules')
-  assert.equal(rows(plugin).get('plugin-client-connection').name, '@deepseek-ai/dsh-client-connection')
-  // 0.2.x 内核没有 webRuntime 服务（由 dsh-web-app 提供 webApp），
-  // 沿用旧版 inject 会让连接行永远等不到服务。
-  assert.equal(rows(plugin).get('plugin-client-connection').inject, undefined)
+  for (const overlay of [base, plugin]) {
+    assert.equal(rows(overlay).has('plugin-web-server'), false)
+    assert.equal(rows(overlay).has('plugin-client-connection'), false)
+    assert.equal(rows(overlay).has('plugin-client-modules'), false)
+  }
+  // 面板依赖官方 web 平面的副作用被收紧：不打开浏览器、不打印带 token 的 URL。
+  assert.equal(base.some(patch => patch.id === 'web-runtime'), false)
+  assert.deepEqual(patches(plugin).get('web-runtime').config, {
+    openBrowser: false,
+    printUrl: false,
+    surfaceContext: false,
+  })
 })

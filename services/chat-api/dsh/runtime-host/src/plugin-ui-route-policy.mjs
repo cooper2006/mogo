@@ -6,6 +6,9 @@ const SESSION_READ_ENDPOINTS = new Set([
   'session/list', 'session/search', 'session/projections', 'session/page',
   'session/control', 'session/follow',
 ])
+// 官方客户端服务（api-session-controller / ui-settings）在页面启动时就读取
+// 会话目录与设置描述；面板页拿不到这些只读端点会一直重试并刷 403。
+const HOST_READ_ENDPOINTS = new Set(['settings/describe'])
 
 function normalizedPath(value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.length > MAX_ROUTE_LENGTH) return undefined
@@ -37,7 +40,7 @@ export function allowedPluginUiRequest({ method, path, routes = [], remoteEndpoi
   }
   if (method === 'POST' && pathname.startsWith('/api/')) {
     const endpoint = pathname.slice('/api/'.length)
-    if (SESSION_READ_ENDPOINTS.has(endpoint)) return true
+    if (SESSION_READ_ENDPOINTS.has(endpoint) || HOST_READ_ENDPOINTS.has(endpoint)) return true
     return REMOTE_ENDPOINT.test(endpoint) && remoteEndpoints.includes(endpoint)
   }
   if (method === 'GET' || method === 'HEAD') {

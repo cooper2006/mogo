@@ -6,7 +6,7 @@ import WebSocket, { WebSocketServer } from 'ws'
 import { NativePluginWeb } from '../src/native-plugin-web.mjs'
 import { injectPluginClientShell } from '../src/plugin-client-boot.mjs'
 
-test('main plugin shell keeps native workspace and conversation providers', () => {
+test('main plugin shell keeps native workspace but drops the official conversation chrome', () => {
   const names = [
     '@deepseek-ai/dsh-api-workspace-controller',
     '@deepseek-ai/dsh-client-ui-conversation',
@@ -17,7 +17,9 @@ test('main plugin shell keeps native workspace and conversation providers', () =
   })}</script>`
   const output = injectPluginClientShell(html, { client_modules: [{ id: 'plugin-view' }] })
   const boot = JSON.parse(output.match(/globalThis\["__DSH_BOOT__"\] = (.*?)<\/script>/s)[1])
-  assert.deepEqual(boot.entries.filter(entry => names.includes(entry.id)).map(entry => entry.id), names)
+  assert.deepEqual(boot.entries.filter(entry => names.includes(entry.id)).map(entry => entry.id), [
+    '@deepseek-ai/dsh-api-workspace-controller', 'plugin-view',
+  ])
 })
 
 test('conversation shell keeps DSH conversation root out of the dedicated view', () => {

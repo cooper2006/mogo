@@ -19,12 +19,19 @@ window.__ModuleLoader__.load({
           }
         }
         new PluginWorkspaceNavigation()
+        // 官方 ui-layout 已在 boot 阶段从面板图剔除（见 plugin-client-boot.mjs）；
+// 这里仍以低优先级注册 root，避免将来官方布局回到图里时同优先级冲突。
         ctx.slots.register({
           name: 'root',
+          priority: -1,
           children: conversationMode
             ? { 'conversation.view': { kind: 'list', scope: 'session' } }
             : { main: { kind: 'keyed', scope: 'root' },
-                'sidebar.panellist': { kind: 'list', scope: 'root' } },
+                'sidebar.panellist': { kind: 'list', scope: 'root' },
+                // 插件用该座位判断宿主是否新布局：命中则把页面挂到 main，
+                // 否则退化为 sidebar.footer.action 入口。面板页没有会话菜单，
+                // 声明它只是让插件的座位探针成立，本身不参与渲染。
+                'sidebar.workspaces.session.menu.item': { kind: 'list', scope: 'root' } },
         }, ({ renderSlot, SessionProvider }) => {
           if (conversationMode) {
             return conversation.render(ctx, SessionProvider, renderSlot)
@@ -36,8 +43,10 @@ window.__ModuleLoader__.load({
           const entries = ctx.slots.entries('main')
           const initial = new URLSearchParams(window.location.search).get('panel')
           const [active, setActive] = React.useState(initial)
-          const keys = entries.filter(entry => entry.registrant === window.__MOGO_PLUGIN_MODULE__)
-            .map(entry => entry.options.key).filter(Boolean)
+          // 面板图里只剩插件自己的 main 条目（官方布局/侧栏已在 boot 阶段剔除），
+          // 这里按注册顺序渲染，不再用 registrant 归属过滤：loader 的 fiber 名
+          // 是打包后的短名，和插件包名对不上。
+          const keys = entries.map(entry => entry.options.key).filter(Boolean)
           const key = keys.includes(active) ? active : keys[0]
           return React.createElement('main', {
             style: { width: '100%', height: '100vh', overflow: 'hidden', background: '#fff' },
