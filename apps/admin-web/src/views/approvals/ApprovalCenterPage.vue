@@ -4,23 +4,26 @@
   来源组织（tab 隔离，数据源不混排）：
     - 申领审批（portal）：旧状态机真实可决策数据（fetchPortalApprovals /
       decidePortalApproval / revokePortalGrant），复用 PortalApprovalPanel；
-    - 统一待办（tool / sop）：056 ApprovalKernel 影子只读视图
-      （/api/v1/admin/approvals/todos/admin），行为与整合前一致。
+    - 统一待办（tool / sop）：056 ApprovalKernel 票据，管理端 JWT 可决策
+      （/api/v1/admin/approvals/todos/admin 列表 + /todos/{ticket_id}/decide 决策）。
 
   默认落「申领审批」（承载完整决策能力）。query 约定：
     - tab=portal|todos            来源视图
     - asset_type / asset_key      045 互链聚焦（资产中心「申领」按钮）
     - source_id                   统一待办 portal 行「查看」定位到申领单
-  060/061 口径：portal 不切换内核，决策仍走旧状态机，不消费影子票据。
+    - ticket_id                   061 工具测试 409 深链聚焦（自动切 todos + 行高亮）
+  060/061 口径：portal 不切换内核，决策仍走旧状态机，不消费影子票据；
+  tool / sop 待办走 ApprovalKernel.decide(ticket_id=...)，与内部 /gatekeeper/decide 互补。
 -->
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag } from 'naive-ui';
+import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag, useDialog, useMessage } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import { actionSpace } from '../../utils/tableActions';
 import {
+  decideApprovalTodo,
   fetchApprovalTodos,
   type ApprovalSourceType,
   type ApprovalTodo,
@@ -29,6 +32,8 @@ import PortalApprovalPanel from './PortalApprovalPanel.vue';
 
 const route = useRoute();
 const router = useRouter();
+const dialog = useDialog();
+const message = useMessage();
 
 type CenterTab = 'portal' | 'todos';
 const activeTab = ref<CenterTab>(route.query.tab === 'todos' ? 'todos' : 'portal');
@@ -37,6 +42,7 @@ const errorMsg = ref('');
 const items = ref<ApprovalTodo[]>([]);
 const kernelEnabled = ref(false);
 const shadowOnly = ref(false);
+const deciding = ref(false);
 
 /** 045 互链：资产 → 申领聚焦。 */
 const focusAsset = computed(() => {
@@ -95,8 +101,19 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
-    render: (row: ApprovalTodo) =>
-      actionSpace([{ label: '查看', icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]),
+    render: (row: ApprovalTodo) => {
+      const actions: Array<{ label: string; icon: string; tone: string; onClick: () => void }> = [
+        { label: '查看', icon: 'detail', tone: 'primary', onClick: () => openDetail(row) },
+      ];
+      // 061：待审批的 tool / sop 票据可直接批准或拒绝（走管理端 JWT 决策入口）。
+      if (row.state === 'pending' && (row.sourceType === 'tool' || row.sourceType === 'sop')) {
+        actions.push(
+          { label: '批准', icon: 'check', tone: 'success', onClick: () => handleDecide(row, true) },
+          { label: '拒绝', icon: 'close', tone: 'error', onClick: () => handleDecide(row, false) },
+        );
+      }
+      return actionSpace(actions);
+    },
   },
 ];
 
@@ -156,6 +173,34 @@ function openDetail(row: ApprovalTodo) {
   }
 }
 
+/** 061：管理端 JWT 审批决策（批准 / 拒绝），带二次确认。 */
+function handleDecide(row: ApprovalTodo, approved: boolean) {
+  const label = approved ? '批准' : '拒绝';
+  dialog.warning({
+    title: `${label}审批`,
+    content: `${t('确定要{action}票据 {ticket} 吗？', { action: label, ticket: row.ticketId })}`,
+    positiveText: label,
+    negativeText: t('取消'),
+    loading: false,
+    onPositiveClick: async () => {
+      try {
+        deciding.value = true;
+        const result = await decideApprovalTodo(row.ticketId, { approved });
+        message.success(t('已{action}票据 {ticket}，当前状态：{state}', {
+          action: label,
+          ticket: row.ticketId,
+          state: stateLabel[result.data.state] || result.data.state,
+        }));
+        load(); // 决策成功后刷新列表
+      } catch (e: any) {
+        message.error(e?.response?.data?.detail || e?.message || t('决策失败'));
+      } finally {
+        deciding.value = false;
+      }
+    },
+  });
+}
+
 // 深链 / 浏览器后退：query 是 tab 的真源。
 watch(
   () => route.query.tab,
@@ -183,8 +228,8 @@ onMounted(load);
   <div class="mg-page">
     <PageIntro
       :title="t('审批中心')"
-      :description="t('集中处理两类审批来源：申领审批为门户真实申领单，可批准 / 拒绝 / 回收，决策即时生效；统一待办为工具 / SOP 的只读影子待办。两类来源分栏呈现，互不混排。')"
-      :tags="[t('申领审批 · 可决策'), t('统一待办 · 只读')]"
+      :description="t('集中处理两类审批来源：申领审批为门户真实申领单，可批准 / 拒绝 / 回收，决策即时生效；统一待办为工具 / SOP 审批票据，可直接批准或拒绝（走管理端 JWT 决策入口，与内部票据原文路径互补）。两类来源分栏呈现，互不混排。')"
+      :tags="[t('申领审批 · 可决策'), t('统一待办 · 可决策')]"
     >
       <template #actions>
         <NButton size="small" quaternary :loading="loading" @click="refreshActive">{{ t('刷新') }}</NButton>
