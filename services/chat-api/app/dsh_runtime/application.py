@@ -25,6 +25,8 @@ from app.dsh_runtime.session_affinity import SessionAffinityCache
 from app.dsh_runtime.profile.compiler import ModelProfileCompiler
 from app.dsh_runtime.profile.tools import MongoToolCatalog, ToolProfileCompiler
 from app.dsh_runtime.profile.skills import MongoSkillCatalog, SkillProfileCompiler
+from app.dsh_runtime.profile.plugins import MongoPluginCatalog
+from app.dsh_runtime.plugin_management.repository import PluginInstallationRepository
 from app.dsh_runtime.profile.resolver import RuntimeProfileResolver
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.profile.store import MongoRuntimeProfileStore
@@ -72,6 +74,8 @@ class DshRuntimeApplication:
             gateway_url=settings.DSH_MODEL_GATEWAY_URL,
             tool_token_service=ToolGatewayTokenService(secret),
             tool_gateway_url=settings.DSH_TOOL_GATEWAY_URL,
+            bundle_gateway_url=settings.DSH_TOOL_GATEWAY_URL.removesuffix("/tools") + "/skill-bundles",
+            plugin_gateway_url=settings.DSH_TOOL_GATEWAY_URL.removesuffix("/tools") + "/plugin-archives",
         )
         self._transport = HttpKernelHostTransport(
             settings.DSH_RUNTIME_HOST_URL,
@@ -81,6 +85,7 @@ class DshRuntimeApplication:
             # would only ever ask whichever replica the LB picks.
             replica_urls=configured_runtime_hosts(settings.DSH_RUNTIME_REPLICA_URLS),
             timeout_seconds=settings.DSH_RUNTIME_HTTP_TIMEOUT_SECONDS,
+            startup_timeout_seconds=300,
             access_token=settings.DSH_RUNTIME_HOST_TOKEN,
         )
         self.host_health_details = await self._probe_hosts()
@@ -106,6 +111,7 @@ class DshRuntimeApplication:
         employee_policy = MongoEmployeePolicyResolver()
         internal_capabilities = InternalCapabilityService(build_default_registry())
         await store.ensure_indexes()
+        await PluginInstallationRepository().ensure_indexes()
         await conversations.ensure_indexes()
         await bindings.ensure_indexes()
         await events.ensure_indexes()
@@ -130,6 +136,7 @@ class DshRuntimeApplication:
                 MongoModelCatalog(),
                 ToolProfileCompiler(MongoToolCatalog(), internal_catalog, employee_policy),
                 SkillProfileCompiler(MongoSkillCatalog(employee_policy)),
+                plugin_catalog=MongoPluginCatalog(),
             ),
             store,
         )

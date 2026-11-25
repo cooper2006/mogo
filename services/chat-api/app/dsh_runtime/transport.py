@@ -200,10 +200,16 @@ class HttpKernelHostTransport:
         base_urls: Sequence[str] | None = None,
         replica_urls: Sequence[str] | None = None,
         timeout_seconds: float = 120.0,
+        startup_timeout_seconds: float | None = None,
         access_token: str = "",
         transport_factory: "Callable[[str], httpx.AsyncBaseTransport] | None" = None,
     ) -> None:
         self._base_urls = normalize_base_urls(base_url, base_urls)
+        # Creating a runtime with Skills/plugins boots a full kernel: it
+        # materializes archives and installs packages, which outlives the
+        # request timeout tuned for per-turn calls. Only the create call
+        # gets the longer budget.
+        self._startup_timeout = startup_timeout_seconds
         headers = {"Authorization": f"Bearer {access_token}"} if access_token else None
         self._clients = [
             httpx.AsyncClient(
@@ -439,6 +445,11 @@ class HttpKernelHostTransport:
             path, session_id, params, sticky_key
         )
         client = self._select_client(routing_key)
+        timeout = (
+            self._startup_timeout
+            if self._startup_timeout and method == "POST" and path == "/v1/runtimes"
+            else httpx.USE_CLIENT_DEFAULT
+        )
         try:
             response = await client.request(
                 method,
@@ -446,6 +457,7 @@ class HttpKernelHostTransport:
                 json=json,
                 params=params,
                 headers=routing_headers or None,
+                timeout=timeout,
             )
         except httpx.HTTPError as exc:
             raise DshTransportError(f"DSH Runtime Host is unavailable: {exc}") from exc
