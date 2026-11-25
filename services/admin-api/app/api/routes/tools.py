@@ -415,14 +415,20 @@ async def _enforce_gate(tool_id: str, tenant_id: str, current_user: dict, payloa
     if verdict.allowed:
         return
     detail: dict[str, Any] = {"layer": verdict.layer, "reason": verdict.reason}
-    approval_info = verdict.detail.get("approval") if isinstance(verdict.detail.get("approval"), dict) else None
-    if verdict.layer == "approval" and approval_info:
-        if approval_info.get("token"):
-            detail["approval_token"] = approval_info["token"]
-        if approval_info.get("action_id"):
-            detail["approval_action_id"] = approval_info["action_id"]
-    if verdict.detail.get("scope"):
-        detail["quota"] = verdict.detail
+    # 001/061: the approval layer returns a FLAT detail {action_id, token,
+    # ticket_id, cell}. Reading only verdict.detail["approval"] (a nested shape
+    # that gatekeeper never produces) dropped the ticket and left the client
+    # unable to start the approval flow. Mirror gatekeeper_internal's contract:
+    # spread the flat detail, and also tolerate a nested "approval" object.
+    raw_detail = verdict.detail or {}
+    approval_info = raw_detail.get("approval") if isinstance(raw_detail.get("approval"), dict) else raw_detail
+    if verdict.layer == "approval" and isinstance(approval_info, dict):
+        for src, dst in (("token", "approval_token"), ("action_id", "approval_action_id"),
+                         ("ticket_id", "approval_ticket_id")):
+            if approval_info.get(src):
+                detail[dst] = approval_info[src]
+    if raw_detail.get("scope"):
+        detail["quota"] = raw_detail
     raise HTTPException(status_code=verdict.status_code, detail=detail)
 
 
