@@ -149,6 +149,9 @@ importers:
       pnpm:
         specifier: 12.14.0
         version: 12.14.0
+      ws:
+        specifier: 8.21.3
+        version: 8.21.3
 
 packages:
 

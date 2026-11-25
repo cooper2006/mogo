@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { formatAdminDateTime } from '@/composables/adminTimezone'
 import { NButton, NDrawer, NDrawerContent, NEmpty, NSpin, NTag, useMessage } from 'naive-ui'
 import { fetchSkillPreparationRecord, fetchSkillPreparationRecords, type SkillPreparationRecord } from '@/api/skills'
 import { t } from '@/composables/i18n'
@@ -51,7 +52,7 @@ const loadError = ref('')
 const downloading = ref(false)
 let session: { skillId: string; listRequest: number; detailRequest: number } | null = null
 
-function formatTime(value: string): string { return value ? new Date(value).toLocaleString() : '—' }
+function formatTime(value: string): string { return formatAdminDateTime(value, '—') }
 function statusText(value: SkillPreparationRecord['status']): string { return t(`skillDeps.records.status.${value}`) }
 function statusType(value: SkillPreparationRecord['status']): 'success' | 'error' | 'warning' { return value === 'ready' ? 'success' : value === 'failed' ? 'error' : 'warning' }
 async function downloadSelected(): Promise<void> {

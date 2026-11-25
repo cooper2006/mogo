@@ -369,6 +369,34 @@
               {{ t('运行测试') }}
             </n-button>
 
+            <!-- 审批挂起卡片（独立于 testResult）：
+                 从审批中心返回本页时 testResult 已清空，若审批入口仍嵌在
+                 testResult 里，恢复的 approvalPending 就没有可见入口，闭环断在这里。
+                 仅在无 testResult 时渲染，避免与下方结果卡片里的同名按钮重复。 -->
+            <div v-if="approvalPending && !testResult" class="test-summary">
+              <div class="test-metrics-row">
+                <div>
+                  <span>{{ t('状态') }}</span>
+                  <strong class="error-text">{{ t('已挂起等待审批') }}</strong>
+                </div>
+                <div>
+                  <span>{{ t('票据') }}</span>
+                  <strong>{{ String(approvalPending?.ticketId || '').slice(0, 12) }}…</strong>
+                </div>
+              </div>
+              <div class="response-summary">
+                {{ t('该动作为高风险操作，需审批放行。批准后回到本页点「携带审批重试」即可继续。') }}
+              </div>
+              <n-button block type="primary" size="small" @click="goApprovalCenter">
+                <template #icon><ToolIcon name="approval" /></template>
+                {{ t('前往审批中心') }}
+              </n-button>
+              <n-button block secondary size="small" :loading="testing" @click="runDebug(true)">
+                <template #icon><ToolIcon name="refresh" /></template>
+                {{ t('携带审批重试') }}
+              </n-button>
+            </div>
+
             <div v-if="testResult" class="test-summary">
               <div class="test-metrics-row">
                 <div>
@@ -504,7 +532,12 @@ interface FlatInputNode extends SchemaNode {
   depth: number;
 }
 
-type ToolIconName = 'add' | 'back' | 'check' | 'copy' | 'next' | 'play' | 'save' | 'schema' | 'search' | 'sparkles' | 'trash';
+type ToolIconName =
+  | 'add' | 'back' | 'check' | 'copy' | 'next' | 'play' | 'save'
+  | 'schema' | 'search' | 'sparkles' | 'trash'
+  // 061 工具测试 409 闭环按钮：approval=前往审批中心，refresh=携带审批重试。
+  // 这两个名字曾漏登记，toolIconPaths[name].map 崩掉，按钮图标渲染不出来。
+  | 'approval' | 'refresh';
 
 const toolIconPaths: Record<ToolIconName, string[]> = {
   add: ['M12 5v14', 'M5 12h14'],
@@ -518,6 +551,10 @@ const toolIconPaths: Record<ToolIconName, string[]> = {
   search: ['M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z', 'M21 21l-4.35-4.35'],
   sparkles: ['M13 2l1.7 5.3L20 9l-5.3 1.7L13 16l-1.7-5.3L6 9l5.3-1.7L13 2z', 'M5 14l.9 2.1L8 17l-2.1.9L5 20l-.9-2.1L2 17l2.1-.9L5 14z'],
   trash: ['M3 6h18', 'M8 6V4h8v2', 'M6 6l1 15h10l1-15', 'M10 11v6', 'M14 11v6'],
+  // 圆圈 + 勾：批准 / 审批
+  approval: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', 'M8.5 12.2l2.4 2.4 4.6-4.8'],
+  // 循环箭头：重试 / 刷新
+  refresh: ['M20 12a8 8 0 1 1-2.34-5.66', 'M20 4v5h-5'],
 };
 
 const ToolIcon = defineComponent({
@@ -538,7 +575,8 @@ const ToolIcon = defineComponent({
         'stroke-linejoin': 'round',
         'aria-hidden': 'true',
       },
-      toolIconPaths[props.name].map((path) => h('path', { d: path })),
+      // 兜底：未登记的图标名只退化为无图标，不让 .map 抛错打断整块渲染。
+      (toolIconPaths[props.name] ?? []).map((path) => h('path', { d: path })),
     );
   },
 });
@@ -1583,14 +1621,67 @@ async function runDebug(withApproval = false) {
   }
 }
 
-/** 跳审批中心，聚焦本次挂起的票据。 */
+/** 审批上下文暂存键。
+ *
+ * ``approval_token`` 是一次性票据原文，属于敏感凭据：不能放进 URL query
+ * （会进浏览器历史、访问日志、Referer）。因此跳审批中心前写入 sessionStorage，
+ * 回到本页时再恢复，保证「批准 → 返回 → 携带审批重试」闭环不断链。
+ */
+const APPROVAL_STASH_KEY = 'mogo:tool-approval-stash';
+
+/** 跳审批中心，聚焦本次挂起的票据；同时暂存上下文，便于批准后回来继续测试。 */
 function goApprovalCenter() {
   const id = approvalPending.value?.ticketId;
   if (!id) {
     message.warning(t('审批票据不可用，请重新测试。'));
     return;
   }
-  router.push({ path: '/approvals-center', query: { tab: 'todos', ticket_id: id } });
+  try {
+    sessionStorage.setItem(
+      APPROVAL_STASH_KEY,
+      JSON.stringify({
+        toolId: toolId.value,
+        approval: approvalPending.value,
+        returnTo: route.fullPath,
+        stashedAt: Date.now(),
+      }),
+    );
+  } catch {
+    // 隐私模式 / 存储被禁用：退化为纯跳转审批，回来需重新测试。
+  }
+  router.push({
+    path: '/approvals-center',
+    query: { tab: 'todos', ticket_id: id, return_to: route.fullPath },
+  });
+}
+
+/** 从审批中心返回时恢复待重试的审批上下文（仅同一工具、2 小时内有效）。 */
+function restoreApprovalStash() {
+  let raw = '';
+  try {
+    raw = sessionStorage.getItem(APPROVAL_STASH_KEY) || '';
+  } catch {
+    return;
+  }
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw) as {
+      toolId?: string;
+      approval?: { token: string; actionId: string; ticketId: string };
+      stashedAt?: number;
+    };
+    const stale = parsed?.stashedAt ? Date.now() - parsed.stashedAt > 2 * 3600 * 1000 : false;
+    if (!parsed?.approval || String(parsed.toolId || '') !== toolId.value || stale) {
+      // 不是本工具的上下文或已过期：清掉，避免串到别的工具页。
+      sessionStorage.removeItem(APPROVAL_STASH_KEY);
+      return;
+    }
+    approvalPending.value = parsed.approval;
+    sessionStorage.removeItem(APPROVAL_STASH_KEY);
+    message.info(t('审批上下文已恢复：确认审批已通过后，点击「携带审批重试」即可继续。'));
+  } catch {
+    sessionStorage.removeItem(APPROVAL_STASH_KEY);
+  }
 }
 
 function getUrlPath(value: unknown) {
@@ -1733,7 +1824,11 @@ async function loadTool() {
   }
 }
 
-onMounted(loadTool);
+onMounted(async () => {
+  await loadTool();
+  // 必须在 toolId 就绪后恢复，才能校验上下文属于当前工具。
+  restoreApprovalStash();
+});
 
 watch(
   () => [route.params.id, route.query.type],

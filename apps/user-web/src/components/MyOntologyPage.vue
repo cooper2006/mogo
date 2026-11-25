@@ -48,6 +48,7 @@
 
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
+import { formatAppDateTime } from '../composables/appTimezone'
 import { NAlert, NButton, NCard, NDataTable, NEmpty, NIcon, NSpin, NTag, useMessage, type DataTableColumns } from 'naive-ui'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../composables/i18n'
@@ -115,7 +116,7 @@ const columns: DataTableColumns<MyOntologyGrant> = [
     title: t('ontology_grant.column_updated'),
     key: 'updatedAt',
     width: 190,
-    render: row => (row.updatedAt ? new Date(row.updatedAt).toLocaleString() : '--'),
+    render: row => formatAppDateTime(row.updatedAt, '--'),
   },
 ]
 

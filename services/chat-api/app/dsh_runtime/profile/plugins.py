@@ -37,16 +37,40 @@ class MongoPluginCatalog:
                 continue
             # A user's own version takes precedence over the tenant default.
             effective[name] = {
+                "installation_id": str(row["_id"]),
                 "name": name,
                 "version": str(row.get("version") or ""),
                 "spec": str(row.get("spec") or ""),
                 **({"registry": str(row["registry"])} if row.get("registry") else {}),
                 "source_scope": "personal" if row.get("owner_user_id") else "organization",
                 "tool_names": list(row.get("tool_names") or []),
+                **_surface(row),
                 **({"archive_id": row["archive_id"], "archive_digest": row["archive_digest"]}
                    if row.get("archive_id") else {}),
             }
         return tuple(effective[name] for name in sorted(effective))
+
+
+def _surface(row: dict[str, Any]) -> dict[str, Any]:
+    """Browser surface declarations the plugin runtime enforces for its panel."""
+    capabilities = (row.get("availability") or {}).get("capabilities") or {}
+    return {
+        "web_routes": [
+            {"kind": str(item.get("kind") or ""), "path": str(item.get("path") or "")}
+            for item in capabilities.get("webRoutes") or []
+            if isinstance(item, dict) and item.get("kind") in {"exact", "prefix"}
+            and isinstance(item.get("path"), str)
+        ],
+        "client_modules": [
+            {"id": str(item.get("id") or ""), "rev": str(item.get("rev") or "")}
+            for item in capabilities.get("clientModules") or []
+            if isinstance(item, dict) and item.get("id")
+        ],
+        "remote_endpoints": [
+            str(item) for item in capabilities.get("remoteEndpoints") or []
+            if isinstance(item, str) and item
+        ],
+    }
 
 
 def plugin_versions(plugins: tuple[dict[str, Any], ...]) -> tuple[str, ...]:

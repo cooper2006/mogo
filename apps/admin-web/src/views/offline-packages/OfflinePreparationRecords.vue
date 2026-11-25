@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { formatAdminDateTime } from '@/composables/adminTimezone'
 import { NIcon } from 'naive-ui'
 import { ChevronForwardOutline, CloudDownloadOutline } from '@vicons/ionicons5'
 import { t } from '@/composables/i18n'
@@ -53,8 +54,8 @@ function declared(record: Record): string[] {
 }
 
 function displayTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+  // 统一走管理员时区工具；解析失败回退原值（与原实现一致）。
+  return formatAdminDateTime(value, value)
 }
 </script>
 

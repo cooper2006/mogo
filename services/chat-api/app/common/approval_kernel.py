@@ -42,13 +42,27 @@ import logging
 import secrets
 from app.core.ids import generate_hex32_id
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Callable, Literal, Optional
 
 from app.common.shared_constants import utc_now
 
 logger = logging.getLogger(__name__)
+
+
+def _to_aware_utc(dt: datetime | None) -> datetime | None:
+    """将 naive datetime 归一化为 timezone-aware UTC。
+
+    MongoDB 驱动默认将 ISODate 解码为 naive UTC datetime（``tzinfo=None``），
+    而 :func:`utc_now` 返回 aware datetime；二者直接比较会触发
+    ``TypeError: can't compare offset-naive and offset-aware datetimes``。
+    本函数在比较前统一归一化，避免该错误。
+    """
+    if dt is not None and dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
 
 #: 内核专属集合——与旧 ``gate_approvals`` / ``portal_requests`` 隔离，存量数据不热迁移（E2）。
 TICKETS_COLLECTION = "approval_tickets"
@@ -490,7 +504,7 @@ class ApprovalKernel:
                 source_id=str(source_id), actor_id=str(actor_id),
             )
         # fail-closed：已过 deadline 的票据哪怕仍是 pending 也不得批准。
-        if doc.get("deadline") and doc["deadline"] < self._clock():
+        if doc.get("deadline") and _to_aware_utc(doc["deadline"]) < self._clock():
             await self._expire(doc, reason="decide_after_deadline")
             raise ApprovalConflictError("approval ticket expired", source_id=str(source_id))
 
@@ -620,7 +634,7 @@ class ApprovalKernel:
         now = self._clock()
         # fail-closed：批准后过了 deadline 的票据同样不得消费（防止挂起轮次
         # 无限期滞留批准态），并原子收敛为 expired。
-        if doc.get("deadline") and doc["deadline"] < now:
+        if doc.get("deadline") and _to_aware_utc(doc["deadline"]) < now:
             result = await collection.update_one(
                 {"_id": doc["_id"], "state": ApprovalState.APPROVED.value, "revision": expected},
                 {
@@ -809,7 +823,13 @@ class ApprovalKernel:
             query["approver_id"] = str(approver_id)
         if status == "pending":
             query["state"] = {"$in": [ApprovalState.PENDING.value, ApprovalState.REASSIGNED.value]}
-        rows = await self._tickets().find(query).to_list(length=500)
+        # 默认按截止时间倒序：最近签发（截止最晚）的待办排在最前，符合
+        # 「先处理新到的审批」的使用习惯。不支持 sort 的后端（如 panweidb
+        # 兼容门面）退化为自然顺序，不阻断列表。
+        cursor = self._tickets().find(query)
+        if hasattr(cursor, "sort"):
+            cursor = cursor.sort([("deadline", -1)])
+        rows = await cursor.to_list(length=500)
         return [
             ApprovalTodo(
                 ticket_id=str(r.get("ticket_id") or ""),

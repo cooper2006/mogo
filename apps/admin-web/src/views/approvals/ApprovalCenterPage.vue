@@ -17,11 +17,12 @@
 -->
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
-import { computed, h, onMounted, ref, watch } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag, useDialog, useMessage } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
-import { actionSpace } from '../../utils/tableActions';
+import { actionSpace, type TableAction } from '../../utils/tableActions';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
   decideApprovalTodo,
   fetchApprovalTodos,
@@ -44,6 +45,16 @@ const kernelEnabled = ref(false);
 const shadowOnly = ref(false);
 const deciding = ref(false);
 
+// 分页必须是稳定的响应式对象：`{ pageSize: 20 }` 这种内联字面量每次父组件
+// 渲染都会新建，naive-ui 无法把当前页码写回，表现为「翻页无效 / 永远第一页」。
+const pagination = reactive({
+  page: 1,
+  pageSize: 20,
+  showSizePicker: true,
+  pageSizes: [10, 20, 50, 100],
+  showQuickJumper: true,
+});
+
 /** 045 互链：资产 → 申领聚焦。 */
 const focusAsset = computed(() => {
   const qType = route.query.asset_type as string | undefined;
@@ -60,6 +71,24 @@ const focusRequestId = computed(() =>
 const focusTicketId = computed(() =>
   typeof route.query.ticket_id === 'string' && route.query.ticket_id ? route.query.ticket_id : null,
 );
+
+/** 从工具测试页跳来的返回地址。
+ *
+ * 必须做站内校验（防开放重定向）：只接受单个 `/` 开头的绝对路径，拒绝
+ * `//evil.com` / `/\evil.com` 这类协议相对写法，也拒绝指回审批中心自身（死循环）。
+ */
+const returnTo = computed(() => {
+  const v = route.query.return_to;
+  if (typeof v !== 'string' || !v) return '';
+  if (!v.startsWith('/') || v.startsWith('//') || v.startsWith('/\\')) return '';
+  if (v.startsWith('/approvals-center')) return '';
+  return v;
+});
+
+/** 回到来源工具页继续测试。 */
+function goBackToSource() {
+  if (returnTo.value) router.push(returnTo.value);
+}
 
 const sourceTypeLabel: Record<ApprovalSourceType, string> = {
   tool: '工具审批',
@@ -82,6 +111,7 @@ const columns = [
   {
     title: '来源',
     key: 'sourceType',
+    width: 110,
     render: (row: ApprovalTodo) =>
       h(
         NTag,
@@ -89,20 +119,35 @@ const columns = [
         { default: () => sourceTypeLabel[row.sourceType] || row.sourceType },
       ),
   },
-  { title: '来源 ID', key: 'sourceId' },
-  { title: '审批人', key: 'approverId' },
-  { title: '截止时间', key: 'deadline' },
+  // 来源 ID 是可长可短的技术标识（gate-xxxxxxxxxxxx），必须限宽 + 省略号，
+  // 否则它会挤占后续列宽——操作列被压到一个按钮宽，批准/拒绝按钮被裁掉。
+  { title: '来源 ID', key: 'sourceId', width: 200, ellipsis: { tooltip: true } },
+  { title: '审批人', key: 'approverId', width: 120, ellipsis: { tooltip: true } },
+  {
+    // 后端返回的是 naive UTC ISO（无 Z 后缀），formatAdminDateTime 会补 Z
+    // 再按管理员时区渲染，输出形如 2026/11/17 14:00。
+    title: '截止时间',
+    key: 'deadline',
+    width: 160,
+    render: (row: ApprovalTodo) => formatAdminDateTime(row.deadline),
+  },
   {
     title: '状态',
     key: 'state',
+    width: 100,
     render: (row: ApprovalTodo) =>
       h(NTag, { size: 'small', bordered: false }, { default: () => stateLabel[row.state] || row.state }),
   },
   {
     title: '操作',
     key: 'actions',
+    // 三个按钮（查看/批准/拒绝）实测约 230px，留 250 防止 ellipsis 裁切。
+    width: 250,
     render: (row: ApprovalTodo) => {
-      const actions: Array<{ label: string; icon: string; tone: string; onClick: () => void }> = [
+      // 必须用 TableAction[] 而不是内联的 { icon: string }：
+      // icon 一旦退化成 string 就绕过了 TableActionIcon 联合类型检查，
+      // 写错图标名（如曾经的 'check'）编译期不报错、运行时 .map 崩掉整行。
+      const actions: TableAction[] = [
         { label: '查看', icon: 'detail', tone: 'primary', onClick: () => openDetail(row) },
       ];
       // 061：待审批的 tool / sop 票据可直接批准或拒绝（走管理端 JWT 决策入口）。
@@ -191,6 +236,12 @@ function handleDecide(row: ApprovalTodo, approved: boolean) {
           ticket: row.ticketId,
           state: stateLabel[result.data.state] || result.data.state,
         }));
+        if (returnTo.value) {
+          // 从工具测试页跳来的定向审批：完成后直接回原页，
+          // 上下文已在 sessionStorage 暂存，回去即可「携带审批重试」。
+          router.push(returnTo.value);
+          return;
+        }
         load(); // 决策成功后刷新列表
       } catch (e: any) {
         message.error(e?.response?.data?.detail || e?.message || t('决策失败'));
@@ -236,6 +287,14 @@ onMounted(load);
       </template>
     </PageIntro>
 
+    <!-- 061 定向审批：从工具测试页跳来时提示可返回续测 -->
+    <NAlert v-if="returnTo" type="info" :show-icon="true" style="margin-bottom: 12px">
+      {{ t('你正从工具测试页跳转审批：批准 / 拒绝完成后会自动返回，并恢复测试上下文，可直接「携带审批重试」。') }}
+      <template #action>
+        <NButton size="small" tertiary @click="goBackToSource">{{ t('返回继续测试') }}</NButton>
+      </template>
+    </NAlert>
+
     <NTabs v-model:value="activeTab" type="line" animated @update:value="onTabChange">
       <NTabPane name="portal" :tab="t('申领审批')">
         <PortalApprovalPanel
@@ -258,8 +317,9 @@ onMounted(load);
               :data="items"
               :row-key="(row: ApprovalTodo) => row.ticketId"
               :row-class-name="rowClassName"
-              :pagination="{ pageSize: 20 }"
+              :pagination="pagination"
               :bordered="false"
+              :scroll-x="940"
             />
             <NEmpty
               v-if="!loading && items.length === 0"

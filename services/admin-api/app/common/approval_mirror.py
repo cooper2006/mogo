@@ -62,7 +62,10 @@ def _source(value: str):
 def _default_deadline() -> datetime:
     from app.common.shared_constants import utc_now
 
-    return utc_now() + timedelta(minutes=5)
+    # 与 governance.layers.approval.APPROVAL_TTL_MINUTES 同一口径：影子票据窗口
+    # 不能比真实票据短，否则列表里的待办点开即过期（decide 恒 409）。
+    ttl_minutes = max(1, int(os.getenv("MOGO_APPROVAL_TTL_MINUTES", "1440")))
+    return utc_now() + timedelta(minutes=ttl_minutes)
 
 
 async def mirror_issue(

@@ -42,6 +42,7 @@
  *    reason）为主，department_id 同时经 query 双发兼容只认 query 的后端。
  */
 import { createApiClient } from './client';
+import { formatAppDateTime } from '../composables/appTimezone';
 
 const api = createApiClient({ timeout: 30000 });
 const BASE = '/askai-api/api/v1/memories';
@@ -124,7 +125,9 @@ export function toMemoryDate(value: number | string | null | undefined): Date | 
 export function formatMemoryTime(value: number | string | null | undefined, fallback = '-'): string {
   const date = toMemoryDate(value);
   if (!date) return fallback;
-  return date.toLocaleString();
+  // 统一走 App 时区（toLocaleString 跟的是浏览器时区，与用户设置不一致）。
+  // formatAppDateTime 按字符串解析，直接喂数字时间戳会解析失败，故先转 ISO。
+  return formatAppDateTime(date.toISOString(), fallback);
 }
 
 /** { code, message, data } 解包；兼容个别裸返回端点。 */

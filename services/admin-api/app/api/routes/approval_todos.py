@@ -173,6 +173,24 @@ async def decide_admin_approval_todo(
         source = ApprovalSource(source_raw)
     except ValueError:
         source = ApprovalSource.TOOL
+
+    # 友好预检：票据已过期时给出明确原因，而不是让内核抛 conflict 后前端只看到
+    # 机器码 `approval_kernel_approval.conflict`（061 闭环体验修复）。
+    # Mongo 驱动把 ISODate 解成 naive UTC，比较前需补 tzinfo。
+    from datetime import timezone as _timezone
+
+    from app.common.shared_constants import utc_now as _utc_now
+
+    _deadline = doc.get("deadline")
+    if _deadline is not None:
+        if getattr(_deadline, "tzinfo", None) is None:
+            _deadline = _deadline.replace(tzinfo=_timezone.utc)
+        if _deadline < _utc_now():
+            raise HTTPException(
+                status_code=409,
+                detail="审批票据已过期（审批时间窗已结束），请重新发起该操作以生成新票据后再审批。",
+            )
+
     try:
         outcome = await ApprovalKernel(db=db, audit_db=db).decide(
             source=source,
@@ -184,7 +202,20 @@ async def decide_admin_approval_todo(
             reason=str(payload.reason or ""),
         )
     except ApprovalError as exc:
-        raise HTTPException(status_code=409, detail=f"approval_kernel_{exc.code}") from exc
+        # detail 必须是字符串：前端直接把 detail 渲染给用户，对象会变成
+        # [object Object]（同 409 老坑）。这里把稳定错误码翻成中文。
+        _zh = {
+            "approval.conflict": "票据状态已变更（可能已被他人处理），请刷新列表后重试。",
+            "approval.not_found": "票据已不在待审批状态，请刷新列表。",
+            "approval.actor_mismatch": "你无权审批该票据（审批人不匹配）。",
+            "self_approval": "不能审批自己发起的票据。",
+            "approval.self_approval": "不能审批自己发起的票据。",
+        }.get(str(exc.code), "")
+        raise HTTPException(
+            status_code=409,
+            detail=_zh or f"审批失败：{exc}",
+            headers={"X-Approval-Error-Code": str(exc.code)},
+        ) from exc
     return {
         "code": 0,
         "message": "success",

@@ -809,7 +809,13 @@ class ApprovalKernel:
             query["approver_id"] = str(approver_id)
         if status == "pending":
             query["state"] = {"$in": [ApprovalState.PENDING.value, ApprovalState.REASSIGNED.value]}
-        rows = await self._tickets().find(query).to_list(length=500)
+        # 默认按截止时间倒序：最近签发（截止最晚）的待办排在最前，符合
+        # 「先处理新到的审批」的使用习惯。不支持 sort 的后端（如 panweidb
+        # 兼容门面）退化为自然顺序，不阻断列表。
+        cursor = self._tickets().find(query)
+        if hasattr(cursor, "sort"):
+            cursor = cursor.sort([("deadline", -1)])
+        rows = await cursor.to_list(length=500)
         return [
             ApprovalTodo(
                 ticket_id=str(r.get("ticket_id") or ""),

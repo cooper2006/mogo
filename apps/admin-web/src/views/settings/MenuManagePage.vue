@@ -14,6 +14,7 @@ import {
 } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import { t } from '@/composables/i18n';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
   ICON_OPTIONS, menuCatalog, type MenuNodeDef,
 } from '@/composables/menuCatalog';
@@ -314,7 +315,7 @@ onBeforeRouteLeave(() => {
             />
             <NButton size="small" :type="onlyModified ? 'primary' : 'default'" @click="onlyModified = !onlyModified">{{ t('仅看已修改') }}</NButton>
             <NTag size="small" :bordered="false">已修改 {{ modifiedCount }} 项</NTag>
-            <span v-if="menuStore.updatedAt" class="menu-meta">上次保存：{{ menuStore.updatedAt }}</span>
+            <span v-if="menuStore.updatedAt" class="menu-meta">上次保存：{{ formatAdminDateTime(menuStore.updatedAt) }}</span>
           </NSpace>
           <span class="menu-meta">共 {{ menuCatalog.nodes.length }} 个可管理节点 / {{ menuCatalog.readonly.length }} 条只读路由</span>
         </div>

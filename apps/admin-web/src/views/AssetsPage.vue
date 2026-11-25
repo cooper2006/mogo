@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { NCard, NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
@@ -252,7 +253,7 @@ onMounted(loadAll);
               <span>已授权 {{ row.grantCount }} 次</span>
             </div>
             <div v-if="row.recentGrant" class="asset-grant mg-caption">
-              最近申领：{{ row.recentGrant.asset_name }} · {{ row.recentGrant.granted_at || row.recentGrant.decided_at }}
+              最近申领：{{ row.recentGrant.asset_name }} · {{ formatAdminDateTime(row.recentGrant.granted_at || row.recentGrant.decided_at, '—') }}
             </div>
           </div>
           <div class="asset-tags">

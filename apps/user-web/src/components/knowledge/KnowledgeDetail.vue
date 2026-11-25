@@ -53,6 +53,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { formatAppDateTime } from '../../composables/appTimezone'
 import { NAlert, NButton, NDropdown, NEmpty, NModal, NSpin, NSwitch, NTabPane, NTabs, useDialog, useMessage } from 'naive-ui'
 import { fetchKnowledgeGrants, fetchPersonalKnowledgeItem, relearnPersonalKnowledge, replacePersonalKnowledge, revokePersonalKnowledge, updatePersonalKnowledgeGrant, type KnowledgeGrant, type PersonalKnowledge } from '../../api/personalKnowledge'
 import { useStatusPolling } from '../../composables/useStatusPolling'
@@ -93,7 +94,7 @@ async function submitReplace(event:Event){
   replacing.value=true
   try{await replacePersonalKnowledge(knowledge.value.id,file);message.success(t('knowledge.replace_submitted'));await load();emit('changed')}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.replace_failed'))}finally{replacing.value=false;input.value=''}
 }
-function formatTime(value:string){return value?new Date(value).toLocaleString():'--'}
+function formatTime(value:string){return formatAppDateTime(value,'--')}
 const isProcessing=computed(()=>Boolean(props.show&&knowledge.value&&isKnowledgeProcessingStatus(knowledge.value.status)))
 useStatusPolling({enabled:isProcessing,refresh:()=>load(false)})
 watch(()=>[props.show,props.item?.id],()=>{if(props.show){tab.value='discussion';shareOpen.value=false;shareSeenReported.value=false;void load()}})

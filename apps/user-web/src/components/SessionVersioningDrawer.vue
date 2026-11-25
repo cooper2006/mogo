@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { formatAppDateTime } from '../composables/appTimezone'
 import { NDrawer, NDrawerContent, NButton, NEmpty, NTag, NInput, NSpace, NModal } from 'naive-ui'
 import {
   commitSession,
@@ -187,7 +188,7 @@ onBeforeUnmount(() => {
               </div>
               <div style="font-size: 13px; margin-top: 4px; color: var(--mg-text-1)">{{ v.summary || '—' }}</div>
               <div v-if="v.createdAt" style="font-size: 11px; color: var(--mg-text-3); margin-top: 2px">
-                {{ new Date(v.createdAt).toLocaleString() }}
+                {{ formatAppDateTime(v.createdAt) }}
               </div>
             </div>
           </div>

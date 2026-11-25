@@ -44,8 +44,10 @@ def test_personal_plugin_overrides_same_named_enterprise_plugin(monkeypatch):
         "owner_user_id": {"$in": ["", "user-a"]}, "engine": "dsh",
     }
     assert effective == ({
+        "installation_id": "personal-id",
         "name": "shared", "version": "2.0.0", "spec": "shared@2.0.0",
         "source_scope": "personal", "tool_names": ["personal_tool"],
+        "web_routes": [], "client_modules": [], "remote_endpoints": [],
     },)
 
 
@@ -90,3 +92,44 @@ def test_denied_enterprise_plugin_cannot_be_restored_by_personal_same_name(monke
     monkeypatch.setattr(plugin_module, "filter_allowed_resource_ids", restricted)
     plugins = asyncio.run(plugin_module.MongoPluginCatalog().list_enabled("tenant-a", "user-b"))
     assert [item["name"] for item in plugins] == ["personal"]
+
+
+def test_plugin_profile_carries_the_browser_surface_the_runtime_host_enforces(monkeypatch):
+    monkeypatch.setattr(plugin_module, "get_db", lambda: Database([{
+        "_id": "install-1", "name": "panel", "version": "1.0.0", "spec": "panel@1.0.0",
+        "owner_user_id": "", "engine": "dsh", "tool_names": [],
+        "availability": {"status": "verified", "capabilities": {
+            "clientModules": [{"id": "plugin-view", "rev": "abc"}],
+            "webRoutes": [{"kind": "prefix", "path": "/panel"},
+                          {"kind": "exact", "path": "/connect"}],
+            "remoteEndpoints": ["panel/list", "panel/read"],
+        }},
+    }]))
+
+    plugins = asyncio.run(plugin_module.MongoPluginCatalog().list_enabled("tenant-a", "user-a"))
+
+    assert plugins[0]["installation_id"] == "install-1"
+    assert plugins[0]["client_modules"] == [{"id": "plugin-view", "rev": "abc"}]
+    assert plugins[0]["web_routes"] == [
+        {"kind": "prefix", "path": "/panel"},
+        {"kind": "exact", "path": "/connect"},
+    ]
+    assert plugins[0]["remote_endpoints"] == ["panel/list", "panel/read"]
+
+
+def test_plugin_profile_drops_malformed_browser_surface_entries(monkeypatch):
+    monkeypatch.setattr(plugin_module, "get_db", lambda: Database([{
+        "_id": "install-2", "name": "panel", "version": "1.0.0", "spec": "panel@1.0.0",
+        "owner_user_id": "", "engine": "dsh", "tool_names": [],
+        "availability": {"capabilities": {
+            "clientModules": [{"rev": "abc"}, "nope"],
+            "webRoutes": [{"kind": "regex", "path": "/panel"}, {"kind": "prefix"}],
+            "remoteEndpoints": ["panel/list", 7],
+        }},
+    }]))
+
+    plugins = asyncio.run(plugin_module.MongoPluginCatalog().list_enabled("tenant-a", "user-a"))
+
+    assert plugins[0]["client_modules"] == []
+    assert plugins[0]["web_routes"] == []
+    assert plugins[0]["remote_endpoints"] == ["panel/list"]

@@ -117,6 +117,14 @@ export class IsolatedPluginRuntimePool {
   }
 
   get(runtimeId) { return this.#byRuntime.get(runtimeId) }
+  // 插件面板的 WebSocket 走子运行时：父进程只做握手转发，
+  // 端点白名单仍由子运行时按插件声明执行。
+  upgradeTarget(entry, path) {
+    return {
+      url: `ws://127.0.0.1:${entry.port}${path}`,
+      headers: { authorization: `Bearer ${entry.token}` },
+    }
+  }
   findByIsolation(isolationKey) { return this.#byIsolation.get(isolationKey)?.runtime }
   inventory() { return [...this.#byRuntime.values()].map(entry => entry.runtime) }
 

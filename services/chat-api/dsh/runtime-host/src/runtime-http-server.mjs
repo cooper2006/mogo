@@ -18,6 +18,8 @@ import { IsolatedPluginRuntimePool } from './isolated-plugin-runtime.mjs'
 import { ContainerPluginRuntimePool } from './container-plugin-runtime.mjs'
 import { admitSessionBody } from './session-admission.mjs'
 import { PluginArchiveMaterializer } from './plugin-archive-materializer.mjs'
+import { PluginHistoryMaterializer } from './plugin-history-materializer.mjs'
+import { proxyPluginUiSocket, rejectUpgrade } from './plugin-ui-websocket.mjs'
 
 const DRAIN_WAIT_MS = 30_000
 
@@ -26,11 +28,13 @@ export class RuntimeHttpServer {
   #manager
   #isolated
   #pluginArchives
+  #pluginHistory
   #started = false
   #state = HOST_STATES.ready
   #draining = false
   #peers = []
   #selfUrl = ''
+  #upgradeSockets = new Set()
 
   constructor({ host = '127.0.0.1', port = 0, storageRoot, authToken = '', instanceId = '', peers = '', selfUrl = '' }) {
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new TypeError('port must be an integer from 0 to 65535')
@@ -53,6 +57,7 @@ export class RuntimeHttpServer {
         })
       : new IsolatedPluginRuntimePool(storageRoot)
     this.#pluginArchives = new PluginArchiveMaterializer(storageRoot)
+    this.#pluginHistory = new PluginHistoryMaterializer(storageRoot)
     this.#server = createServer((request, response) => {
       if (request.url?.startsWith('/v1/sandbox-relay/')) {
         if (typeof this.#isolated.relay !== 'function') {
@@ -83,6 +88,33 @@ export class RuntimeHttpServer {
           },
         })
       })
+    })
+    // 插件面板的 WebSocket（/api/remote.mux）走 upgrade 通道：
+    // 父进程只做握手转发，端点白名单由真正持有 DSH web 平面服务的运行时执行。
+    this.#server.on('upgrade', (request, socket, head) => {
+      this.#upgradeSockets.add(socket)
+      socket.once('close', () => this.#upgradeSockets.delete(socket))
+      if (!validBearerToken(request.headers.authorization, this.authToken)) {
+        rejectUpgrade(socket, 401)
+        return
+      }
+      const match = /^\/v1\/runtimes\/([^/]+)\/plugin-ui\/([^/]+)\/api\/remote\.mux$/.exec(
+        new URL(request.url, 'http://runtime-host.local').pathname,
+      )
+      if (!match) { rejectUpgrade(socket); return }
+      const [, runtimeId, pluginId] = match
+      const isolated = this.#isolated.get(runtimeId)
+      if (isolated !== undefined) {
+        if (typeof this.#isolated.upgradeTarget !== 'function') { rejectUpgrade(socket); return }
+        proxyPluginUiSocket(request, socket, head, this.#isolated.upgradeTarget(isolated, request.url))
+        return
+      }
+      const runtime = this.#manager.findByRuntimeId(runtimeId)
+      if (runtime === undefined) { rejectUpgrade(socket); return }
+      // 面板侧只认 /api/remote.mux 这一个流入口。
+      request.url = '/api/remote.mux'
+      runtime.proxyPluginUiUpgrade(decodeURIComponent(pluginId), request, socket, head)
+        .catch(() => { if (!socket.destroyed && !socket.writableEnded) rejectUpgrade(socket) })
     })
   }
 
@@ -128,6 +160,10 @@ export class RuntimeHttpServer {
     await this.#isolated.disposeAll()
     await this.#manager.disposeAll()
     this.#server.closeAllConnections()
+    // 升级过的连接不再由 HTTP server 跟踪，closeAllConnections 不会碰它们；
+    // 不显式销毁会拖住关闭流程。
+    for (const socket of this.#upgradeSockets) socket.destroy()
+    this.#upgradeSockets.clear()
     await closed
   }
 
@@ -424,6 +460,35 @@ export class RuntimeHttpServer {
       runtime = this.#manager.get(runtimeId)
     }
     if (request.method === 'GET' && parts.length === 3) return sendJson(response, 200, this.#manager.describe(runtime))
+    // 插件前端面板：路径形如 /v1/runtimes/{runtimeId}/plugin-ui/{pluginId}/{path}，
+    // 转发给该运行时内的插件 web 平面服务（路由白名单按插件声明校验）。
+    if (parts[3] === 'plugin-ui' && parts[4] !== undefined) {
+      const url = new URL(request.url, 'http://runtime-host.local')
+      const prefix = `/v1/runtimes/${parts[2]}/plugin-ui/${parts[4]}`
+      const path = `${url.pathname.slice(prefix.length) || '/'}${url.search}`
+      return await runtime.proxyPluginUi(decodeURIComponent(parts[4]), path, request, response)
+    }
+    // 插件面板需要看到该用户在同一租户下的历史会话：把旧 profile 的会话目录
+    // 迁移到当前 profile，再尝试恢复。
+    if (request.method === 'POST' && parts[3] === 'plugin-history' && parts[4] === 'hydrate' && parts.length === 5) {
+      const body = await readJson(request)
+      if (runtime.isolationKey !== `tenant:${body.tenantId}:profile:${body.targetProfileVersion}`) {
+        throw new TypeError('plugin history target does not match runtime')
+      }
+      const result = await this.#pluginHistory.hydrate(body, {
+        beforeReplace: sessionId => runtime.disposeSession(sessionId),
+      })
+      let resumeFailures = 0
+      for (const sessionId of result.availableSessionIds) {
+        try {
+          await runtime.resumeSession(sessionId)
+        } catch (error) {
+          resumeFailures++
+          console.warn('Plugin history session resume failed', { sessionId, error: String(error) })
+        }
+      }
+      return sendJson(response, 200, { ...result, resumeFailures })
+    }
     if (process.env.MOGO_DSH_PLUGIN_CHILD === '1' && request.method === 'POST' &&
         parts[3] === 'seed-export' && parts.length === 4) {
       const { sessionId } = await readJson(request)

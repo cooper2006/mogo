@@ -94,7 +94,12 @@ def test_decide_uses_ticket_id_and_tenant_locator(monkeypatch) -> None:
 
 
 def test_kernel_error_maps_to_409(monkeypatch) -> None:
-    """kernel 自批/冲突等 ApprovalError 映射为 409，不泄漏内部细节。"""
+    """kernel 自批/冲突等 ApprovalError 映射为 409，detail 为可读中文。
+
+    061 闭环修复：detail 由机器码 `approval_kernel_<code>` 改为中文提示
+    （前端直接渲染 detail，机器码对用户不可读），原始错误码移到响应头
+    `X-Approval-Error-Code` 供排查与前端分支判断。
+    """
     from app.common.approval_kernel import ApprovalError
 
     doc = {"ticket_id": "tk-2", "source": "tool", "tenant_id": "own"}
@@ -106,4 +111,23 @@ def test_kernel_error_maps_to_409(monkeypatch) -> None:
     with pytest.raises(HTTPException) as exc:
         _call(ticket_id="tk-2", approved=True, tenant_id="own", user_id="requester")
     assert exc.value.status_code == 409
-    assert exc.value.detail == "approval_kernel_self_approval"
+    assert exc.value.detail == "不能审批自己发起的票据。"
+    assert exc.value.headers.get("X-Approval-Error-Code") == "self_approval"
+
+
+def test_expired_ticket_returns_readable_409(monkeypatch) -> None:
+    """已过 deadline 的票据直接给中文「已过期」，而不是内核 conflict 机器码。"""
+    from datetime import datetime, timedelta, timezone
+
+    doc = {
+        "ticket_id": "tk-exp",
+        "source": "tool",
+        "tenant_id": "own",
+        # Mongo 解出的 naive UTC
+        "deadline": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=5),
+    }
+    _stub(monkeypatch, doc)
+    with pytest.raises(HTTPException) as exc:
+        _call(ticket_id="tk-exp", approved=True, tenant_id="own", user_id="admin-1")
+    assert exc.value.status_code == 409
+    assert "已过期" in exc.value.detail

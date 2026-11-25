@@ -23,6 +23,7 @@ suspended call, i.e. no human approval happened at all (001 audit, 2026-10-03).
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import timedelta
 from typing import Any, Optional
@@ -31,7 +32,10 @@ from ..gatekeeper import GateContext, GateDecision, GateVerdict
 from app.common.shared_constants import utc_now
 
 GATE_APPROVALS_COLLECTION = "gate_approvals"
-APPROVAL_TTL_MINUTES = 5
+# 审批票据的有效窗口。原先硬编码 5 分钟，人工审批根本来不及（点开列表时票据
+# 往往已过期，decide 一律 409 conflict）。默认改为 24 小时，可用环境变量覆盖；
+# 需要更严格的「即时审批」场景可显式设小（最小值仍由 1 分钟兜底）。
+APPROVAL_TTL_MINUTES = max(1, int(os.getenv("MOGO_APPROVAL_TTL_MINUTES", "1440")))
 
 
 def _get_db() -> Any:

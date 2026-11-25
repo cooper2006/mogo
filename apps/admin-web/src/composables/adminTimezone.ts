@@ -38,43 +38,50 @@ export function parseAdminDate(value?: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatAdminDateTime(value?: string | null, fallback = '-'): string {
-  const date = parseAdminDate(value);
-  if (!date) return fallback;
-  return new Intl.DateTimeFormat('zh-CN', {
+/** 取指定时区下的各个时间分量。
+ *
+ * 不直接用 `Intl.DateTimeFormat(...).format()` 输出：zh-CN 的日期分隔符是
+ * `/`（得到 `2026/11/19`），而产品要求统一为 `2026-11-19 21:10`。用
+ * formatToParts 拿到分量后自行拼接，既不受 locale 排版影响，也避开
+ * `hour12:false` 在部分实现里把午夜渲染成 "24" 的问题（显式用 h23）。
+ */
+function zonedParts(date: Date): Record<string, string> {
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: getAdminTimezone(),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
-  }).format(date);
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') map[part.type] = part.value;
+  }
+  return map;
+}
+
+export function formatAdminDateTime(value?: string | null, fallback = '-'): string {
+  const date = parseAdminDate(value);
+  if (!date) return fallback;
+  const p = zonedParts(date);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
 export function formatAdminShortDateTime(value?: string | null, fallback = '-'): string {
   const date = parseAdminDate(value);
   if (!date) return fallback;
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: getAdminTimezone(),
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
+  const p = zonedParts(date);
+  return `${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
 export function formatAdminTime(value?: string | null, fallback = ''): string {
   const date = parseAdminDate(value);
   if (!date) return fallback;
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: getAdminTimezone(),
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(date);
+  const p = zonedParts(date);
+  return `${p.hour}:${p.minute}:${p.second}`;
 }
 
 export { TIMEZONE_STORAGE_KEY };

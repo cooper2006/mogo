@@ -99,12 +99,12 @@
               v-for="(item, index) in rollout.ladder_history"
               :key="index"
               :title="(item.ratio * 100).toFixed(0) + '%'"
-              :time="item.entered_at || ''"
+              :time="formatAdminDateTime(item.entered_at, '')"
               :type="item.promoted_at ? 'success' : 'default'"
             >
               <div class="timeline-body">
-                {{ t('进入时间') }}: {{ item.entered_at || '—' }}
-                <span v-if="item.promoted_at"> · {{ t('推进') }}: {{ item.promoted_at }}</span>
+                {{ t('进入时间') }}: {{ formatAdminDateTime(item.entered_at, '—') }}
+                <span v-if="item.promoted_at"> · {{ t('推进') }}: {{ formatAdminDateTime(item.promoted_at) }}</span>
               </div>
             </n-timeline-item>
           </n-timeline>
@@ -130,6 +130,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { useRoute } from 'vue-router';
 import {
   NAlert, NButton, NCard, NEmpty, NForm, NFormItem, NInput, NInputNumber,

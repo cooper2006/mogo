@@ -30,7 +30,7 @@
           <span class="document-icon" aria-hidden="true">▤</span>
           <span class="document-copy"><strong>{{ item.name }}</strong>
             <small>{{ view === 'shared' ? (item.owner?.displayName || item.owner?.username || t('legacy.shared_document')) : directoryLabel(item.directoryId) }}
-              <span v-if="item.updatedAt"> · {{ item.updatedAt.slice(0, 10) }}</span></small></span>
+              <span v-if="item.updatedAt"> · {{ formatAppDateTime(item.updatedAt, '').slice(0, 10) }}</span></small></span>
           <span class="document-status" :class="{ ready: isAvailable(item) }">{{ isAvailable(item) ? t('legacy.available') : t('legacy.parsing') }}</span>
           <span class="document-check" aria-hidden="true">{{ pendingId === item.id ? '✓' : '' }}</span>
         </button>
@@ -48,6 +48,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { formatAppDateTime } from '../../composables/appTimezone';
 import { t } from '../../composables/i18n';
 import {
   fetchKnowledgeDirectories, searchSelectablePersonalKnowledge, fetchSelectablePersonalKnowledgeItem,

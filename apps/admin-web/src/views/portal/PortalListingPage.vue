@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { computed, h, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -254,7 +255,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     title: t('上架时间'),
     key: 'published_at',
     width: 180,
-    render: (row) => (row.published_at ? new Date(row.published_at).toLocaleString() : '--'),
+    render: (row) => formatAdminDateTime(row.published_at, '--'),
   },
   {
     title: t('操作'),

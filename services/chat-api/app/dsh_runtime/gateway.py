@@ -559,6 +559,9 @@ class DshAgentKernelGateway(AgentKernelContract):
                     json={"accessToken": tool_profile.get("accessToken")},
                 )
 
+    async def refresh_runtime_credentials(self, runtime_id: str) -> None:
+        await self._refresh_model_credential(runtime_id)
+
     @staticmethod
     def _event_cursor(item: object) -> int:
         if not isinstance(item, dict):

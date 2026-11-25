@@ -11,6 +11,7 @@ import * as DeterministicModelPlugin from './deterministic-model-plugin.mjs'
 import { AskaiModelGatewayAdapter } from './askai-model-gateway-plugin.mjs'
 import { EventJournal } from './event-journal.mjs'
 import { NativePluginRegistry } from './native-plugin-registry.mjs'
+import { NativePluginWeb } from './native-plugin-web.mjs'
 import { ManagedPluginBridge } from './managed-plugin-bridge.mjs'
 import { AskaiToolBridge } from './askai-tool-bridge-plugin.mjs'
 import { AskaiWebSearchProvider } from './askai-web-search-provider.mjs'
@@ -65,6 +66,7 @@ export class KernelRuntime {
   #skillProvider
   #skillResourceToolDispose
   #skillInvocations
+  #nativePluginWeb
 
   constructor({ runtimeId, isolationKey, profileVersion, storageRoot, modelProfile }) {
     this.runtimeId = runtimeId
@@ -92,6 +94,7 @@ export class KernelRuntime {
       })
     }
     this.#ctx = ctx
+    this.#nativePluginWeb = new NativePluginWeb(ctx, this.modelProfile?.plugins)
     this.#managedPlugins = new ManagedPluginBridge(ctx)
     this.#temporalContext.install(ctx)
     this.#turnContext.install(ctx, { visionEnabled: this.modelProfile?.visionEnabled === true })
@@ -154,6 +157,19 @@ export class KernelRuntime {
       composed: specifier => this.#composition.inventory().entries
         .some(entry => entry.enabled && entry.moduleName === specifier),
     })
+  }
+
+  // 插件前端面板的出口：把浏览器请求代理到本运行时内的 DSH web 平面服务。
+  // 面板的路由白名单与 remote endpoint 白名单由插件声明（web_routes /
+  // remote_endpoints）决定，这些声明随 modelProfile.plugins 一起下发。
+  async proxyPluginUi(pluginId, path, request, response) {
+    this.#assertStarted()
+    await this.#nativePluginWeb.proxy(pluginId, path, request, response)
+  }
+
+  async proxyPluginUiUpgrade(pluginId, request, socket, head) {
+    this.#assertStarted()
+    await this.#nativePluginWeb.proxyUpgrade(pluginId, request, socket, head)
   }
 
   async createSession({
@@ -421,7 +437,6 @@ export class KernelRuntime {
   async loadPlugin(specifier) {
     return this.#plugins.load(specifier)
   }
-
   async probePlugin(specifier) {
     return this.#plugins.probe(specifier)
   }

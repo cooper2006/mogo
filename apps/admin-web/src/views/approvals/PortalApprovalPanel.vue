@@ -21,6 +21,7 @@
 -->
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
@@ -287,13 +288,13 @@ const columns: DataTableColumns<PortalApprovalItem> = [
     title: t('申请时间'),
     key: 'applied_at',
     width: 180,
-    render: (row) => (row.applied_at ? new Date(row.applied_at).toLocaleString() : '--'),
+    render: (row) => formatAdminDateTime(row.applied_at, '--'),
   },
   {
     title: t('到期时间'),
     key: 'expires_at',
     width: 180,
-    render: (row) => (row.expires_at ? new Date(row.expires_at).toLocaleString() : '--'),
+    render: (row) => formatAdminDateTime(row.expires_at, '--'),
   },
   {
     title: t('操作'),

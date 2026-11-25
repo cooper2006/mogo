@@ -54,6 +54,7 @@
 </template>
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
+import { formatAppDateTime } from '../composables/appTimezone'
 import { NButton, NEmpty, NIcon, NInput, NPagination, NSpin, NTag, useDialog, useMessage } from 'naive-ui'
 import CloudUploadOutline from '@vicons/ionicons5/es/CloudUploadOutline'
 import MoveOutline from '@vicons/ionicons5/es/MoveOutline'
@@ -126,7 +127,7 @@ function remove(item:PersonalKnowledge){const recipients=item.share?.recipientCo
 function dismissDeleted(item:PersonalKnowledge){dialog.warning({title:t('knowledge.dismiss_deleted_title'),content:t('knowledge.dismiss_deleted_confirm',{name:item.name}),positiveText:t('knowledge.dismiss_deleted'),negativeText:t('knowledge.cancel'),onPositiveClick:async()=>{try{await dismissDeletedPersonalKnowledge(item.id);message.success(t('knowledge.dismiss_deleted_success'));await loadResources();emit('viewed')}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.dismiss_deleted_failed'))}}})}
 const MAX_UPLOAD_FILES = 50
 async function pageDrop(event:DragEvent){dragActive.value=false;if(view.value!=='mine')return;const files=Array.from(event.dataTransfer?.files||[]);if(!files.length)return;if(files.length>MAX_UPLOAD_FILES){message.warning(t('knowledge.upload_too_many_files',{count:MAX_UPLOAD_FILES}));return}loading.value=true;try{const result=await uploadPersonalKnowledge(files,directoryId.value==='all'?'':directoryId.value);const failed=result.items.filter(item=>item.status==='failed').length;message[failed?'warning':'success'](failed?t('knowledge.upload_partial_failed',{count:failed}):t('knowledge.upload_submitted'));await loadAll()}catch{message.error(t('knowledge.upload_failed'))}finally{loading.value=false}}
-function formatTime(value:string){return value?new Date(value).toLocaleString():'--'}
+function formatTime(value:string){return formatAppDateTime(value,'--')}
 const hasProcessingKnowledge=computed(()=>items.value.some(item=>item.accessStatus!=='revoked'&&isKnowledgeProcessingStatus(item.status)))
 useStatusPolling({enabled:hasProcessingKnowledge,refresh:()=>loadResources(true)})
 watch(()=>props.unreadCount,()=>{void loadResources(true)})

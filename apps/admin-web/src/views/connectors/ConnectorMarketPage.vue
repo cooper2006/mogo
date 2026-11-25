@@ -109,7 +109,7 @@
                 </td>
                 <td>{{ item.status === 'active' ? t('启用') : t('停用') }}</td>
                 <td>{{ item.lastTestStatus || '—' }}</td>
-                <td>{{ item.installedAt || '—' }}</td>
+                <td>{{ formatAdminDateTime(item.installedAt, '—') }}</td>
               </tr>
             </tbody>
           </n-table>
@@ -170,6 +170,7 @@ import {
   NSpin, NSwitch, NTable, NTabPane, NTabs, NTag, useMessage,
 } from 'naive-ui';
 import { t, useLocale } from '@/composables/i18n';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
   fetchConnectorCatalog, fetchConnectorInstalls, installConnectorTemplate,
   type ConnectorInstallDto, type ConnectorTemplateDto,

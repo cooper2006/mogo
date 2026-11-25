@@ -73,10 +73,18 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
     //   并在 webServer 出现后再挂 /api 通道（ctx.inject 延迟生效，无需排序）。
     // 0.2.x 内核已无 `webRuntime` 服务（改由 dsh-web-app 提供 `webApp`），
     // 故此处不再声明 inject: ['webRuntime']。
+    // - `dsh-client-modules` 提供 clientModules 服务：它扫描 Loader 条目里声明
+    //   `dsh.client` 的包，合成 window.__DSH_BOOT__ 图并注册 /plugins 前缀路由。
+    //   缺这一行时能力快照里的 clientModules 恒为空，插件面板在 chat-api 侧
+    //   会被判为「无独立前端」而拒绝发起（409），面板永远打不开。
     ...(pluginWeb ? [{
       id: 'plugin-web-server',
       name: '@deepseek-ai/dsh-host-webserver',
       config: { host: '127.0.0.1', port: 0 },
+    },
+    {
+      id: 'plugin-client-modules',
+      name: '@deepseek-ai/dsh-client-modules',
     },
     {
       id: 'plugin-client-connection',

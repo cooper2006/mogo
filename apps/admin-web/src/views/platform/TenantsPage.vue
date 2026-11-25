@@ -272,6 +272,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { useMessage } from 'naive-ui';
 import axios from 'axios';
 import TenantCreateForm from '@/components/platform/TenantCreateForm.vue';
@@ -370,10 +371,9 @@ function memberLimitLabel(tenant: PlatformTenant) {
 }
 
 function formatDate(value?: string) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
+  // 统一走管理员时区工具（浏览器本地时区会让同一产品出现两种时间口径）；
+  // 解析失败时回退原值，保持既有容错行为。
+  return formatAdminDateTime(value, value || '-');
 }
 
 async function loadTenants() {
