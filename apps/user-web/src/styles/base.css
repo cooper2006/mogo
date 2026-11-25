@@ -78,10 +78,14 @@ body {
 
 .mg-page-desc {
   margin: 0;
-  font-size: var(--mg-font-size-sm);
-  line-height: var(--mg-line-relaxed);
+  font-size: var(--mg-font-size-xs);
+  line-height: var(--mg-line-normal);
   color: var(--mg-text-3);
-  max-width: 72ch;
+  max-width: none;
+  /* 页头说明收紧为单行，长文案走 title 提示，避免把页面内容挤下去 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mg-page-actions {

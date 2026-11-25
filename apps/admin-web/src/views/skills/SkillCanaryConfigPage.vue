@@ -6,7 +6,6 @@
 <template>
   <section class="canary-config">
     <header class="page-header">
-      <h1>{{ t('灰度发布') }}</h1>
       <div class="header-actions">
         <n-button secondary :loading="loading" @click="load">{{ t('刷新') }}</n-button>
         <n-button v-if="rollout" type="warning" :loading="advancing" @click="onAdvance">
@@ -251,8 +250,7 @@ onMounted(load);
 
 <style scoped>
 .canary-config { display: flex; flex-direction: column; gap: 16px; padding: var(--mg-page-padding-y) var(--mg-page-padding-x); }
-.page-header { display: flex; align-items: center; justify-content: space-between; }
-.page-header h1 { font-size: 18px; margin: 0; }
+.page-header { display: flex; align-items: center; justify-content: flex-end; }
 .header-actions { display: flex; gap: 8px; }
 .card { margin-bottom: 0; }
 .notice { margin-bottom: 12px; }

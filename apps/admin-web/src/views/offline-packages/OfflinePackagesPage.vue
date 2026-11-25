@@ -1,8 +1,7 @@
 <template>
   <main class="offline-page">
     <div class="offline-toolbar">
-      <div>
-        <h1><ArchiveOutline aria-hidden="true" />{{ t('offline.title') }}</h1>
+      <div class="offline-intro">
         <p>{{ t('offline.description') }}</p>
         <p>{{ t('offline.scopeHint') }}</p>
       </div>

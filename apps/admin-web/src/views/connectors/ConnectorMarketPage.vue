@@ -8,7 +8,6 @@
 <template>
   <section class="connector-market">
     <header class="page-header">
-      <h1>{{ t('连接器市场') }}</h1>
       <div class="header-actions">
         <n-input
           v-model:value="keyword"
@@ -312,16 +311,13 @@ onMounted(async () => {
 .connector-market {
   padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
 }
+/* 页面标题由布局顶部头部统一渲染：这里只承载页面级操作 */
 .page-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   margin-bottom: 12px;
-}
-.page-header h1 {
-  font-size: 18px;
-  font-weight: 600;
 }
 .header-actions {
   display: flex;

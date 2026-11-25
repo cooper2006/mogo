@@ -120,8 +120,8 @@ onMounted(load);
 <style scoped>
 .audit-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .audit-card { min-width: 0; border-radius: 8px; }
-.audit-content { display: grid; gap: 18px; min-width: 0; }
-.page-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.audit-content { display: grid; gap: 12px; min-width: 0; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .metric-card { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--mg-border); border-radius: 10px; background: var(--mg-bg-surface); }
 .metric-card span, .metric-card small, .pager-row { color: var(--mg-text-2); }

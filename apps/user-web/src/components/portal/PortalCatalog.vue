@@ -3,7 +3,7 @@
     <header class="mg-page-head">
       <div class="mg-page-head__text">
         <h1 class="mg-page-title">{{ t('portal.title') }}</h1>
-        <p class="mg-page-desc">{{ t('portal.subtitle') }}</p>
+        <p class="mg-page-desc" :title="t('portal.subtitle')">{{ t('portal.subtitle') }}</p>
       </div>
       <n-space :size="8">
         <n-button quaternary :loading="loading" @click="load">{{ t('ui.refresh') }}</n-button>

@@ -398,7 +398,7 @@ onMounted(async () => {
           <n-button quaternary size="small" @click="emit('back')">{{ t('orchestration.back') }}</n-button>
           <h1 class="mg-page-title">{{ t('orchestration.title') }}</h1>
         </div>
-        <p class="mg-page-desc">{{ t('orchestration.subtitle') }}</p>
+        <p class="mg-page-desc" :title="t('orchestration.subtitle')">{{ t('orchestration.subtitle') }}</p>
       </div>
       <div class="mg-page-actions">
         <n-select

@@ -3,7 +3,7 @@
     <header class="page-head">
       <div class="head-text">
         <h1 class="mg-page-title">{{ t('orchestration.todos.title') }}</h1>
-        <p class="mg-page-desc">{{ t('orchestration.todos.subtitle') }}</p>
+        <p class="mg-page-desc" :title="t('orchestration.todos.subtitle')">{{ t('orchestration.todos.subtitle') }}</p>
       </div>
       <n-button quaternary :loading="loading" @click="load">
         <template #icon>

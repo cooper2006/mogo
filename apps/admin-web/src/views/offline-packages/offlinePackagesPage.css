@@ -1,8 +1,9 @@
 .offline-page { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; height: calc(100dvh - 70px); min-height: 0; overflow: hidden; padding: 24px; background: var(--mg-bg-app); color: var(--mg-text-1); }
-.offline-toolbar { display: flex; flex: none; justify-content: space-between; align-items: center; gap: 20px; padding: 24px; border: 1px solid var(--mg-border); border-radius: 16px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
-.offline-toolbar h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; }
-.offline-toolbar h1 svg { width: 23px; height: 23px; color: var(--mg-brand-text); }
-.offline-toolbar p { margin: 7px 0 0; color: var(--mg-text-3); font-size: 13px; }
+/* 页面标题由布局顶部头部统一渲染：工具栏只保留一行说明 + 操作，避免重复占位 */
+.offline-toolbar { display: flex; flex: none; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 20px; border: 1px solid var(--mg-border); border-radius: 16px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
+.offline-intro { min-width: 0; }
+.offline-toolbar p { margin: 0; color: var(--mg-text-3); font-size: 12px; line-height: 1.5; }
+.offline-toolbar p + p { margin-top: 2px; }
 .offline-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .mode-control { display: inline-flex; align-items: center; gap: 8px; padding-right: 12px; margin-right: 4px; border-right: 1px solid var(--mg-border); white-space: nowrap; font-size: 13px; font-weight: 600; }
 .mode-control > svg { width: 17px; height: 17px; color: var(--mg-text-3); }

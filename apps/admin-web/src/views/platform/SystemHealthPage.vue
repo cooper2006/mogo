@@ -3,7 +3,6 @@
     <n-card class="health-card" :bordered="false">
       <div class="page-head">
         <div>
-          <h2>{{ t('服务健康') }}</h2>
           <p>{{ t('查看平台核心依赖服务的实时状态。') }}</p>
         </div>
         <n-button secondary :loading="loading" @click="loadHealth">{{ t('刷新') }}</n-button>
@@ -73,23 +72,19 @@ onMounted(loadHealth);
   box-shadow: 0 18px 48px var(--mg-shadow-lg);
 }
 
+/* 页面标题由布局顶部头部统一渲染：这里只保留一行说明 + 页面级操作 */
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.page-head h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .page-head p {
   margin: 0;
   color: var(--mg-text-2);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .service-copy strong,

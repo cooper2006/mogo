@@ -24,7 +24,7 @@ apps/admin-web/src/
   styles/base.css        组件层：页面骨架、卡片、工具栏、文本层级、语义徽章
   styles.css             入口：@import tokens + base，仅保留 app-shell
   theme/naive.ts         naive-ui 主题桥接：运行时读取令牌 → 实际色值（见 §4.4）
-  components/PageIntro.vue  页面头部（标题 / 描述 / 标签 / 操作区）
+  components/PageIntro.vue  页面头部（单行说明 + 操作区；标题由布局顶部头部统一渲染）
 
 apps/user-web/src/
   styles/tokens.css      与 admin-web 同源（改一侧必须同步另一侧）
@@ -150,7 +150,9 @@ export function readToken(name: string, depth = 0): string {
 ```vue
 <template>
   <div class="mg-page">
-    <PageIntro :title="t('页面标题')" :description="t('一句话说明这个页面能做什么')">
+    <!-- 页面标题由布局顶部头部统一渲染（route.meta.title / header-title-teleport），
+         页面内不要再写 h1/h2 标题块，也不要重复同一标题 -->
+    <PageIntro :description="t('一句话说明这个页面能做什么')">
       <template #actions>
         <n-button secondary :loading="loading" @click="load">{{ t('刷新') }}</n-button>
         <n-button type="primary" @click="openCreate">{{ t('新建') }}</n-button>
@@ -176,7 +178,7 @@ export function readToken(name: string, depth = 0): string {
 
 | 类 | 用途 |
 | --- | --- |
-| `.mg-page-head` / `.mg-page-head__text` / `.mg-page-title` / `.mg-page-desc` / `.mg-page-actions` | 页面头部（`PageIntro` 内部已用，手写时也走这套） |
+| `.mg-page-head` / `.mg-page-head__text` / `.mg-page-desc` / `.mg-page-actions` | 页面头部一行说明 + 操作区（`PageIntro` 内部已用，手写时也走这套）。`.mg-page-title` 只用于没有顶部标题栏的页面（user-web 部分功能页） |
 | `.mg-card` / `.mg-card__header` / `.mg-card__title` / `.mg-card__body` | 非 naive 场景的卡片表面 |
 | `.mg-toolbar` / `.mg-toolbar__group` | 筛选 / 批量操作行 |
 | `.mg-stat-grid` / `.mg-stat` / `.mg-stat__label` / `.mg-stat__value` / `.mg-stat__foot` | 指标卡 |
@@ -188,6 +190,12 @@ export function readToken(name: string, depth = 0): string {
 
 表格页统一：`PageIntro` → 筛选区（`NCard` + `NSpace` 或 `.mg-toolbar`）→ `NDataTable`。
 表格内不要写 Tailwind 类（admin-web 未安装），次要说明文字用 `.mg-caption`。
+
+页面头部规范：
+
+- 页面标题只出现在布局顶部头部（admin-web 由 `BasicLayout` 按 `route.meta.title` 渲染），页面内不得再写同名 `h1/h2`。
+- `PageIntro` 只承载一行说明（`.mg-page-desc`，单行省略 + `title` 提示）与 `#actions`，不再渲染标题与标签；`title` / `tags` 入参仅为兼容既有调用保留。
+- 页面级说明与卡片标题不要重复表达同一件事；同一屏内同一标题只出现一次。
 
 ## 6. 组件规范
 

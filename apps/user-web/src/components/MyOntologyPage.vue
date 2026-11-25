@@ -3,7 +3,7 @@
     <header class="page-head">
       <div class="head-text">
         <h1 class="mg-page-title">{{ t('ontology_grant.title') }}</h1>
-        <p class="mg-page-desc">{{ t('ontology_grant.subtitle') }}</p>
+        <p class="mg-page-desc" :title="t('ontology_grant.subtitle')">{{ t('ontology_grant.subtitle') }}</p>
       </div>
       <n-button quaternary :loading="loading" @click="load">
         <template #icon>
