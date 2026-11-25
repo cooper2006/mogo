@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-31
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 13/13 全勾）
 
 **Input**: `specs/035-cost-attribution/review-2026-10-30-dimension-source-audit.md` §4（已取消的维度：业务线）与 §4.3（删除清单）。用户口径：「业务线概念我建议取消」。
 

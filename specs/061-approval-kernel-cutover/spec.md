@@ -1,6 +1,6 @@
 # Feature Specification: 审批内核生产判权切换与回执强制（approval-kernel-cutover）
 
-**Status**: Approved（2026-11-16 OQ 全部拍板：OQ1=A 替代+kernel 补多会签 / OQ2=A 双路由 / OQ3=A 仅开启路径强制 + OQ4=3日×3轮≥20票 / OQ5=A 修订056+runbook）
+**Status**: Implemented（2026-11-16 OQ 全部拍板落地：OQ1=A 替代+kernel 补多会签 / OQ2=A 双路由 / OQ3=A 仅开启路径强制 + OQ4=3日×3轮≥20票 / OQ5=A 修订056+runbook；tasks 14/14，r6 确认生产开关已开启，2026-11-25 统一状态口径）
 **Created**: 2026-11-16
 **Source**: `deliverables/DESIGN-REVIEW-2026-11-16-THREEFLOWS.md` A3/A4 后半 + `specs/060-threeflows-p3-remediation/spec.md` SC-2（OQ2=B 延后项）+ `specs/056-unified-approval-kernel/spec.md` R-7 调用方迁移
 **Branch**: main

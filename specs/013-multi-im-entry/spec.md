@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-08
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 12/12 全勾）
 
 **Input**: 补齐规划文档清单 9（P2 规模化生态）"多 IM 入口"（知识库《CubePlex》）：接入飞书/钉钉/企业微信/Slack/Teams，复用既有 Workspace 与 Sandbox，让员工在常用 IM 里直接发起 Agent 会话与查看结果。
 

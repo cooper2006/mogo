@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-08
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 33/33 全勾）
 
 **Input**: 回溯固化 MOGO 既有优势能力（规划文档 §1.1"管理后台：组织/用户/角色/模型/知识/Skill/工具/审计/运行状态、RBAC"）：岗位角色 CRUD 与启停、用户-角色绑定（主角色 + 多角色）、角色能力开关与工具/Skill 访问模式（all/selected + 显式 ID 列表）、全能力管理员内置角色、角色操作全量审计。
 

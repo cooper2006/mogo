@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-31
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 30/30 全勾）
 
 **Input**: `specs/035-cost-attribution/review-2026-10-30-dimension-source-audit.md` §7.2（批次 A/B/C）与 §6 问题清单 P0-1/P0-2/P1-1。用户口径：「项目可以考虑有两个地方作为入口……但是都有问题」；「没有团队概念，只有项目概念，建议独立菜单」。
 

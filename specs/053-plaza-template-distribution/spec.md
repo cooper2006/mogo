@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 29/29 全勾）
 
 **Input**: 整合方案 §4.4：资产中心 `asset_type` 扩展 `employee` / `sop` 两类模板；上架 → 广场展示 → 用户"复制到自己名下"（clone 语义：副本可改、原件不动）→ 副本走既有申领审批。SOP 模板发布前过 032 评估门禁；模板版本升级不强制覆盖副本。
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-15
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 20/20 全勾）
 
 **Input**: User description: "为 user-web 新增 SSO 接收方：门户以服务身份签发票据，user-web 换票建会话，实现外部门户免二次登录进入 MOGO 用户工作台"
 

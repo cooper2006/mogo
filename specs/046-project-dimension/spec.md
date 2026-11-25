@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-31
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 34/34 全勾）
 
 **Input**: `specs/035-cost-attribution/review-2026-10-30-dimension-source-audit.md` §7.1（D0–D8 决策）与 §8 落地顺序 P0/P1/P2。用户口径：「项目首先作为会话的归集入口，还要对应本地桌面目录，便于编写智能体（code）」；「chat-api 中的项目要和 user-web 中的项目一致，是一个概念，配额项目也建议用这个概念」。
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-08
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 25/25 全勾）
 
 **Input**: 补齐规划文档清单 2（P0）"LLM 网关韧性"：主→备供应商故障转移 failover、降级链 degradation_chain（主模型失败逐级降档）、指数退避重试、用量/成本计量上报。改动集中在 `llm/model_router.py` + providers 模块，影响面可控。
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 26/26 全勾）
 
 **Input**: 整合方案 §4.13：010 引擎扩两种 mode——round_robin（同任务多实例投票择优，可复用证据模块 `fair_selection.py` 的均衡选取思想）、debate（正反 Agent 多轮 + 裁决节点）。属引擎扩展，不影响既有四模式。文章五种模式中 mogo 缺两种：轮询择优、辩论对质。
 

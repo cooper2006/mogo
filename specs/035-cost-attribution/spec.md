@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft（2026-10-30 按五维修订）
+**Status**: Implemented（2026-10-30 按五维修订；2026-11-25 闭合 Status 治理债）
 
 **Input**: User description: "008 驾驶舱成本维当前只按 model_name 分组，部门/Agent 归集是诚实占位（departmentAttribution.available=False），空间/业务线维度不存在；多维聚合库函数 attribute_cost / aggregate_usage 已写好但零生产调用方。补部门/Agent/空间/业务线四个归集维度，把库函数接入 dashboard 生产调用，单次调用下钻透出单条成本金额。"
 

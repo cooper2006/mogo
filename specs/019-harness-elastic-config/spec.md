@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-08
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 15/15 全勾）
 
 **Input**: 补齐规划文档清单 15（P2 规模化生态）"厚/薄 Harness 弹性配置"（知识库《Harness 实践》）：按场景在厚 Harness（重治理/全门禁/强审计）与薄 Harness（轻启动/快执行）间切换，推进 HaaS（Harness as a Service）思路。
 

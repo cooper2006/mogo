@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-11
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 闭合 Status 治理债；tasks 112/119，余 7 项为远端/预发真实演练环境依赖留空）
 
 **Input**: QualityForge 审计（`.qualityforge/QUALITYFORGE-REPORT.md`），部署与发布范围共 **42 个 P0/P1 缺陷：1 项 fail（QF-818）+ 41 项 blocked**，覆盖部署安全（QF-816~824）、制品与可追溯性（QF-811~817）、灰度与回滚（QF-825~832）、特性开关与发布管理（QF-828/833~835）、持续运行与灾备（QF-836~860）。相邻的发布流程项 QF-021（破坏性变更迁移说明）、QF-024（发布制品一键安装验证）一并纳入。
 

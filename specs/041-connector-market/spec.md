@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 24/24 全勾）
 
 **Input**: User description: "把现有租户级 HTTP/MCP 工具连接升级为'连接器市场'形态——预置连接器目录（OA/ERP/数据平台常见 API 模板）+ 自定义连接器快速接入模板 + 凭证平台托管；文章口径'42 个开箱即用、自定义 30 分钟接入'，但数量不承诺"
 

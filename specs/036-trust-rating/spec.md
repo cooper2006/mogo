@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented（首期子项 FR-011/FR-015 等缺口已在 spec R 节登记；2026-11-25 闭合 Status 治理债）
 
 **Input**: 整合方案 §4.5「可信评级 L1–L4 资产分级」+ §3.4 评级映射 + §2.5 可信评级对照（`docs/MOGO-AgentOS整合方案.md`）
 

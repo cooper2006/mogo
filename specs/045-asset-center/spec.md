@@ -1,6 +1,6 @@
 # Feature Specification: 资产中心枢纽（Asset Center Hub）
 
-> 状态：已立项（2026-10-29，依据 `docs/asset-center-plan.md` 方案 A+B 落地）。
+**Status**: Implemented（2026-10-29 立项并落地，tasks 15/15、checklist 19/19、`test_capability_assets_admin.py` 5 passed；2026-11-25 统一状态口径）。原立项依据 `docs/asset-center-plan.md` 方案 A+B。
 > 关联 spec：018 capability-asset-registration / 036 trust-rating / 037 unified-portal。
 > 跨特性声明：本特性**只加枢纽 + 互链 + 一个能力资产只读列表接口**，不合并五页、不动 RBAC / 037 状态机、不把本体授权 join 进资产卡片。
 

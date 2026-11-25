@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-16
 
-**Status**: Draft（已落地部分代码，见 §「实现状态」）
+**Status**: Implemented（详见 §「实现状态」；2026-11-25 闭合 Status 治理债）
 
 **Input**: User description: "落地本体权限这部分内容"（范围：后端 API、前端页面、建表入库、权限管理写入侧）
 

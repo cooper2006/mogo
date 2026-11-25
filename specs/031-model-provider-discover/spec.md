@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-18
 
-**Status**: Draft（已落地部分代码，见 §「实现状态」）
+**Status**: Implemented（详见 §「实现状态」；2026-11-25 闭合 Status 治理债）
 
 **Input**: User description: "admin-web 新增模型配置中不用手填模型 ID，参考 dsh 模型功能，增加「获取模型列表」功能，从模型列表直接保存；并把 discover 支持扩展到 Anthropic Claude / Google Gemini / Ollama（本地）三种协议，同时在首次配置向导里为这三种协议加上专属字段提示"
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-15
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 10/10 全勾）
 
 **Input**: 用户要求按 `docs/user-web-复用dsh-web会话能力-方案.md` 的**路线 C** 落地——在 user-web 会话页把 execution-v3 从「每条 assistant 消息内联」提升为**会话级「轨迹」tab**，与「对话」tab 并列切换。
 

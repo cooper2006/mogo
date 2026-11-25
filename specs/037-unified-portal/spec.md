@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 31/31 全勾）
 
 **Input**: 整合方案 §4.6「统一门户 + 自助申领」（`docs/MOGO-AgentOS整合方案.md`），形态边界遵循 ADR-7（§六.4 已拍板）
 

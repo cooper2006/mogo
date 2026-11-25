@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-08
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 19/19 全勾）
 
 **Input**: 补齐规划文档清单 4（P1）"Hooks 拦截机制"：五事件 SessionStart / PreToolUse / PostToolUse / SessionEnd / MemoryCommit + 超时保护 + fail_closed + 声明式规则（deny_tool / require_field / observe）。重点强调会话生命周期事件（SessionStart/End/MemoryCommit）——会话级是 Hooks 最核心触发维度；可先做 PreToolUse 单一事件切入，作为合规拦截/字段校验/工具禁用扩展点。
 

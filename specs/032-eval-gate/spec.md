@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 22/22 全勾）
 
 **Input**: 整合方案《MOGO × 企业 Agent OS 整合方案》§4.1（治理四道防线①「评测门禁」，整合方案认定的**第一缺口 / 全文最大缺口**）：黄金测试集管理（按 Agent/Skill 维度维护用例集）→ 发布前评测执行 → 硬阈值阻断（幻觉率/拒答率/任务成功率）→ 不达标时 `skill_lifecycle.publish()` 直接拒绝 + 审计事件。
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 37/37 全勾）
 
 **Input**: User description: "租户工具连接的凭证（authToken / apiKeyHeader / headers）当前明文存于工具 config；加密能力已实现但零生产调用方。把加密接线到工具连接的 config 存取：写入时加密、读取时解密、API 响应掩码，存量凭证明文一次性迁移，密钥轮换有演练脚本。"
 

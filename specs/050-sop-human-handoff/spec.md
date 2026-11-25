@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 27/27 全勾）
 
 **Input**: 整合方案 §4.1：编排工作流新增 `human_approval` 节点——流程执行到该节点挂起并持久化运行态，向指定审批人发通知，批准续跑、驳回走分支或终止、超时 fail-closed。复用 `ApprovalRuntime` 票据机制与 013 渠道渲染；关键工程缺口为编排引擎无断点续跑，需新增运行持久化（同时是 052 团队模式的地基）。
 

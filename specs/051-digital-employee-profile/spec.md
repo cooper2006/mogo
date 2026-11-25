@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 30/30 全勾）
 
 **Input**: 整合方案 §4.2：新增"数字员工"实体——面向业务用户的 agent 组装单元：员工 = 岗位档案（能力边界）+ 知识库挂载 + 记忆 scope + 模型配置 + Harness profile + 绑定 SOP/编排 + 定时任务归属。B1 实体与绑定、B2 分发与路由两阶段；门户从"申领应用"升级为"认领员工"。
 

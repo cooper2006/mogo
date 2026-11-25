@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-11
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 52/52 全勾）
 
 **Input**: QualityForge 审计（50 个 P0/P1 缺陷，覆盖 API 语义、错误处理、契约、演进）。审计范围覆盖 `services/admin-api`、`services/chat-api`、`services/document-parser` 三个 FastAPI 服务的对外/内部 RESTful API；本特性聚焦**语义一致性、错误规范、契约验证、版本演进**四域，不引入新协议，不改变既有 RESTful 风格。
 

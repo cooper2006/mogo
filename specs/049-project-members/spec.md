@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-05
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 25/25 全勾）
 
 **Input**: 用户口径（2026-11-05 会话）：
 1. admin 端「项目管理」页无数据——经核查是后端读路径停留在 042 的 `quota_projects`（0 行），未切到 046 统一后的 `projects` 表（ADR-8 + 046 FR-012 的残留）。

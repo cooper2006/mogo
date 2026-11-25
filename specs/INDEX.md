@@ -737,3 +737,34 @@
 
 **本轮文档变更**：`specs/024-deployment-hardening/spec.md`（+1 节，含 4 小节）· `specs/INDEX.md`（本节）· `docs/offline-bundle-system.md`（同步覆盖口径：第 202 行 6 → 8 个 Dockerfile，覆盖表补 sandbox-script / sandbox-manager 两行及 `PIP_OFFLINE_INSTALL` 两段共用镜像告警）。
 **未改动的相邻文档（说明理由）**：062 spec 保持原样——其 FR 覆盖运行期包源，构建期 bundle 不应并入；INDEX §16 末尾两条重复的「SDD 结论」为既有瑕疵，本轮不回改。
+
+---
+
+## 十八、2026-11-25 054 资源中心反向落盘 + r7 QA 审计口径
+
+> **性质**：054（资源中心）代码已于 2026-11-10 ~ 11-18 落地（`3ec08f99` / `e5a5f447` / `f8521ce8`），但 spec 目录长期未落盘（INDEX 多处记「由其它会话在途」）。本轮按磁盘代码与提交记录**反向落盘五件套**，Status=Implemented，不改任何运行时代码。上方各节历史计数留档不回改，对外权威口径以本节为准。
+
+- **特性数**：磁盘 **64 个**（001–064，含新落盘 **054-resource-center**；此前 63 口径为 001–053 + 055–064）。054 落盘后，"待 054 落地后统一重扫"的遗留动作已完成。
+- **054 落盘内容**：`specs/054-resource-center/` 五件套齐备（spec / plan / tasks / quickstart / checklists/requirements.md）。范围=管理端「资源中心」一级入口（插件/记忆/模型/知识/本体/钩子规则），纯前端路由/菜单整合、后端零 diff；与 045 资产中心边界清晰（模板管理 11-18 已归 045）。`tasks.md` **17/17 全勾**（证据：routes.ts 行号 + 三个提交 + 11-18 浏览器实测）。
+- **Status 字段**：054=Implemented；全项目 Draft 仍 **49/64**（新增的 054 非 Draft，不改 Draft 计数）。
+- **tasks 勾选率**：重扫 **1896/1908 = 99.37%**（原 1879/1891 + 054 的 17/17），与 r6/r7 口径一致。
+- **checklists**：060–064 五份已于本日补齐（r7 审计 K6 闭合），全项目 **64/64 目录齐备**。
+- **r7 QA 权威环境**：**dory**（docker context = dory，`Dory 29.6.1`；11-23 r6 的 Kiri 口径为当时快照）。12 业务容器全 healthy，dory A–E 双轮回归全绿，drift-check 0 漂移、baseline-check 63/0。详见 `docs/QA-AUDIT-STANDARD-2026-11-25-r7.md`。
+- **剩余 SDD 过程债务**：49/64 spec `Status` 仍 Draft（滞后治理债，清单见 `docs/SPEC-STATUS-INVENTORY-2026-11-25.md`）；017/024 共 12 条 task 环境依赖留空；063 CHK018 真实账号浏览器场景待 reviewer 复核。均不阻塞发布。
+
+---
+
+## 十九、2026-11-25 49 份 spec Status 治理债闭合（Draft → Implemented）
+
+> **性质**：r7 审计与 r5/r6 历轮均登记"49/63 spec `Status` 字段仍 Draft"为治理债务（实际代码已实现、tasks 已勾）。本轮按用户指令统一闭合：49 份 `spec.md` 的 `**Status**` 行由 `Draft` 更新为 `Implemented`，**每份仅改 1 行、正文零改动**（已逐份 diff 核验：非单行差异 0 份）。上方各节历史计数留档不回改，对外权威口径以本节为准。
+
+- **落地证据**：49 份中 48 份 `tasks.md` 全勾（100%）；024 为 112/119（余 7 项远端/预发真实演练环境依赖留空，INDEX §16 有据）。INDEX 各批次落地总述（032–044「后续实现已完整落地」、046–048「代码已落地」、050–053「已按三波次实现」等）与磁盘代码核查（如 041 `connector_templates.py` / `ConnectorMarketPage.vue`、043 `replaySteps.ts` / `StepDrilldownPanel.vue`）一致；r7 代码/测试/生产门禁全绿。
+- **特殊注记保留**（不虚报 100% 完成）：
+  - `024`：Implemented，但注明 tasks 112/119、7 项远端演练留空；
+  - `030` / `031`：Implemented，指向 spec §「实现状态」；
+  - `035`：Implemented，保留 2026-10-30 五维修订注记；
+  - `036`：Implemented，但注明首期子项 FR-011/FR-015 等缺口已在 spec R 节登记。
+- **Status 计数（权威）**：磁盘 **64 目录**，Draft **0**，Implemented **63**，Design Baseline **1**（017，非 Draft 的合法设计基线态，不属于本轮治理范围）。
+- **补充统一（同日第二批）**：用户追加指令「统一成 Implemented」后，`045-asset-center`（原缺 Status 字段，只有 `> 状态：已立项`）新增标准 `**Status**: Implemented`，`061-approval-kernel-cutover`（原 `Approved`）改为 Implemented；二者 tasks 分别 15/15、14/14，落地证据见 INDEX §216/§235 与 r6「061 已落地」。至此全项目**无 Draft、无 Approved、无缺失 Status**。
+- **tasks 勾选率不变**：**1896/1908 = 99.37%**（State 字段更新不影响 tasks）。
+- **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 SDD 过程资产侧**已完整**——054 已落盘、5 份 checklist 已补、49 Draft 已闭合、045/061 口径统一；残留仅为 063 CHK018 与 051 T028 等真实环境复核留白（reviewer-owned），均不阻塞发布。

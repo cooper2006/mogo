@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-08
 
-**Status**: Draft
+**Status**: Implemented（2026-11-25 按落地证据闭合 Status 治理债；tasks 13/13 全勾）
 
 **Input**: 补齐规划文档清单 10（P2 规模化生态）"业务系统语义索引"（知识库《PilotMind》业务索引）：在 RAG 之上对接 CRM/采购/财务等业务系统做语义检索，让 Agent 能"按业务语义"（而非仅文档文本）召回业务实体与状态。
 
