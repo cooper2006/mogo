@@ -28,8 +28,16 @@ import { HookRulesIcon } from '@/icons/HookRulesIcon';
 import { OntologyIcon } from '@/icons/OntologyIcon';
 import { ResourceCenterIcon } from '@/icons/ResourceCenterIcon';
 import { OrganizationUsersIcon } from '@/icons/OrganizationUsersIcon';
+import { OperationsIcon } from '@/icons/OperationsIcon';
 
 export const ORGANIZATION_GROUP_KEY = '/organizations-group';
+export const OPERATIONS_GROUP_KEY = '/operations-group';
+
+/** 由 route.meta.menuGroup 合并的硬编码一级分组：本身没有页面，点击只展开。 */
+const HARDCODED_GROUPS: Record<string, { key: string; title: string; icon: unknown }> = {
+  organizations: { key: ORGANIZATION_GROUP_KEY, title: '权限中心', icon: OrganizationUsersIcon },
+  operations: { key: OPERATIONS_GROUP_KEY, title: '系统运维', icon: OperationsIcon },
+};
 
 /** 图标枚举：与后端 app/menu_settings/catalog.py 的 ICON_KEYS 保持一致。 */
 export const ICON_REGISTRY: Record<string, unknown> = {
@@ -50,6 +58,7 @@ export const ICON_REGISTRY: Record<string, unknown> = {
   resources: ResourceCenterIcon,
   accounts: AccountGroupsIcon,
   organization: OrganizationUsersIcon,
+  operations: OperationsIcon,
 };
 
 export const ICON_OPTIONS = Object.keys(ICON_REGISTRY).map((value) => ({ label: value, value }));
@@ -69,7 +78,7 @@ export interface MenuNodeDef {
   icon: unknown;
   iconKey: string | null;
   isGroup: boolean;
-  /** 硬编码分组（权限中心）没有对应页面，点击只展开、不跳转。 */
+  /** 硬编码分组（权限中心 / 系统运维）没有对应页面，点击只展开、不跳转。 */
   virtual?: boolean;
   platformOnly: boolean;
   locked: boolean;
@@ -144,7 +153,7 @@ function buildMenuCatalog(): MenuCatalog {
   const readonly: MenuReadonlyDef[] = [];
   const groupKeys = new Set<string>();
   const counters = new Map<string, number>();
-  let orgGroupAdded = false;
+  const addedHardcodedGroups = new Set<string>();
 
   // 顶层公开页（/login、/setup 等）不参与菜单树，但要在只读清单里可见。
   for (const route of appRoutes) {
@@ -218,15 +227,16 @@ function buildMenuCatalog(): MenuCatalog {
       continue;
     }
 
-    if (route.meta?.menuGroup === 'organizations') {
-      if (!orgGroupAdded) {
-        orgGroupAdded = true;
-        groupKeys.add(ORGANIZATION_GROUP_KEY);
+    const hardcodedGroup = HARDCODED_GROUPS[String(route.meta?.menuGroup ?? '')];
+    if (hardcodedGroup) {
+      if (!addedHardcodedGroups.has(hardcodedGroup.key)) {
+        addedHardcodedGroups.add(hardcodedGroup.key);
+        groupKeys.add(hardcodedGroup.key);
         addNode({
-          key: ORGANIZATION_GROUP_KEY,
+          key: hardcodedGroup.key,
           parentKey: null,
-          title: '权限中心',
-          icon: OrganizationUsersIcon,
+          title: hardcodedGroup.title,
+          icon: hardcodedGroup.icon,
           isGroup: true,
           virtual: true,
           platformOnly: false,
@@ -234,7 +244,7 @@ function buildMenuCatalog(): MenuCatalog {
       }
       addNode({
         key: path,
-        parentKey: ORGANIZATION_GROUP_KEY,
+        parentKey: hardcodedGroup.key,
         title: String(route.meta?.title || route.name || path),
         icon: route.meta?.icon,
         isGroup: false,

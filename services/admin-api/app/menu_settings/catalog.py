@@ -14,6 +14,7 @@ KNOWN_GROUP_KEYS: frozenset[str] = frozenset(
         "/assets",
         "/audit",
         "/organizations-group",
+        "/operations-group",
     }
 )
 
@@ -37,6 +38,7 @@ ICON_KEYS: frozenset[str] = frozenset(
         "resources",
         "accounts",
         "organization",
+        "operations",
     }
 )
 
