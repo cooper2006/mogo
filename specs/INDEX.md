@@ -768,6 +768,18 @@
 - **补充统一（同日第二批）**：用户追加指令「统一成 Implemented」后，`045-asset-center`（原缺 Status 字段，只有 `> 状态：已立项`）新增标准 `**Status**: Implemented`，`061-approval-kernel-cutover`（原 `Approved`）改为 Implemented；二者 tasks 分别 15/15、14/14，落地证据见 INDEX §216/§235 与 r6「061 已落地」。至此全项目**无 Draft、无 Approved、无缺失 Status**。
 - **tasks 勾选率不变**：**1896/1908 = 99.37%**（State 字段更新不影响 tasks）。
 - **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 SDD 过程资产侧**已完整**——054 已落盘、5 份 checklist 已补、49 Draft 已闭合、045/061 口径统一；残留仅为 063 CHK018 与 051 T028 等真实环境复核留白（reviewer-owned），均不阻塞发布。
+
+## 二十、2026-11-26 新增特性 066（普通用户会话能力偏好 · spec 阶段）
+
+> **性质**：SDD 正向推进的**新特性立项**，按用户指令「先落地 spec 文档」，本轮只产出 spec 阶段资产（**spec.md + checklists/requirements.md**），plan / tasks / quickstart 未产出。输入为用户提供的设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md`（仓库根，未跟踪；mogo 版，蓝本为 movo 同名文档）。
+
+- **定位**：普通用户的**跨会话能力偏好层**——技能、插件常用集合、知识库默认范围与问答模式、记忆范围与自动沉淀开关、默认数字员工、默认模型、工具减法项、本体使用范围八段；并显式区分「本次（本轮，不落盘）/ 本会话（会话基线）/ 我的默认（偏好）」三层写入语义。
+- **规模**：6 个用户故事（US1 新会话自动带默认 · US2 三层写入 · US3 记忆范围与沉淀 · US4 默认员工 · US5 本体常用范围 · US6 失效与越权安全），FR-001~FR-031，SC-001~SC-009，Q1~Q6 待澄清项均带已定默认值。
+- **硬约束**：零回归——无偏好文档、偏好未设置默认员工的会话行为与上线前逐字段一致（FR-031 / SC-004）；工具无加法授权路径（只允许关闭默认工具，FR-021）；本体只做选择不做授权，生效值恒为「用户选择 ∩ 当前可见授权」（FR-019 / SC-009）。
+- **与既有特性的边界**（spec §现状与依赖边界）：不改 017 记忆三范围与 L0/L1/L2 沉淀、030 本体授权写入口、051 员工档案物化快照与「未声明员工零回归」、037/053 资源可见性；**插件 eager/deferred 模式字段归 065**，本特性不重复定义、065 未就绪时偏好不承载该值（FR-023 / Q4）。
+- **spec 阶段修正设计文档两处口径**：① L4 轮次级入参实际只有 `modelId` / `knowledgeBaseIds` / `knowledgeQaEnabled` 与 `output_spec.selected_skill_id` 通道，spec 以「轮次级入参」表述能力语义，不假设不存在的入参；② 设计文档「MOGO 无 deferred 运行时」的假设已被在途 065 推翻（`dsh_runtime/profile/models.py` 已含 `deferred_plugins`），故改为上下游衔接口径。
+- **reviewer-owned 留白**：`checklists/requirements.md` 26 项 CHK 全部为 `[ ]` 初态，勾选由 reviewer 完成；本轮未勾选、未预判通过。
+
 ## 二十一、2026-11-26 特性 065 落地（插件按需装载 · 代码与测试阶段）
 
 - **Status**: Implemented（代码、集成测试、镜像重建与真机分层 E2E 全部完成；T001–T037 均勾选，详见 tasks「交付证据」节）。残留：真实带契约插件的惰性执行/复用/回收真机 E2E 由单测覆盖。
