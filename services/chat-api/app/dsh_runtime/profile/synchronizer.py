@@ -11,6 +11,7 @@ from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
 from app.dsh_runtime.errors import DshSessionMissingError, DshTransportError
 
 from .continuity import can_defer_profile_change
+from .selected_plugin_scope import selected_plugin_scope
 
 
 logger = logging.getLogger("app.dsh_runtime.profile_sync")
@@ -59,10 +60,17 @@ class ConversationProfileSynchronizer:
         previous_version = str(restored["profile_version"])
         previous_model_id = str(restored["model_instance_id"])
         desired_model_id = model_instance_id or previous_model_id
+        # An explicit plugin skill/command selection is authorization-checked
+        # before it can pin one plugin eager (FR-004). No selection -> no new
+        # key, so the legacy compile path is unchanged.
+        scope = await selected_plugin_scope(
+            tenant_id, user_id, skill_id=selected_skill_id, command_id=selected_command_id,
+        )
         desired = await self._profiles.compile_model_profile(
             tenant_id=tenant_id,
             user_id=user_id,
             model_instance_id=desired_model_id,
+            **scope,
         )
         if desired.profile_version == previous_version and not missing_session:
             return ProfileSyncResult(

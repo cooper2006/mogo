@@ -7,6 +7,7 @@ import os
 import threading
 from uuid import uuid4
 from contextlib import asynccontextmanager
+from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -79,7 +80,9 @@ class CreatePluginRuntimeRequest(BaseModel):
 
 
 class UpdateSettingsRequest(BaseModel):
-    max_pending: int = Field(ge=0, le=100)
+    max_pending: int | None = Field(default=None, ge=0, le=100)
+    # Literal 让非法值在 pydantic 层直接 422，不到 store；off 为默认安全侧。
+    runtime_mode: Literal["off", "on_demand", "forced"] | None = None
 
 
 class PrepareSkillRequest(BaseModel):
@@ -217,10 +220,24 @@ def skill_environment_record(digest: str, record_id: str, authorization: str | N
     return record
 
 
+@app.get("/v1/settings")
+def get_settings(authorization: str | None = Header(default=None)) -> dict:
+    """Runtime placement settings for the chat-api control-plane reader."""
+    _authorize(authorization)
+    return jobs().settings()
+
+
 @app.put("/v1/settings")
 def update_settings(payload: UpdateSettingsRequest, authorization: str | None = Header(default=None)) -> dict:
     _authorize(authorization)
-    return jobs().set_max_pending(payload.max_pending)
+    result: dict[str, object] = {}
+    if payload.max_pending is not None:
+        result.update(jobs().set_max_pending(payload.max_pending))
+    if payload.runtime_mode is not None:
+        result.update(jobs().set_runtime_mode(payload.runtime_mode))
+    if not result:
+        raise HTTPException(status_code=400, detail="No setting supplied")
+    return result
 
 
 @app.post("/v1/plugin-runtimes")

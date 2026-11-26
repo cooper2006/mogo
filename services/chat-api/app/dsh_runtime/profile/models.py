@@ -39,6 +39,10 @@ class RuntimeProfileSnapshot(BaseModel):
     workflow_versions: tuple[str, ...] = ()
     plugin_versions: tuple[str, ...] = ()
     plugins: tuple[dict[str, object], ...] = ()
+    # Declarations only — no executable runtime. Empty on the legacy full-eager
+    # path so upgrading never changes an existing session's execution contract.
+    deferred_plugins: tuple[dict[str, object], ...] = ()
+    runtime_placement: Literal["legacy", "deferred"] = "legacy"
 
     def execution_payload(self) -> dict[str, object]:
         """Return the normalized, secret-free execution contract.
@@ -48,7 +52,10 @@ class RuntimeProfileSnapshot(BaseModel):
         history may reuse an older profile when its execution contract is
         preserved; separately added plugins do not alter that old contract.
         """
-        return self.model_dump(mode="json", exclude={"content_hash", "profile_version"})
+        return self.model_dump(
+            mode="json",
+            exclude={"content_hash", "profile_version", "runtime_placement"},
+        )
 
     def is_execution_compatible_with(self, other: "RuntimeProfileSnapshot") -> bool:
         historical = self.execution_payload()
@@ -56,6 +63,7 @@ class RuntimeProfileSnapshot(BaseModel):
         additive_fields = (
             "tools", "tool_versions", "skills", "skill_versions",
             "workflow_versions", "writing_styles", "plugins", "plugin_versions",
+            "deferred_plugins",
         )
         historical_additions = {key: historical.pop(key) for key in additive_fields}
         current_additions = {key: current.pop(key) for key in additive_fields}
@@ -121,4 +129,11 @@ class RuntimeProfileSnapshot(BaseModel):
                     raise ValueError("Plugin archive Profile has no gateway")
                 payload["pluginGatewayUrl"] = plugin_gateway_url
             payload["plugins"] = [dict(item) for item in self.plugins]
+        if self.deferred_plugins:
+            if any(item.get("archive_id") for item in self.deferred_plugins):
+                if not plugin_gateway_url:
+                    raise ValueError("Deferred plugin archive Profile has no gateway")
+                payload["pluginGatewayUrl"] = plugin_gateway_url
+            payload["deferredPlugins"] = [dict(item) for item in self.deferred_plugins]
+            payload["runtimePlacement"] = self.runtime_placement
         return payload

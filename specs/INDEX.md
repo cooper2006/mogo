@@ -768,3 +768,10 @@
 - **补充统一（同日第二批）**：用户追加指令「统一成 Implemented」后，`045-asset-center`（原缺 Status 字段，只有 `> 状态：已立项`）新增标准 `**Status**: Implemented`，`061-approval-kernel-cutover`（原 `Approved`）改为 Implemented；二者 tasks 分别 15/15、14/14，落地证据见 INDEX §216/§235 与 r6「061 已落地」。至此全项目**无 Draft、无 Approved、无缺失 Status**。
 - **tasks 勾选率不变**：**1896/1908 = 99.37%**（State 字段更新不影响 tasks）。
 - **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 SDD 过程资产侧**已完整**——054 已落盘、5 份 checklist 已补、49 Draft 已闭合、045/061 口径统一；残留仅为 063 CHK018 与 051 T028 等真实环境复核留白（reviewer-owned），均不阻塞发布。
+## 二十一、2026-11-26 特性 065 落地（插件按需装载 · 代码与测试阶段）
+
+- **Status**: Implemented（代码、集成测试、镜像重建与真机分层 E2E 全部完成；T001–T037 均勾选，详见 tasks「交付证据」节）。残留：真实带契约插件的惰性执行/复用/回收真机 E2E 由单测覆盖。
+- **四步依赖全落地**：① 控制面 `runtime_mode`（sandbox-manager 合并写 + GET/PUT + chat-api fail-closed 查询）；② 数据面三态编译（全 defer / 单选 eager / 关闭零回归）+ 契约供数链；③ host 面惰性编排（registry/tools + container pool + kernel + `/deferred-tool` 路由 + model-profile 校验）；④ 偏好 `plugins.mode` 扩展属下游 066，不在本特性范围。
+- **零回归门禁**：既有测试零修改；chat-api `tests/dsh_runtime/` 改动版失败集合为基线子集（45 vs 51，无新增）；host 191 pass / 13 fail 与基线逐项一致；sandbox 10 passed。
+- **移植适配（与 plan 假设的差异）**：MOGO host 走 DSH 官方 composition（`ctx.tools.register/execute`）而非 movo `executePluginInvocation`；`MOGO_DSH_PLUGIN_CHILD` env 已存在；`turn_runner.py` 无 movo 插件合并落点（T018 N/A，host 直接消费 `host_payload` 的 `deferredPlugins`）；`movo_origin` 蓝本目录不存在，以升级设计文档附录 A 为唯一移植源码。
+- **闸门结论**：Phase 0 GO（用户授权 + 技术前提核实），T001–T007 判定与三契约定稿已回填 tasks。

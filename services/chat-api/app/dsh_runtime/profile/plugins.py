@@ -8,6 +8,8 @@ from app.core.db import get_db
 from app.execution_isolation import ExecutionTarget, route_plugin
 from app.product.resource_access import filter_allowed_resource_ids
 
+from .plugin_placement import deferred_tool_contracts
+
 
 class MongoPluginCatalog:
     async def list_enabled(self, tenant_id: str, user_id: str) -> tuple[dict[str, Any], ...]:
@@ -44,12 +46,17 @@ class MongoPluginCatalog:
                 **({"registry": str(row["registry"])} if row.get("registry") else {}),
                 "source_scope": "personal" if row.get("owner_user_id") else "organization",
                 "tool_names": list(row.get("tool_names") or []),
+                # Only present when the installation has evaluated contracts;
+                # legacy rows keep the exact pre-upgrade declaration shape.
+                **({"deferred_tool_contracts": deferred_tool_contracts(
+                    (row.get("availability") or {}).get("capabilities") or {},
+                    list(row.get("tool_names") or []),
+                )} if ((row.get("availability") or {}).get("capabilities") or {}).get("toolContracts") else {}),
                 **_surface(row),
                 **({"archive_id": row["archive_id"], "archive_digest": row["archive_digest"]}
                    if row.get("archive_id") else {}),
             }
         return tuple(effective[name] for name in sorted(effective))
-
 
 def _surface(row: dict[str, Any]) -> dict[str, Any]:
     """Browser surface declarations the plugin runtime enforces for its panel."""

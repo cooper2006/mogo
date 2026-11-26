@@ -1,5 +1,6 @@
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { clientModuleSummaries } from './plugin-client-surfaces.mjs'
+import { capabilityToolContracts } from './tool-contract-inventory.mjs'
 
 function skillSummary(skill) {
   return {
@@ -68,6 +69,12 @@ export async function sessionPluginCapabilities(ctx, agent) {
       ...(agent.session.header.cwd ? { cwd: agent.session.header.cwd } : {}),
     })).map(skillSummary) : [],
     commands: commands ? commands.list(agent).map(commandSummary) : [],
+    // Declared tool name/description/schema. The installer diffs these against
+    // the pre-activation snapshot so deferred placement can publish contracts
+    // without loading the plugin runtime during a chat turn.
+    ...(ctx.tools?.schemas
+      ? { toolContracts: capabilityToolContracts(ctx.tools.schemas(scopeOf(agent.ctx))) }
+      : {}),
     modelProviders: modelProviders(ctx),
     clientModules: await clientModuleSummaries(modules),
     webRoutes: webRoutes(ctx),

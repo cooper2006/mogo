@@ -34,7 +34,18 @@ def projected_capabilities(
         match = re.fullmatch(r"mcp__([A-Za-z0-9_-]{1,32})__(.+)", tool)
         if match:
             mcp_servers.setdefault(match[1], []).append(match[2])
+    baseline_contracts = {
+        json.dumps(item, sort_keys=True)
+        for item in baseline_session.get("toolContracts") or [] if isinstance(item, dict)
+    }
+    tool_contracts = [
+        item for item in activated_session.get("toolContracts") or []
+        if isinstance(item, dict)
+        and json.dumps(item, sort_keys=True) not in baseline_contracts
+        and (not discovered_tools or item.get("name") in discovered_tools)
+    ]
     return {
+        "toolContracts": tool_contracts,
         "skills": _added(baseline_session.get("skills", []),
                          activated_session.get("skills", [])),
         "commands": _added(baseline_session.get("commands") or [],

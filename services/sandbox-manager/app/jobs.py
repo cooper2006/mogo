@@ -31,6 +31,7 @@ class ScriptJobs:
         self._pending = 0
         self._settings = SettingsStore(manager_state_root(), legacy_root=legacy_runtime_root())
         self._max_pending = self._settings.max_pending(int(sandbox_env("SANDBOX_MAX_PENDING", "8")))
+        self._runtime_mode = self._settings.runtime_mode("off")
         self.environments = SkillEnvironments(engine)
 
     def set_max_pending(self, value: int) -> dict:
@@ -40,6 +41,20 @@ class ScriptJobs:
             self._settings.save_max_pending(value)
             self._max_pending = value
         return self.status()
+
+    def set_runtime_mode(self, value: str) -> dict:
+        from .settings_store import RUNTIME_MODES
+
+        if value not in RUNTIME_MODES:
+            raise ValueError("Invalid runtime mode setting")
+        with self._state_lock:
+            self._settings.save_runtime_mode(value)
+            self._runtime_mode = value
+        return self.settings()
+
+    def settings(self) -> dict:
+        with self._state_lock:
+            return {"max_pending": self._max_pending, "runtime_mode": self._runtime_mode}
 
     def status(self) -> dict:
         with self._state_lock:

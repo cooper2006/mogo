@@ -1,4 +1,5 @@
 import { request as httpRequest } from 'node:http'
+import { randomUUID } from 'node:crypto'
 
 import { validBearerToken } from './host-auth.mjs'
 import { readJson, sendJson } from './http-utils.mjs'
@@ -19,12 +20,14 @@ async function managerRequest(baseUrl, token, method, path, body) {
   return value
 }
 
-function requestJson(entry, method, path, body) {
+function requestJson(entry, method, path, body, signal) {
   return new Promise((resolveRequest, rejectRequest) => {
+    if (signal?.aborted) { rejectRequest(signal.reason ?? new Error('Aborted')); return }
     const request = httpRequest({
       hostname: entry.host, port: entry.port, path, method,
       headers: { authorization: `Bearer ${entry.token}`, 'content-type': 'application/json' },
       timeout: 120_000,
+      signal,
     }, response => {
       let text = ''
       response.on('data', chunk => { text += String(chunk) })
@@ -144,6 +147,32 @@ export class ContainerPluginRuntimePool {
 
   async createSession(entry, body) {
     return await this.#reaper.use(entry, () => requestJson(entry, 'POST', `/v1/runtimes/${entry.runtime.runtimeId}/trusted-session`, body))
+  }
+
+  /** Run one deferred tool call in a disposable trusted Session.
+   *
+   * The Session is deleted in `finally` even on abort so a deferred call never
+   * leaves a reusable execution context behind. Runtime reuse is handled by
+   * `findByIsolation` on the (session, installation) isolation key.
+   */
+  async callDeferredTool(runtimeId, body, signal) {
+    const entry = this.get(runtimeId)
+    if (!entry) throw new Error('Deferred plugin Runtime is unavailable')
+    const root = `/v1/runtimes/${runtimeId}`
+    const sessionId = randomUUID()
+    return await this.#reaper.use(entry, async () => {
+      await requestJson(entry, 'POST', `${root}/trusted-session`, {
+        sessionId, ...body.context,
+      })
+      try {
+        const result = await requestJson(
+          entry, 'POST', `${root}/sessions/${sessionId}/deferred-tool`, body, signal,
+        )
+        return result.value
+      } finally {
+        await requestJson(entry, 'DELETE', `${root}/sessions/${sessionId}`).catch(() => {})
+      }
+    })
   }
 
   async forward(entry, request, response) {

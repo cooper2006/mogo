@@ -4,6 +4,18 @@ active_release:
   node_runtime: "^22.19.0 || >=24.0.0"
   host_protocol: askai.dsh-host.v1
   host_overlay: askai-dsh-host-v1
+  # 065 deferred plugin overlay：主 host 只下发 tool 契约（deferredPlugins /
+  # runtimePlacement），工具调用时以隔离键在独立 plugin child Runtime 执行。
+  # 该能力由本仓库自维护 host 源码提供，随镜像同批发布；未登记此能力的
+  # 外部锁定镜像不得承载 deferred 会话（FR-012）。
+  host_overlay_capabilities:
+    - deferred-plugin-on-demand
+  deferred_plugin_overlay:
+    fields: [deferredPlugins, runtimePlacement, deferred_tool_contracts]
+    child_runtime_env: MOGO_DSH_PLUGIN_CHILD
+    isolation_key_prefix: "deferred-plugin:"
+    register_timeout_ms: 180000
+    host_abort_timeout_ms: 120000
   execution_projection: askai.execution-v3
   workspace_contract: askai.desktop-workspace-ref.v1
   session_persistence:

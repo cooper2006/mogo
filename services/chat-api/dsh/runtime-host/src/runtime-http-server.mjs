@@ -13,6 +13,8 @@ import {
   shouldForward,
 } from './replica-forward.mjs'
 import { RuntimeManager } from './runtime-manager.mjs'
+import { normalizeModelProfile } from './model-profile.mjs'
+import { invokeDeferredTool, DEFERRED_PLUGIN_PREFIX } from './deferred-plugin-tools.mjs'
 import { resolveSessionSeed, sealSeed } from './session-seed.mjs'
 import { IsolatedPluginRuntimePool } from './isolated-plugin-runtime.mjs'
 import { ContainerPluginRuntimePool } from './container-plugin-runtime.mjs'
@@ -49,7 +51,21 @@ export class RuntimeHttpServer {
     // when the sticky LB hands us a request we cannot serve.
     this.#selfUrl = selfUrl || process.env.DSH_RUNTIME_SELF_URL || ''
     this.#peers = parsePeers(peers || process.env.DSH_RUNTIME_PEERS || '', this.#selfUrl)
-    this.#manager = new RuntimeManager({ storageRoot })
+    this.#manager = new RuntimeManager({
+      storageRoot,
+      // Only the primary host can create isolated plugin Runtimes; a child
+      // Runtime (MOGO_DSH_PLUGIN_CHILD=1) registers no deferred tools.
+      deferredExecutorFactory: process.env.MOGO_DSH_PLUGIN_CHILD === '1'
+        ? undefined
+        : ({ isolationKey, profileVersion, modelProfile }) => {
+          const body = { isolationKey, profileVersion, modelProfile }
+          return (plugin, name, args, exec) => invokeDeferredTool(
+            this.#isolated,
+            prepared => normalizeModelProfile(prepared, profileVersion),
+            body, plugin, name, args, exec,
+          )
+        },
+    })
     this.#isolated = process.env.MOGO_SANDBOX_MANAGER_URL
       ? new ContainerPluginRuntimePool({
           managerUrl: process.env.MOGO_SANDBOX_MANAGER_URL,
@@ -541,6 +557,19 @@ export class RuntimeHttpServer {
       // managedSessionCapabilities 提供（sessionPluginCapabilities）。
       if (request.method === 'GET' && parts[5] === 'plugin-capabilities' && parts.length === 6) {
         return sendJson(response, 200, await runtime.managedSessionCapabilities(sessionId))
+      }
+      // Deferred tool execution is admitted only in a plugin child Runtime,
+      // for a Runtime whose isolation key is the derived deferred identity.
+      if (request.method === 'POST' && parts[5] === 'deferred-tool' && parts.length === 6 &&
+          process.env.MOGO_DSH_PLUGIN_CHILD === '1' &&
+          runtime.isolationKey?.startsWith(DEFERRED_PLUGIN_PREFIX)) {
+        const controller = new AbortController()
+        response.once('close', () => controller.abort())
+        const { name, args } = await readJson(request)
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)])
+        return sendJson(response, 200, {
+          value: await runtime.callDeferredTool(sessionId, name, args, signal),
+        })
       }
       if (request.method === 'POST' && parts[5] === 'resume') return sendJson(response, 200, await runtime.resumeSession(sessionId))
       if (request.method === 'POST' && parts[5] === 'send') {

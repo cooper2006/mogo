@@ -42,6 +42,7 @@ import { invokeSelectedSkill, resolveSkillTurnContext } from './skill-turn-selec
 import { bindModelSelection } from './model-selection-binding.mjs'
 import { SkillInvocationTracker } from './skill-invocation-tracker.mjs'
 import { registerSkillResourceTool } from './skill-resource-tool.mjs'
+import { registerDeferredTools, executeDeferredTool } from './deferred-plugin-tools.mjs'
 
 export class KernelRuntime {
   #ctx
@@ -66,13 +67,16 @@ export class KernelRuntime {
   #skillProvider
   #skillResourceToolDispose
   #skillInvocations
+  #deferredToolDispose
+  #deferredExecutor
   #nativePluginWeb
 
-  constructor({ runtimeId, isolationKey, profileVersion, storageRoot, modelProfile }) {
+  constructor({ runtimeId, isolationKey, profileVersion, storageRoot, modelProfile, deferredExecutor }) {
     this.runtimeId = runtimeId
     this.isolationKey = isolationKey
     this.profileVersion = profileVersion
     this.modelProfile = modelProfile === undefined ? undefined : Object.freeze(structuredClone(modelProfile))
+    this.#deferredExecutor = deferredExecutor
     this.#skillInvocations = new SkillInvocationTracker(this.modelProfile?.skillProfile)
     const storageKey = createHash('sha256').update(isolationKey).digest('hex')
     this.storageRoot = resolve(storageRoot, storageKey)
@@ -136,6 +140,11 @@ export class KernelRuntime {
         profileVersion: this.profileVersion,
       }, { skillInvocations: this.#skillInvocations })
     }
+    // Deferred plugins publish tool contracts only; each invocation is routed
+    // to an isolated plugin Runtime by the container pool (see callDeferredTool).
+    this.#deferredToolDispose = this.#deferredExecutor
+      ? registerDeferredTools(ctx, this.modelProfile?.deferredPlugins, this.#deferredExecutor)
+      : undefined
     this.#sessionComposer = new OfficialSessionComposer(ctx, {
       agentOptions: this.#agentOptions(),
       enterpriseTools: enterpriseToolNames(this.modelProfile),
@@ -418,6 +427,20 @@ export class KernelRuntime {
     return await sessionPluginCapabilities(this.#ctx, this.#requireAgent(sessionId))
   }
 
+  /** Execute one deferred tool call inside this (child plugin) Runtime.
+   *
+   * The child profile declares only the target plugin, so DSH's official
+   * composition has already registered that plugin's tools on ctx.tools.
+   */
+  async callDeferredTool(sessionId, name, args, signal) {
+    this.#assertStarted()
+    if (process.env.MOGO_DSH_PLUGIN_CHILD !== '1') {
+      throw new Error('Deferred tool execution is only admitted in a plugin child Runtime')
+    }
+    const agent = this.#requireAgent(sessionId)
+    return await executeDeferredTool(this.#ctx, agent, name, args, signal)
+  }
+
   async disposeSession(sessionId) {
     const handle = this.#handles.get(sessionId)
     if (handle === undefined) return { disposed: false }
@@ -475,6 +498,7 @@ export class KernelRuntime {
     this.#desktopApprovals?.dispose()
     this.#userQuestions?.dispose()
     this.#toolBridge?.dispose()
+    this.#deferredToolDispose?.()
     this.#webSearchDispose?.()
     this.#skillResourceToolDispose?.()
     this.#skillProviderDispose?.()

@@ -6,9 +6,14 @@ from .models import RuntimeProfileSnapshot
 
 
 def snapshot_document(snapshot: RuntimeProfileSnapshot) -> dict:
-    document = snapshot.model_dump(
-        mode="json", exclude={"plugins", "plugin_versions"} if not snapshot.plugins else None,
-    )
+    exclude: set[str] = set()
+    if not snapshot.plugins:
+        exclude.update({"plugins", "plugin_versions"})
+    if not snapshot.deferred_plugins:
+        # Legacy snapshots have no deferred section; omitting the empty value
+        # keeps the persisted shape (and content hash) field-for-field stable.
+        exclude.update({"deferred_plugins", "runtime_placement"})
+    document = snapshot.model_dump(mode="json", exclude=exclude or None)
     if not snapshot.agent_name:
         from .compiler import ModelProfileCompiler
 

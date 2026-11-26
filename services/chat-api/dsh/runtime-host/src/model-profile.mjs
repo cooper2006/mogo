@@ -13,6 +13,8 @@ const ALLOWED_FIELDS = new Set([
   'bundleGatewayUrl',
   'pluginGatewayUrl',
   'plugins',
+  'deferredPlugins',
+  'runtimePlacement',
 ])
 
 function nonEmptyString(value) {
@@ -50,6 +52,37 @@ function validateSkillProfile(profile) {
   }
 }
 
+function validatePluginDeclarations(plugins, field, profile) {
+  if (plugins === undefined) return
+  if (!Array.isArray(plugins)) throw new Error(`${field} must be an array`)
+  const names = new Set()
+  for (const plugin of plugins) {
+    if (!plugin || typeof plugin !== 'object' || Array.isArray(plugin) ||
+        !nonEmptyString(plugin.name) || !nonEmptyString(plugin.version) ||
+        !nonEmptyString(plugin.spec) || names.has(plugin.name) ||
+        !['personal', 'organization'].includes(plugin.source_scope) ||
+        (plugin.archive_id !== undefined && (!/^[0-9a-f]{32}$/.test(plugin.archive_id) ||
+          !/^[0-9a-f]{64}$/.test(plugin.archive_digest ?? '') || !nonEmptyString(profile.pluginGatewayUrl))) ||
+        (plugin.tool_names !== undefined && (!Array.isArray(plugin.tool_names) ||
+          plugin.tool_names.some(name => !nonEmptyString(name))))) {
+      throw new Error(`${field} contains an invalid DSH plugin declaration`)
+    }
+    names.add(plugin.name)
+    if (plugin.deferred_tool_contracts !== undefined) {
+      if (!Array.isArray(plugin.deferred_tool_contracts)) {
+        throw new Error(`${field} contains invalid deferred tool contracts`)
+      }
+      for (const tool of plugin.deferred_tool_contracts) {
+        if (!tool || typeof tool !== 'object' || Array.isArray(tool) ||
+            !nonEmptyString(tool.name) || !nonEmptyString(tool.description) ||
+            tool.schema === null || typeof tool.schema !== 'object' || Array.isArray(tool.schema)) {
+          throw new Error(`${field} contains an invalid deferred tool contract`)
+        }
+      }
+    }
+  }
+}
+
 export function normalizeModelProfile(modelProfile, profileVersion) {
   if (modelProfile === undefined) return undefined
   if (modelProfile === null || typeof modelProfile !== 'object' || Array.isArray(modelProfile)) {
@@ -80,22 +113,11 @@ export function normalizeModelProfile(modelProfile, profileVersion) {
       throw new Error('modelProfile is missing bundleGatewayUrl')
     }
   }
-  if (modelProfile.plugins !== undefined) {
-    if (!Array.isArray(modelProfile.plugins)) throw new Error('plugins must be an array')
-    const names = new Set()
-    for (const plugin of modelProfile.plugins) {
-      if (!plugin || typeof plugin !== 'object' || Array.isArray(plugin) ||
-          !nonEmptyString(plugin.name) || !nonEmptyString(plugin.version) ||
-          !nonEmptyString(plugin.spec) || names.has(plugin.name) ||
-          !['personal', 'organization'].includes(plugin.source_scope) ||
-          (plugin.archive_id !== undefined && (!/^[0-9a-f]{32}$/.test(plugin.archive_id) ||
-            !/^[0-9a-f]{64}$/.test(plugin.archive_digest ?? '') || !nonEmptyString(modelProfile.pluginGatewayUrl))) ||
-          (plugin.tool_names !== undefined && (!Array.isArray(plugin.tool_names) ||
-            plugin.tool_names.some(name => !nonEmptyString(name))))) {
-        throw new Error('plugins contains an invalid DSH plugin declaration')
-      }
-      names.add(plugin.name)
-    }
+  validatePluginDeclarations(modelProfile.plugins, 'plugins', modelProfile)
+  validatePluginDeclarations(modelProfile.deferredPlugins, 'deferredPlugins', modelProfile)
+  if (modelProfile.runtimePlacement !== undefined &&
+      !['legacy', 'deferred'].includes(modelProfile.runtimePlacement)) {
+    throw new Error('runtimePlacement is invalid')
   }
   return Object.freeze(structuredClone(modelProfile))
 }

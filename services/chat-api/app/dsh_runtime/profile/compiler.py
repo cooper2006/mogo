@@ -11,6 +11,7 @@ from .models import RuntimeProfileSnapshot
 from .tools import ToolProfileCompiler
 from .skills import SkillProfileCompiler
 from .plugins import MongoPluginCatalog, plugin_versions
+from app.execution_isolation.runtime_policy import uses_on_demand_runtime
 
 
 class ModelProfileCompiler:
@@ -36,7 +37,15 @@ class ModelProfileCompiler:
         tenant_id: str,
         user_id: str = "",
         model_instance_id: str | None = None,
+        selected_plugin_id: str | None = None,
+        conversation: bool = True,
     ) -> RuntimeProfileSnapshot:
+        """Compile a snapshot.
+
+        ``selected_plugin_id`` / ``conversation`` default to the legacy full
+        eager semantics; callers that do not pass them observe a byte-identical
+        profile (FR-002 zero regression).
+        """
         authorized_model_id = model_instance_id
         if self._model_access_policy is not None and user_id:
             authorized_model_id = await self._model_access_policy.resolve_model_id(
@@ -55,7 +64,40 @@ class ModelProfileCompiler:
         skill_profile = await self._skill_compiler.compile(
             tenant_id=tenant_id, user_id=user_id, tools=tools,
         ) if self._skill_compiler else None
-        plugins = await self._plugin_catalog.list_enabled(tenant_id, user_id) if self._plugin_catalog else ()
+        all_plugins = await self._plugin_catalog.list_enabled(tenant_id, user_id) if self._plugin_catalog else ()
+        on_demand = bool(user_id) and await uses_on_demand_runtime()
+        selected_plugin = None
+        if selected_plugin_id:
+            selected_plugin = next(
+                (p for p in all_plugins if p.get("installation_id") == selected_plugin_id), None,
+            )
+            if selected_plugin is None:
+                raise PermissionError("Selected plugin is unavailable")
+        # Legacy / off mode: every enabled plugin stays resident. No deferred
+        # declarations are published and the extra supply field is stripped so
+        # the produced snapshot is field-for-field identical to pre-upgrade.
+        deferred_plugins: tuple[dict[str, Any], ...] = ()
+        plugins = all_plugins
+        placement = "legacy"
+        if on_demand and conversation:
+            if selected_plugin is not None:
+                plugins = (selected_plugin,)
+            else:
+                deferred_plugins = tuple(
+                    {**plugin, "deferred_tool_contracts": plugin.get("deferred_tool_contracts") or ()}
+                    for plugin in all_plugins
+                )
+                plugins = ()
+                placement = "deferred"
+        plugins = tuple(
+            {key: value for key, value in plugin.items()
+             if key not in {"standalone_ui_candidate", "deferred_tool_contracts"}}
+            for plugin in plugins
+        )
+        deferred_plugins = tuple(
+            {key: value for key, value in plugin.items() if key != "standalone_ui_candidate"}
+            for plugin in deferred_plugins
+        )
         presentation = await self._agent_presentation_resolver(tenant_id) if self._agent_presentation_resolver else None
         payload: dict[str, Any] = {
             "schema_version": "askai.runtime-profile.v1",
@@ -83,6 +125,9 @@ class ModelProfileCompiler:
         if plugins:
             payload["plugins"] = plugins
             payload["plugin_versions"] = plugin_versions(plugins)
+        if deferred_plugins:
+            payload["deferred_plugins"] = deferred_plugins
+            payload["runtime_placement"] = placement
         if presentation:
             agent_name = str(presentation.get("name") or "").strip()
             if agent_name:

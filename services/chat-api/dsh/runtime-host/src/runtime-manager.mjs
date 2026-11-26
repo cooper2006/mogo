@@ -7,8 +7,9 @@ export class RuntimeManager {
   #runtimes = new Map()
   #isolationOwners = new Map()
 
-  constructor({ storageRoot }) {
+  constructor({ storageRoot, deferredExecutorFactory }) {
     this.storageRoot = storageRoot
+    this.deferredExecutorFactory = deferredExecutorFactory
   }
 
   async probe() {
@@ -30,6 +31,9 @@ export class RuntimeManager {
       profileVersion,
       storageRoot: this.storageRoot,
       modelProfile: normalizeModelProfile(modelProfile, profileVersion),
+      deferredExecutor: this.deferredExecutorFactory?.({
+        isolationKey, profileVersion, modelProfile: normalizeModelProfile(modelProfile, profileVersion),
+      }),
     })
     // Claim the isolation key *before* the async start so two concurrent
     // creates cannot both pass the check above: the second sees the owner
