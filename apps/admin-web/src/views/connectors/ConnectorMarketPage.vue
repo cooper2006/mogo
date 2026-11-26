@@ -7,19 +7,6 @@
 -->
 <template>
   <section class="connector-market">
-    <header class="page-header">
-      <div class="header-actions">
-        <n-input
-          v-model:value="keyword"
-          :placeholder="t('搜索连接器')"
-          clearable
-          style="width: 220px"
-          @keyup.enter="load"
-        />
-        <n-button secondary :loading="loading" @click="load">{{ t('刷新') }}</n-button>
-      </div>
-    </header>
-
     <n-alert v-if="notice" type="warning" closable class="notice" @close="notice = ''">
       {{ notice }}
     </n-alert>
@@ -28,6 +15,18 @@
     </n-alert>
 
     <n-tabs v-model:value="tab" type="line">
+      <template #suffix>
+        <div class="header-actions">
+          <n-input
+            v-model:value="keyword"
+            :placeholder="t('搜索连接器')"
+            clearable
+            style="width: 220px"
+            @keyup.enter="load"
+          />
+          <n-button secondary :loading="loading" @click="load">{{ t('刷新') }}</n-button>
+        </div>
+      </template>
       <n-tab-pane name="catalog" :tab="t('模板目录')">
         <n-spin :show="loading">
           <div class="filters">
@@ -312,14 +311,7 @@ onMounted(async () => {
 .connector-market {
   padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
 }
-/* 页面标题由布局顶部头部统一渲染：这里只承载页面级操作 */
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-bottom: 12px;
-}
+/* 搜索/刷新作为 tabs 的 suffix 与标签同行，靠右由 n-tabs 的 flex:1 滚动区推到边缘 */
 .header-actions {
   display: flex;
   align-items: center;

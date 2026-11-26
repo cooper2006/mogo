@@ -161,22 +161,18 @@ onMounted(load);
       :tags="[t('009 钩子拦截'), t('fail-closed')]"
     />
     <NCard :title="t('新建规则')" size="small" style="margin-bottom: 16px">
-      <NSpace vertical :size="10">
-        <NSpace>
-          <NSelect v-model:value="form.scope" :options="scopeOptions" style="width: 160px" />
-          <NSelect v-model:value="form.rule_type" :options="ruleTypeOptions" style="width: 200px" />
-          <NInput v-model:value="form.tool" :placeholder="t('工具名（可选）')" style="width: 180px" />
-          <NInput
-            v-if="form.rule_type === 'require_field'"
-            v-model:value="form.fields"
-            :placeholder="t('要求字段（逗号分隔，如 query）')"
-            style="width: 240px"
-          />
-        </NSpace>
-        <NSpace align="center">
-          <NButton type="primary" @click="submitCreate">{{ t('添加规则') }}</NButton>
-          <NButton @click="load">{{ t('刷新') }}</NButton>
-        </NSpace>
+      <NSpace align="center" :size="10" :wrap="true">
+        <NSelect v-model:value="form.scope" :options="scopeOptions" style="width: 160px" />
+        <NSelect v-model:value="form.rule_type" :options="ruleTypeOptions" style="width: 200px" />
+        <NInput v-model:value="form.tool" :placeholder="t('工具名（可选）')" style="width: 180px" />
+        <NInput
+          v-if="form.rule_type === 'require_field'"
+          v-model:value="form.fields"
+          :placeholder="t('要求字段（逗号分隔，如 query）')"
+          style="width: 240px"
+        />
+        <NButton type="primary" @click="submitCreate">{{ t('添加规则') }}</NButton>
+        <NButton @click="load">{{ t('刷新') }}</NButton>
       </NSpace>
     </NCard>
     <NCard :title="t('规则列表')" size="small">
