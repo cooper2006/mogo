@@ -63,7 +63,7 @@
         </div>
         <p class="cp-hint">{{ L.modelHint }}</p>
         <n-select
-          v-model:value="draft.modelInstanceId"
+          v-model:value="draft.model.modelInstanceId"
           size="small"
           clearable
           :options="modelOptions"
@@ -80,7 +80,7 @@
         </div>
         <p class="cp-hint">{{ L.employeeHint }}</p>
         <n-select
-          v-model:value="draft.employeeId"
+          v-model:value="draft.employee.employeeId"
           size="small"
           clearable
           :options="employeeOptions"
@@ -400,10 +400,10 @@ const qaOptions = computed(() => [
   { label: text('关闭', 'Off'), value: false },
 ])
 const staleModel = computed(
-  () => Boolean(draft.modelInstanceId) && !modelOptions.value.some((o) => o.value === draft.modelInstanceId),
+  () => Boolean(draft.model.modelInstanceId) && !modelOptions.value.some((o) => o.value === draft.model.modelInstanceId),
 )
 const staleEmployee = computed(
-  () => Boolean(draft.employeeId) && !employeeOptions.value.some((o) => o.value === draft.employeeId),
+  () => Boolean(draft.employee.employeeId) && !employeeOptions.value.some((o) => o.value === draft.employee.employeeId),
 )
 const invalidKnowledge = computed(() =>
   draft.knowledge.baseIds.filter((id) => !knowledgeOptions.value.some((o) => o.value === id)),
@@ -490,7 +490,7 @@ async function loadCatalogs() {
           .catch(() => undefined)
       : Promise.resolve(),
     props.userId
-      ? fetchSelectableSkills({ userId: props.userId, tenantId: props.tenantId, limit: 100 })
+      ? fetchSelectableSkills({ userId: props.userId, tenantId: props.tenantId, limit: 50 })
           .then((page) => {
             skillOptions.value = (page.items || []).map((item) => ({
               label: item.name,

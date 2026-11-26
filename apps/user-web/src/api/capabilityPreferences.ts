@@ -23,9 +23,9 @@ export type OntologyScope = 'all' | 'selected'
 export type CapabilityRuntimeMode = 'on_demand' | 'off' | 'forced' | string
 
 export interface CapabilityPreferences {
-  modelInstanceId: string | null
+  model: { modelInstanceId: string | null }
   knowledge: { baseIds: string[]; qaEnabled: boolean | null }
-  employeeId: string | null
+  employee: { employeeId: string | null }
   skills: { enabled: string[] }
   plugins: { enabled: string[]; modes: Record<string, PluginLoadMode> }
   memory: { scopes: string[]; autoSediment: boolean }
@@ -146,9 +146,9 @@ export async function promoteSessionBaselineToPreferences(
 /** 空文档：读不到偏好时的安全默认（全 None / 全空，等价“无收窄”）。 */
 export function emptyCapabilityPreferences(): CapabilityPreferences {
   return {
-    modelInstanceId: null,
+    model: { modelInstanceId: null },
     knowledge: { baseIds: [], qaEnabled: null },
-    employeeId: null,
+    employee: { employeeId: null },
     skills: { enabled: [] },
     plugins: { enabled: [], modes: {} },
     memory: { scopes: [], autoSediment: false },
@@ -166,7 +166,9 @@ export function normalizeCapabilityPreferences(
   return {
     ...base,
     ...raw,
+    model: { ...base.model, ...(raw.model || {}) },
     knowledge: { ...base.knowledge, ...(raw.knowledge || {}) },
+    employee: { ...base.employee, ...(raw.employee || {}) },
     skills: { ...base.skills, ...(raw.skills || {}) },
     plugins: { ...base.plugins, ...(raw.plugins || {}), modes: { ...(raw.plugins?.modes || {}) } },
     memory: { ...base.memory, ...(raw.memory || {}) },
