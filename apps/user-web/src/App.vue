@@ -3104,19 +3104,6 @@ const chatPaneActions: AppChatPaneActions = {
           <span>{{ t('plugins.sidebar') }}</span>
         </button>
         <button
-          v-if="isLoggedIn"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'capability-preferences'
-            ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold'
-            : 'text-gray-700 hover:bg-gray-200/50'"
-          @click="openCapabilityPreferencesPage"
-        >
-          <span class="text-gray-500">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zm8.94 3a8.99 8.99 0 0 0-.6-2.32l1.62-1.42l-2-3.46l-2.06.78A9.03 9.03 0 0 0 14 3.44L13.66 1h-3.32L10 3.44c-.7.2-1.36.5-1.9.94l-2.06-.78l-2 3.46l1.62 1.42A9 9 0 0 0 3.06 11H1v3.32l2.06.28c.16.83.44 1.6.84 2.3l-1.62 1.42l2 3.46l2.06-.78c.55.44 1.2.74 1.9.94L8.66 24h3.32l.34-2.06c.7-.2 1.36-.5 1.9-.94l2.06.78l2-3.46l-1.62-1.42c.4-.7.68-1.47.84-2.3L21 14.32V11h-2.06z"/></svg>
-          </span>
-          <span>{{ t('app.sidebar.preferences') }}</span>
-        </button>
-        <button
           v-if="canUseTools"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
           :class="currentView === 'knowledge' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
@@ -3360,6 +3347,13 @@ const chatPaneActions: AppChatPaneActions = {
               <path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 4-4 4h-1.8a1.8 1.8 0 0 0-1.4 3l.2.3A1.7 1.7 0 0 1 13.6 22Z"/>
             </svg>
             {{ t('app.account.personalization') }}
+          </button>
+          <button class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50" @click="openCapabilityPreferencesPage">
+            <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 6h8"/><path d="M20 6h-4"/><path d="M4 12h4"/><path d="M14 12h6"/><path d="M4 18h8"/><path d="M20 18h-4"/>
+              <circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>
+            </svg>
+            {{ t('app.account.preferences') }}
           </button>
           <button
             v-if="capabilities.isDesktop"
