@@ -20,10 +20,12 @@
       </n-alert>
 
       <div class="filter-row">
-        <n-space align="center" :size="10" wrap>
+        <n-space align="center" :size="10" wrap class="filter-left">
           <n-input v-model:value="filters.keyword" clearable :placeholder="t('搜索记忆内容')" style="width: 240px" @keyup.enter="load(true)" />
           <n-select v-model:value="filters.scope" clearable :options="filterScopeOptions" :placeholder="t('全部范围')" style="width: 150px" @update:value="load(true)" />
           <n-select v-model:value="filters.status" clearable :options="filterStatusOptions" :placeholder="t('全部状态')" style="width: 140px" @update:value="load(true)" />
+        </n-space>
+        <n-space align="center" :size="10" class="filter-right">
           <n-button secondary :loading="loading" @click="load(true)">{{ t('刷新') }}</n-button>
           <n-button v-if="activeView === 'mine'" type="primary" @click="openCreate">{{ t('新建记忆') }}</n-button>
         </n-space>
@@ -347,7 +349,9 @@ async function requestPromote(row: MemoryItem) {
 .metric-note { color: var(--mg-text-2); font-size: 12px; }
 .list-card { border-radius: 10px; min-width: 0; }
 .hint { margin-bottom: 12px; }
-.filter-row { margin-bottom: 14px; }
+.filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.filter-left, .filter-right { flex-wrap: wrap; }
+.filter-right { margin-left: auto; }
 .memory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .memory-card { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--mg-border); border-radius: 10px; background: var(--mg-bg-surface); }
 .card-head { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -11,17 +11,19 @@
         </n-space>
       </div>
 
-      <n-space class="filters" :size="12" align="center">
-        <n-input
-          v-model:value="query.keyword"
-          class="keyword-input"
-          clearable
-          :placeholder="t('搜索租户名或标识')"
-          @keydown.enter.prevent="loadTenants"
-        />
-        <n-select v-model:value="query.status" class="status-select" :options="statusOptions" :placeholder="t('全部状态')" />
+      <div class="filters">
+        <n-space :size="12" align="center" class="filters-left">
+          <n-input
+            v-model:value="query.keyword"
+            class="keyword-input"
+            clearable
+            :placeholder="t('搜索租户名或标识')"
+            @keydown.enter.prevent="loadTenants"
+          />
+          <n-select v-model:value="query.status" class="status-select" :options="statusOptions" :placeholder="t('全部状态')" />
+        </n-space>
         <n-button secondary @click="loadTenants">{{ t('查询') }}</n-button>
-      </n-space>
+      </div>
 
       <n-spin :show="loading">
         <div v-if="!loading && !tenants.length" class="empty-state">
@@ -644,7 +646,16 @@ onMounted(loadTenants);
 }
 
 .filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 16px;
+}
+
+.filters-left {
+  flex-wrap: wrap;
 }
 
 .keyword-input {

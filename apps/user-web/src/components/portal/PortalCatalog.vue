@@ -13,29 +13,31 @@
     <n-tabs v-model:value="tab" type="segment" animated>
       <n-tab-pane name="catalog" :tab="t('portal.tab.catalog')">
         <div class="catalog-filters">
-          <n-input
-            v-model:value="keyword"
-            :placeholder="t('portal.search_placeholder')"
-            clearable
-            style="max-width: 320px"
-            @keyup.enter="load"
-            @clear="load"
-          />
-          <n-select
-            v-model:value="category"
-            :options="categoryOptions"
-            :placeholder="t('portal.filter.category')"
-            clearable
-            style="width: 180px"
-            @update:value="load"
-          />
-          <n-select
-            v-model:value="assetType"
-            :options="assetTypeOptions"
-            :placeholder="t('portal.filter.type')"
-            clearable
-            style="width: 160px"
-          />
+          <div class="catalog-filters__fields">
+            <n-input
+              v-model:value="keyword"
+              :placeholder="t('portal.search_placeholder')"
+              clearable
+              style="max-width: 320px"
+              @keyup.enter="load"
+              @clear="load"
+            />
+            <n-select
+              v-model:value="category"
+              :options="categoryOptions"
+              :placeholder="t('portal.filter.category')"
+              clearable
+              style="width: 180px"
+              @update:value="load"
+            />
+            <n-select
+              v-model:value="assetType"
+              :options="assetTypeOptions"
+              :placeholder="t('portal.filter.type')"
+              clearable
+              style="width: 160px"
+            />
+          </div>
           <n-button type="primary" secondary @click="load">{{ t('portal.search') }}</n-button>
         </div>
 
@@ -218,8 +220,16 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--mg-space-2);
   margin-bottom: var(--mg-space-3);
+}
+
+.catalog-filters__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mg-space-2);
 }
 
 .catalog-card {

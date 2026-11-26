@@ -148,18 +148,20 @@ onMounted(load);
       :tags="['③ 执行隔离', '审计']"
     />
     <NCard size="small">
-      <NSpace align="center" style="margin-bottom: 12px">
-        <NInput
-          v-model:value="filters.agent_id"
-          :placeholder="t('按 Agent ID 过滤')"
-          style="width: 220px"
-          clearable
-          @keyup.enter="search"
-          @clear="search"
-        />
-        <NSelect v-model:value="filters.status" :options="statusOptions" style="width: 170px" @update:value="search" />
+      <div class="toolbar-row">
+        <NSpace align="center">
+          <NInput
+            v-model:value="filters.agent_id"
+            :placeholder="t('按 Agent ID 过滤')"
+            style="width: 220px"
+            clearable
+            @keyup.enter="search"
+            @clear="search"
+          />
+          <NSelect v-model:value="filters.status" :options="statusOptions" style="width: 170px" @update:value="search" />
+        </NSpace>
         <NButton size="small" type="primary" @click="search">{{ t('查询') }}</NButton>
-      </NSpace>
+      </div>
 
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
       <p v-else-if="degraded" style="color: #f0a020">
@@ -187,5 +189,13 @@ onMounted(load);
 .page-container {
   height: 100%;
   min-height: 0;
+}
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 </style>

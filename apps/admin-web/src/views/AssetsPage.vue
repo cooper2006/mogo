@@ -220,8 +220,10 @@ onMounted(loadAll);
             <span v-if="idx > 0"> · </span>{{ assetTypeLabel(tp) }}<strong>{{ categorySummary[tp] }}</strong>
           </template>
         </div>
-        <NButton size="small" :loading="loading" @click="loadAll">{{ t('刷新') }}</NButton>
-        <NButton type="primary" size="small" @click="showRegister = true">{{ t('新建能力资产') }}</NButton>
+        <div class="filter-actions">
+          <NButton size="small" :loading="loading" @click="loadAll">{{ t('刷新') }}</NButton>
+          <NButton type="primary" size="small" @click="showRegister = true">{{ t('新建能力资产') }}</NButton>
+        </div>
       </div>
     </NAffix>
 
@@ -295,6 +297,13 @@ onMounted(loadAll);
 
 .summary-line {
   font-size: var(--mg-font-size-sm);
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mg-space-2);
+  margin-left: auto;
 }
 
 .summary-line strong {

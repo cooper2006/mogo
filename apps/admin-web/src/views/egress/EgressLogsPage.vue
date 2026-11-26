@@ -126,18 +126,20 @@ onMounted(load);
       :tags="['038 出站沙箱', '审计']"
     />
     <NCard size="small">
-      <NSpace align="center" style="margin-bottom: 12px">
-        <NSelect v-model:value="filters.event" :options="eventOptions" style="width: 160px" @update:value="search" />
-        <NInput
-          v-model:value="filters.domain"
-          :placeholder="t('按域名过滤')"
-          style="width: 220px"
-          clearable
-          @keyup.enter="search"
-          @clear="search"
-        />
+      <div class="toolbar-row">
+        <NSpace align="center">
+          <NSelect v-model:value="filters.event" :options="eventOptions" style="width: 160px" @update:value="search" />
+          <NInput
+            v-model:value="filters.domain"
+            :placeholder="t('按域名过滤')"
+            style="width: 220px"
+            clearable
+            @keyup.enter="search"
+            @clear="search"
+          />
+        </NSpace>
         <NButton size="small" type="primary" @click="search">{{ t('查询') }}</NButton>
-      </NSpace>
+      </div>
 
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
 
@@ -160,5 +162,13 @@ onMounted(load);
 .page-container {
   height: 100%;
   min-height: 0;
+}
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 </style>

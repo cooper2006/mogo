@@ -204,11 +204,13 @@ function batchArchive() {
 
         <div class="list-card">
           <div class="toolbar">
-            <n-space :size="10" wrap>
+            <n-space :size="10" wrap class="toolbar-left">
               <n-select v-model:value="filters.scope" :options="scopeOptions" style="width: 150px" @update:value="applyFilters" />
               <n-input v-model:value="filters.tenant_id" clearable :placeholder="t('租户 ID')" style="width: 180px" @keyup.enter="applyFilters" />
               <n-select v-model:value="filters.status" :options="statusOptions" style="width: 140px" @update:value="applyFilters" />
               <n-input v-model:value="filters.keyword" clearable :placeholder="t('搜索内容 / 项目 / 来源')" style="width: 240px" @keyup.enter="applyFilters" />
+            </n-space>
+            <n-space :size="10" class="toolbar-right">
               <n-button @click="applyFilters">{{ t('查询') }}</n-button>
               <n-button :disabled="!checkedRowKeys.length" @click="batchArchive">{{ t('批量归档') }}{{ checkedRowKeys.length ? ` (${checkedRowKeys.length})` : '' }}</n-button>
             </n-space>
@@ -254,7 +256,9 @@ function batchArchive() {
 .metric-card strong.danger { color: var(--mg-danger-text); }
 .list-card { overflow: hidden; border: 1px solid var(--mg-border); border-radius: 10px; }
 .toolbar, .pager-row { padding: 14px 16px; }
-.toolbar { border-bottom: 1px solid var(--mg-border); }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--mg-border); }
+.toolbar-left, .toolbar-right { flex-wrap: wrap; }
+.toolbar-right { margin-left: auto; }
 .pager-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--mg-border); }
-@media (max-width: 980px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .page-head { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 980px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .page-head, .toolbar { align-items: flex-start; flex-direction: column; } }
 </style>

@@ -100,11 +100,13 @@ onMounted(load);
         </div>
         <div class="audit-table-card">
           <div class="toolbar">
-            <n-space :size="10" wrap>
+            <n-space :size="10" wrap class="toolbar-left">
               <n-select v-model:value="category" :options="categoryOptions" style="width: 140px" />
               <n-input v-model:value="keyword" clearable :placeholder="t('搜索操作者、对象或操作')" style="width: 260px" @keyup.enter="applyFilters" />
               <n-select v-model:value="result" clearable :options="resultOptions" :placeholder="t('全部结果')" style="width: 140px" @update:value="applyFilters" />
               <n-select v-if="category === 'management'" v-model:value="module" clearable :options="moduleOptions" :placeholder="t('全部模块')" style="width: 170px" @update:value="applyFilters" />
+            </n-space>
+            <n-space :size="10" class="toolbar-right">
               <n-button @click="applyFilters">{{ t('查询') }}</n-button>
             </n-space>
           </div>
@@ -129,7 +131,9 @@ onMounted(load);
 .metric-card strong.danger { color: var(--mg-danger-text); }
 .audit-table-card { overflow: hidden; border: 1px solid var(--mg-border); border-radius: 10px; }
 .toolbar, .pager-row { padding: 14px 16px; }
-.toolbar { border-bottom: 1px solid var(--mg-border); }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--mg-border); }
+.toolbar-left, .toolbar-right { flex-wrap: wrap; }
+.toolbar-right { margin-left: auto; }
 .pager-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--mg-border); }
-@media (max-width: 980px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .page-head { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 980px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .page-head, .toolbar { align-items: flex-start; flex-direction: column; } }
 </style>

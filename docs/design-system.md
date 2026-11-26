@@ -197,6 +197,14 @@ export function readToken(name: string, depth = 0): string {
 - `PageIntro` 只承载一行说明（`.mg-page-desc`，单行省略 + `title` 提示）与 `#actions`，不再渲染标题与标签；`title` / `tags` 入参仅为兼容既有调用保留。
 - 页面级说明与卡片标题不要重复表达同一件事；同一屏内同一标题只出现一次。
 
+筛选 / 工具条的动作按钮统一在右侧（2026-11-26 全站对齐）：
+
+- 结构：外层 `display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;`；左侧放筛选控件（`.filter-left` / `.toolbar-left` 等），右侧放动作按钮（`.filter-right` / `.toolbar-right` / `.filter-actions`，可加 `margin-left: auto` 兜底）。
+- 参照范式：`apps/user-web/src/components/MyToolsPage.vue` 的 `.filter-toolbar` + `.filter-left` / `.filter-right`。
+- 页面级操作（新建、刷新、批量）放 `PageIntro` 的 `#actions`；表格行级操作留在 action 列，不混进工具条。
+- 窄屏（≤980px）允许 `flex-direction: column` 堆叠，但顺序仍是筛选在上、动作在下。
+- 例外：表单卡片内的提交按钮（如「新建规则」表单的「添加规则」）紧跟其输入框，不参与本条。
+
 ## 6. 组件规范
 
 ### 6.1 组件库

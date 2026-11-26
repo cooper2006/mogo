@@ -172,18 +172,22 @@ onMounted(load);
     />
     <NCard>
       <template #header>
-        <NSpace align="center">
-          <span>{{ t('模板列表') }}</span>
-          <NSelect
-            v-model:value="assetType"
-            :options="typeOptions"
-            :placeholder="t('全部类型')"
-            style="width: 160px"
-            @update:value="load"
-          />
-          <NButton type="primary" @click="showCreate = true">{{ t('新建模板') }}</NButton>
-          <NButton @click="load">{{ t('刷新') }}</NButton>
-        </NSpace>
+        <div class="tpl-toolbar">
+          <NSpace align="center" class="tpl-toolbar__left">
+            <span>{{ t('模板列表') }}</span>
+            <NSelect
+              v-model:value="assetType"
+              :options="typeOptions"
+              :placeholder="t('全部类型')"
+              style="width: 160px"
+              @update:value="load"
+            />
+          </NSpace>
+          <NSpace align="center" class="tpl-toolbar__right">
+            <NButton type="primary" @click="showCreate = true">{{ t('新建模板') }}</NButton>
+            <NButton @click="load">{{ t('刷新') }}</NButton>
+          </NSpace>
+        </div>
       </template>
       <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
       <NDataTable
@@ -235,3 +239,18 @@ onMounted(load);
     </NModal>
   </div>
 </template>
+<style scoped>
+.tpl-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.tpl-toolbar__left,
+.tpl-toolbar__right {
+  flex-wrap: wrap;
+}
+</style>
