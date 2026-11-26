@@ -232,6 +232,10 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
   gap: var(--mg-space-2);
 }
 
+.catalog-filters > :last-child {
+  margin-left: auto;
+}
+
 .catalog-card {
   cursor: pointer;
   height: 100%;

@@ -253,4 +253,8 @@ onMounted(load);
 .tpl-toolbar__right {
   flex-wrap: wrap;
 }
+
+.tpl-toolbar__right {
+  margin-left: auto;
+}
 </style>

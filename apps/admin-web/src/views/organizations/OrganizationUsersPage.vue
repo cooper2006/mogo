@@ -1582,6 +1582,10 @@ onMounted(async () => {
   min-width: 0;
 }
 
+.toolbar > :last-child {
+  margin-left: auto;
+}
+
 .toolbar :deep(.n-space) {
   flex-wrap: wrap;
   min-width: 0;

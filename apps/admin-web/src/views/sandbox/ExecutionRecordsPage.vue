@@ -198,4 +198,8 @@ onMounted(load);
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
+
+.toolbar-row > :last-child {
+  margin-left: auto;
+}
 </style>

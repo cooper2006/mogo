@@ -285,30 +285,34 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     </NAlert>
 
     <NCard :bordered="false" size="small" :title="t('上架资产')">
-      <NSpace align="center" :size="12" wrap>
-        <NSelect
-          :value="form.assetCategory"
-          :options="categoryOptions"
-          style="width: 150px"
-          @update:value="onCategoryChange"
-        />
-        <NSelect
-          v-model:value="form.assetKey"
-          :options="assetOptions"
-          :placeholder="t('从已登记资产中选择')"
-          :filterable="true"
-          style="width: 340px"
-        />
-        <NInput v-model:value="form.category" :placeholder="t('分类（可选，缺省 uncategorized）')" style="width: 220px" />
-        <NButton
-          type="primary"
-          :loading="publishing"
-          :disabled="Boolean(publishDisabledReason)"
-          @click="submitPublish"
-        >
-          {{ t('上架') }}
-        </NButton>
-      </NSpace>
+      <div class="publish-toolbar">
+        <NSpace align="center" :size="12" wrap class="publish-toolbar__fields">
+          <NSelect
+            :value="form.assetCategory"
+            :options="categoryOptions"
+            style="width: 150px"
+            @update:value="onCategoryChange"
+          />
+          <NSelect
+            v-model:value="form.assetKey"
+            :options="assetOptions"
+            :placeholder="t('从已登记资产中选择')"
+            :filterable="true"
+            style="width: 340px"
+          />
+          <NInput v-model:value="form.category" :placeholder="t('分类（可选，缺省 uncategorized）')" style="width: 220px" />
+        </NSpace>
+        <div class="publish-toolbar__actions">
+          <NButton
+            type="primary"
+            :loading="publishing"
+            :disabled="Boolean(publishDisabledReason)"
+            @click="submitPublish"
+          >
+            {{ t('上架') }}
+          </NButton>
+        </div>
+      </div>
       <p v-if="selectedAsset" class="mg-caption form-hint">
         {{ t('评级') }}：{{ selectedAsset.level || t('未评级') }} ·
         {{ t('启用状态') }}：{{ selectedAsset.active ? t('正常') : t('不可用') }} ·
@@ -344,5 +348,22 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
 <style scoped>
 .form-hint {
   margin: var(--mg-space-2) 0 0;
+}
+
+.publish-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.publish-toolbar__fields {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.publish-toolbar__actions {
+  margin-left: auto;
 }
 </style>

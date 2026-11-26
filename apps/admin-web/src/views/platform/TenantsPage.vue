@@ -658,6 +658,10 @@ onMounted(loadTenants);
   flex-wrap: wrap;
 }
 
+.filters > :last-child {
+  margin-left: auto;
+}
+
 .keyword-input {
   width: 260px;
 }

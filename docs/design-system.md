@@ -203,7 +203,7 @@ export function readToken(name: string, depth = 0): string {
 - 参照范式：`apps/user-web/src/components/MyToolsPage.vue` 的 `.filter-toolbar` + `.filter-left` / `.filter-right`。
 - 页面级操作（新建、刷新、批量）放 `PageIntro` 的 `#actions`；表格行级操作留在 action 列，不混进工具条。
 - 窄屏（≤980px）允许 `flex-direction: column` 堆叠，但顺序仍是筛选在上、动作在下。
-- 例外：表单卡片内的提交按钮（如「新建规则」表单的「添加规则」）紧跟其输入框，不参与本条。
+- 表单卡片的字段行同样适用：字段（下拉 / 输入）靠左，提交与刷新按钮靠右（如「新建规则」「上架资产」）。
 
 ## 6. 组件规范
 

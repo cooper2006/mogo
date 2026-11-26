@@ -161,19 +161,23 @@ onMounted(load);
       :tags="[t('009 钩子拦截'), t('fail-closed')]"
     />
     <NCard :title="t('新建规则')" size="small" style="margin-bottom: 16px">
-      <NSpace align="center" :size="10" :wrap="true">
-        <NSelect v-model:value="form.scope" :options="scopeOptions" style="width: 160px" />
-        <NSelect v-model:value="form.rule_type" :options="ruleTypeOptions" style="width: 200px" />
-        <NInput v-model:value="form.tool" :placeholder="t('工具名（可选）')" style="width: 180px" />
-        <NInput
-          v-if="form.rule_type === 'require_field'"
-          v-model:value="form.fields"
-          :placeholder="t('要求字段（逗号分隔，如 query）')"
-          style="width: 240px"
-        />
-        <NButton type="primary" @click="submitCreate">{{ t('添加规则') }}</NButton>
-        <NButton @click="load">{{ t('刷新') }}</NButton>
-      </NSpace>
+      <div class="rule-toolbar">
+        <NSpace align="center" :size="10" :wrap="true" class="rule-toolbar__fields">
+          <NSelect v-model:value="form.scope" :options="scopeOptions" style="width: 160px" />
+          <NSelect v-model:value="form.rule_type" :options="ruleTypeOptions" style="width: 200px" />
+          <NInput v-model:value="form.tool" :placeholder="t('工具名（可选）')" style="width: 180px" />
+          <NInput
+            v-if="form.rule_type === 'require_field'"
+            v-model:value="form.fields"
+            :placeholder="t('要求字段（逗号分隔，如 query）')"
+            style="width: 240px"
+          />
+        </NSpace>
+        <NSpace align="center" :size="10" class="rule-toolbar__actions">
+          <NButton type="primary" @click="submitCreate">{{ t('添加规则') }}</NButton>
+          <NButton @click="load">{{ t('刷新') }}</NButton>
+        </NSpace>
+      </div>
     </NCard>
     <NCard :title="t('规则列表')" size="small">
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
@@ -181,3 +185,22 @@ onMounted(load);
     </NCard>
   </div>
 </template>
+
+<style scoped>
+.rule-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rule-toolbar__fields {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rule-toolbar__actions {
+  margin-left: auto;
+}
+</style>
