@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 
-movo_prepare_deployment_record() {
+mogo_prepare_deployment_record() {
   mkdir -p "${ROOT_DIR}/.movo-runtime"
 }
 
-movo_record_deployment() {
+mogo_record_deployment() {
   local state_dir="${ROOT_DIR}/.movo-runtime"
   local fingerprint_file="${state_dir}/image-fingerprint.txt"
   local images_file="${state_dir}/image-ids.txt"
   local record_file="${state_dir}/deployment.json"
-  local fingerprint version images
+  local fingerprint version images container
   local -a containers=()
-  mapfile -t containers < <(movo_compose ps -q)
+  # bash 3.2（macOS 自带）没有 mapfile，用 while read 兼容。
+  while IFS= read -r container; do
+    [[ -n "${container}" ]] && containers+=("${container}")
+  done < <(mogo_compose ps -q)
   if [[ ${#containers[@]} -eq 0 ]]; then
     return 1
   fi

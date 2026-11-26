@@ -66,6 +66,8 @@ mogo_detect_locale
 source "${ROOT_DIR}/deploy/cli/dsh-version.sh"
 # shellcheck source=deploy/cli/images.sh
 source "${ROOT_DIR}/deploy/cli/images.sh"
+# shellcheck source=deploy/cli/deployment-status.sh
+source "${ROOT_DIR}/deploy/cli/deployment-status.sh"
 # shellcheck source=deploy/cli/env-profiles.sh
 source "${ROOT_DIR}/deploy/cli/env-profiles.sh"
 # shellcheck source=deploy/cli/pull.sh
@@ -558,6 +560,12 @@ command_up() {
   fi
   refresh_gateway_resolution
   wait_until_ready
+  # 部署状态页的「代码版本」读 .movo-runtime/deployment.json（bind mount 到
+  # observer 的 /deployment:ro）。栈就绪后再记录运行中的镜像与 git HEAD，
+  # 否则 observer 读不到 commit、页面只能回退显示 admin-api 的镜像 ID。
+  # 记录失败不应让一次成功的 up 报错。
+  mogo_prepare_deployment_record || true
+  mogo_record_deployment || true
   mogo_print_running_dsh_version
   # Housekeeping only after the new deployment is up and healthy: a failed
   # start must keep the previous release's images so it can still be rolled
