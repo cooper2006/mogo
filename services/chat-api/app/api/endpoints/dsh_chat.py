@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.capability_preferences.effective import knowledge_defaults
+from app.capability_preferences.turn_selection import normalize_selection
 from app.capability_preferences.turn_defaults import (
     resolve_default_employee,
     resolve_default_model,
@@ -98,6 +99,13 @@ class Message(BaseModel):
     documents: list[Attachment] | None = None
 
 
+class OntologySelection(BaseModel):
+    """067 本轮本体范围：``all`` 不携带过滤（等价现状），``selected`` 才带 ids。"""
+
+    scope: Literal["all", "selected"] = "all"
+    ids: list[str] | None = None
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -112,6 +120,9 @@ class ChatRequest(BaseModel):
         description="Strict internal-knowledge-only mode. False keeps DSH automatic retrieval enabled.",
     )
     knowledge_base_ids: list[str] | None = Field(default=None, alias="knowledgeBaseIds")
+    selected_plugin_ids: list[str] | None = Field(default=None, alias="selectedPluginIds")
+    ontology: OntologySelection | None = None
+    memory_scope: str | None = Field(default=None, alias="memoryScope")
     timezone: str | None = Field(default=None, min_length=1, max_length=100)
 
 
@@ -250,6 +261,14 @@ async def _start_chat_completions(
     # 客户端可控的 ChatRequest.output_spec 绝不能进入这里。目前 chat 侧没有可信
     # token 来源，因此为空串——门禁链路打通但语义与现状完全一致（fail-closed 不变）。
     trusted_selection_context = dict(trusted_turn_context or {})
+    # 067 FR-011：本轮能力选择（插件多选 / 本体范围 / 记忆范围）只用于本轮，
+    # 不写回偏好与会话基线；未声明时为空选择，行为与现状逐字段一致（FR-014）。
+    turn_selection = normalize_selection(
+        plugin_ids=request.selected_plugin_ids,
+        ontology_scope=getattr(request.ontology, "scope", None),
+        ontology_ids=getattr(request.ontology, "ids", None),
+        memory_scope=request.memory_scope,
+    )
     try:
         skill_selection = await admit_skill_selection(
             tenant_id=tenant_id,
@@ -401,6 +420,7 @@ async def _start_chat_completions(
             approval_ticket_id=getattr(skill_selection, "approval_ticket_id", ""),
             # 051 FR-003 / D1：新建会话声明的员工档案（None = 未声明/已存在会话）。
             employee_profile=new_employee_profile,
+            turn_selection=turn_selection,
         )
     except TopicAdmissionDenied as exc:
         raise HTTPException(

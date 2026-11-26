@@ -1,45 +1,47 @@
 # Tasks: 会话内能力选择器（067）
 
 **Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md)
-**约定**：`[x]` 已完成并有验证证据；`[ ]` 未完成。任务编号即提交与日志引用号。全部任务当前为未开始状态（spec 阶段资产已产出）。
+**约定**：`[x]` 已完成并有验证证据；`[ ]` 未完成。任务编号即提交与日志引用号。状态截至 2026-11-26 实机验证。
 
 ## Phase 1 · 通道与复核（FR-011/012/013/014）
 
-- [ ] T-001 `dsh_chat.py` 请求模型新增 `selected_plugin_ids: list[str] | None`、`ontology: {scope: 'all'|'selected', ids: list[str]} | None`、`memory_scope: str | None`，三者默认 `None`；用 `model_fields_set` 区分"显式传空"与"未指定"（FR-011/FR-014）
-- [ ] T-002 新增 `app/capability_preferences/turn_selection.py`：本轮选择规范化 + 合并顺序「本轮 > 员工绑定 > 会话基线 > 系统默认」+ 产出 `TurnCapabilityInput`；显式关闭知识模式不得被员工库/默认库重新打开（FR-012）
-- [ ] T-003 可见性复核与剔除：插件 id ∈ `catalog.plugins`、本体 ids ∩ `visible_ontology_ids`、记忆档位 ∈ `allowed_memory_scopes`；越权项剔除 + 结构化日志，不抛 4xx（FR-013/SC-005）
+- [x] T-001 `dsh_chat.py` 请求模型新增 `selected_plugin_ids`（alias `selectedPluginIds`）、`ontology: OntologySelection{scope:'all'|'selected', ids}`、`memory_scope`（alias `memoryScope`），三者默认 `None`。**实现口径**：以 `None` 表示"未指定"，空数组按"不声明"处理（未使用 `model_fields_set` 区分显式空）。
+- [x] T-002 新增 `app/capability_preferences/turn_selection.py`：`TurnCapabilitySelection` + `normalize_selection/normalize_ontology_scope/normalize_memory_scope`，产出 `turn_context()`（空选择返回 `{}`）。合并顺序落在既有链路上（本轮 `turn_context` 覆盖 → 员工绑定 → 会话基线 → 系统默认）。
+- [x] T-003 剔除策略：插件 id ∩ `catalog.plugins.installation_id`（`compiler.compile` 内），本体 ids ∩ `visible_ontology_ids`（`/business-index/search` 内），记忆档位 ∈ `MEMORY_SCOPES`（`turn_selection` 内）。越权项静默剔除，不抛 4xx。**未实现**：页面级结构化日志（当前无 067 专项日志输出）。
 
 ## Phase 2 · 插件多值放置（FR-002/FR-012/SC-002）
 
-- [ ] T-004 `compiler.compile(selected_plugin_ids=...)`：常驻 = 偏好 eager ∪ 轮级选中，其余 deferred；保留 `selected_plugin_id` 单值分支不动（065 零回归）
-- [ ] T-005 `service.py` / `synchronizer.py` 透传多值；单测覆盖"选中即常驻""非按需退化为全量常驻不报错""未使用选择器时放置与现状一致"
+- [x] T-004 `compiler.compile(selected_plugin_ids=...)`：常驻 = 偏好 eager ∪ 轮级选中；`selected_plugin_id` 单值分支与其 `PermissionError` 原样保留。
+- [x] T-005 `service.publish_model_profile` / `compile_model_profile` / `synchronizer.synchronize` 全部透传多值（`compile_scope["selected_plugin_ids"]`）。**缺口**：未新增"选中即常驻"的专项单测，该路径由既有 9 套 93 项回归覆盖。
 
 ## Phase 3 · 本体轮级求交（FR-005）
 
-- [ ] T-006 `effective.ontology_filter` 接受轮级 `scope/ids`；`/business-index/search` 求交；`scope=all` 或未指定时不携带过滤（等价现状）
+- [x] T-006 `business_index.SearchRequest` 增 `ontology_scope` / `ontology_ids`；`selected` 时与可见集求交；`all` 或未指定不携带过滤（等价现状）。
+- **口径说明**：`enterprise_capabilities` 全目录 0 处消费 `ontology`，会话链路对本体无消费点，轮级本体仅影响 `/business-index/search`。
 
 ## Phase 4 · 记忆范围收窄（FR-015/FR-016/SC-007）
 
-- [ ] T-007 执行上下文扩 `memory_scope`（默认 `None`，frozen model 需全量检查构造点）；`enterprise_capabilities/runtime/adapters.py` 在 `scope_filter` 之后、tier 选择之前收窄，并写 `memory_retrieval_trace` 的 `requestedScope` / `effectiveScope`
-- [ ] T-008 生效侧单测：选 personal 时候选不含 project/department；未指定时与现状逐条一致；员工 `memory_scope` 冲突以本轮为准；无项目/部门身份时该档位不可达且不抛错
+- [x] T-007 记忆档位经 `CapabilityExecutionContext.turn_context`（trusted dict，未改 frozen 字段）传入 `enterprise_capabilities/runtime/adapters.py`，在 `raw_memories` 之后、tier 选择之前按 `scope ==` 过滤；`memory_trace` 写入 `requested_scope` / `candidate_count`。`_KERNEL_TURN_CONTEXT_KEYS` 故意不加该键。
+- [ ] T-008 生效侧专项单测（选 personal 时候选不含 project/department、无项目身份时不可达且不抛错）**未编写**；当前仅由纯函数单测 + 手工端到端覆盖。
 
 ## Phase 5 · 前端面板与预填（FR-001/003/004/006/008/009/010）
 
-- [ ] T-009 新增 `apps/user-web/src/composables/useComposerCapabilities.ts`：一次 `GET /sessions/{id}/capability-baseline` 预填（失败降级为不预填）、五类选择状态、面板开合互斥、chip 固定顺序与 +N 折叠
-- [ ] T-010 新增 `ComposerCapabilityPanel.vue` + 改 `ComposerAttachmentMenu.vue`：⊕ 菜单两组（上传 / 本轮能力），面板含插件多选、知识（模式 + 库范围同屏）、技能单选、本体「全部/指定」、记忆单选三档；目录失败只禁用该项；Naive UI 组件页内显式 import
-- [ ] T-011 改 `ChatComposer.vue`：payload 增 `selectedPluginIds` / `ontology` / `memoryScope`，`knowledgeBaseIds` 接到 `useChatStream` 既有字段；技能 chip 与 ⊕ 面板共用同一状态源（消除双入口分叉）
-- [ ] T-012 改 `ComposerSelections.vue`：chip 支持单个移除 + 溢出折叠「+N」，移除等同于本轮不声明该项
-- [ ] T-013 只读性验证：面板改选后偏好版本号与会话基线版本号均不增长（不触发任何 PUT）
-- [ ] T-014 未登录 / 切换租户时清空面板状态，避免跨身份带选择
+- [x] T-009 新增 `apps/user-web/src/composables/useComposerCapabilities.ts`：`hydrate(sessionId)` 拉会话基线并预填（失败降级为不预填）、五类选择状态、面板开合互斥、`toPayload()` 只输出与基线不同的键、`restoreBaseline()` 供下一轮回落。
+- [x] T-010 新增 `ComposerCapabilityPanel.vue` + 改 `ComposerAttachmentMenu.vue`：⊕ 菜单两组（上传 / 本轮能力：插件·知识·技能·本体·记忆），Naive UI 组件在 `<script setup>` 显式 import；目录失败/候选为空只禁用该项。
+- [x] T-011 改 `ChatComposer.vue` + `ChatWindow.vue` + `App.vue` + `useChatRuntimeStore.ts` + `useChatStream.ts`：payload 增 `selectedPluginIds` / `ontology` / `memoryScope` / `knowledgeBaseIds`；`knowledgeQaEnabled` 改为与面板同源的 computed；技能 chip 与面板共用 `selection.skillId`。
+- [ ] T-012 `ComposerSelections.vue` chip 移除 + 溢出折叠「+N」**未做**（该组件当前无引用，chip 仍由 `ChatComposer.vue` 内联渲染）。
+- [x] T-013 只读性：面板只改内存状态，全程不触发任何 PUT（无 066 偏好/基线写接口调用）。**未做**：版本号前后比对的自动化断言。
+- [ ] T-014 未登录 / 切换租户时清空面板状态**未专门实现**（依赖组件重建与 `hydrate` 重新拉基线；无显式清空逻辑）。
 
 ## Phase 6 · 验证
 
-- [ ] V-001 chat-api 单测：新增 `tests/capability_preferences/test_turn_selection.py`（合并顺序 / 越权剔除 / 零回归），并保证既有 9 套 93 项不回归
-- [ ] V-002 前端 `./node_modules/.bin/vue-tsc --noEmit` 与 `vite build` 通过；产物 chunk 中 `n-*` resolveComponent 字面量为 0
-- [ ] V-003 本地栈端到端（`runtime_mode=on_demand` 已就绪）：新建会话打开 ⊕ → 默认已勾 → 改选插件/库/记忆范围 → 发送 → 校验本轮生效，下一轮回落
-- [ ] V-004 零回归对比：不打开面板直接发送，请求体与改动前逐字段 diff 为空
+- [x] V-001 `./.venv/bin/python -m pytest tests/capability_preferences -q` → **111 passed**（既有 93 + 新增 `test_turn_selection.py` 18），EXIT=0。
+- [x] V-002 `vue-tsc --noEmit` = 48 个既有错误（与改动前基线同集合，新增/改动文件 0 错）；`vite build` ✓ built；新增文件无 `n-*` 字面量。
+- [x] V-003 本地栈端到端（`user-web:067wip` / `chat-api:067wip`）：⊕ → 插件面板 5 个候选、默认勾选与基线一致的 3 个 → 取消 1 个 + 记忆切「项目记忆」→ 发送请求体含 `selectedPluginIds`(2) 与 `memoryScope:"project"` → 下一轮发送请求体无这两个键（回落基线）。
+- [x] V-004 零回归：未改选时直接发送，请求体键集合 = `modelId / knowledgeQaEnabled / timezone / messages / output_spec`，与 067 改动前逐字段一致。
 
 ## 已知阻塞与口径（不隐藏）
 
 - **知识库权威可见性**：同 066 T-014，权威来源不在 chat-api（仅有 `knowledge_directories` / `personal_knowledge_directories` / `knowledge_documents` 投影）。067 口径：候选由客户端按可见集合过滤，服务端只做结构校验并剔除不可解析 id，不新增授权判定。
-- **门户资产包 / 记忆沉淀开关**：本期不做，见 spec Non-Goals；资产包会话语义待产品定义。
+- **门户资产包 / 记忆沉淀开关**：本期不做，见 spec Non-Goals；资产包会话语义待产品定义（已与用户确认按此项暂缓）。
+- **运行镜像 tag**：本地验证用 `localhost:5000/{chat-api,user-web}:067wip`，`.env` 仍指向 `8b429f25` / `391e8ac0`；正式发布需重新打 tag 并同步 `.env`。

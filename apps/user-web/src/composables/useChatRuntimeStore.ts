@@ -186,6 +186,11 @@ type SendInput = {
   images: File[]
   documents: PendingRuntimeDocument[]
   knowledgeQaEnabled: boolean
+  /** 067 本轮能力选择（仅本轮，不落库）：插件多选 / 本体范围 / 记忆检索范围 / 知识库范围。 */
+  selectedPluginIds?: string[]
+  ontology?: { scope: 'all' | 'selected'; ids: string[] }
+  memoryScope?: string
+  knowledgeBaseIds?: string[]
   selectedSkillId?: string
   modelId?: string
   /** 会话归属的项目 ID；新建会话时由后端写入 session.project_id。 */
@@ -877,6 +882,10 @@ function buildChatStreamRequest(pane: ChatRuntimePane, input: SendInput) {
   return {
     modelId: input.modelId || undefined,
     knowledgeQaEnabled: input.knowledgeQaEnabled,
+    selectedPluginIds: input.selectedPluginIds?.length ? input.selectedPluginIds : undefined,
+    ontology: input.ontology,
+    memoryScope: input.memoryScope || undefined,
+    knowledgeBaseIds: input.knowledgeBaseIds?.length ? input.knowledgeBaseIds : undefined,
     timezone: input.timezone,
     messages: pane.messages.slice(0, -1).map(toApiChatMessage),
     output_spec: {

@@ -42,6 +42,7 @@ class ModelProfileCompiler:
         conversation: bool = True,
         preferred_plugin_ids: Sequence[str] | None = None,
         disabled_tool_ids: Sequence[str] | None = None,
+        selected_plugin_ids: Sequence[str] | None = None,
     ) -> RuntimeProfileSnapshot:
         """Compile a snapshot.
 
@@ -51,6 +52,8 @@ class ModelProfileCompiler:
 
         ``preferred_plugin_ids`` 是 066 的插件偏好：``None`` 表示没有插件偏好（走上面
         的 065 语义）；空序列或非空序列都表示"存在偏好"，此时按并集放置。
+        ``selected_plugin_ids`` 是 067 的本轮多选：与偏好 eager 取并集，不可见 id 剔除；
+        ``None`` 与空序列都表示"本轮未声明"，走下面的 065 原路径。
         """
         authorized_model_id = model_instance_id
         if self._model_access_policy is not None and user_id:
@@ -81,6 +84,12 @@ class ModelProfileCompiler:
         ) if self._skill_compiler else None
         all_plugins = await self._plugin_catalog.list_enabled(tenant_id, user_id) if self._plugin_catalog else ()
         on_demand = bool(user_id) and await uses_on_demand_runtime()
+        # 067 FR-002 / FR-009：本轮多选先收敛到可见插件集合，不可见即静默剔除
+        # （单值 ``selected_plugin_id`` 的 065 严格语义保持不变）。
+        explicit_plugin_ids = {
+            str(item) for item in (selected_plugin_ids or ()) if str(item)
+        } & {str(plugin.get("installation_id") or "") for plugin in all_plugins}
+        explicit_plugin_ids.discard("")
         selected_plugin = None
         if selected_plugin_id:
             selected_plugin = next(
@@ -94,9 +103,13 @@ class ModelProfileCompiler:
         deferred_plugins: tuple[dict[str, Any], ...] = ()
         plugins = all_plugins
         placement = "legacy"
-        if on_demand and conversation and preferred_plugin_ids is not None:
+        if on_demand and conversation and (
+            preferred_plugin_ids is not None or bool(explicit_plugin_ids)
+        ):
             # 066 FR-025 / Q7：常驻 = 偏好 eager ∪ 本轮显式选中，其余按需拉起。
-            resident_ids = {str(item) for item in preferred_plugin_ids if str(item)}
+            # 067 FR-002：本轮多选同口径；不可见 id 已在上面剔除，不进常驻集合。
+            resident_ids = {str(item) for item in (preferred_plugin_ids or ()) if str(item)}
+            resident_ids.update(explicit_plugin_ids)
             if selected_plugin is not None:
                 resident_ids.add(str(selected_plugin.get("installation_id") or ""))
             resident: list[dict[str, Any]] = []

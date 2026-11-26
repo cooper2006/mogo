@@ -8,6 +8,13 @@ import type { ChatDocumentKind, PendingDocument } from './types'
 import { NModal } from 'naive-ui'
 import SkillFeedbackPanel from '../skills/SkillFeedbackPanel.vue'
 import ComposerActionButton from './ComposerActionButton.vue'
+import {
+  useComposerCapabilities,
+  type ComposerCapabilityPanelName,
+  type ComposerCapabilitySelection,
+} from '../../composables/useComposerCapabilities'
+import ComposerAttachmentMenu from './ComposerAttachmentMenu.vue'
+import ComposerCapabilityPanel from './ComposerCapabilityPanel.vue'
 
 interface PendingImage {
   file: File
@@ -27,10 +34,12 @@ const props = defineProps<{
   tenantId?: string
   allowKnowledge?: boolean
   allowSkills?: boolean
+  /** 067：会话 id，用于拉取会话能力基线；新建会话为空串 → 按偏好预填。 */
+  sessionId?: string
 }>()
 
 const emit = defineEmits<{
-  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string }): void
+  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[] }): void
   (e: 'stop'): void
   (e: 'select-model', modelId: string): void
   (e: 'image-preview', payload: { src: string; alt: string }): void
@@ -46,7 +55,21 @@ const imageInputRef = ref<HTMLInputElement | null>(null)
 const documentInputRef = ref<HTMLInputElement | null>(null)
 const attachmentMenuOpen = ref(false)
 const attachmentMenuRef = ref<HTMLElement | null>(null)
-const knowledgeQaEnabled = ref(false)
+// 067：⊕ 菜单「本轮能力」——候选只读、状态仅本轮，默认值取会话基线（066）。
+const capability = useComposerCapabilities({ userId: props.userId, tenantId: props.tenantId })
+const capabilityOpenPanel = capability.openPanel
+const capabilityOptions = capability.options
+const capabilitySelection = capability.selection
+const capabilityLoading = capability.loading
+const capabilityDegraded = capability.degraded
+const capabilityNotice = capability.notice
+/** 知识问答开关与面板同源：避免本地默认值覆盖服务端基线回落（FR-014）。 */
+const knowledgeQaEnabled = computed({
+  get: () => capabilitySelection.knowledgeQaEnabled,
+  set: (value: boolean) => {
+    capabilitySelection.knowledgeQaEnabled = value === true
+  },
+})
 const modelDropdownOpen = ref(false)
 const modelSelectorRef = ref<HTMLElement | null>(null)
 // 模型下拉面板：Teleport 到 body 最外层渲染，避免被 ChatWindow 的 overflow-hidden 裁剪；
@@ -142,6 +165,46 @@ function revokePendingImage(url: string) {
 
 function closeAttachmentMenu() {
   attachmentMenuOpen.value = false
+}
+
+/** 067：⊕ 菜单「本轮能力」入口——首次展开时拉候选并按会话基线预填。 */
+function openCapabilityPanel(name: ComposerCapabilityPanelName) {
+  closeSkillPicker()
+  capability.togglePanel(name)
+  if (capabilityOpenPanel.value === name) {
+    void capability.hydrate(props.sessionId || '', { userId: props.userId, tenantId: props.tenantId })
+  }
+}
+
+function onCapabilityChange(patch: Partial<ComposerCapabilitySelection>) {
+  capability.applyPatch(patch)
+  if ('skillId' in patch) syncSkillFromCapability()
+}
+
+/** 面板选技能 → 同步输入区技能 chip（单一状态源，避免双入口分叉）。 */
+function syncSkillFromCapability() {
+  const id = capabilitySelection.skillId
+  if (!id) {
+    selectedSkill.value = null
+    return
+  }
+  const option = capabilityOptions.skills.find((item) => item.value === id)
+  selectedSkill.value = {
+    id,
+    tenantId: props.tenantId || 'default',
+    name: option?.label || id,
+    description: '',
+    scenario: '',
+    type: 'ordinary',
+    sourceScope: 'user',
+    enabled: true,
+  }
+}
+
+/** 本轮已发出：改选不延续，状态回到会话基线（FR-002）。 */
+function restoreCapabilityBaseline() {
+  selectedSkill.value = null
+  capability.restoreBaseline()
 }
 
 function closeSkillPicker() {
@@ -437,6 +500,7 @@ function setSkillPickerScope(scope: 'all' | 'user' | 'organization') {
 
 function selectSkill(skill: SelectableSkillItem) {
   selectedSkill.value = skill
+  capability.applyPatch({ skillId: skill.id })
   const range = skillTriggerRange.value
   if (range) {
     userInput.value = `${userInput.value.slice(0, range.start)}${userInput.value.slice(range.end)}`
@@ -489,6 +553,8 @@ function isImeCompositionKey(event: KeyboardEvent) {
 
 function clearSelectedSkill() {
   selectedSkill.value = null
+  // 067 FR-004：面板与输入区下拉共用同一份本轮状态。
+  capability.applyPatch({ skillId: '' })
 }
 
 function onSkillPickerScroll(event: Event) {
@@ -554,16 +620,22 @@ async function sendMessage() {
   }
   pendingImages.value = []
   pendingDocuments.value = []
+  // 067：面板改选只在内存里，随本轮请求发出；与基线相同的键不出现（FR-014）。
+  const capabilityPayload = capability.toPayload()
   emit('send', {
     text,
     images: imageFiles,
     documents: documentFiles,
     knowledgeQaEnabled: knowledgeQaEnabled.value,
-    selectedSkillId: selectedSkill.value?.id || undefined,
+    selectedSkillId: capabilitySelection.skillId || undefined,
     modelId: props.selectedModelId || undefined,
     employeeId: selectedEmployeeId.value || undefined,
+    selectedPluginIds: capabilityPayload.selectedPluginIds,
+    ontology: capabilityPayload.ontology,
+    memoryScope: capabilityPayload.memoryScope,
+    knowledgeBaseIds: capabilityPayload.knowledgeBaseIds,
   })
-  selectedSkill.value = null
+  restoreCapabilityBaseline()
   selectedEmployeeId.value = null
 }
 
@@ -909,60 +981,33 @@ watch(() => props.allowSkills, (allowed) => {
           style="min-height: 36px;"
         ></textarea>
         <div class="composer-footer flex min-h-8 items-center gap-1.5">
-        <div ref="attachmentMenuRef" class="relative">
-          <button
-            class="flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-100"
-            :disabled="running"
-            :aria-label="locale === 'zh' ? '添加附件' : 'Add attachment'"
-            @click.stop="toggleAttachmentMenu"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-          </button>
+        <div ref="attachmentMenuRef" class="relative shrink-0" style="width: 1.75rem">
+          <ComposerAttachmentMenu
+            :open="attachmentMenuOpen"
+            :running="running"
+            :allow-knowledge="allowKnowledge"
+            :knowledge-qa-enabled="knowledgeQaEnabled"
+            :knowledge-label="t('chat.knowledge_qa')"
+            @toggle="toggleAttachmentMenu"
+            @image="selectImageAttachment"
+            @document="selectDocumentAttachment"
+            @knowledge="toggleKnowledgeQa"
+            @capability="openCapabilityPanel"
+          />
           <div
-            v-if="attachmentMenuOpen"
-            class="absolute bottom-9 left-0 min-w-[220px] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg"
+            v-if="attachmentMenuOpen && capabilityOpenPanel"
+            class="absolute bottom-9 z-20 ml-2 w-80 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg"
+            style="left: 100%; max-width: calc(100vw - 2rem); max-height: min(60vh, 420px)"
           >
-            <button
-              class="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-              @click="selectImageAttachment"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                <polyline points="21 15 16 10 5 21"></polyline>
-              </svg>
-              {{ t('chat.upload_image') }}
-            </button>
-            <button
-              class="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-              @click="selectDocumentAttachment"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <line x1="10" y1="9" x2="8" y2="9"></line>
-              </svg>
-              {{ t('chat.upload_document') }}
-            </button>
-            <button
-              v-if="allowKnowledge !== false"
-              class="flex w-full items-center gap-2 whitespace-nowrap px-3 py-2 text-sm hover:bg-slate-50"
-              :class="knowledgeQaEnabled ? 'bg-blue-50 text-blue-700' : 'text-slate-700'"
-              :aria-pressed="knowledgeQaEnabled"
-              @click="toggleKnowledgeQa"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path>
-                <path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4"></path>
-                <path d="M12 17h.01"></path>
-              </svg>
-              {{ t('chat.knowledge_qa') }}
-            </button>
+            <ComposerCapabilityPanel
+              :panel="capabilityOpenPanel"
+              :options="capabilityOptions"
+              :selection="capabilitySelection"
+              :loading="capabilityLoading"
+              :degraded="capabilityDegraded"
+              :notice="capabilityNotice"
+              @change="onCapabilityChange"
+            />
           </div>
         </div>
         <slot name="model-actions" />

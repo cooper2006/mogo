@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { t } from '../../composables/i18n'
+import { computed, ref } from 'vue'
+import { t, useLocale } from '../../composables/i18n'
+import type { ComposerCapabilityPanelName } from '../../composables/useComposerCapabilities'
 
 defineProps<{
   open: boolean
@@ -15,9 +16,24 @@ const emit = defineEmits<{
   (e: 'image'): void
   (e: 'document'): void
   (e: 'knowledge'): void
+  /** 067：打开某一类「本轮能力」面板（由 ChatComposer 交给 ComposerCapabilityPanel 渲染）。 */
+  (e: 'capability', name: ComposerCapabilityPanelName): void
 }>()
 const root = ref<HTMLElement | null>(null)
 defineExpose({ root })
+
+const { locale } = useLocale()
+const text = (zh: string, en: string) => (locale.value === 'zh' ? zh : en)
+
+/** 067 FR-001：插件 → 知识 → 技能 → 本体 → 记忆 固定顺序（与 Q4 的 chip 顺序一致）。 */
+const capabilityItems = computed<Array<{ name: ComposerCapabilityPanelName; label: string; icon: string }>>(() => [
+  { name: 'plugins', label: text('插件', 'Plugins'), icon: 'puzzle' },
+  { name: 'knowledge', label: text('知识', 'Knowledge'), icon: 'book' },
+  { name: 'skill', label: text('技能', 'Skill'), icon: 'zap' },
+  { name: 'ontology', label: text('本体', 'Ontologies'), icon: 'nodes' },
+  { name: 'memory', label: text('记忆', 'Memory'), icon: 'database' },
+])
+
 </script>
 
 <template>
@@ -35,8 +51,12 @@ defineExpose({ root })
           </button>
           <div
             v-if="open"
-            class="absolute bottom-9 left-0 min-w-[220px] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg"
+            class="absolute bottom-9 left-0 min-w-[13rem] max-w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg"
           >
+            <!-- 分组一：上传（保持既有三项行为与 emit 名不变） -->
+            <div class="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              {{ text('上传', 'Upload') }}
+            </div>
             <button
               class="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
               @click="emit('image')"
@@ -61,6 +81,7 @@ defineExpose({ root })
               </svg>
               {{ t('chat.upload_document') }}
             </button>
+            <!-- 066 既有入口：保留在原位置（是否隐藏由 ChatComposer 决定，不在此删除） -->
             <button
               v-if="allowKnowledge !== false"
               class="flex w-full items-center gap-2 whitespace-nowrap px-3 py-2 text-sm hover:bg-slate-50"
@@ -74,6 +95,62 @@ defineExpose({ root })
                 <path d="M12 17h.01"></path>
               </svg>
               {{ knowledgeLabel }}
+            </button>
+
+            <div class="my-1 border-t border-gray-100"></div>
+
+            <!-- 分组二：本轮能力（FR-001；改选只作用于本轮） -->
+            <div class="flex items-center justify-between gap-2 px-3 pb-1 pt-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                {{ text('本轮能力', 'This turn') }}
+              </span>
+              <span class="shrink-0 text-[10px] text-slate-400">{{ text('下一轮回到默认', 'Resets next turn') }}</span>
+            </div>
+            <button
+              v-for="item in capabilityItems"
+              :key="item.name"
+              class="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              @click="emit('capability', item.name)"
+            >
+              <svg
+                v-if="item.icon === 'puzzle'"
+                xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <path d="M10 3.5a2.5 2.5 0 0 1 5 0V5h3a1 1 0 0 1 1 1v3h1.5a2.5 2.5 0 0 1 0 5H19v3a1 1 0 0 1-1 1h-3v1.5a2.5 2.5 0 0 1-5 0V18H7a1 1 0 0 1-1-1v-3H4.5a2.5 2.5 0 0 1 0-5H5V6a1 1 0 0 1 1-1h3z"></path>
+              </svg>
+              <svg
+                v-else-if="item.icon === 'book'"
+                xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+              </svg>
+              <svg
+                v-else-if="item.icon === 'zap'"
+                xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+              <svg
+                v-else-if="item.icon === 'nodes'"
+                xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="3"></circle>
+                <circle cx="5" cy="5" r="2"></circle>
+                <circle cx="19" cy="5" r="2"></circle>
+                <circle cx="5" cy="19" r="2"></circle>
+                <circle cx="19" cy="19" r="2"></circle>
+                <path d="M6.6 6.6 9.9 9.9M17.4 6.6 14.1 9.9M6.6 17.4 9.9 14.1M17.4 17.4 14.1 14.1"></path>
+              </svg>
+              <svg
+                v-else
+                xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+                <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
+                <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"></path>
+              </svg>
+              <span class="min-w-0 flex-1 truncate text-left">{{ item.label }}</span>
             </button>
           </div>
         </div>

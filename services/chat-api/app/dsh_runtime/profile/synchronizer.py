@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -49,6 +50,7 @@ class ConversationProfileSynchronizer:
         model_instance_id: str | None = None,
         selected_skill_id: str | None = None,
         selected_command_id: str | None = None,
+        selected_plugin_ids: Sequence[str] | None = None,
     ) -> ProfileSyncResult:
         missing_session = False
         try:
@@ -84,6 +86,9 @@ class ConversationProfileSynchronizer:
         blocked_tools = await disabled_tools(tenant_id, user_id)
         if blocked_tools is not None:
             compile_scope["disabled_tool_ids"] = blocked_tools
+        if selected_plugin_ids:
+            # 067 FR-002：本轮显式多选参与放置；不可见 id 由 compiler 收敛剔除。
+            compile_scope["selected_plugin_ids"] = list(selected_plugin_ids)
         desired = await self._profiles.compile_model_profile(**compile_scope)
         if desired.profile_version == previous_version and not missing_session:
             return ProfileSyncResult(

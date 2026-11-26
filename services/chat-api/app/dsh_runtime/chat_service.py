@@ -158,6 +158,7 @@ class DshChatService:
         user_message_id: str | None = None,
         employee_profile: "EmployeeProfile | None" = None,
         approval_ticket_id: str = "",
+        turn_selection: "TurnCapabilitySelection | None" = None,
     ) -> PreparedTurn:
         gate = self._topic_admission
         if gate is None:
@@ -186,6 +187,11 @@ class DshChatService:
             turn_context["selected_writing_skill_id"] = str(selected_writing_skill_id)
         if selected_skill_id:
             turn_context["selected_skill_id"] = str(selected_skill_id)
+        # 067 FR-011：本轮能力选择（插件多选 / 本体范围 / 记忆范围）进 turn_context。
+        # 空选择不写任何键，未使用选择器时请求与行为逐字段等价（FR-014）。
+        if turn_selection is not None:
+            turn_context.update(turn_selection.turn_context())
+        selection_plugin_ids = list(turn_selection.plugin_ids) if turn_selection is not None else []
         # The initiator is stamped into the durable claimed turn's metadata
         # (claim_turn) for the approval stamp and the initiator-only cancel.
         # Absent means "unknown" and fails closed.
@@ -304,6 +310,7 @@ class DshChatService:
                     user_id=user_id,
                     model_instance_id=sync_model_id,
                     selected_skill_id=selected_skill_id,
+                    selected_plugin_ids=selection_plugin_ids or None,
                 )).binding
             except BindingReplacementConflict as exc:
                 raise ConversationBusyError(

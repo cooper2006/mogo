@@ -126,7 +126,7 @@ const emit = defineEmits<{
   (e: 'open-skills'): void
   (e: 'open-tools'): void
   (e: 'open-knowledge'): void
-  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string }): void
+  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[] }): void
   (e: 'stop'): void
   (e: 'clear-intervention'): void
   (e: 'approval-decided'): void
@@ -2468,6 +2468,7 @@ function formatErrorMessage(raw: string): string {
         :tenant-id="props.tenantId || 'default'"
         :allow-knowledge="allowKnowledge"
         :allow-skills="allowSkills"
+        :session-id="props.sessionId || ''"
         @send="(payload) => emit('send', payload)"
         @stop="emit('stop')"
         @select-model="selectChatModel"

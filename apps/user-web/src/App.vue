@@ -2416,6 +2416,11 @@ async function handlePaneSend(
     images: File[]
     documents: PendingRuntimeDocument[]
     knowledgeQaEnabled: boolean
+    /** 067 本轮能力选择（仅本轮，不写回偏好/基线）。 */
+    selectedPluginIds?: string[]
+    ontology?: { scope: 'all' | 'selected'; ids: string[] }
+    memoryScope?: string
+    knowledgeBaseIds?: string[]
     selectedSkillId?: string
     modelId?: string
     employeeId?: string

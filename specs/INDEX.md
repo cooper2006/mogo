@@ -788,7 +788,7 @@
 - **移植适配（与 plan 假设的差异）**：MOGO host 走 DSH 官方 composition（`ctx.tools.register/execute`）而非 movo `executePluginInvocation`；`MOGO_DSH_PLUGIN_CHILD` env 已存在；`turn_runner.py` 无 movo 插件合并落点（T018 N/A，host 直接消费 `host_payload` 的 `deferredPlugins`）；`movo_origin` 蓝本目录不存在，以升级设计文档附录 A 为唯一移植源码。
 - **闸门结论**：Phase 0 GO（用户授权 + 技术前提核实），T001–T007 判定与三契约定稿已回填 tasks。
 
-## 二十二、2026-11-26 新增特性 067（会话内能力选择器 · spec 阶段）
+## 二十二、2026-11-26 新增特性 067（会话内能力选择器 · 已实现）
 
 > **性质**：066 落地后的**需求缺口补齐**立项。用户原始需求是「会话过程中选择插件、知识、技能、记忆、资产」，而 066 只交付默认值层（偏好 + 会话基线 + 轮级合并），会话内选择器从未成文（066 tasks 的 T-017b 至今未勾）。本轮产出 **spec.md（r2）+ checklists/requirements.md**，plan / tasks 未产出。
 
@@ -799,3 +799,7 @@
 - **r2 修订**：依据用户决策把「记忆检索范围」从 Non-Goals 移入本期（只做范围单选，不做沉淀开关、不做条目级挑选），理由是 066 偏好层已定义 `memory_scope`，会话级只缺一个入参与会话期收窄点。
 - **已知缺口登记**：门户资产包（用户原话的「资产」）仍列 Non-Goals——口径已确认为「门户里已上架的成套资源」，但「挂能力 or 当上下文」的会话语义待产品定义。
 - **reviewer-owned 留白**：`checklists/requirements.md` 31 项 CHK 全部为 `[ ]` 初态，勾选由 reviewer 完成。
+
+- **实现状态（2026-11-26 完成，待提交）**：后端新增 `capability_preferences/turn_selection.py`（轮级选择规范化，空选择返回 `{}`），`dsh_chat.ChatRequest` 接受 `selectedPluginIds` / `ontology{scope,ids}` / `memoryScope`，compiler 支持多值并集并静默剔除不可见插件，`/business-index/search` 支持本体求交，记忆检索按轮级档位在可见集之后收窄。前端新增 `useComposerCapabilities.ts` + `ComposerCapabilityPanel.vue`，`ChatComposer.vue` 接线（⊕ 两组、面板 320px、`toPayload()` 只带差异键、发送后 `restoreBaseline()` 回落）。
+- **验证证据**：`pytest tests/capability_preferences` → 111 passed；`vue-tsc` 48 个既有错误不变（新增文件 0 错）；`vite build` 通过；本地栈实测「改选 2 插件 + 项目记忆 → 请求体带两键 → 下一轮两键消失」，未改选时请求体键集合与改动前完全一致。
+- **未完成项（已在 tasks.md 登记）**：T-008 生效侧专项单测、T-012 chip 溢出折叠（`ComposerSelections.vue` 仍无引用）、T-014 切换租户显式清空、T-003 结构化日志。门户资产包仍为 Non-Goals（用户已确认暂缓）。

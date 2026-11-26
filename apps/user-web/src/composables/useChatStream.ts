@@ -35,6 +35,10 @@ export interface ChatStreamRequest {
   modelId?: string
   output_spec?: Record<string, any>
   knowledgeQaEnabled?: boolean
+  /** 067 本轮能力选择：插件多选 / 本体范围 / 记忆检索范围（未声明则不参与，服务端回落基线）。 */
+  selectedPluginIds?: string[]
+  ontology?: { scope: 'all' | 'selected'; ids: string[] }
+  memoryScope?: string
   knowledgeBaseIds?: string[]
   timezone?: string
 }

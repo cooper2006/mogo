@@ -118,6 +118,16 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
         )
         mem_store = MemoryStore()
         raw_memories = await mem_store.list_for_viewer(viewer=viewer)
+        # 067 FR-015 / FR-016：本轮记忆检索范围（personal / project / department）。
+        # 只在 viewer 已过滤出的可见集合之上收窄，绝不扩面；选定档位后若该档位
+        # 没有可见记忆就是空召回（尊重用户显式要求），不报 4xx（SC-005 / SC-007）。
+        requested_scope = str(context.turn_context.get("memory_scope") or "").strip().lower()
+        if requested_scope:
+            raw_memories = [
+                item
+                for item in raw_memories
+                if str(getattr(item, "scope", "") or "") == requested_scope
+            ]
         memory_candidates, memory_trace = progressive_memory_retrieval(
             raw_memories,
             viewer=viewer,
@@ -126,6 +136,10 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
             session_id=context.conversation_id,
             turn_id=str(arguments.get("turn_id") or ""),
         )
+        if requested_scope and isinstance(memory_trace, dict):
+            # 可观测：本轮请求范围与实际生效候选数（SC-007 的复核依据）。
+            memory_trace["requested_scope"] = requested_scope
+            memory_trace["candidate_count"] = len(memory_candidates)
     except Exception as exc:
         log_print(f"[enterprise_capabilities.runtime.adapters.knowledge_search] suppressed {type(exc).__name__}: {exc}", flush=True)
         memory_candidates, memory_trace = [], {}

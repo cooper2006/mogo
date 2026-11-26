@@ -16,7 +16,7 @@ Read-only by design: MOGO never writes back to source business systems.
 from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -33,6 +33,8 @@ router = APIRouter(prefix="/api/v1/business-index", dependencies=[Depends(requir
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=512)
     top_n: int = Field(default=8, ge=1, le=50)
+    ontology_scope: Literal["all", "selected"] | None = None
+    ontology_ids: list[str] | None = None
 
 
 class IndexRequest(BaseModel):
@@ -59,6 +61,13 @@ async def search(
     # 066 FR-019 / FR-020：只有用户在本体偏好里选定子集时才强制过滤；
     # 未设子集 → 传 None，保持 014 既有行为（零回归）。
     ontology_scope = await ontology_filter(principal.tenant_id, principal.user_id)
+    # 067 FR-005：本轮显式选中本体时以请求为准（与可见集合求交，只收窄）；
+    # ``all`` 或未声明 → 沿用上面的偏好结果（零回归）。
+    if payload.ontology_scope == "selected" and payload.ontology_ids:
+        from app.services.ontology_permission import visible_ontology_ids
+
+        visible = await visible_ontology_ids(principal.tenant_id, principal.user_id)
+        ontology_scope = frozenset(payload.ontology_ids) & frozenset(visible)
     hits = await index.semantic_search(
         payload.query,
         tenant_id=principal.tenant_id,
