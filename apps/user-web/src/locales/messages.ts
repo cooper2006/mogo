@@ -348,6 +348,7 @@ export const messages = {
   'app.sidebar.marketplace': { zh: '我的技能', en: 'My Skills' },
   'app.sidebar.tools': { zh: '我的工具', en: 'My Tools' },
   'app.sidebar.plugins': { zh: '我的插件', en: 'My Plugins' },
+  'app.sidebar.preferences': { zh: '偏好设置', en: 'Preferences' },
   'app.project': { zh: '项目', en: 'Project' },
   'app.project.create': { zh: '新建项目', en: 'Create Project' },
   'app.project.name': { zh: '项目名称', en: 'Project Name' },

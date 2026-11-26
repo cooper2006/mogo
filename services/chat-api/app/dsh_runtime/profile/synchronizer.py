@@ -6,6 +6,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from app.capability_preferences.placement import plugin_placement
+from app.capability_preferences.effective import disabled_tools
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
 from app.dsh_runtime.errors import DshSessionMissingError, DshTransportError
@@ -66,12 +68,23 @@ class ConversationProfileSynchronizer:
         scope = await selected_plugin_scope(
             tenant_id, user_id, skill_id=selected_skill_id, command_id=selected_command_id,
         )
-        desired = await self._profiles.compile_model_profile(
-            tenant_id=tenant_id,
-            user_id=user_id,
-            model_instance_id=desired_model_id,
+
+        # 066 FR-025：插件偏好只在按需模式下接管放置；读不到偏好时不传该键，
+        # 让编译链路走 065 原路径（FR-033 零回归）。
+        plugin_preference = await plugin_placement(tenant_id, user_id)
+        compile_scope: dict[str, Any] = {
+            "tenant_id": tenant_id,
+            "user_id": user_id,
+            "model_instance_id": desired_model_id,
             **scope,
-        )
+        }
+        if plugin_preference is not None:
+            compile_scope["preferred_plugin_ids"] = plugin_preference
+        # 066 FR-021：工具减法同样只在"有减法项"时才进编译实参（零回归）。
+        blocked_tools = await disabled_tools(tenant_id, user_id)
+        if blocked_tools is not None:
+            compile_scope["disabled_tool_ids"] = blocked_tools
+        desired = await self._profiles.compile_model_profile(**compile_scope)
         if desired.profile_version == previous_version and not missing_session:
             return ProfileSyncResult(
                 binding=restored,

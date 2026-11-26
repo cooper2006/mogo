@@ -264,6 +264,8 @@ async def request_logging_middleware(request, call_next):
 from app.api.endpoints import (
     a2a,
     auth,
+    capability_baseline,
+    capability_preferences,
     context_space,
     dsh_chat,
     dsh_session_versioning,
@@ -361,6 +363,8 @@ app.include_router(token_usage.router, prefix="/api/v1")
 app.include_router(quota.router, prefix="/api/v1")
 app.include_router(scheduled_tasks.router, prefix="/api/v1")
 app.include_router(shortcuts.router, prefix="/api/v1")
+app.include_router(capability_preferences.router, prefix="/api/v1")
+app.include_router(capability_baseline.router, prefix="/api/v1")
 app.include_router(browser_ws_endpoint.router, prefix="/api/v1")
 app.include_router(dsh_model_gateway.router)
 app.include_router(dsh_tool_gateway.internal_router)

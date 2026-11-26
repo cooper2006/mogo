@@ -68,6 +68,7 @@ const SessionTrajectoryView = defineAsyncComponent(() => import('./features/exec
 const SkillsPage = defineAsyncComponent(() => import('./components/MySkillsPage.vue'))
 const ToolsPage = defineAsyncComponent(() => import('./components/MyToolsPage.vue'))
 const PluginsPage = defineAsyncComponent(() => import('./components/MyPluginsPage.vue'))
+const CapabilityPreferencesPage = defineAsyncComponent(() => import('./components/CapabilityPreferencesPage.vue'))
 const KnowledgePage = defineAsyncComponent(() => import('./components/MyKnowledgePage.vue'))
 // 017 T029：我的记忆（三范围使用端；项目成员编辑仍归 049 MemberPicker，此处零改动）。
 const MyMemoriesPage = defineAsyncComponent(() => import('./components/MyMemoriesPage.vue'))
@@ -164,7 +165,7 @@ const projectMenuOpenFor = ref<string | null>(null)
 const editingProjectId = ref<string | null>(null)
 const editingProjectTitle = ref('')
 const renamingProjectId = ref<string | null>(null)
-const currentView = ref<'chat' | 'skills' | 'tools' | 'plugins' | 'knowledge' | 'skill-config' | 'composite-editor' | 'token-usage' | 'scheduled-tasks' | 'ontology-grants' | 'orchestration' | 'approval-todos' | 'portal' | 'memories'>('chat')
+const currentView = ref<'chat' | 'skills' | 'tools' | 'plugins' | 'knowledge' | 'skill-config' | 'composite-editor' | 'token-usage' | 'scheduled-tasks' | 'ontology-grants' | 'orchestration' | 'approval-todos' | 'portal' | 'memories' | 'capability-preferences'>('chat')
 const scheduledTaskInitialPrompt = ref('')
 const scheduledTaskInitialSessionId = ref<string | null>(null)
 const scheduledTaskCreateRequestKey = ref(0)
@@ -1257,6 +1258,7 @@ function resolveViewFromPath(pathname: string) {
   if (path === '/approval-todos') return 'approval-todos'
   if (path === '/portal') return 'portal'
   if (path === '/memories') return 'memories'
+  if (path === '/preferences') return 'capability-preferences'
   return 'chat'
 }
 
@@ -1271,6 +1273,7 @@ function routePathForView(view: typeof currentView.value) {
   if (view === 'approval-todos') return '/approval-todos'
   if (view === 'portal') return '/portal'
   if (view === 'memories') return '/memories'
+  if (view === 'capability-preferences') return '/preferences'
   if (view === 'skills' || view === 'skill-config' || view === 'composite-editor') return '/skills'
   return '/'
 }
@@ -1398,6 +1401,10 @@ function openToolsPage() {
 
 function openPluginsPage() {
   navigateTo('plugins')
+}
+
+function openCapabilityPreferencesPage() {
+  navigateTo('capability-preferences')
 }
 
 function openKnowledgePage() {
@@ -3097,6 +3104,19 @@ const chatPaneActions: AppChatPaneActions = {
           <span>{{ t('plugins.sidebar') }}</span>
         </button>
         <button
+          v-if="isLoggedIn"
+          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          :class="currentView === 'capability-preferences'
+            ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold'
+            : 'text-gray-700 hover:bg-gray-200/50'"
+          @click="openCapabilityPreferencesPage"
+        >
+          <span class="text-gray-500">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zm8.94 3a8.99 8.99 0 0 0-.6-2.32l1.62-1.42l-2-3.46l-2.06.78A9.03 9.03 0 0 0 14 3.44L13.66 1h-3.32L10 3.44c-.7.2-1.36.5-1.9.94l-2.06-.78l-2 3.46l1.62 1.42A9 9 0 0 0 3.06 11H1v3.32l2.06.28c.16.83.44 1.6.84 2.3l-1.62 1.42l2 3.46l2.06-.78c.55.44 1.2.74 1.9.94L8.66 24h3.32l.34-2.06c.7-.2 1.36-.5 1.9-.94l2.06.78l2-3.46l-1.62-1.42c.4-.7.68-1.47.84-2.3L21 14.32V11h-2.06z"/></svg>
+          </span>
+          <span>{{ t('app.sidebar.preferences') }}</span>
+        </button>
+        <button
           v-if="canUseTools"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
           :class="currentView === 'knowledge' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
@@ -3384,6 +3404,13 @@ const chatPaneActions: AppChatPaneActions = {
         </div>
         <div v-else-if="currentView === 'plugins'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
           <PluginsPage />
+        </div>
+        <div v-else-if="currentView === 'capability-preferences'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
+          <CapabilityPreferencesPage
+            :userId="getUserId() || ''"
+            :tenantId="getTenantId()"
+            :session-id="currentSessionId || ''"
+          />
         </div>
         <div v-else-if="currentView === 'knowledge'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
           <KnowledgePage

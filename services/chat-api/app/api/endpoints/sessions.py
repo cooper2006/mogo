@@ -25,6 +25,7 @@ from app.dsh_runtime.session_live import (
     revision_digest,
 )
 from app.utils.oss_uploader import AliyunOSSUploader
+from app.capability_preferences.baseline import materialize_quietly
 from app.llm.factory import get_llm_client
 from app.llm.types import Message, Role
 from app.context_engine.compactor import context_compactor
@@ -705,6 +706,12 @@ async def create_session(
             employee_id=str(payload.employee_id),
             profile=resolved_profile,
         )
+    # 066 FR-005：新建会话时把"我的默认"物化为本会话基线；物化失败不影响建会话。
+    await materialize_quietly(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        session_id=str(session_doc.get("_id") or ""),
+    )
     return ApiResponse(code=0, message="success", data=_serialize_session(session_doc))
 
 

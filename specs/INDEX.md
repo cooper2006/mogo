@@ -771,19 +771,19 @@
 
 ## 二十、2026-11-26 新增特性 066（普通用户会话能力偏好 · spec 阶段）
 
-> **性质**：SDD 正向推进的**新特性立项**，按用户指令「先落地 spec 文档」，本轮只产出 spec 阶段资产（**spec.md + checklists/requirements.md**），plan / tasks / quickstart 未产出。输入为用户提供的设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md`（仓库根，未跟踪；mogo 版，蓝本为 movo 同名文档）。
+> **性质**：SDD 正向推进的**新特性立项**，按用户指令「先落地 spec 文档」，本轮只产出 spec 阶段资产（**spec.md + checklists/requirements.md**），plan / tasks / quickstart 未产出。输入为用户提供的设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md`（仓库根，未跟踪；mogo 版，蓝本为 movo 同名文档）。**r2（同日）**：依据 065 落地（commit `62550b12`）修订插件段口径——从「不承载模式字段」改为「承接 065 FR-010」，见 spec 顶部修订记录行。
 
-- **定位**：普通用户的**跨会话能力偏好层**——技能、插件常用集合、知识库默认范围与问答模式、记忆范围与自动沉淀开关、默认数字员工、默认模型、工具减法项、本体使用范围八段；并显式区分「本次（本轮，不落盘）/ 本会话（会话基线）/ 我的默认（偏好）」三层写入语义。
-- **规模**：6 个用户故事（US1 新会话自动带默认 · US2 三层写入 · US3 记忆范围与沉淀 · US4 默认员工 · US5 本体常用范围 · US6 失效与越权安全），FR-001~FR-031，SC-001~SC-009，Q1~Q6 待澄清项均带已定默认值。
-- **硬约束**：零回归——无偏好文档、偏好未设置默认员工的会话行为与上线前逐字段一致（FR-031 / SC-004）；工具无加法授权路径（只允许关闭默认工具，FR-021）；本体只做选择不做授权，生效值恒为「用户选择 ∩ 当前可见授权」（FR-019 / SC-009）。
-- **与既有特性的边界**（spec §现状与依赖边界）：不改 017 记忆三范围与 L0/L1/L2 沉淀、030 本体授权写入口、051 员工档案物化快照与「未声明员工零回归」、037/053 资源可见性；**插件 eager/deferred 模式字段归 065**，本特性不重复定义、065 未就绪时偏好不承载该值（FR-023 / Q4）。
-- **spec 阶段修正设计文档两处口径**：① L4 轮次级入参实际只有 `modelId` / `knowledgeBaseIds` / `knowledgeQaEnabled` 与 `output_spec.selected_skill_id` 通道，spec 以「轮次级入参」表述能力语义，不假设不存在的入参；② 设计文档「MOGO 无 deferred 运行时」的假设已被在途 065 推翻（`dsh_runtime/profile/models.py` 已含 `deferred_plugins`），故改为上下游衔接口径。
-- **reviewer-owned 留白**：`checklists/requirements.md` 26 项 CHK 全部为 `[ ]` 初态，勾选由 reviewer 完成；本轮未勾选、未预判通过。
+- **定位**：普通用户的**跨会话能力偏好层**——技能、插件常用集合与插件执行模式、知识库默认范围与问答模式、记忆范围与自动沉淀开关、默认数字员工、默认模型、工具减法项、本体使用范围八段；并显式区分「本次（本轮，不落盘）/ 本会话（会话基线）/ 我的默认（偏好）」三层写入语义。
+- **规模**：7 个用户故事（US1 新会话自动带默认 · US2 三层写入 · US3 记忆范围与沉淀 · US4 默认员工 · US5 本体常用范围 · US6 失效与越权安全 · US7 常用插件默认常驻），FR-001~FR-033，SC-001~SC-010，Q1~Q7 待澄清项均带已定默认值。
+- **硬约束**：零回归——无偏好文档、偏好未设置默认员工的会话行为与上线前逐字段一致（FR-033 / SC-004）；工具无加法授权路径（只允许关闭默认工具，FR-021）；本体只做选择不做授权，生效值恒为「用户选择 ∩ 当前可见授权」（FR-019 / SC-009）；运行模式非按需时偏好 deferred 不参与放置（fail-closed 降级，FR-025 / SC-010）。
+- **与既有特性的边界**（spec §现状与依赖边界）：不改 017 记忆三范围与 L0/L1/L2 沉淀、030 本体授权写入口、051 员工档案物化快照与「未声明员工零回归」、037/053 资源可见性；**插件 eager/deferred 模式由本特性承接 065 FR-010**（065 明示该扩展属下游特性），写入受运行模式一致性约束（非按需写 deferred 一律 422），放置期取「偏好 eager ∪ 轮级显式选中」并做降级（FR-023~FR-025 / Q4 / Q7）。
+- **spec 阶段修正设计文档两处口径**：① L4 轮次级入参实际只有 `modelId` / `knowledgeBaseIds` / `knowledgeQaEnabled` 与 `output_spec.selected_skill_id` 通道，spec 以「轮次级入参」表述能力语义，不假设不存在的入参；② 设计文档「MOGO 无 deferred 运行时」的假设已被 065 推翻——065 已于同日落地（commit `62550b12`），故改为承接口径：偏好插件段模式由本特性落地（见 r2 修订记录、FR-023~FR-025 / SC-010）。
+- **reviewer-owned 留白**：`checklists/requirements.md` 28 项 CHK 全部为 `[ ]` 初态，勾选由 reviewer 完成；本轮未勾选、未预判通过。
 
 ## 二十一、2026-11-26 特性 065 落地（插件按需装载 · 代码与测试阶段）
 
 - **Status**: Implemented（代码、集成测试、镜像重建与真机分层 E2E 全部完成；T001–T037 均勾选，详见 tasks「交付证据」节）。残留：真实带契约插件的惰性执行/复用/回收真机 E2E 由单测覆盖。
-- **四步依赖全落地**：① 控制面 `runtime_mode`（sandbox-manager 合并写 + GET/PUT + chat-api fail-closed 查询）；② 数据面三态编译（全 defer / 单选 eager / 关闭零回归）+ 契约供数链；③ host 面惰性编排（registry/tools + container pool + kernel + `/deferred-tool` 路由 + model-profile 校验）；④ 偏好 `plugins.mode` 扩展属下游 066，不在本特性范围。
+- **四步依赖全落地**：① 控制面 `runtime_mode`（sandbox-manager 合并写 + GET/PUT + chat-api fail-closed 查询）；② 数据面三态编译（全 defer / 单选 eager / 关闭零回归）+ 契约供数链；③ host 面惰性编排（registry/tools + container pool + kernel + `/deferred-tool` 路由 + model-profile 校验）；④ 偏好 `plugins.mode` 扩展属下游 066，不在本特性范围（**066 spec r2 已承接**，见 §二十）。
 - **零回归门禁**：既有测试零修改；chat-api `tests/dsh_runtime/` 改动版失败集合为基线子集（45 vs 51，无新增）；host 191 pass / 13 fail 与基线逐项一致；sandbox 10 passed。
 - **移植适配（与 plan 假设的差异）**：MOGO host 走 DSH 官方 composition（`ctx.tools.register/execute`）而非 movo `executePluginInvocation`；`MOGO_DSH_PLUGIN_CHILD` env 已存在；`turn_runner.py` 无 movo 插件合并落点（T018 N/A，host 直接消费 `host_payload` 的 `deferredPlugins`）；`movo_origin` 蓝本目录不存在，以升级设计文档附录 A 为唯一移植源码。
 - **闸门结论**：Phase 0 GO（用户授权 + 技术前提核实），T001–T007 判定与三契约定稿已回填 tasks。

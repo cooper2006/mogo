@@ -9,6 +9,12 @@ from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.capability_preferences.effective import knowledge_defaults
+from app.capability_preferences.turn_defaults import (
+    resolve_default_employee,
+    resolve_default_model,
+    turn_capability_document,
+)
 from app.api.endpoints.auth import _resolve_session_user
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -274,6 +280,7 @@ async def _start_chat_completions(
     employee_model_id: str | None = None
     # 会话权威项目归属（046 FR-004）：已有会话以其 chat_sessions.project_id
     # 为准。客户端上报的 output_spec.project_id 只是提示，不得覆盖服务端事实。
+    session_row: dict[str, Any] | None = None
     session_project_id = ""
     if conversation_id:
         try:
@@ -282,7 +289,7 @@ async def _start_chat_completions(
 
             session_row = await get_db().chat_sessions.find_one(
                 {"_id": to_backend_id(conversation_id), "user_id": str(user_id)},
-                {"employee_profile": 1, "project_id": 1},
+                {"employee_profile": 1, "project_id": 1, "capability_baseline": 1},
             )
             session_project_id = str((session_row or {}).get("project_id") or "").strip()
             emp_profile = employee_profile_from_session(session_row or {})
@@ -298,6 +305,12 @@ async def _start_chat_completions(
         except Exception:
             employee_kb_ids = []
             employee_model_id = None
+
+    # 066 FR-004 / FR-009 / FR-012 ~ FR-016：未显式指定的能力回落"本会话基线"（已有
+    # 会话）或"我的默认"（新建会话，FR-005 语义）。读取失败 → 空文档 → 全部走既有路径。
+    capability_defaults = await turn_capability_document(
+        tenant_id=tenant_id, user_id=user_id, session_row=session_row,
+    )
     # 051 FR-003 / D1 修复（2026-11-19）：客户端在 ``output_spec.employee_id`` 声明的
     # 员工只在**新建会话**时生效（已存在会话不可重绑，沿用会话快照）。校验失败即
     # 4xx 返回、不创建会话；通过后把档案交给 ``prepare_turn`` 在会话创建后物化。
@@ -318,10 +331,32 @@ async def _start_chat_completions(
             employee_model_id = str(overrides["model_instance_id"])
         if overrides["agent_id"]:
             output_spec.setdefault("agent_id", str(overrides["agent_id"]))
+    elif not conversation_id:
+        # 066 FR-014 / FR-015：未声明员工的新会话用"我的默认员工"；失效则静默跳过。
+        default_profile = await resolve_default_employee(tenant_id, user_id, capability_defaults)
+        if default_profile is not None:
+            new_employee_profile = default_profile
+            overrides = employee_turn_overrides(default_profile)
+            employee_kb_ids = list(dict.fromkeys(employee_kb_ids + overrides["knowledge_base_ids"]))
+            if overrides["model_instance_id"]:
+                employee_model_id = str(overrides["model_instance_id"])
+            if overrides["agent_id"]:
+                output_spec.setdefault("agent_id", str(overrides["agent_id"]))
+    baseline_knowledge = knowledge_defaults(capability_defaults)
+    if not employee_kb_ids and not request.knowledge_base_ids and baseline_knowledge["base_ids"]:
+        # 066 FR-012：本轮与员工都没指定知识库时，用"我的默认知识库范围"。
+        employee_kb_ids = [str(x) for x in baseline_knowledge["base_ids"] if str(x)]
     effective_kb_ids = list(dict.fromkeys(
         [str(x) for x in (request.knowledge_base_ids or []) if str(x)] + employee_kb_ids
     ))
     effective_model_id = employee_model_id or str(request.model_id or output_spec.get("model_id") or "").strip() or None
+    if effective_model_id is None:
+        # 066 FR-016：未指定模型 → 偏好默认模型；不可用则回落租户默认（保持 None）。
+        effective_model_id = await resolve_default_model(tenant_id, capability_defaults)
+    knowledge_qa_enabled = request.knowledge_qa_enabled
+    if "knowledge_qa_enabled" not in getattr(request, "model_fields_set", set()):
+        if baseline_knowledge["qa_enabled"] is not None:
+            knowledge_qa_enabled = bool(baseline_knowledge["qa_enabled"])
     # 会话归属项目（工作区）：已有会话以服务端 chat_sessions.project_id 为权威；
     # 新建会话时按客户端声明写入（repository.create 默认值为 'default'）。
     # 桌面端 Code 会话不走此字段。
@@ -352,7 +387,7 @@ async def _start_chat_completions(
             timezone_name=request.timezone,
             images=[item.model_dump(mode="json") for item in list(latest.images or [])],
             documents=[item.model_dump(mode="json") for item in list(latest.documents or [])],
-            knowledge_qa_enabled=request.knowledge_qa_enabled,
+            knowledge_qa_enabled=knowledge_qa_enabled,
             knowledge_base_ids=effective_kb_ids,
             trusted_turn_context=trusted_turn_context,
             claim_token=claim_token,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Any
+from collections.abc import Sequence
 
 from .catalog import ModelCatalog
 from .models import RuntimeProfileSnapshot
@@ -39,12 +40,17 @@ class ModelProfileCompiler:
         model_instance_id: str | None = None,
         selected_plugin_id: str | None = None,
         conversation: bool = True,
+        preferred_plugin_ids: Sequence[str] | None = None,
+        disabled_tool_ids: Sequence[str] | None = None,
     ) -> RuntimeProfileSnapshot:
         """Compile a snapshot.
 
         ``selected_plugin_id`` / ``conversation`` default to the legacy full
         eager semantics; callers that do not pass them observe a byte-identical
         profile (FR-002 zero regression).
+
+        ``preferred_plugin_ids`` 是 066 的插件偏好：``None`` 表示没有插件偏好（走上面
+        的 065 语义）；空序列或非空序列都表示"存在偏好"，此时按并集放置。
         """
         authorized_model_id = model_instance_id
         if self._model_access_policy is not None and user_id:
@@ -61,6 +67,15 @@ class ModelProfileCompiler:
             raw_capabilities = [raw_capabilities]
         capabilities = tuple(sorted({str(value) for value in raw_capabilities if str(value)}))
         tools = await self._tool_compiler.compile(tenant_id=tenant_id, user_id=user_id) if self._tool_compiler else ()
+        if disabled_tool_ids:
+            blocked = {str(item) for item in disabled_tool_ids if str(item)}
+            # 只做减法（066 FR-021）：按外部工具 id 或工具名匹配，匹配不上就不影响。
+            tools = tuple(
+                item
+                for item in tools
+                if str(getattr(item, "external_tool_id", "")) not in blocked
+                and str(getattr(item, "name", "")) not in blocked
+            )
         skill_profile = await self._skill_compiler.compile(
             tenant_id=tenant_id, user_id=user_id, tools=tools,
         ) if self._skill_compiler else None
@@ -79,7 +94,23 @@ class ModelProfileCompiler:
         deferred_plugins: tuple[dict[str, Any], ...] = ()
         plugins = all_plugins
         placement = "legacy"
-        if on_demand and conversation:
+        if on_demand and conversation and preferred_plugin_ids is not None:
+            # 066 FR-025 / Q7：常驻 = 偏好 eager ∪ 本轮显式选中，其余按需拉起。
+            resident_ids = {str(item) for item in preferred_plugin_ids if str(item)}
+            if selected_plugin is not None:
+                resident_ids.add(str(selected_plugin.get("installation_id") or ""))
+            resident: list[dict[str, Any]] = []
+            pending: list[dict[str, Any]] = []
+            for plugin in all_plugins:
+                in_resident = str(plugin.get("installation_id") or "") in resident_ids
+                (resident if in_resident else pending).append(plugin)
+            plugins = tuple(resident)
+            deferred_plugins = tuple(
+                {**plugin, "deferred_tool_contracts": plugin.get("deferred_tool_contracts") or ()}
+                for plugin in pending
+            )
+            placement = "deferred" if deferred_plugins else "legacy"
+        elif on_demand and conversation:
             if selected_plugin is not None:
                 plugins = (selected_plugin,)
             else:

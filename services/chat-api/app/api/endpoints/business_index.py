@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from app.api.principal import ApiPrincipal, require_end_user_principal
 from app.business_index.alignment import align_entities, join_cross_system
 from app.business_index.entities import BizEntity, ENTITY_TYPES
+from app.capability_preferences.effective import ontology_filter
 from app.services.business_semantic_index import BusinessSemanticIndex, EntityRecord
 
 router = APIRouter(prefix="/api/v1/business-index", dependencies=[Depends(require_end_user_principal)])
@@ -55,11 +56,15 @@ async def search(
     from app.core.db import get_db
 
     index = BusinessSemanticIndex(db=get_db())
+    # 066 FR-019 / FR-020：只有用户在本体偏好里选定子集时才强制过滤；
+    # 未设子集 → 传 None，保持 014 既有行为（零回归）。
+    ontology_scope = await ontology_filter(principal.tenant_id, principal.user_id)
     hits = await index.semantic_search(
         payload.query,
         tenant_id=principal.tenant_id,
         user_id=principal.user_id,
         top_n=payload.top_n,
+        visible_ontology_ids=ontology_scope,
     )
     return {"hits": [hit.with_anchor() for hit in hits]}
 

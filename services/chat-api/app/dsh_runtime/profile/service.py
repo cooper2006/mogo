@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from .compiler import ModelProfileCompiler
 from .models import RuntimeProfileSnapshot
 from .store import RuntimeProfileStore
@@ -22,6 +23,8 @@ class RuntimeProfilePublisher:
         activate: bool = True,
         selected_plugin_id: str | None = None,
         conversation: bool = True,
+        preferred_plugin_ids: Sequence[str] | None = None,
+        disabled_tool_ids: Sequence[str] | None = None,
     ) -> RuntimeProfileSnapshot:
         snapshot = await self._compiler.compile(
             tenant_id=tenant_id,
@@ -29,6 +32,8 @@ class RuntimeProfilePublisher:
             model_instance_id=model_instance_id,
             selected_plugin_id=selected_plugin_id,
             conversation=conversation,
+            preferred_plugin_ids=preferred_plugin_ids,
+            disabled_tool_ids=disabled_tool_ids,
         )
         await self._store.publish(snapshot, actor_id=actor_id, activate=activate)
         return snapshot
@@ -41,6 +46,8 @@ class RuntimeProfilePublisher:
         model_instance_id: str | None = None,
         selected_plugin_id: str | None = None,
         conversation: bool = True,
+        preferred_plugin_ids: Sequence[str] | None = None,
+        disabled_tool_ids: Sequence[str] | None = None,
     ) -> RuntimeProfileSnapshot:
         """Compile the desired immutable snapshot without producing an audit row."""
         return await self._compiler.compile(
@@ -49,6 +56,8 @@ class RuntimeProfilePublisher:
             model_instance_id=model_instance_id,
             selected_plugin_id=selected_plugin_id,
             conversation=conversation,
+            preferred_plugin_ids=preferred_plugin_ids,
+            disabled_tool_ids=disabled_tool_ids,
         )
 
     async def publish_snapshot(
