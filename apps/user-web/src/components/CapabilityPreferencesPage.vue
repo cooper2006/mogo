@@ -108,7 +108,7 @@
         <div class="cp-field-row">
           <span class="cp-field-label">{{ L.qaTitle }}</span>
           <n-select
-            v-model:value="draft.knowledge.qaEnabled"
+            v-model:value="qaSelectValue"
             size="small"
             class="cp-select"
             :options="qaOptions"
@@ -234,7 +234,21 @@
 //   FR-004（返回能力目录 + 失效标记）、FR-026（三层文案）、FR-027（八段）、FR-028（失效不报错）。
 // 页面只写“我的默认”这一层；本会话层动作单独成块，入口不与偏好写入混用。
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useMessage } from 'naive-ui'
+// Naive UI 在本仓库不做全局注册：模板用到的组件必须在此显式导入，
+// 否则 <n-button>/<n-tag> 等会被当作未知元素渲染成裸文本（表现为“样式没加载”）。
+import {
+  NAlert,
+  NButton,
+  NCheckbox,
+  NCheckboxGroup,
+  NRadio,
+  NRadioGroup,
+  NSelect,
+  NSpin,
+  NSwitch,
+  NTag,
+  useMessage,
+} from 'naive-ui'
 import { getLocale } from '../composables/i18n'
 import {
   applyPreferencesToSessionBaseline,
@@ -395,10 +409,18 @@ const modeOptions = computed(() => [
   { label: text('按需', 'On demand'), value: 'deferred' },
 ])
 const qaOptions = computed(() => [
-  { label: text('跟随会话', 'Follow session'), value: null },
-  { label: text('开启', 'On'), value: true },
-  { label: text('关闭', 'Off'), value: false },
+  { label: text('跟随会话', 'Follow session'), value: 'inherit' },
+  { label: text('开启', 'On'), value: 'on' },
+  { label: text('关闭', 'Off'), value: 'off' },
 ])
+// Naive UI 的 NSelect 值只接受 string/number：knowledge.qaEnabled 的
+// boolean|null 三态用字符串代理读写（否则 TS2322 且运行时选中项匹配不上）。
+const qaSelectValue = computed<string>({
+  get: () => (draft.knowledge.qaEnabled === null ? 'inherit' : draft.knowledge.qaEnabled ? 'on' : 'off'),
+  set: (value) => {
+    draft.knowledge.qaEnabled = value === 'inherit' ? null : value === 'on'
+  },
+})
 const staleModel = computed(
   () => Boolean(draft.model.modelInstanceId) && !modelOptions.value.some((o) => o.value === draft.model.modelInstanceId),
 )
