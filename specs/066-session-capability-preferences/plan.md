@@ -1,6 +1,6 @@
 # Implementation Plan: 普通用户会话能力偏好（066）
 
-**Feature**: `specs/066-session-capability-preferences` | **Spec**: [spec.md](./spec.md) | **Status**: In progress
+**Feature**: `specs/066-session-capability-preferences` | **Spec**: [spec.md](./spec.md) | **Status**: Implemented（2026-11-26 后端与界面落地；2026-11-27 由 067 T-015 补齐 FR-027 客户端预填）
 **Input**: spec.md（r2，FR-001~FR-033）+ 设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md` + 065 已交付的按需装载
 
 ## Summary

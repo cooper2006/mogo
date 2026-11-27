@@ -1,6 +1,6 @@
 # Implementation Plan: 会话内能力选择器（067）
 
-**Feature**: `specs/067-composer-capability-picker` | **Spec**: [spec.md](./spec.md) | **Status**: Draft（待 review 后转 In progress）
+**Feature**: `specs/067-composer-capability-picker` | **Spec**: [spec.md](./spec.md) | **Status**: Implemented（2026-11-26 落地；2026-11-27 补齐 066 T-017b 客户端预填与 T-014 切租户清空）
 **Input**: spec.md（r2，US1~US6 / FR-001~FR-017 / SC-001~SC-007）+ 066 已交付的偏好 / 会话基线 / 轮级合并 + 065 已开启的按需装载
 
 ## Summary

@@ -769,9 +769,9 @@
 - **tasks 勾选率不变**：**1896/1908 = 99.37%**（State 字段更新不影响 tasks）。
 - **SDD 结论**：「全流程已就绪，可进入 PR 评审与版本发布」在 SDD 过程资产侧**已完整**——054 已落盘、5 份 checklist 已补、49 Draft 已闭合、045/061 口径统一；残留仅为 063 CHK018 与 051 T028 等真实环境复核留白（reviewer-owned），均不阻塞发布。
 
-## 二十、2026-11-26 新增特性 066（普通用户会话能力偏好 · spec 阶段）
+## 二十、2026-11-26 新增特性 066（普通用户会话能力偏好 · 已实现）
 
-> **性质**：SDD 正向推进的**新特性立项**，按用户指令「先落地 spec 文档」，本轮只产出 spec 阶段资产（**spec.md + checklists/requirements.md**），plan / tasks / quickstart 未产出。输入为用户提供的设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md`（仓库根，未跟踪；mogo 版，蓝本为 movo 同名文档）。**r2（同日）**：依据 065 落地（commit `62550b12`）修订插件段口径——从「不承载模式字段」改为「承接 065 FR-010」，见 spec 顶部修订记录行。
+> **性质**：SDD 正向推进的**新特性立项**，输入为用户提供的设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md`（仓库根，未跟踪；mogo 版，蓝本为 movo 同名文档）。资产已齐备并完成落地：spec.md r2 + plan.md + tasks.md + checklists/requirements.md + quickstart.md（quickstart 于 2026-11-27 补齐）。**r2（同日）**：依据 065 落地（commit `62550b12`）修订插件段口径——从「不承载模式字段」改为「承接 065 FR-010」，见 spec 顶部修订记录行。
 
 - **定位**：普通用户的**跨会话能力偏好层**——技能、插件常用集合与插件执行模式、知识库默认范围与问答模式、记忆范围与自动沉淀开关、默认数字员工、默认模型、工具减法项、本体使用范围八段；并显式区分「本次（本轮，不落盘）/ 本会话（会话基线）/ 我的默认（偏好）」三层写入语义。
 - **规模**：7 个用户故事（US1 新会话自动带默认 · US2 三层写入 · US3 记忆范围与沉淀 · US4 默认员工 · US5 本体常用范围 · US6 失效与越权安全 · US7 常用插件默认常驻），FR-001~FR-033，SC-001~SC-010，Q1~Q7 待澄清项均带已定默认值。
@@ -779,10 +779,12 @@
 - **与既有特性的边界**（spec §现状与依赖边界）：不改 017 记忆三范围与 L0/L1/L2 沉淀、030 本体授权写入口、051 员工档案物化快照与「未声明员工零回归」、037/053 资源可见性；**插件 eager/deferred 模式由本特性承接 065 FR-010**（065 明示该扩展属下游特性），写入受运行模式一致性约束（非按需写 deferred 一律 422），放置期取「偏好 eager ∪ 轮级显式选中」并做降级（FR-023~FR-025 / Q4 / Q7）。
 - **spec 阶段修正设计文档两处口径**：① L4 轮次级入参实际只有 `modelId` / `knowledgeBaseIds` / `knowledgeQaEnabled` 与 `output_spec.selected_skill_id` 通道，spec 以「轮次级入参」表述能力语义，不假设不存在的入参；② 设计文档「MOGO 无 deferred 运行时」的假设已被 065 推翻——065 已于同日落地（commit `62550b12`），故改为承接口径：偏好插件段模式由本特性落地（见 r2 修订记录、FR-023~FR-025 / SC-010）。
 - **reviewer-owned 留白**：`checklists/requirements.md` 28 项 CHK 全部为 `[ ]` 初态，勾选由 reviewer 完成；本轮未勾选、未预判通过。
+- **落地状态（2026-11-27 回填）**：代码 commit `64138d9a`（后端链路）/ `8b429f25`（两个 422 修复）/ `391e8ac0`（Naive UI 组件注册）/ `fa1e83fc`（入口归入账号菜单）；`tasks.md` 20/21 勾选（T-017b 与 V-002 已回填），唯一未勾项 T-014 已定口径（客户端按可见集合过滤 + 服务端结构校验，非阻塞待办）；**T-017b 客户端预填**由 067 T-015 补齐（commit `504b8c7e`），V-002 端到端已补做。spec / plan Status 已转 `Implemented`，quickstart.md 已补齐。
 
 ## 二十一、2026-11-26 特性 065 落地（插件按需装载 · 代码与测试阶段）
 
-- **Status**: Implemented（代码、集成测试、镜像重建与真机分层 E2E 全部完成；T001–T037 均勾选，详见 tasks「交付证据」节）。残留：真实带契约插件的惰性执行/复用/回收真机 E2E 由单测覆盖。
+- **Status**: Implemented（代码、集成测试、镜像重建与真机分层 E2E 全部完成；T001–T037 均勾选，详见 tasks「交付证据」节；`quickstart.md` 于 2026-11-27 补齐，格式对齐 064）。残留：真实带契约插件的惰性执行/复用/回收真机 E2E 由单测覆盖。
+- **运行模式已开启（2026-11-27 实测）**：平台 `runtime_mode = on_demand`（chat-api 偏好目录 `catalog.runtimeMode` 返回 `on_demand`），066 偏好页的「平台未开启按需加载」提示不再出现；066 / 067 的插件放置按「常驻 = 偏好 eager ∪ 轮级显式选中」生效。
 - **四步依赖全落地**：① 控制面 `runtime_mode`（sandbox-manager 合并写 + GET/PUT + chat-api fail-closed 查询）；② 数据面三态编译（全 defer / 单选 eager / 关闭零回归）+ 契约供数链；③ host 面惰性编排（registry/tools + container pool + kernel + `/deferred-tool` 路由 + model-profile 校验）；④ 偏好 `plugins.mode` 扩展属下游 066，不在本特性范围（**066 spec r2 已承接**，见 §二十）。
 - **零回归门禁**：既有测试零修改；chat-api `tests/dsh_runtime/` 改动版失败集合为基线子集（45 vs 51，无新增）；host 191 pass / 13 fail 与基线逐项一致；sandbox 10 passed。
 - **移植适配（与 plan 假设的差异）**：MOGO host 走 DSH 官方 composition（`ctx.tools.register/execute`）而非 movo `executePluginInvocation`；`MOGO_DSH_PLUGIN_CHILD` env 已存在；`turn_runner.py` 无 movo 插件合并落点（T018 N/A，host 直接消费 `host_payload` 的 `deferredPlugins`）；`movo_origin` 蓝本目录不存在，以升级设计文档附录 A 为唯一移植源码。
@@ -790,7 +792,7 @@
 
 ## 二十二、2026-11-26 新增特性 067（会话内能力选择器 · 已实现）
 
-> **性质**：066 落地后的**需求缺口补齐**立项。用户原始需求是「会话过程中选择插件、知识、技能、记忆、资产」，而 066 只交付默认值层（偏好 + 会话基线 + 轮级合并），会话内选择器从未成文（066 tasks 的 T-017b 至今未勾）。本轮产出 **spec.md（r2）+ checklists/requirements.md**，plan / tasks 未产出。
+> **性质**：066 落地后的**需求缺口补齐**立项。用户原始需求是「会话过程中选择插件、知识、技能、记忆、资产」，而 066 只交付默认值层（偏好 + 会话基线 + 轮级合并），会话内选择器从未成文（066 tasks 的 T-017b 一直未勾）。本轮产出 **spec.md（r2）+ checklists/requirements.md + plan.md + tasks.md + quickstart.md** 全量资产并完成实现：`45012882` 文档 / `c5f8593e` 实现 / `504b8c7e` 预填补齐，已推送 `origin` 与 `bonc`。
 
 - **定位**：输入区 ⊕ 菜单里的**本轮能力选择器**——「上传」组（图片 / 文档，保持现状）+「本轮能力」组（插件多选 / 知识模式与库范围同屏 / 技能双入口状态同步 / 本体「全部或指定」/ 记忆检索范围单选三档）。
 - **规模**：6 个用户故事（US1 插件 · US2 知识 · US3 技能 · US4 本体 · US5 按基线预填且仅本轮 · US6 记忆范围），FR-001~FR-017，SC-001~SC-007，Q1~Q6 待澄清项均带已定默认值。
@@ -800,6 +802,10 @@
 - **已知缺口登记**：门户资产包（用户原话的「资产」）仍列 Non-Goals——口径已确认为「门户里已上架的成套资源」，但「挂能力 or 当上下文」的会话语义待产品定义。
 - **reviewer-owned 留白**：`checklists/requirements.md` 31 项 CHK 全部为 `[ ]` 初态，勾选由 reviewer 完成。
 
-- **实现状态（2026-11-26 完成，待提交）**：后端新增 `capability_preferences/turn_selection.py`（轮级选择规范化，空选择返回 `{}`），`dsh_chat.ChatRequest` 接受 `selectedPluginIds` / `ontology{scope,ids}` / `memoryScope`，compiler 支持多值并集并静默剔除不可见插件，`/business-index/search` 支持本体求交，记忆检索按轮级档位在可见集之后收窄。前端新增 `useComposerCapabilities.ts` + `ComposerCapabilityPanel.vue`，`ChatComposer.vue` 接线（⊕ 两组、面板 320px、`toPayload()` 只带差异键、发送后 `restoreBaseline()` 回落）。
-- **验证证据**：`pytest tests/capability_preferences` → 111 passed；`vue-tsc` 48 个既有错误不变（新增文件 0 错）；`vite build` 通过；本地栈实测「改选 2 插件 + 项目记忆 → 请求体带两键 → 下一轮两键消失」，未改选时请求体键集合与改动前完全一致。
-- **未完成项（已在 tasks.md 登记）**：T-008 生效侧专项单测、T-012 chip 溢出折叠（`ComposerSelections.vue` 仍无引用）、T-014 切换租户显式清空、T-003 结构化日志。门户资产包仍为 Non-Goals（用户已确认暂缓）。
+- **实现状态（2026-11-26 完成，commit `c5f8593e` 提交；2026-11-27 补 `504b8c7e`）**：后端新增 `capability_preferences/turn_selection.py`（轮级选择规范化，空选择返回 `{}`），`dsh_chat.ChatRequest` 接受 `selectedPluginIds` / `ontology{scope,ids}` / `memoryScope`，compiler 支持多值并集并静默剔除不可见插件，`/business-index/search` 支持本体求交，记忆检索按轮级档位在可见集之后收窄。前端新增 `useComposerCapabilities.ts` + `ComposerCapabilityPanel.vue`，`ChatComposer.vue` 接线（⊕ 两组、面板 `w-80`、`toPayload()` 只带差异键、发送后 `restoreBaseline()` 回落）。
+- **验证证据**：`pytest tests/capability_preferences` → 111 passed；`vue-tsc` 48 个既有错误不变（新增/改动文件 0 错）；`vite build` 通过；本地栈实测「改选 2 插件 + 项目记忆 → 请求体带两键 → 下一轮两键消失」，未改选时请求体键集与改动前完全一致。
+- **2026-11-27 补齐（commit `504b8c7e`）**：T-014 换身份/切租户清空选择；**066 T-017b 客户端预填**——`ComposerCapabilitySelection` 增 `modelId` / `employeeId`，进入会话即 `hydrate`（不再等打开 ⊕ 面板），新会话按偏好预填模型（`lmd/deepseek-v4.1-flash`）、数字员工、内部知识开关与技能 chip，`modelPickedByUser` 后不再覆盖；请求体键集仍为 `modelId / knowledgeQaEnabled / timezone / messages / output_spec`。
+- **未完成项（已在 tasks.md 登记）**：T-008 记忆范围生效侧专项单测、T-012 chip 溢出折叠（`ComposerSelections.vue` 仍无引用）、T-003 的页面级结构化日志子项（剔除策略主体已落）。门户资产包仍为 Non-Goals（用户已确认暂缓）；本体（ontology）在对话链路仍无消费点，只有 `/business-index/search` 消费。
+
+- **SDD 资产计数（2026-11-27 复核，权威口径）**：磁盘 **67 个特性目录**（001–067，065/066/067 为本轮新增）；五件套 `spec.md` / `plan.md` / `tasks.md` / `checklists/requirements.md` / `quickstart.md` **67/67 齐备**（065/066/067 的 quickstart 于 2026-11-27 补齐，格式对齐 064）。`Status` 分布实测：**Draft 0 / Implemented 66 / Design Baseline 1**（017）；§十八/§十九 的「64 目录、63 Implemented」为 2026-11-25 快照，按惯例留档不回改，对外以本条为准。
+- **三特性 tasks 勾选（2026-11-27 复核）**：065 **37/37**、066 **20/21**（仅 T-014 口径已定的非阻塞项）、067 **18/20**（T-008 / T-012）；未勾项均在各自 `tasks.md` 逐条注明原因，属真实留白、非漏记。

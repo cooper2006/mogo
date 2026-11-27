@@ -27,17 +27,17 @@
 - [x] T-011 会话创建时物化 `capability_baseline`（含"来自哪个偏好版本" `source_version` 与限长 `history`），`GET/PUT /sessions/{id}/capability-baseline` + `rollback` / `from-preferences` / `promote`（FR-026/FR-027）；实现 `app/capability_preferences/baseline.py`、`app/api/endpoints/capability_baseline.py`，测试 `tests/capability_preferences/test_baseline.py`（18）
 - [x] T-012 创建期注入：默认模型 / 知识库与问答模式 / 默认员工（请求未指定时由服务端解析，FR-012/FR-013/FR-014/FR-015）；实现 `app/capability_preferences/turn_defaults.py` + `app/api/endpoints/dsh_chat.py` 注入点，测试 `tests/capability_preferences/test_effective.py`（13）
 - [x] T-013 工具减法接入默认工具集（FR-021 生效侧）：`compiler.compile(disabled_tool_ids=...)` + `service.py` / `synchronizer.py` 透传；本体生效集合求交（FR-019 生效侧）：`effective.ontology_filter` 接入 `/business-index/search`；测试 `test_compiler_placement.py` + `test_seams.py`（7）
-- [ ] T-014 知识库与技能的**权威**可见性校验（当前仅结构校验，来源不在 chat-api，需确认口径后接入）——**阻塞**：权威数据在 admin-api/知识库服务，chat-api 只有 `knowledge_directories` / `personal_knowledge_directories` / `knowledge_documents` 投影
+- [ ] T-014 知识库与技能的**权威**可见性校验（当前仅结构校验）——**口径已定（2026-11-27），不属阻塞待办**：权威数据在 admin-api / 知识库服务，chat-api 只有 `knowledge_directories` / `personal_knowledge_directories` / `knowledge_documents` 投影。066 / 067 统一为「客户端按可见集合过滤候选 + 服务端只做结构校验并剔除不可解析 id」，不新增授权判定；若日后要求服务端权威复核，另立特性。
 - [x] T-015 记忆范围成员校验：personal 恒可用；project/department 依据 `resolve_viewer_from_identity` 的可见项目/部门判定（FR-010）
 
 ## Phase 5 · 界面
 
 - [x] T-016 user-web「偏好设置」页：八段 + 三层写入文案区分（FR-026）、失效标记（FR-028）、"平台未开启按需加载"提示（US7 场景 4）；实现 `apps/user-web/src/components/CapabilityPreferencesPage.vue`、`src/api/capabilityPreferences.ts`，入口 `/preferences`（`App.vue` 侧栏 + 路由分流）
 - [x] T-017a 服务端预填：未物化会话 `GET capability-baseline` 直接按"我的默认"回显（`exists=false`，不落盘），用户看到"已按默认勾好、可临时改"（FR-027 服务端部分）
-- [ ] T-017b 对话输入区的已选能力按会话基线预填（FR-027 客户端部分）：composer 现有 selections 仍走 `output_spec`，未接基线预填
+- [x] T-017b 对话输入区的已选能力按会话基线预填（FR-027 客户端部分）：**2026-11-27 由 067 T-015 补齐**（commit `504b8c7e`）——`ComposerCapabilitySelection` 增 `modelId` / `employeeId`（`prefillFromPreferences` 原本读到后丢弃），`ChatComposer.vue` 进入会话即 `hydrate`（不再等用户打开 ⊕ 面板），新会话按偏好预填模型、数字员工、内部知识开关与技能 chip；实测模型按钮由 `unsloth/LFM2.5-24B-A2B-GGUF` 变为偏好默认 `lmd/deepseek-v4.1-flash`。
 - [x] T-018 分享会话不泄露分享者偏好（FR-031 界面侧）：共享视图只渲染会话文档内的基线快照，偏好本身不出现在会话文档中，且 `/me/capability-preferences` 与基线端点均按 `require_end_user_principal` + owner 过滤（`test_store.py` 隔离用例、`test_baseline.py` foreign session 用例）
 
 ## 验证
 
 - [x] V-001 `tests/capability_preferences/` 单测全绿（93 项：document 10 / store 7 / validation 11 / endpoint 8 / placement 8 / compiler+placement 11 / effective 13 / baseline 18 / seams 7）
-- [ ] V-002 端到端：登录 → 保存偏好 → 新建会话 → 观察放置基线（需本地栈 + 065 开启 on_demand；容器内 mongo 未对宿主暴露 27017，宿主侧真实 DB e2e 暂不可行）
+- [x] V-002 端到端（2026-11-27 补做，本地栈 `runtime_mode=on_demand`）：登录 → `PUT /me/capability-preferences`（version 5→6→7）→ 新建会话 → `GET /sessions/{id}/capability-baseline` 返回 `exists=true`、`sourceVersion` 与偏好版本一致、八段逐字段相等；`/preferences` 页保存与失效标记正常。原「容器内 mongo 未对宿主暴露 27017」的限制已由容器内直连绕开。

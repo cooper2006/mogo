@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Implemented（2026-11-26 落地：`64138d9a` 后端链路 / `8b429f25` 两个 422 修复 / `391e8ac0` 组件注册 / `fa1e83fc` 入口归入账号菜单；2026-11-27 由 067 T-015 补齐 FR-027 **客户端**预填（`modelId` / `employeeId` / 内部知识 / 技能 chip），commit `504b8c7e`。残留：T-014 知识库与技能权威可见性校验**口径已定、非阻塞**——客户端按可见集合过滤候选 + 服务端结构校验并剔除不可解析 id，不新增授权判定（权威源不在 chat-api）；checklists 28 项 reviewer-owned 未预判）
 
 **Input**: 用户提供设计文档 `SESSION_CAPABILITY_PREFERENCES_DESIGN_MOGO.md`（仓库根，未跟踪；mogo 版用户偏好方案，蓝本为 movo 同名文档），要求"按 SDD 规范先落地 spec 文档"。本文档把该设计文档的 §1–§14 收敛为可测规格：只写"做什么 / 为什么"与可验收行为，技术落点留给 plan。
 
