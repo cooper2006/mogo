@@ -2729,7 +2729,7 @@ function formatErrorMessage(raw: string): string {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 22px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-panel);
   transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
 .prompt-guide-tab:hover,
@@ -2778,7 +2778,7 @@ function formatErrorMessage(raw: string): string {
   border-bottom: 0;
   border-radius: 18px 18px 0 0;
   background: var(--mg-bg-glass-strong);
-  box-shadow: 0 -4px 12px rgba(37, 99, 235, 0.04);
+  box-shadow: var(--mg-shadow-sticky-up);
 }
 .prompt-guide-arc {
   position: relative;
@@ -2847,7 +2847,7 @@ function formatErrorMessage(raw: string): string {
 .prompt-guide-item.is-locked:focus-visible {
   border-color: var(--mg-brand-soft-border);
   color: var(--mg-text-1);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--mg-shadow-floating);
 }
 .prompt-guide-item-icon :deep(svg) {
   display: block;

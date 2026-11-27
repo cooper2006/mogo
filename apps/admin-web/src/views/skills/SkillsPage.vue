@@ -741,9 +741,7 @@ onMounted(() => {
 
 .skill-card:hover {
   border-color: rgba(54, 106, 255, 0.36);
-  box-shadow:
-    0 14px 34px rgba(33, 58, 126, 0.14),
-    0 4px 10px rgba(33, 58, 126, 0.08);
+  box-shadow: var(--mg-shadow-raised-hover);
   transform: translateY(-2px);
 }
 

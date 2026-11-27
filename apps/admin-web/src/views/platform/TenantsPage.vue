@@ -627,7 +627,7 @@ onMounted(loadTenants);
 
 .tenant-card {
   border-radius: 18px;
-  box-shadow: 0 18px 48px var(--mg-shadow-lg);
+  box-shadow: var(--mg-shadow-dialog);
 }
 
 /* 页面标题由布局顶部头部统一渲染：这里只保留一行说明 + 页面级操作 */

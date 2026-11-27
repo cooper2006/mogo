@@ -1148,7 +1148,7 @@ watch(() => props.allowSkills, (allowed) => {
 .mg-model-dropdown {
   background-color: var(--mg-bg-surface);
   border-color: var(--mg-border);
-  box-shadow: 0 12px 36px rgba(4, 8, 16, 0.28);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .mg-model-option:hover {

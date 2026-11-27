@@ -1477,7 +1477,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--mg-shadow-floating);
   overflow: hidden;
 }
 

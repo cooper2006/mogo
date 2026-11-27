@@ -2386,7 +2386,7 @@ function applySpacingSnaps(
   width: 26px; height: 26px; border-radius: 6px;
   border: 2px solid var(--mg-border); cursor: pointer;
   display: block; transition: border-color 0.15s;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  box-shadow: var(--mg-shadow-raised);
 }
 .pe-color-swatch:hover { border-color: var(--mg-border-strong); }
 

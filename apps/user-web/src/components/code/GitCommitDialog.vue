@@ -76,7 +76,7 @@ function submit(push: boolean) {
 
 <style scoped>
 .commit-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;background: #0f172a52;padding:24px;backdrop-filter:blur(2px)}
-.commit-dialog{width:min(520px,100%);overflow:hidden;border: 1px solid var(--mg-border);border-radius:14px;background: var(--mg-bg-surface);box-shadow:0 24px 64px #0f172a38;color: var(--mg-text-1)}
+.commit-dialog{width:min(520px,100%);overflow:hidden;border: 1px solid var(--mg-border);border-radius:14px;background: var(--mg-bg-surface);box-shadow:var(--mg-shadow-dialog);color: var(--mg-text-1)}
 header{display:flex;align-items:flex-start;justify-content:space-between;border-bottom: 1px solid var(--mg-border);padding:18px 18px 14px}
 header>div{display:flex;min-width:0;flex-direction:column;gap:5px}header strong{font-size:15px}header span{color: var(--mg-text-3);font-size:11px}
 .icon-button{display:grid;width:30px;height:30px;flex:none;place-items:center;border:0;border-radius:8px;background:transparent;color: var(--mg-text-3);cursor:pointer}.icon-button:hover{background: var(--mg-bg-subtle)}.icon-button svg{width:17px}

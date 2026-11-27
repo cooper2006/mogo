@@ -154,13 +154,13 @@ onMounted(async () => {
 }
 
 .setup-panel { display: grid; width: min(820px, 100%); margin: 0 auto; gap: 16px; }
-.setup-copy { display: flex; align-items: center; gap: 20px; padding: 22px 26px; border-radius: 22px; background: linear-gradient(135deg, #1d3e91, #315ec8); color: #fff; box-shadow: 0 18px 48px var(--mg-shadow-lg); }
+.setup-copy { display: flex; align-items: center; gap: 20px; padding: 22px 26px; border-radius: 22px; background: linear-gradient(135deg, #1d3e91, #315ec8); color: #fff; box-shadow: var(--mg-shadow-dialog); }
 .brand-mark { display: grid; width: 64px; height: 58px; flex: 0 0 64px; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 17px; background: rgba(255,255,255,.12); }
 .brand-mark img { display: block; width: 48px; height: 40px; object-fit: contain; }
 .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: rgba(255,255,255,.72); }
 .setup-copy h1 { margin: 5px 0 4px; font-size: clamp(26px, 4vw, 34px); line-height: 1.2; }
 .setup-copy p { max-width: 650px; margin: 0; color: rgba(255,255,255,.82); font-size: 14px; line-height: 1.6; }
-.setup-card { border-radius: 22px; box-shadow: 0 24px 70px var(--mg-shadow-card-glow); }
+.setup-card { border-radius: 22px; box-shadow: var(--mg-shadow-dialog); }
 .readiness-alert { margin-bottom: 18px; }
 .deployment-actions { margin-top: 4px; }
 

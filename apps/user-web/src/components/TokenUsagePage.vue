@@ -359,7 +359,7 @@ onMounted(() => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px rgba(29, 54, 110, 0.04);
+  box-shadow: var(--mg-shadow-raised);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -403,7 +403,7 @@ onMounted(() => {
 .usage-list-card {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 @media (max-width: 768px) {

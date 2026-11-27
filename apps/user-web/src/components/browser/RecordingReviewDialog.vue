@@ -108,7 +108,7 @@ function copy(key: keyof typeof recordingReviewUi, count?: number): string {
 
 <style scoped>
 .recording-review-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgb(15 23 42 / .46); }
-.recording-review-dialog { display: flex; width: min(680px, 100%); max-height: min(760px, calc(100vh - 48px)); flex-direction: column; overflow: hidden; border: 1px solid var(--mg-border); border-radius: 14px; background: var(--mg-bg-surface); box-shadow: 0 24px 70px rgb(15 23 42 / .22); color: var(--mg-text-1); }
+.recording-review-dialog { display: flex; width: min(680px, 100%); max-height: min(760px, calc(100vh - 48px)); flex-direction: column; overflow: hidden; border: 1px solid var(--mg-border); border-radius: 14px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-dialog); color: var(--mg-text-1); }
 .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--mg-border); padding: 20px 22px 16px; }
 .eyebrow { margin: 0 0 3px; color: var(--mg-brand); font-size: 12px; font-weight: 600; }
 h2 { margin: 0; color: var(--mg-text-1); font-size: 19px; line-height: 1.35; }

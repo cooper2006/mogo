@@ -122,7 +122,7 @@ function selectProvider(provider: SetupSearchProvider) {
 .provider-card { display: grid; min-height: 88px; grid-template-columns: 20px 1fr; gap: 9px; padding: 13px; border: 1px solid var(--mg-border); border-radius: 13px; background: var(--mg-bg-surface); color: var(--mg-text-1); text-align: left; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
 .provider-card:hover { border-color: #9bb5f4; }
 .provider-card:focus-visible { outline: 3px solid rgba(53, 104, 232, .24); outline-offset: 2px; }
-.provider-card.selected { border-color: var(--mg-brand); box-shadow: 0 6px 18px rgba(53, 104, 232, .1); }
+.provider-card.selected { border-color: var(--mg-brand); box-shadow: var(--mg-shadow-floating); }
 .provider-card strong, .provider-card small { display: block; }
 .provider-card small { margin-top: 5px; color: var(--mg-text-2); font-size: 11px; line-height: 1.45; }
 .provider-check { display: grid; width: 18px; height: 18px; place-items: center; border: 1px solid var(--mg-brand-soft-border); border-radius: 50%; color: #fff; }

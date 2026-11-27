@@ -2257,7 +2257,7 @@ watch(documents, syncProcessingPoll, { deep: true });
   border-radius: 12px;
   background: color-mix(in srgb, var(--mg-bg-surface) 95%, transparent);
   backdrop-filter: blur(8px);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--mg-shadow-floating);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   animation: slide-in 0.3s ease-out;
 }

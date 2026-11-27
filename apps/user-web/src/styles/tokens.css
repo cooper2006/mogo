@@ -128,24 +128,36 @@
   --mg-level-l4-bg: #e7f6ec;
   --mg-level-l4-text: #1a8a4c;
 
-  /* ---------- L3 component：阴影 ---------- */
+  /* ---------- L3 component：阴影 ----------
+   * 强度刻度（xs…lg）只供语义档内部复用；页面 / 组件一律引用下面的「语义档」，
+   * 不得再拼 `0 Npx Mpx rgba(...)` 数值 —— 规范见 docs/design-system.md §6.6。
+   * 语义档按「层级」命名而非像素命名，便于整体调深度、并对齐深浅两套主题。
+   * ---------------------------------------------------------------- */
   --mg-shadow-xs: 0 1px 2px rgba(16, 38, 84, 0.05);
   --mg-shadow-sm: 0 2px 8px rgba(16, 38, 84, 0.06);
   --mg-shadow-md: 0 6px 20px rgba(16, 38, 84, 0.07);
   --mg-shadow-lg: 0 16px 40px rgba(16, 38, 84, 0.1);
   --mg-shadow-card: var(--mg-shadow-md);
-
-  --mg-success-glow: rgba(74, 222, 128, 0.22);
-  --mg-warning-glow: rgba(251, 191, 36, 0.22);
-  --mg-danger-glow:  rgba(248, 113, 113, 0.22);
-  --mg-shadow-elevated: 0 24px 70px rgba(var(--mg-navy-800), 0.28);
   --mg-shadow-card-glow: 0 20px 46px rgba(15, 23, 42, 0.11), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+
+  /* 语义档（页面唯一可用层） */
+  --mg-shadow-raised: var(--mg-shadow-sm); /* 静态卡片 / 工具条轻微浮起 */
+  --mg-shadow-raised-hover: 0 14px 34px rgba(16, 38, 84, 0.12), 0 4px 10px rgba(16, 38, 84, 0.06); /* 卡片 hover 抬升 */
+  --mg-shadow-panel: 0 8px 22px rgba(16, 38, 84, 0.06); /* 页内面板 / 分区容器 */
+  --mg-shadow-floating: 0 14px 34px rgba(16, 38, 84, 0.14); /* 下拉 / 气泡 / picker 浮层 */
+  --mg-shadow-dialog: 0 24px 64px rgba(16, 38, 84, 0.18); /* 模态框 / 抽屉 */
+  --mg-shadow-elevated: var(--mg-shadow-dialog);
+  --mg-shadow-hero: 0 30px 80px rgba(16, 38, 84, 0.22); /* 登录 / 引导整页大面板 */
+  --mg-shadow-sticky-up: 0 -8px 18px rgba(16, 38, 84, 0.06); /* 吸底工具条上投影 */
+  --mg-shadow-sticky-down: 0 4px 12px rgba(16, 38, 84, 0.08); /* 吸顶工具条下投影 */
+  --mg-shadow-sticky-right: 10px 0 14px -14px rgba(16, 38, 84, 0.22); /* sticky 首列右投影 */
+  --mg-shadow-panel-left: -8px 0 24px rgba(16, 38, 84, 0.05); /* 右侧停靠面板左投影 */
+  --mg-shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05); /* 深色面顶部 1px 高光 */
 
   /* ---------- L3 component：状态 glow（用于 health indicator ring / focus ring）---------- */
   --mg-success-glow: rgba(16, 185, 129, 0.13);
   --mg-warning-glow: rgba(245, 158, 11, 0.14);
   --mg-danger-glow:  rgba(239, 68, 68, 0.13);
-  --mg-shadow-elevated: 0 24px 70px rgba(var(--mg-navy-800), 0.12);
 
   /* ---------- L3 component：圆角 ---------- */
   --mg-radius-xs: 4px;
@@ -286,6 +298,19 @@ html.theme-dark {
   --mg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
   --mg-shadow-card: none;
   --mg-shadow-card-glow: 0 20px 46px rgba(0, 0, 0, 0.46), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+
+  --mg-shadow-raised: var(--mg-shadow-sm);
+  --mg-shadow-raised-hover: 0 14px 34px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.34);
+  --mg-shadow-panel: 0 8px 22px rgba(0, 0, 0, 0.44);
+  --mg-shadow-floating: 0 14px 34px rgba(0, 0, 0, 0.52);
+  --mg-shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --mg-shadow-elevated: var(--mg-shadow-dialog);
+  --mg-shadow-hero: 0 30px 80px rgba(0, 0, 0, 0.62);
+  --mg-shadow-sticky-up: 0 -8px 18px rgba(0, 0, 0, 0.5);
+  --mg-shadow-sticky-down: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --mg-shadow-sticky-right: 10px 0 14px -14px rgba(0, 0, 0, 0.6);
+  --mg-shadow-panel-left: -8px 0 24px rgba(0, 0, 0, 0.5);
+  --mg-shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   color-scheme: dark;
 }

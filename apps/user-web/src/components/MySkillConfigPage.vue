@@ -2818,7 +2818,7 @@ watch(() => [props.userId, props.tenantId], () => {
   border: 1px solid var(--mg-border);
   border-radius: 12px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 10px 30px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .logic-panel,
@@ -2991,7 +2991,7 @@ watch(() => [props.userId, props.tenantId], () => {
   border: 1px solid var(--mg-brand-soft-border);
   border-radius: 8px;
   background: var(--mg-bg-app);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: var(--mg-shadow-inset-highlight);
 }
 
 .code-editor-head {
@@ -3574,13 +3574,13 @@ watch(() => [props.userId, props.tenantId], () => {
 
 .step-card:hover {
   border-color: var(--mg-border);
-  box-shadow: 0 8px 18px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-panel);
 }
 
 .step-card.active {
   border-color: var(--mg-brand);
   background: var(--mg-bg-surface);
-  box-shadow: 0 8px 22px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-panel);
 }
 
 .step-card.dragging {
@@ -3710,7 +3710,7 @@ watch(() => [props.userId, props.tenantId], () => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 -8px 18px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-sticky-up);
 }
 
 .add-title-row {

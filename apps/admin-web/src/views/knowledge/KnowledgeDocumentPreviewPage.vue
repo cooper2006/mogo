@@ -914,7 +914,7 @@ watch(documentId, (next, previous) => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 14px rgba(16, 38, 84, 0.05);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .title-block {
@@ -1017,7 +1017,7 @@ watch(documentId, (next, previous) => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 14px rgba(16, 38, 84, 0.04);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .rail-button {
@@ -1074,7 +1074,7 @@ watch(documentId, (next, previous) => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 14px rgba(16, 38, 84, 0.04);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .chunks-card {
@@ -1086,7 +1086,7 @@ watch(documentId, (next, previous) => {
   border: 1px solid var(--mg-border);
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 14px rgba(16, 38, 84, 0.04);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .detail-card-title {
@@ -1324,7 +1324,7 @@ watch(documentId, (next, previous) => {
   padding: 12px;
   border-radius: 8px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 24px 64px var(--mg-shadow-lg);
+  box-shadow: var(--mg-shadow-dialog);
 }
 
 .chunk-image-modal-body img {
@@ -1476,7 +1476,7 @@ watch(documentId, (next, previous) => {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  box-shadow: 0 10px 32px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .text-preview {

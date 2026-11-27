@@ -126,7 +126,7 @@ onBeforeUnmount(stopPolling)
   border: 1px solid rgba(148, 163, 184, .52);
   border-radius: 14px;
   background: var(--mg-bg-surface);
-  box-shadow: 0 18px 44px rgba(15, 23, 42, .2), 0 3px 10px rgba(15, 23, 42, .1);
+  box-shadow: var(--mg-shadow-dialog);
 }
 .browser-mini__header { display: flex; min-height: 52px; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 14px; border-bottom: 1px solid var(--mg-border); }
 .browser-mini__identity { display: flex; min-width: 0; align-items: center; gap: 9px; }

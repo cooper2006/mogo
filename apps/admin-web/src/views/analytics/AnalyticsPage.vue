@@ -866,7 +866,7 @@ watch(
   min-height: 112px;
   overflow: hidden;
   color: #fff;
-  box-shadow: 0 8px 18px rgba(29, 48, 94, 0.12);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .metric-card :deep(.n-card__content) {
@@ -1162,7 +1162,7 @@ watch(
   padding: 14px 16px;
   background-color: var(--mg-bg-surface);
   border-radius: 0 !important; /* 直角要求 */
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .bubble-user {

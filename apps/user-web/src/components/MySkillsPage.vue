@@ -982,7 +982,7 @@ watch(activeView, (newVal) => {
   place-items: center;
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 4px 10px rgba(45, 99, 255, 0.06);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .empty-visual span:nth-child(2) {

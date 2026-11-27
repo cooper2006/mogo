@@ -270,6 +270,36 @@ user-web 里「指标行 + 列表容器卡 + 网格卡片」这一范式（我�
 
 参照实现：`apps/user-web/src/components/MySkillsPage.vue`、`apps/user-web/src/components/plugins/PluginCatalog.vue`（2026-11-27 统一）。
 
+### 6.6 阴影语义档（页面只准引用档名）
+
+`tokens.css` 的强度刻度（`--mg-shadow-xs/sm/md/lg`、`--mg-shadow-card`）只作为语义档的实现基座。**页面 / 组件的业务样式一律引用语义档**；`base.css` 的表面层类（`.mg-card` / `.shell-card` / `.mg-grid-card` / `.metric-card`）是令牌封装，各自继续用强度档，页面不要再引用强度档。两条硬约束：
+
+1. 不得再拼 `0 Npx Mpx rgba(...)` 数值阴影。
+2. 不得把强度 token 塞进多值阴影里，例如 `0 6px 20px var(--mg-shadow-sm)`——`--mg-shadow-*` 本身已是完整阴影值，这样写整条 `box-shadow` 非法，浏览器静默丢弃，阴影从来没有渲染过。
+
+| 语义档 | 用途 |
+| --- | --- |
+| `--mg-shadow-raised` | 静态卡片 / 工具条 / tab 激活等轻微浮起 |
+| `--mg-shadow-raised-hover` | 卡片 hover / 选中抬升（配 `translateY(-2px)`） |
+| `--mg-shadow-panel` | 页内面板 / 分区容器（技能配置三栏等） |
+| `--mg-shadow-floating` | 下拉 / 气泡 / picker 浮层 |
+| `--mg-shadow-dialog` | 模态框 / 抽屉 / 居中大容器（`--mg-shadow-elevated` 为别名） |
+| `--mg-shadow-hero` | 登录 / 引导整页大面板 |
+| `--mg-shadow-sticky-up` / `--mg-shadow-sticky-down` | 吸底 / 吸顶工具条投影 |
+| `--mg-shadow-sticky-right` | 横向滚动 sticky 首列 |
+| `--mg-shadow-panel-left` | 右侧停靠面板左投影 |
+| `--mg-shadow-inset-highlight` | 深色面顶部 1px 高光 |
+
+深色主题在 `html.dark`（user-web 为 `html.theme-dark`）里对同名档位重定义，页面不写分支。
+
+**明确不进阴影档的三类**：
+
+1. `0 0 0 Npx <色>` 形式的 focus ring / 描边——属边框语义，继续用 `outline` / `border`。
+2. 与状态色绑定的投影（如重试按钮 hover 的 `rgba(217, 45, 58, .14)`）——色相随状态走，不塞中性档。
+3. 投影 + 描边叠加时写成两段各自引用：`box-shadow: var(--mg-shadow-raised), inset 0 0 0 1px <ring>`。
+
+2026-11-27 收敛：admin-web 17 处非法叠加 + 37 处写死数值、user-web 12 处非法叠加 + 52 处写死数值已全部改为语义档单值引用。
+
 ## 7. 禁止事项
 
 1. 页面 / 组件样式里写十六进制色值、`rgb()`、`rgba()`（透明度微调用 `color-mix()` + 令牌）。

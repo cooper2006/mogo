@@ -41,7 +41,7 @@ const steps = computed(() => [
   border: 1px solid var(--mg-border);
   border-radius: 18px;
   background: color-mix(in srgb, var(--mg-bg-surface) 92%, transparent);
-  box-shadow: 0 12px 36px rgba(27, 55, 116, .08);
+  box-shadow: var(--mg-shadow-dialog);
 }
 
 ol {

@@ -2389,7 +2389,7 @@ watch(
     #0f172a;
   border: 1px solid var(--mg-brand-soft-border);
   border-radius: 8px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: var(--mg-shadow-inset-highlight);
   margin: 0;
   max-height: 210px;
   overflow: auto;

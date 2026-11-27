@@ -159,7 +159,7 @@ const items = computed<NavigationItem[]>(() => [
 .desktop-primary-nav__item.active {
   color: var(--desktop-nav-active-ink);
   background: var(--desktop-nav-active-bg);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .08), inset 0 0 0 1px var(--desktop-nav-active-border);
+  box-shadow: var(--mg-shadow-raised), inset 0 0 0 1px var(--desktop-nav-active-border);
 }
 
 .desktop-primary-nav__item:focus-visible {
@@ -197,7 +197,7 @@ const items = computed<NavigationItem[]>(() => [
   border-radius: 7px;
   color: var(--desktop-nav-tooltip-ink);
   background: var(--desktop-nav-tooltip-bg);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+  box-shadow: var(--mg-shadow-floating);
   content: attr(data-tooltip);
   font-size: 12px;
   font-weight: 600;
@@ -283,7 +283,7 @@ const items = computed<NavigationItem[]>(() => [
   border-radius: 7px;
   color: var(--desktop-nav-tooltip-ink);
   background: var(--desktop-nav-tooltip-bg);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+  box-shadow: var(--mg-shadow-floating);
   content: attr(data-tooltip);
   font-size: 12px;
   font-weight: 600;

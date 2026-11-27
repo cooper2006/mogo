@@ -227,7 +227,7 @@ onMounted(load);
 <style scoped>
 .source-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);gap:20px;margin-bottom:24px;align-items:start}
 .source-layout--movo{grid-template-columns:minmax(0,1fr)}
-.source-card{min-width:0;border:1px solid #dbe3ef;border-radius:16px;padding:26px;background:#fff;color:#172033;box-shadow:0 4px 18px rgba(31,45,78,.04)}
+.source-card{min-width:0;border:1px solid #dbe3ef;border-radius:16px;padding:26px;background:#fff;color:#172033;box-shadow:var(--mg-shadow-raised)}
 .section-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:18px}.section-heading h3{font-size:17px;font-weight:650;margin:0 0 4px}.help{color:#68768c;font-size:13px;line-height:1.6;margin:0}.step-number{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:#e9f0ff;color:#2757bc;font-weight:700;font-size:13px}
 .section-divider{height:1px;background:#e8edf4;margin:28px 0}.source-form :deep(.n-form-item){margin-bottom:12px}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.access-note{margin-top:16px}.source-form .help{margin-top:10px}
 .source-mapping-group{margin-top:18px;border:1px solid #dbe3ef;border-radius:12px;padding:16px;background:#f8faff}.source-mapping-group :deep(.n-form-item:last-child){margin-bottom:0}.source-item-fields{margin-top:16px;padding:16px 0 0 16px;border-top:1px solid #dbe3ef;border-left:3px solid #8fb1fb}.source-item-fields h4{margin:0;font-size:14px;font-weight:650}.source-item-fields>.help{margin:4px 0 14px}.source-item-fields .field-grid{margin-left:0}

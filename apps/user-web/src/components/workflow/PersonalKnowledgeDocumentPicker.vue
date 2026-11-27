@@ -148,7 +148,7 @@ watch(() => props.value, () => { void resolveSelected(); }, { immediate: true })
 .trigger-arrow { margin-left:auto; color:#7385a3; font-size:24px; }
 .picker-tabs { display:flex; gap:5px; margin-bottom:14px; padding:4px; border-radius:10px; background:#f2f5fa; width:max-content; }
 .picker-tabs button { padding:7px 16px; border:0; border-radius:7px; background:transparent; color:#687991; cursor:pointer; }
-.picker-tabs button.active { background:#fff; color:#315fb9; box-shadow:0 1px 5px #22314c1c; font-weight:700; }
+.picker-tabs button.active { background:#fff; color:#315fb9; box-shadow:var(--mg-shadow-raised); font-weight:700; }
 .picker-filters { display:grid; grid-template-columns:minmax(150px, 220px) minmax(180px, 1fr) auto; gap:9px; margin-bottom:18px; }
 .picker-filters > .n-input:first-child { grid-column:1 / 3; }
 .result-heading { display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; color:#304159; font-size:12px; }

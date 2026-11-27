@@ -1158,7 +1158,7 @@ onMounted(reload);
 
 .model-config-card:hover {
   border-color: rgba(54, 106, 255, 0.36);
-  box-shadow: 0 10px 28px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .card-head,
@@ -1368,7 +1368,7 @@ onMounted(reload);
 
 .model-picker-item:hover {
   border-color: rgba(54, 106, 255, 0.4);
-  box-shadow: 0 6px 18px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-panel);
   background: var(--mg-bg-surface-hover);
 }
 

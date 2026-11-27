@@ -121,7 +121,7 @@ const icons: Record<SetupOptionalModelForm['capability'], string> = {
 .step-heading p { margin: 0; color: var(--mg-text-2); line-height: 1.6; }
 .model-cards { display: grid; gap: 12px; }
 .model-card { overflow: hidden; border: 1px solid var(--mg-border); border-radius: 14px; background: var(--mg-bg-surface); transition: border-color .2s ease, box-shadow .2s ease; }
-.model-card.enabled { border-color: #a9c0f7; box-shadow: 0 8px 24px rgba(53, 104, 232, .08); }
+.model-card.enabled { border-color: #a9c0f7; box-shadow: var(--mg-shadow-floating); }
 .model-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 16px; }
 .model-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: var(--mg-brand-soft); color: var(--mg-brand); }
 .model-icon :deep(svg) { width: 22px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }

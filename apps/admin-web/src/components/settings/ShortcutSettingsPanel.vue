@@ -558,7 +558,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
 <style scoped>
 .shortcut-settings { display: grid; gap: 16px; }
 .settings-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.shortcut-settings-header { position: sticky; top: -22px; z-index: 20; margin: -22px -22px 0; padding: 14px 22px 12px; border-bottom: 1px solid var(--mg-border); background: color-mix(in srgb, var(--mg-bg-surface) 98%, transparent); box-shadow: 0 4px 12px rgba(30, 55, 90, .05); backdrop-filter: blur(8px); }
+.shortcut-settings-header { position: sticky; top: -22px; z-index: 20; margin: -22px -22px 0; padding: 14px 22px 12px; border-bottom: 1px solid var(--mg-border); background: color-mix(in srgb, var(--mg-bg-surface) 98%, transparent); box-shadow: var(--mg-shadow-sticky-down); backdrop-filter: blur(8px); }
 .shortcut-header-copy { min-width: 0; }
 .settings-title { color: var(--mg-text-1); font-size: 20px; font-weight: 700; }
 .settings-subtitle, .summary { margin-top: 6px; color: var(--mg-text-3); font-size: 13px; }

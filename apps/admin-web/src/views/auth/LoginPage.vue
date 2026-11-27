@@ -154,7 +154,7 @@ async function resetTenantSelection() {
     radial-gradient(circle at top left, rgba(112, 155, 255, 0.34), transparent 34%),
     linear-gradient(135deg, #18306f, #2449a9 48%, #0d1d4f);
   color: #effbf8;
-  box-shadow: 0 30px 80px rgba(25, 49, 116, 0.24);
+  box-shadow: var(--mg-shadow-hero);
 }
 
 .login-logo {
@@ -180,7 +180,7 @@ async function resetTenantSelection() {
 
 .login-card {
   border-radius: 28px;
-  box-shadow: 0 30px 80px rgba(23, 46, 43, 0.12);
+  box-shadow: var(--mg-shadow-hero);
 }
 
 .tenant-list {
@@ -207,7 +207,7 @@ async function resetTenantSelection() {
 .tenant-option:hover:not(:disabled) {
   border-color: var(--mg-brand-soft-border);
   background: var(--mg-bg-surface-hover);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.08);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .tenant-option:disabled {

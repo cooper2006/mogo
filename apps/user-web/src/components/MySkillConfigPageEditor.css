@@ -355,13 +355,13 @@
 
 .step-card:hover {
   border-color: #cbd8ef;
-  box-shadow: 0 8px 18px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-panel);
 }
 
 .step-card.active {
   border-color: #9fb8ee;
   background: #ffffff;
-  box-shadow: 0 8px 22px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-panel);
 }
 
 .step-card.dragging {
@@ -491,7 +491,7 @@
   border: 1px solid #dfe8f7;
   border-radius: 8px;
   background: #ffffff;
-  box-shadow: 0 -8px 18px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-sticky-up);
 }
 
 .add-title-row {

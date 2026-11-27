@@ -54,7 +54,7 @@ function openFileByKeyboard(event: KeyboardEvent) {
 .assistant-markdown :deep(.assistant-code-block) {
   border: 1px solid var(--assistant-code-border);
   background: var(--assistant-code-bg);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .assistant-markdown :deep(.assistant-code-header) {

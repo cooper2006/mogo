@@ -363,7 +363,7 @@ onMounted(() => {
   border: 1px solid rgba(87, 112, 160, 0.14);
   border-radius: 12px;
   background: color-mix(in srgb, var(--mg-bg-surface) 78%, transparent);
-  box-shadow: 0 10px 30px rgba(28, 53, 94, 0.08);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .summary-main {
@@ -456,7 +456,7 @@ onMounted(() => {
 
 .profile-card {
   border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(30, 57, 100, 0.08);
+  box-shadow: var(--mg-shadow-floating);
 }
 
 .card-header,

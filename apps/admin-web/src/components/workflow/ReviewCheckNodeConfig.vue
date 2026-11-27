@@ -136,7 +136,7 @@ function setOutputMode(value: string) {
 .panel-heading small { display: block; margin-top: 2px; color: #66768c; font-size: 12px; }
 .mode-switch { display: flex; gap: 3px; width: max-content; max-width: 100%; margin-bottom: 10px; padding: 3px; border: 1px solid #e5eaf1; border-radius: 9px; background: #f3f6fa; }
 .mode-switch button { min-height: 29px; padding: 3px 12px; border: 0; border-radius: 6px; background: transparent; color: #65758c; font-size: 12px; font-weight: 600; cursor: pointer; }
-.mode-switch button.active { background: #fff; color: #a56414; box-shadow: 0 1px 4px #22314c1a; }
+.mode-switch button.active { background: #fff; color: #a56414; box-shadow: var(--mg-shadow-raised); }
 .mode-switch button:focus-visible { outline: 2px solid #4678ed; outline-offset: 2px; }
 .review-hint { margin: 10px 2px 0; color: #b45309; font-size: 11px; }
 .delivery-field { margin-top: 13px; padding: 15px; border: 1px solid #e0e7f1; border-radius: 12px; background: #fff; }

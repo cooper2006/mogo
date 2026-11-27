@@ -154,7 +154,7 @@ watch(() => props.scopeKey, () => {
 
 <style scoped>
 .inbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-.inbox-card { min-height: 230px; padding: 17px; display: flex; flex-direction: column; gap: 11px; border: 1px solid #e4e9f2; border-radius: 12px; background: var(--mg-bg-surface); box-shadow: 0 6px 18px rgba(23, 43, 82, 0.055); }
+.inbox-card { min-height: 230px; padding: 17px; display: flex; flex-direction: column; gap: 11px; border: 1px solid #e4e9f2; border-radius: 12px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-raised); }
 .inbox-head { display: flex; align-items: center; gap: 10px; }
 .sender-avatar { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 34px; border-radius: 50%; color: var(--mg-brand); background: var(--mg-brand-soft); font-size: 13px; font-weight: 800; }
 .sender-copy { min-width: 0; flex: 1; display: grid; gap: 2px; }

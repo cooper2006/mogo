@@ -1294,7 +1294,7 @@ onMounted(() => {
 .shortcut-page-tabs button.active {
   color: var(--mg-brand);
   background: var(--mg-bg-surface);
-  box-shadow: 0 1px 3px var(--mg-shadow-xs);
+  box-shadow: var(--mg-shadow-raised);
   font-weight: 600;
 }
 
