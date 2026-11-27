@@ -75,7 +75,7 @@ require upgrading before a fix can be applied.
 - **CVSS 评分**: 严重级别评估
 - **缓解措施**: 临时缓解方案（如适用）
 
-安全公告列表：[GitHub Security Advisories](https://github.com/cooper2006/mogo/security/advisories)
+安全公告列表：[CNB Security](https://cnb.cool/boncmogo/mogo/-/security)
 
 ## 5. 依赖漏洞扫描 (Dependency Vulnerability Scanning)
 

@@ -372,7 +372,7 @@ This required a new YAML orchestration loader, so orchestration definitions can 
 With Git and Docker Desktop (or Docker Engine with Docker Compose v2) installed:
 
 ```bash
-git clone https://github.com/cooper2006/mogo.git
+git clone https://cnb.cool/boncmogo/mogo.git
 cd mogo
 chmod +x mogo
 
@@ -711,8 +711,8 @@ See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 
 Issues and feature requests are welcome. Clear use cases and reproducible feedback may be implemented quickly when they benefit the wider community.
 
-- [GitHub Discussions](https://github.com/cooper2006/mogo/discussions) for questions, ideas and deployment experience
-- [GitHub Issues](https://github.com/cooper2006/mogo/issues) for reproducible bugs
+- [Repository page](https://cnb.cool/boncmogo/mogo) for questions, ideas and deployment experience
+- [CNB Issues](https://cnb.cool/boncmogo/mogo/-/issues) for reproducible bugs
 - [Contribution guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Community support policy](SUPPORT.md)

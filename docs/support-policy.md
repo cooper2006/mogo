@@ -35,15 +35,15 @@
 
 **响应定义**：维护者在 issue/PR 中给出实质回复（确认收到、复现步骤、修复计划），不含自动回复。
 
-**历史数据支持**：详见 GitHub Issues 首次响应时间中位数统计（季度更新）。
+**历史数据支持**：详见 CNB Issues 首次响应时间中位数统计（季度更新）。
 
 ## 支持渠道
 
 | 渠道 | 用途 | 响应时间 |
 | --- | --- | --- |
-| [GitHub Issues](https://github.com/cooper2006/mogo/issues) | 缺陷报告、功能请求 | 按上表 |
-| [GitHub Discussions](https://github.com/cooper2006/mogo/discussions) | 使用咨询、设计讨论 | 尽力而为 |
-| [Security Advisory](https://github.com/cooper2006/mogo/security/advisories) | 安全漏洞报告 | 24 小时内确认 |
+| [CNB Issues](https://cnb.cool/boncmogo/mogo/-/issues) | 缺陷报告、功能请求 | 按上表 |
+| [仓库主页](https://cnb.cool/boncmogo/mogo) | 使用咨询、设计讨论 | 尽力而为 |
+| [Security Advisory](https://cnb.cool/boncmogo/mogo/-/security) | 安全漏洞报告 | 24 小时内确认 |
 | 邮件 contact@mogo.example | 商业支持、白名单申请 | 2 工作日 |
 
 ## 支持范围

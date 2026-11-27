@@ -351,7 +351,7 @@ Wave 1（治理闭环）= 032 + 033 + 034；Wave 2（运营与产品完备性）
 安装 Git 和 Docker Desktop（或 Docker Engine 与 Docker Compose v2）后执行：
 
 ```bash
-git clone https://github.com/cooper2006/mogo.git
+git clone https://cnb.cool/boncmogo/mogo.git
 cd mogo
 chmod +x mogo
 
@@ -670,8 +670,8 @@ DSH Runtime Host 属于默认拓扑：它的 Compose 服务不带 profile，所�
 
 欢迎提交 Issue 与功能建议。清晰的使用场景与可复现反馈通常能较快落地。
 
-- [GitHub Discussions](https://github.com/cooper2006/mogo/discussions)：提问、想法与部署经验
-- [GitHub Issues](https://github.com/cooper2006/mogo/issues)：可复现的缺陷
+- [仓库主页](https://cnb.cool/boncmogo/mogo)：提问、想法与部署经验
+- [CNB Issues](https://cnb.cool/boncmogo/mogo/-/issues)：可复现的缺陷
 - [贡献指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)
 - [社区支持说明](SUPPORT.md)

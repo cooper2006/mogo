@@ -1,7 +1,7 @@
 # Support
 
-Community support is provided through GitHub Discussions and public issues in
-the repository once those features are enabled. Search existing reports before
+Community support is provided through public issues on the project repository
+once the feature is enabled. Search existing reports before
 opening a new one and include the MOGO commit, operating system, Docker version,
 Compose version, relevant logs and minimal reproduction steps.
 

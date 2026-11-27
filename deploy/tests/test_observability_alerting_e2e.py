@@ -50,7 +50,7 @@ WEBHOOK_ADDR = ("127.0.0.1", 9999)
 # mac 非 root 无法绑 25；本机测试用 2525 时改 AM_SMTP_PORT=2525
 SMTP_ADDR = ("127.0.0.1", int(os.environ.get("AM_SMTP_PORT", "25")))
 
-RUNBOOK = "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/high_error_rate.md"
+RUNBOOK = "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/high_error_rate.md"
 DASHBOARD = "http://localhost:3001/d/mogo-troubleshooting"
 TRACE = "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 

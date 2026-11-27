@@ -267,5 +267,5 @@ python -m compileall -q services/chat-api/app
 - [Windows 安装指南](windows-installation.md)
 - [企业级智能体功能补强规划](企业级智能体功能补强规划.md)
 - [CHANGELOG](../CHANGELOG.md)
-- [GitHub Issues](https://github.com/cooper2006/mogo/issues)
+- [CNB Issues](https://cnb.cool/boncmogo/mogo/-/issues)
 - [Security Policy](../SECURITY.md)

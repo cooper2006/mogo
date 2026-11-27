@@ -63,7 +63,7 @@ docker pull ghcr.io/mogoai/chat-api:v0.2.1
 docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/mogoai/chat-api:v0.2.1
 
 # 2. 对照发布页
-# 访问 https://github.com/cooper2006/mogo/releases/tag/v0.2.1
+# 访问 https://cnb.cool/boncmogo/mogo/-/releases/tag/v0.2.1
 # 发布说明中包含所有镜像的 digest 列表
 
 # 3. 验证摘要一致
@@ -74,7 +74,7 @@ docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/mogoai/chat-api:v0.2.
 
 ```bash
 # 1. 克隆指定 tag
-git clone --branch v0.2.1 https://github.com/cooper2006/mogo.git
+git clone --branch v0.2.1 https://cnb.cool/boncmogo/mogo.git
 cd mogo
 
 # 2. 验证 tag 签名
@@ -88,7 +88,7 @@ sha256sum -c CHECKSUMS.txt
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/cooper2006/mogo.git
+git clone https://cnb.cool/boncmogo/mogo.git
 cd mogo
 
 # 2. 设置版本

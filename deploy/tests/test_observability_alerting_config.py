@@ -364,7 +364,7 @@ def test_alert_runbook_urls_point_to_existing_files():
             url = (alert.get("annotations") or {}).get("runbook_url")
             if not url:
                 continue
-            assert url.startswith("https://github.com/cooper2006/mogo/blob/"), (
+            assert url.startswith("https://cnb.cool/boncmogo/mogo/-/blob/"), (
                 f"{alert['alert']} 的 runbook_url 必须指向本仓库：{url}"
             )
             rel = url.split("/blob/", 1)[1].split("/", 1)[1]

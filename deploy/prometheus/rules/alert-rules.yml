@@ -61,7 +61,7 @@ groups:
             （当前 5m 错误率 {{ $value }} 倍预算）。按 99.9% 目标，此速度 1h
             即消耗约 2% 月错误预算（月预算 ≈ 43min）。请立即确认是否为大面积
             5xx 或下游依赖不可用。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/high_error_rate.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/high_error_rate.md"
           dashboard_url: "http://localhost:3001/d/mogo-troubleshooting"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -86,7 +86,7 @@ groups:
           description: >-
             服务 {{ $labels.service }} 近 30m 与 6h 错误率均超过 6 倍预算。
             不是瞬时抖动，按此速度 6h 将消耗约 5% 月预算，需在当班内定位根因。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/high_error_rate.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/high_error_rate.md"
           dashboard_url: "http://localhost:3001/d/mogo-troubleshooting"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -111,7 +111,7 @@ groups:
           description: >-
             服务 {{ $labels.service }} 连续 3 天消耗速度高于预算基线。这类
             「慢性失血」不会触发快速告警，但会在月底耗尽预算，需纳入当周技术债。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/high_error_rate.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/high_error_rate.md"
           dashboard_url: "http://localhost:3001/d/mogo-slo-overview"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -132,7 +132,7 @@ groups:
             服务 {{ $labels.service }} 的 P99 延迟连续 10 分钟高于 SLO 目标 3s
             （当前 {{ $value | humanize }}s）。先看是否为下游依赖变慢（MongoDB /
             Redis / LLM provider），再看单请求 span 定位慢调用。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/latency_regression.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/latency_regression.md"
           dashboard_url: "http://localhost:3001/d/mogo-troubleshooting"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -154,7 +154,7 @@ groups:
             chat-api 对 LLM provider 的调用错误率连续 10 分钟高于 1%
             （当前 {{ $value | humanizePercentage }}）。检查 provider 是否限流
             （429）或超时，确认 007 failover 是否已切到备用 provider。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/llm_timeout.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/llm_timeout.md"
           dashboard_url: "http://localhost:3001/d/mogo-business-metrics"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -182,7 +182,7 @@ groups:
             服务 {{ $labels.service }} 已连续 2 分钟抓取失败（`up == 0`）。
             通常意味着进程崩溃、容器重启循环或网络隔离——先确认容器状态
             与启动日志，再看是否依赖不可达导致启动自检失败。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/service_not_ready.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/service_not_ready.md"
           dashboard_url: "http://localhost:3001/d/mogo-troubleshooting"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -205,7 +205,7 @@ groups:
             服务 {{ $labels.instance }} 的 /ready 探针连续 2 分钟失败。进程还活着
             但依赖（MongoDB / Redis / LLM provider）不可用，属于「活着但不能干活」。
             优先按依赖链排查：MongoDB → Redis → LLM provider。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/service_not_ready.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/service_not_ready.md"
           dashboard_url: "http://localhost:3001/d/mogo-troubleshooting"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -234,7 +234,7 @@ groups:
             服务 {{ $labels.service }} 的错误率相对自身 1h 基线突增 3 倍以上，
             且绝对值已超过 1%。这是「变化」而非「绝对值」告警，用来抓刚上线的
             回归或依赖侧抖动。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/high_error_rate.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/high_error_rate.md"
           dashboard_url: "http://localhost:3001/d/mogo-troubleshooting"
           trace_url: "http://localhost:3001/d/mogo-troubleshooting?var-trace_id="
 
@@ -260,7 +260,7 @@ groups:
             主机 CPU 连续 15 分钟高于 85%（当前 {{ $value | humanizePercentage }}）。
             资源指标不直接代表用户可见故障，按 FR-16 降级为 P2 仅记录；
             若同时伴随 P0/P1 症状告警，再作为根因线索使用。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/README.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/README.md"
           dashboard_url: "http://localhost:3001/d/mogo-gold-signals"
 
       - alert: MogoHostMemoryHigh
@@ -282,7 +282,7 @@ groups:
           description: >-
             主机可用内存不足 10%（当前使用率 {{ $value | humanizePercentage }}）。
             P2 仅记录；若触发 OOM 会以服务重启的形式体现为 P0 抓取中断。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/README.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/README.md"
           dashboard_url: "http://localhost:3001/d/mogo-gold-signals"
 
       - alert: MogoHostDiskLow
@@ -304,5 +304,5 @@ groups:
             挂载点 {{ $labels.mountpoint }} 可用空间低于 15%（当前
             {{ $value | humanizePercentage }}）。P2 仅记录；磁盘打满会先表现为
             MongoDB 写入失败 → /ready 失败 → P0。
-          runbook_url: "https://github.com/cooper2006/mogo/blob/main/docs/runbooks/README.md"
+          runbook_url: "https://cnb.cool/boncmogo/mogo/-/blob/main/docs/runbooks/README.md"
           dashboard_url: "http://localhost:3001/d/mogo-gold-signals"
