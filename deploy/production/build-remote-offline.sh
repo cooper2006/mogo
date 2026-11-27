@@ -87,7 +87,7 @@ SERVICE_TABLE=(
   "sandbox-script|services/chat-api|Dockerfile.sandbox-script|python+node"
   "admin-web|apps/admin-web|Dockerfile|node"
   "user-web|apps/user-web|Dockerfile.prod|node"
-  "document-api|services/document-parser|Dockerfile|python"
+  "document-api|services/document-parser|Dockerfile|python|document-parser"
   "sandbox-manager|services/sandbox-manager|Dockerfile|python"
   "sandbox-egress|services/sandbox-egress|Dockerfile|python"
 )
@@ -170,10 +170,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ${LIST_ONLY} -eq 1 ]]; then
-  printf '%-20s %-42s %s\n' "服务" "构建上下文" "Dockerfile"
+  printf '%-20s %-42s %-28s %s\n' "服务" "构建上下文" "Dockerfile" "镜像名"
   for entry in "${SERVICE_TABLE[@]}"; do
-    IFS='|' read -r svc ctx df kind <<< "${entry}"
-    printf '%-20s %-42s %s\n' "${svc}" "${ctx}" "${df}"
+    IFS='|' read -r svc ctx df kind img <<< "${entry}"
+    printf '%-20s %-42s %-28s %s\n' "${svc}" "${ctx}" "${df}" "${img:-${svc}}"
   done
   exit 0
 fi
@@ -250,11 +250,16 @@ rewrite_from() { # $1=源 Dockerfile  $2=目标文件  $3=kind
 
 # ── 逐个串行构建 ────────────────────────────────────────────────────────────
 BUILT=()
+declare -A IMAGE_OF=()
 FAILED=()
 START_ALL="$(date '+%s')"
 
 for entry in "${SELECTED[@]}"; do
-  IFS='|' read -r svc ctx df kind <<< "${entry}"
+  IFS='|' read -r svc ctx df kind img <<< "${entry}"
+  # 镜像名可与服务名不同：services/document-parser 产出的是 document-parser 镜像
+  # （与 docker-compose.yml 的 MOGO_DOCUMENT_API_IMAGE、deploy-remote-push.sh 的
+  #  APP_IMAGES 对齐），不写第 5 字段时镜像名回落为服务名。
+  [[ -n "${img}" ]] || img="${svc}"
   df_path="${ctx}/${df}"
   [[ -f "${df_path}" ]] || die "找不到 Dockerfile: ${df_path}"
 
@@ -269,7 +274,7 @@ for entry in "${SELECTED[@]}"; do
        --build-context "node-base=docker-image://${NODE_BASE}"
        --build-context "nginx-base=docker-image://${NGINX_BASE}"
        --load
-       -t "${REMOTE_IMAGE_REGISTRY}/${svc}:${TAG}"
+       -t "${REMOTE_IMAGE_REGISTRY}/${img}:${TAG}"
        --progress=plain)
   # 构建参数必须排在位置参数（构建目录）之前，否则会被当成额外路径
   [[ ${#ARGS[@]} -gt 0 ]] && CMD+=("${ARGS[@]}")
@@ -278,12 +283,14 @@ for entry in "${SELECTED[@]}"; do
   if [[ ${DRY_RUN} -eq 1 ]]; then
     printf '  (dry-run) %s < %s\n' "${CMD[*]}" "${rewritten}"
     BUILT+=("${svc}")
+    IMAGE_OF[${svc}]="${img}"
     continue
   fi
 
   if "${CMD[@]}" < "${rewritten}"; then
     log "──────── [${svc}] 成功 $(date '+%F %T')"
     BUILT+=("${svc}")
+    IMAGE_OF[${svc}]="${img}"
   else
     warn "──────── [${svc}] 失败 $(date '+%F %T')"
     FAILED+=("${svc}")
@@ -298,7 +305,8 @@ log "════════ 完成：成功 ${#BUILT[@]} / 失败 ${#FAILED[@]
 if [[ ${DRY_RUN} -eq 0 ]]; then
   log "产物架构校验："
   for svc in "${BUILT[@]}"; do
-    ref="${REMOTE_IMAGE_REGISTRY}/${svc}:${TAG}"
+    img="${IMAGE_OF[${svc}]:-${svc}}"
+    ref="${REMOTE_IMAGE_REGISTRY}/${img}:${TAG}"
     printf '  %-45s %s\n' "${ref}" \
       "$("${DC[@]}" image inspect "${ref}" --format '{{.Architecture}} {{.Created}}' 2>/dev/null || echo 'MISSING')"
   done
