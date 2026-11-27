@@ -1650,13 +1650,6 @@ watch(documents, syncProcessingPoll, { deep: true });
   overflow: hidden;
 }
 
-.shell-card {
-  border: 1px solid var(--mg-border);
-  border-radius: 14px;
-  background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
-}
-
 .metrics-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

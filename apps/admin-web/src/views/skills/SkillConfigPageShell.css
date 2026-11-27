@@ -173,14 +173,14 @@
   box-sizing: border-box;
 }
 
-.shell-panel,
-.shell-card {
-  border: 1px solid #e4eaf5;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 10px 30px var(--mg-shadow-md);
+.shell-panel {
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-lg);
+  background: var(--mg-bg-surface);
+  box-shadow: var(--mg-shadow-card);
 }
 
+.shell-panel,
 .logic-panel,
 .test-panel {
   min-height: 0;

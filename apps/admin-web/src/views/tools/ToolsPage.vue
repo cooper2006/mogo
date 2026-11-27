@@ -331,13 +331,6 @@ onMounted(loadRows);
   gap: 16px;
 }
 
-.shell-card {
-  border-radius: 14px;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px var(--mg-shadow-sm);
-}
-
 .hero-block {
   padding: 20px 22px;
 }

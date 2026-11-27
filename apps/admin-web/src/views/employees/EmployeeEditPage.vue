@@ -388,13 +388,6 @@ onMounted(load);
   overflow: hidden;
 }
 
-.shell-card {
-  border-radius: 14px;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
-}
-
 .content-card {
   flex: 1;
   min-height: 0;

@@ -2963,14 +2963,14 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 
-.shell-panel,
-.shell-card {
+.shell-panel {
   border: 1px solid var(--mg-border);
-  border-radius: 12px;
+  border-radius: var(--mg-radius-lg);
   background: var(--mg-bg-surface);
-  box-shadow: 0 10px 30px var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-card);
 }
 
+.shell-panel,
 .logic-panel,
 .test-panel {
   min-height: 0;
