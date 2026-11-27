@@ -1647,7 +1647,24 @@ networks:
   # 198.19.248.254）一律 ENETUNREACH，admin-api /models/discover 因此 502。
   # 网络按名字字母序附加，`_`(0x5F) 排在 b/p 之前，故 _host 成为首网络、
   # 把默认路由带回来。它非 internal，不改变这些容器的既有出网边界。
+  # 显式钉住网段：不写时 Docker 会从默认地址池挑一个，实测挑到 172.17.0.0/16，
+  # 与内网 PanWeiDB（test/prod 的栈外库，本例 172.17.5.145）整段重叠 —— 容器
+  # 访问外部库会命中本地 bridge 并报 No route to host，而宿主侧 nc 却是通的。
+  # 10.213.0.0/24 既不与既有 mogo_public/backend/default（172.18-172.20）冲突，
+  # 也避开了企业内网常用的 172.16/12 与 10.0/8 常见段。
   _host:
+    ipam:
+      config:
+        - subnet: 10.213.0.0/24
+  # public / backend 同样钉住：不写时 Docker 从默认池分配，`down` 后重建实测
+  # 把 public 分到了 172.17.0.0/16（与内网 PanWeiDB 同段），容器访问外部库
+  # 直接 No route to host。钉死后网络重建不会再漂到 172.17。
   public:
+    ipam:
+      config:
+        - subnet: 172.19.0.0/16
   backend:
     internal: true
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
