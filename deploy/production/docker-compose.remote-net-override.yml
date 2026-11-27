@@ -16,11 +16,11 @@
 #     -f docker-compose.prod-external-panweidb.yml \
 #     -f deploy/production/docker-compose.remote-net-override.yml \
 #     up -d
-#   两个变量都可用 .env 或命令行覆盖，默认值挑的是实测不冲突的 172.30/172.31。
+#   各变量都可用 .env 或命令行覆盖，默认值挑的是实测不冲突的 172.30/172.31/172.32。
 #
-# 也可以完全不用本文件：docker-compose.yml 本体已把三个网段参数化
-# （MOGO_HOST_SUBNET / MOGO_PUBLIC_SUBNET / MOGO_BACKEND_SUBNET，默认值即
-# 本地口径 10.213 / 172.19 / 172.18），生产直接设环境变量即可。保留本文件的
+# 也可以完全不用本文件：docker-compose.yml 本体已把四个网段参数化
+# （MOGO_HOST_SUBNET / MOGO_PUBLIC_SUBNET / MOGO_BACKEND_SUBNET / MOGO_DEFAULT_SUBNET，默认值即
+# 本地口径 10.213 / 172.19 / 172.18 / 172.20），生产直接设环境变量即可。保留本文件的
 # 价值是「加第三个 -f 就自动避开撞池」，不必逐个记变量名。
 #
 # 注意：
@@ -50,3 +50,11 @@ networks:
   #   ipam:
   #     config:
   #       - subnet: ${MOGO_HOST_SUBNET:-10.213.0.0/24}
+  # default 是 compose 的隐式网络，必须一并钉死：不钉时 Docker 按「最小可用段」
+  # 分配，而远端默认 bridge 已占 172.18、nexus3 占 172.19，default 极易抢到与
+  # public/backend 重叠的段，报 "Pool overlaps" 让整个 up 失败。
+  # 172.32.0.0/16 与 public(172.30)/backend(172.31)/_host(10.213) 均不冲突。
+  default:
+    ipam:
+      config:
+        - subnet: ${MOGO_DEFAULT_SUBNET:-172.32.0.0/16}

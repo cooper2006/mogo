@@ -1655,7 +1655,7 @@ networks:
   # 三个网段都可用环境变量覆盖（默认值即下面写死的本地口径）：生产宿主常与
   # 既有网络撞池 —— 实测 172.17.5.96 的默认 bridge 占 172.18、nexus3 占
   # 172.19，compose 建网络会报 "Pool overlaps"。此时无需追加覆盖文件，只需设
-  #   MOGO_HOST_SUBNET / MOGO_PUBLIC_SUBNET / MOGO_BACKEND_SUBNET
+  #   MOGO_HOST_SUBNET / MOGO_PUBLIC_SUBNET / MOGO_BACKEND_SUBNET / MOGO_DEFAULT_SUBNET
   # 例如远端 prod：MOGO_PUBLIC_SUBNET=172.30.0.0/16 MOGO_BACKEND_SUBNET=172.31.0.0/16。
   # 注意：只在「网络重建」时生效；既有网络要改段必须先删网络并重建容器，
   # 步骤见 deploy/production/REMOTE-PUSH-DEPLOY.md。
@@ -1675,3 +1675,12 @@ networks:
     ipam:
       config:
         - subnet: ${MOGO_BACKEND_SUBNET:-172.18.0.0/16}
+  # default 同样必须钉住：它是 compose 的隐式网络，不声明 ipam 时 Docker 从默认
+  # 地址池按「最小可用段」分配，`down` 后重建实测抢到 172.18.0.0/16 —— 与上面
+  # 显式声明 backend 的段整段重叠，compose 建 backend 直接
+  # "invalid pool request: Pool overlaps with other one on this address space"，
+  # 整栈起不来。172.20.0.0/16 与 _host(10.213)/backend(172.18)/public(172.19) 均不冲突。
+  default:
+    ipam:
+      config:
+        - subnet: ${MOGO_DEFAULT_SUBNET:-172.20.0.0/16}
