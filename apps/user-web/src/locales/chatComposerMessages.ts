@@ -21,4 +21,6 @@ export const chatComposerMessages = {
   'composer.noSkills': { zh: '没有找到可用 Skill', en: 'No available skills' },
   'composer.loadMore': { zh: '加载更多', en: 'Load more' },
   'composer.addAttachment': { zh: '添加附件', en: 'Add attachment' },
+  'composer.chips.more': { zh: '还有 {count} 项，展开全部', en: 'Show {count} more' },
+  'composer.chips.collapse': { zh: '收起', en: 'Show less' },
 } as const
