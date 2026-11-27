@@ -25,3 +25,13 @@ def test_v2_anchor_is_serialized_as_wall_time_without_utc_suffix() -> None:
 def test_legacy_utc_anchor_is_migrated_to_the_task_wall_time() -> None:
     serialized = serialize_job(_job(run_at=datetime(2026, 9, 5, 1, 15, 30)))
     assert serialized["run_at"] == "2026-09-05T09:15:30"
+
+
+def test_panweidb_string_timestamps_are_accepted() -> None:
+    serialized = serialize_job(_job(run_at="2026-09-05T09:15:30", schedule_version=SCHEDULE_VERSION))
+    assert serialized["run_at"] == "2026-09-05T09:15:30"
+
+
+def test_panweidb_string_instant_is_migrated_for_legacy_jobs() -> None:
+    serialized = serialize_job(_job(run_at="2026-09-05T01:15:30Z"))
+    assert serialized["run_at"] == "2026-09-05T09:15:30"
