@@ -14,6 +14,7 @@ Read-only by design: MOGO never writes back to source business systems.
 """
 
 from __future__ import annotations
+import logging
 from app.infrastructure.observability.config import log_print
 
 from typing import Any, Literal
@@ -26,6 +27,8 @@ from app.business_index.alignment import align_entities, join_cross_system
 from app.business_index.entities import BizEntity, ENTITY_TYPES
 from app.capability_preferences.effective import ontology_filter
 from app.services.business_semantic_index import BusinessSemanticIndex, EntityRecord
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/business-index", dependencies=[Depends(require_end_user_principal)])
 
@@ -67,7 +70,22 @@ async def search(
         from app.services.ontology_permission import visible_ontology_ids
 
         visible = await visible_ontology_ids(principal.tenant_id, principal.user_id)
-        ontology_scope = frozenset(payload.ontology_ids) & frozenset(visible)
+        requested_ontology_ids = frozenset(payload.ontology_ids)
+        ontology_scope = requested_ontology_ids & frozenset(visible)
+        # 067 T-003：越权本体 id 静默剔除，结构化日志留痕（不报 4xx）。
+        pruned_ontology_ids = requested_ontology_ids - ontology_scope
+        if pruned_ontology_ids:
+            logger.warning(
+                "turn capability selection pruned invisible ontologies",
+                extra={
+                    "event": "capability_selection.ontology_pruned",
+                    "tenant_id": principal.tenant_id,
+                    "user_id": principal.user_id,
+                    "requested_count": len(requested_ontology_ids),
+                    "pruned_count": len(pruned_ontology_ids),
+                    "pruned_ids": sorted(pruned_ontology_ids)[:10],
+                },
+            )
     hits = await index.semantic_search(
         payload.query,
         tenant_id=principal.tenant_id,

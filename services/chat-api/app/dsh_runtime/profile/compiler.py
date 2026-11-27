@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from typing import Any
 from collections.abc import Sequence
 
@@ -13,6 +14,8 @@ from .tools import ToolProfileCompiler
 from .skills import SkillProfileCompiler
 from .plugins import MongoPluginCatalog, plugin_versions
 from app.execution_isolation.runtime_policy import uses_on_demand_runtime
+
+logger = logging.getLogger(__name__)
 
 
 class ModelProfileCompiler:
@@ -86,10 +89,27 @@ class ModelProfileCompiler:
         on_demand = bool(user_id) and await uses_on_demand_runtime()
         # 067 FR-002 / FR-009：本轮多选先收敛到可见插件集合，不可见即静默剔除
         # （单值 ``selected_plugin_id`` 的 065 严格语义保持不变）。
-        explicit_plugin_ids = {
-            str(item) for item in (selected_plugin_ids or ()) if str(item)
-        } & {str(plugin.get("installation_id") or "") for plugin in all_plugins}
+        requested_plugin_ids = {str(item) for item in (selected_plugin_ids or ()) if str(item)}
+        available_plugin_ids = {
+            str(plugin.get("installation_id") or "") for plugin in all_plugins
+        }
+        explicit_plugin_ids = requested_plugin_ids & available_plugin_ids
         explicit_plugin_ids.discard("")
+        # 067 T-003：剔除项不报 4xx（FR-009），但必须留下结构化日志，否则线上
+        # 「选了却没生效」无从排查。
+        pruned_plugin_ids = requested_plugin_ids - available_plugin_ids
+        if pruned_plugin_ids:
+            logger.warning(
+                "turn capability selection pruned invisible plugins",
+                extra={
+                    "event": "capability_selection.plugin_pruned",
+                    "tenant_id": tenant_id,
+                    "user_id": user_id,
+                    "requested_count": len(requested_plugin_ids),
+                    "pruned_count": len(pruned_plugin_ids),
+                    "pruned_ids": sorted(pruned_plugin_ids)[:10],
+                },
+            )
         selected_plugin = None
         if selected_plugin_id:
             selected_plugin = next(

@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -27,6 +28,8 @@ MEMORY_SCOPES = (MEMORY_SCOPE_PERSONAL, "project", "department")
 # 上限只为防大载荷，不是业务约束：超出部分静默丢弃（FR-009 的"剔除不报错"口径）。
 PLUGIN_SELECTION_LIMIT = 50
 ONTOLOGY_SELECTION_LIMIT = 100
+
+logger = logging.getLogger(__name__)
 
 
 def _clean_ids(raw: Any, limit: int) -> tuple[str, ...]:
@@ -55,6 +58,15 @@ def _clean_ids(raw: Any, limit: int) -> tuple[str, ...]:
 def normalize_memory_scope(raw: Any) -> str | None:
     """三档之外的取值一律视为"未指定"，沿用现状（不报 4xx，SC-005）。"""
     value = str(raw or "").strip().lower()
+    if value and value not in MEMORY_SCOPES:
+        # 067 T-003：非法档位静默丢弃，留结构化日志便于排查前端传参错误。
+        logger.warning(
+            "unsupported memory scope ignored",
+            extra={
+                "event": "capability_selection.memory_scope_rejected",
+                "received": value[:32],
+            },
+        )
     return value if value in MEMORY_SCOPES else None
 
 
