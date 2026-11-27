@@ -6,6 +6,16 @@ image.
 
 ## Unreleased
 
+## v0.2.10 - 2026-11-27
+
+### Added
+
+- **065 插件按需装载**：插件从「启动即装载」改为按需装载——控制面登记 deferred 插件档案，数据面在轮次编排时按需拉起，host 侧惰性执行；未选中的插件不再常驻占用资源，065 默认模式保持向后兼容。
+- **066 会话能力偏好（默认值层）**：新增 `GET/PUT /api/v1/me/capability-preferences`（`version` 乐观锁，冲突 409）与会话基线 `GET /api/v1/sessions/{id}/capability-baseline`；用户端账号菜单新增「会话能力偏好」页，可配置模型、数字员工、插件、知识库、技能、记忆范围与本体等默认值，新建会话按偏好生成不可变基线快照，并在发起会话时预填模型与数字员工。
+- **067 会话内能力选择器（本轮选择层）**：输入框 ⊕ 菜单新增「本轮能力」分组，可临时指定插件、知识库、技能、本体与记忆范围；选择只作用于当前轮次、不写回偏好，与 066 的默认值层分离（本体当前仅在选择层透传，会话链路尚未接入消费点）。
+- **管理端「系统运维」一级菜单**：部署状态与离线包管理归入该组，菜单分组与后端 `menu_settings` 目录键对齐。
+- **部署状态记录**：`./mogo up` 写入部署状态，管理端部署状态页直接显示当前部署版本与时间。
+
 ### Changed
 
 - **管理端「项目额度」并入「流量分配」（064）**：项目额度的编辑与清除从独立的「项目管理」菜单页搬回流量分配的「部门额度」弹窗，作为**项目额度** tab 与部门额度并列，三级额度（企业 / 部门 / 项目）在同一菜单内闭环，不再需要跨菜单切换。项目表格沿用原「项目管理」页的数据源（项目列表 + 用量成本合并请求），列项（项目名称 / 状态 / 成员数 / 额度 / 用量 / 成本）与操作（编辑额度 / 清除）一一对应。
@@ -29,6 +39,19 @@ image.
 - `compose-config` 统一门禁入口，不再依赖人记忆命令清单。
 
 - **test 环境改为栈外 PanWeiDB**：`--profile test` 的语义从「arm64 + 栈内 panweidb 容器」调整为「arm64 + 栈外 panweidb」（`.env` 的 `PANWEIDB_HOST` 指向外部实例），与 `prod` 一致，仅目标架构不同（test=arm64、prod=amd64）。栈内 `panweidb` 容器不再由 `test` profile 隐式拉起，只保留 `panweidb` profile 供内部模式自测，避免「连的是外部库、起的是栈内库」的两套库；`test` 会强制打开外部数据库 overlay（`MOGO_USE_EXTERNAL_DB=1`）并校验 `PANWEIDB_HOST` 是外部地址（为空或仍是栈内服务名时直接中止）。`redis` / `weaviate` 仍在栈内。
+
+### Fixed
+
+- **DSH 插件前端面板打通**：runtime host 补回 `plugin-capabilities` 与 `managed-plugins/manifest` 路由、health 补回 `lockedVersion`，隔离子进程加 keepalive 并继承 `NARB_DISABLE_NATIVE_CACHE`，修复插件安装 `route not found` / 400 / 500 与插件行停在 `pending`；插件 web 平面与 MOGO shell 渲染贯通。
+- **审批中心闭环**：工具测试 409 回落审批中心后可完成批准 / 拒绝，统一待办（工具 / SOP）补齐决策能力，审批时间显示口径统一。
+- **用户端流式稳定性**：回补被合并冲突丢失的断流心跳与执行链符号、恢复实时流访问锁；会话过期中断在途流时静默处理，不再显示为任务失败。
+- **部署**：新增 `_host` 网络恢复多网络容器的默认路由（修 models/discover 502 与出站不可达）；`./mogo build` 自动构建带 profile 的 sandbox 镜像，离线包管理页不再 30s 超时。
+- **PanWeiDB 兼容**：`PgCursor` 补 `hint()`，修会话列表接口在 PanWeiDB 后端 500。
+- **配额校验**：租户创建配额校验拒绝无效令牌值。
+
+### QA / 发布就绪
+
+- 066 / 067 服务端 `pytest tests/capability_preferences` 111 passed；用户端 `vue-tsc --noEmit` 无新增类型错误、`vite build` 通过；066 / 067 端到端验证（偏好预填、⊕ 本轮选择、基线快照）实测通过。
 
 ## v0.2.9 - 2026-11-19
 
