@@ -48,14 +48,21 @@ async def validate_employee_references(
 
     unique_kb_ids = list(dict.fromkeys(str(item) for item in (knowledge_base_ids or []) if str(item)))
     if unique_kb_ids:
+        # 字段名沿用 knowledge_base_ids，但系统里「知识库」即知识目录：
+        # knowledge_documents 的 knowledge_base_id 与 directoryId 同义
+        # （api/routes/knowledge_documents.py 的 actual_dir_id），检索侧 weaviate 的
+        # knowledgeBaseId 也取自该值。因此校验必须比对 knowledge_directories——
+        # 比对知识文档会得到「校验通过、检索永不命中」的静默缺陷。
         try:
-            count = await db.knowledge_documents.count_documents(
-                {"_id": {"$in": unique_kb_ids}}
-            )
+            count = await db.knowledge_directories.count_documents({
+                "tenant_id": tenant_id,
+                "_id": {"$in": unique_kb_ids},
+                "deleted_at": None,
+            })
         except Exception:
             count = 0
         if count != len(unique_kb_ids):
-            errors.append("包含不存在或不可用的知识库")
+            errors.append("包含不存在或已删除的知识目录")
 
     if errors:
         raise EmployeeReferenceError("；".join(errors))

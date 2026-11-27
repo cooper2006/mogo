@@ -157,7 +157,7 @@ class FakeDB:
         self._collections: dict[str, FakeCollection] = {}
         self.external_tools = self.__getitem__("external_tools")
         self.skills = self.__getitem__("skills")
-        self.knowledge_documents = self.__getitem__("knowledge_documents")
+        self.knowledge_directories = self.__getitem__("knowledge_directories")
         self.chat_sessions = self.__getitem__("chat_sessions")
 
     def __getitem__(self, name: str) -> FakeCollection:
@@ -261,7 +261,7 @@ async def test_validate_employee_references_ok():
     db = FakeDB()
     db.external_tools.docs.append({"_id": "tool-1", "tenant_id": TENANT, "enabled": True})
     db.skills.docs.append({"_id": "skill-a", "tenant_id": TENANT, "enabled": True})
-    db.knowledge_documents.docs.append({"_id": "kb-1", "tenant_id": TENANT})
+    db.knowledge_directories.docs.append({"_id": "kb-1", "tenant_id": TENANT, "deleted_at": None})
     await validate_employee_references(TENANT, tool_ids=["tool-1"], skill_ids=["skill-a"], knowledge_base_ids=["kb-1"], db=db)
 
 
@@ -270,6 +270,32 @@ async def test_validate_employee_references_rejects_invalid():
     db.external_tools.docs.append({"_id": "tool-1", "tenant_id": TENANT, "enabled": True})
     with pytest.raises(EmployeeReferenceError):
         await validate_employee_references(TENANT, tool_ids=["tool-1", "missing-tool"], db=db)
+
+async def test_validate_employee_references_knowledge_rejects_document_id():
+    """knowledge_base_ids 承载目录 id：填知识文档 id 必须被拒。
+
+    knowledge_documents.knowledge_base_id 与 directoryId 同义（= 目录 id），检索侧按
+    weaviate 的 knowledgeBaseId 过滤；放行文档 id 会「校验通过但检索永不命中」。
+    """
+    db = FakeDB()
+    db.knowledge_documents.docs.append({"_id": "doc-1", "tenant_id": TENANT})
+    with pytest.raises(EmployeeReferenceError) as excinfo:
+        await validate_employee_references(TENANT, knowledge_base_ids=["doc-1"], db=db)
+    assert "知识目录" in str(excinfo.value)
+
+
+async def test_validate_employee_references_knowledge_rejects_deleted_and_cross_tenant():
+    db = FakeDB()
+    db.knowledge_directories.docs.append(
+        {"_id": "dir-deleted", "tenant_id": TENANT, "deleted_at": "2026-11-27T00:00:00Z"}
+    )
+    db.knowledge_directories.docs.append({"_id": "dir-other", "tenant_id": "tenant-other", "deleted_at": None})
+    with pytest.raises(EmployeeReferenceError):
+        await validate_employee_references(TENANT, knowledge_base_ids=["dir-deleted"], db=db)
+    with pytest.raises(EmployeeReferenceError):
+        await validate_employee_references(TENANT, knowledge_base_ids=["dir-other"], db=db)
+    db.knowledge_directories.docs.append({"_id": "dir-ok", "tenant_id": TENANT, "deleted_at": None})
+    await validate_employee_references(TENANT, knowledge_base_ids=["dir-ok"], db=db)
 
 
 async def test_materialize_employee_profile_none_when_inactive():
@@ -284,7 +310,7 @@ async def test_materialize_employee_profile_ok():
     _seed_employee(db, employee_id="emp-1")
     db.external_tools.docs.append({"_id": "tool-1", "tenant_id": TENANT, "enabled": True})
     db.skills.docs.append({"_id": "skill-a", "tenant_id": TENANT, "enabled": True})
-    db.knowledge_documents.docs.append({"_id": "kb-1", "tenant_id": TENANT})
+    db.knowledge_directories.docs.append({"_id": "kb-1", "tenant_id": TENANT, "deleted_at": None})
     profile = await materialize_employee_profile(TENANT, "emp-1", db=db)
     assert profile is not None
     assert profile.employee_id == "emp-1"

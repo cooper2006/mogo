@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.employees.profile import EmployeeReferenceError, validate_employee_references
 from app.employees.repository import EmployeeRepository
 
 TENANT = "tenant-a"
@@ -141,6 +142,7 @@ class FakeDB:
         self.external_tools = self.__getitem__("external_tools")
         self.skills = self.__getitem__("skills")
         self.knowledge_documents = self.__getitem__("knowledge_documents")
+        self.knowledge_directories = self.__getitem__("knowledge_directories")
         self.employees = self.__getitem__("employees")
 
     def __getitem__(self, name: str) -> FakeCollection:
@@ -239,3 +241,35 @@ def test_dual_service_collection_parity():
         "internal_knowledge",
     )
     assert EMPLOYEE_STATUSES == ("active", "disabled", "archived")
+
+
+# ---------------------------------------------------------------------------
+# 知识库挂载口径：knowledge_base_ids 承载的是知识目录 id
+# ---------------------------------------------------------------------------
+
+
+def test_validate_employee_references_knowledge_uses_directories():
+    """员工挂载填知识目录 id（= knowledge_documents.knowledge_base_id = directoryId）。
+
+    比对知识文档会得到「文档 id 校验通过、检索永不命中」，故必须查 knowledge_directories。
+    """
+    db = FakeDB()
+    db.knowledge_directories.docs.append({"_id": "dir-ok", "tenant_id": TENANT, "deleted_at": None})
+    asyncio.run(validate_employee_references(TENANT, knowledge_base_ids=["dir-ok"], db=db))
+
+    db.knowledge_documents.docs.append({"_id": "doc-1", "tenant_id": TENANT})
+    with pytest.raises(EmployeeReferenceError) as excinfo:
+        asyncio.run(validate_employee_references(TENANT, knowledge_base_ids=["doc-1"], db=db))
+    assert "知识目录" in str(excinfo.value)
+
+
+def test_validate_employee_references_knowledge_rejects_deleted_and_cross_tenant():
+    db = FakeDB()
+    db.knowledge_directories.docs.append(
+        {"_id": "dir-deleted", "tenant_id": TENANT, "deleted_at": "2026-11-27T00:00:00Z"}
+    )
+    db.knowledge_directories.docs.append({"_id": "dir-other", "tenant_id": OTHER, "deleted_at": None})
+    with pytest.raises(EmployeeReferenceError):
+        asyncio.run(validate_employee_references(TENANT, knowledge_base_ids=["dir-deleted"], db=db))
+    with pytest.raises(EmployeeReferenceError):
+        asyncio.run(validate_employee_references(TENANT, knowledge_base_ids=["dir-other"], db=db))

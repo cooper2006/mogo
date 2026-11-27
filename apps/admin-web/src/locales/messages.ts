@@ -1599,6 +1599,8 @@ export const messages = {
   '指定 Skill': { 'zh-CN': '指定技能', 'en-US': 'Selected Skills' },
   '选择 Skill': { 'zh-CN': '选择技能', 'en-US': 'Select skills' },
   '知识库 ID': { 'zh-CN': '知识库 ID', 'en-US': 'Knowledge Base IDs' },
+  '知识目录 ID': { 'zh-CN': '知识目录 ID', 'en-US': 'Knowledge Directory IDs' },
+  '输入知识目录 ID 后回车': { 'zh-CN': '输入知识目录 ID 后回车', 'en-US': 'Type a knowledge directory ID and press Enter' },
   '记忆范围': { 'zh-CN': '记忆范围', 'en-US': 'Memory Scope' },
   '个人': { 'zh-CN': '个人', 'en-US': 'Personal' },
   '项目': { 'zh-CN': '项目', 'en-US': 'Project' },

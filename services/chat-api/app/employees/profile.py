@@ -36,7 +36,7 @@ async def validate_employee_references(
 
     * 工具：必须存在且 enabled（企业级 external_tools 集合）；
     * Skill：必须存在且 enabled（skills 集合）；
-    * 知识库：必须存在（005 口径）；
+    * 知识库挂载：必须存在且未删除的知识目录（knowledge_base_ids 填目录 id）；
     * Harness profile：存在即放行（019 引用，允许空）。
     """
     db = db if db is not None else get_db()
@@ -60,14 +60,17 @@ async def validate_employee_references(
 
     unique_kb_ids = list(dict.fromkeys(str(item) for item in (knowledge_base_ids or []) if str(item)))
     if unique_kb_ids:
+        # 与 admin-api 同口径：knowledge_base_ids 承载的是**知识目录** id，
+        # 检索侧按 weaviate 的 knowledgeBaseId（= 文档的 knowledge_base_id =
+        # 目录 id）过滤。比对 knowledge_documents 会「校验通过但检索永不命中」。
         try:
-            count = await db.knowledge_documents.count_documents(
-                add_tenant_scope({"_id": {"$in": unique_kb_ids}}, tenant_id)
+            count = await db.knowledge_directories.count_documents(
+                add_tenant_scope({"_id": {"$in": unique_kb_ids}, "deleted_at": None}, tenant_id)
             )
         except Exception:
             count = 0
         if count != len(unique_kb_ids):
-            errors.append("包含不存在或不可用的知识库")
+            errors.append("包含不存在或已删除的知识目录")
 
     if errors:
         raise EmployeeReferenceError("；".join(errors))

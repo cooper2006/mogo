@@ -88,8 +88,8 @@
           </n-grid>
 
           <n-grid :cols="2" :x-gap="18">
-            <n-form-item-gi :label="t('知识库 ID')">
-              <n-dynamic-tags v-model:value="form.knowledge_base_ids" />
+            <n-form-item-gi :label="t('知识目录 ID')">
+              <n-dynamic-tags v-model:value="form.knowledge_base_ids" :placeholder="t('输入知识目录 ID 后回车')" />
             </n-form-item-gi>
             <n-form-item-gi :label="t('记忆范围')">
               <n-select v-model:value="form.memory_scope" :options="memoryScopeOptions" />

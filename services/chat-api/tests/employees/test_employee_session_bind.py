@@ -103,7 +103,7 @@ class FakeDB:
         self._collections: dict[str, FakeCollection] = {}
         self.external_tools = self.__getitem__("external_tools")
         self.skills = self.__getitem__("skills")
-        self.knowledge_documents = self.__getitem__("knowledge_documents")
+        self.knowledge_directories = self.__getitem__("knowledge_directories")
         self.chat_sessions = self.__getitem__("chat_sessions")
 
     def __getitem__(self, name: str) -> FakeCollection:
@@ -136,7 +136,7 @@ def _seed_employee(db: FakeDB, *, status: str = "active", creator: str = CREATOR
 
 
 def _seed_kb(db: FakeDB) -> None:
-    db.knowledge_documents.docs.append({"_id": "kb-1", "tenant_id": TENANT})
+    db.knowledge_directories.docs.append({"_id": "kb-1", "tenant_id": TENANT, "deleted_at": None})
 
 
 @pytest.fixture
