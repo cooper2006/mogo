@@ -7,7 +7,7 @@
 
 - [x] T-001 `dsh_chat.py` 请求模型新增 `selected_plugin_ids`（alias `selectedPluginIds`）、`ontology: OntologySelection{scope:'all'|'selected', ids}`、`memory_scope`（alias `memoryScope`），三者默认 `None`。**实现口径**：以 `None` 表示"未指定"，空数组按"不声明"处理（未使用 `model_fields_set` 区分显式空）。
 - [x] T-002 新增 `app/capability_preferences/turn_selection.py`：`TurnCapabilitySelection` + `normalize_selection/normalize_ontology_scope/normalize_memory_scope`，产出 `turn_context()`（空选择返回 `{}`）。合并顺序落在既有链路上（本轮 `turn_context` 覆盖 → 员工绑定 → 会话基线 → 系统默认）。
-- [x] T-003 剔除策略：插件 id ∩ `catalog.plugins.installation_id`（`compiler.compile` 内），本体 ids ∩ `visible_ontology_ids`（`/business-index/search` 内），记忆档位 ∈ `MEMORY_SCOPES`（`turn_selection` 内）。越权项静默剔除，不抛 4xx。**未实现**：页面级结构化日志（当前无 067 专项日志输出）。
+- [x] T-003 剔除策略：插件 id ∩ `catalog.plugins.installation_id`（`compiler.compile` 内），本体 ids ∩ `visible_ontology_ids`（`/business-index/search` 内），记忆档位 ∈ `MEMORY_SCOPES`（`turn_selection` 内）。越权项静默剔除，不抛 4xx。**结构化日志已补齐**：`capability_selection.plugin_pruned` / `capability_selection.ontology_pruned` / `capability_selection.memory_scope_rejected` 三类事件，均带 tenant/user、请求数、剔除数、剔除 id 前 10 项。
 
 ## Phase 2 · 插件多值放置（FR-002/FR-012/SC-002）
 
@@ -22,14 +22,14 @@
 ## Phase 4 · 记忆范围收窄（FR-015/FR-016/SC-007）
 
 - [x] T-007 记忆档位经 `CapabilityExecutionContext.turn_context`（trusted dict，未改 frozen 字段）传入 `enterprise_capabilities/runtime/adapters.py`，在 `raw_memories` 之后、tier 选择之前按 `scope ==` 过滤；`memory_trace` 写入 `requested_scope` / `candidate_count`。`_KERNEL_TURN_CONTEXT_KEYS` 故意不加该键。
-- [ ] T-008 生效侧专项单测（选 personal 时候选不含 project/department、无项目身份时不可达且不抛错）**未编写**；当前仅由纯函数单测 + 手工端到端覆盖。
+- [x] T-008 生效侧专项单测 `tests/capability_preferences/test_memory_scope_filter.py`（2 个测试函数 / 3 个用例，入口 `adapters.knowledge_search`）：`test_personal_scope_excludes_project_and_department` 断言选 personal 时只收到 personal 条目；`test_scope_without_project_identity_is_empty_and_never_raises`（project / department 参数化）断言无项目身份时为空召回、不抛错且 `memory_trace` 留 `requested_scope`。
 
 ## Phase 5 · 前端面板与预填（FR-001/003/004/006/008/009/010）
 
 - [x] T-009 新增 `apps/user-web/src/composables/useComposerCapabilities.ts`：`hydrate(sessionId)` 拉会话基线并预填（失败降级为不预填）、五类选择状态、面板开合互斥、`toPayload()` 只输出与基线不同的键、`restoreBaseline()` 供下一轮回落。
 - [x] T-010 新增 `ComposerCapabilityPanel.vue` + 改 `ComposerAttachmentMenu.vue`：⊕ 菜单两组（上传 / 本轮能力：插件·知识·技能·本体·记忆），Naive UI 组件在 `<script setup>` 显式 import；目录失败/候选为空只禁用该项。
 - [x] T-011 改 `ChatComposer.vue` + `ChatWindow.vue` + `App.vue` + `useChatRuntimeStore.ts` + `useChatStream.ts`：payload 增 `selectedPluginIds` / `ontology` / `memoryScope` / `knowledgeBaseIds`；`knowledgeQaEnabled` 改为与面板同源的 computed；技能 chip 与面板共用 `selection.skillId`。
-- [ ] T-012 `ComposerSelections.vue` chip 移除 + 溢出折叠「+N」**未做**（该组件当前无引用，chip 仍由 `ChatComposer.vue` 内联渲染）。
+- [x] T-012 `ComposerSelections.vue` 承载 chip 移除 + 单行溢出折叠「+N」：`ChatComposer.vue` 的两块内联模板（原 41 行）改为引用该组件；折叠由 `ResizeObserver` + 单帧测量态（`.is-measuring` 放开宽度）贪心计算，被折叠 chip 用 `absolute invisible` 脱离文档流以避免测量回环；至少保留 1 个 chip，展开态提供「收起」。新增 i18n 键 `composer.chips.more` / `composer.chips.collapse`。
 - [x] T-013 只读性：面板只改内存状态，全程不触发任何 PUT（无 066 偏好/基线写接口调用）。**未做**：版本号前后比对的自动化断言。
 - [x] T-014 未登录 / 切换租户时清空选择：`ChatComposer.vue` 的 `watch([userId, tenantId])` 在身份变化时 `capability.reset()` 并清空技能 chip 与员工选择；`hydrate` 失败降级为不预填。
 
