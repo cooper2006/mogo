@@ -250,6 +250,26 @@ L1 基础（灰）→ L2 蓝 → L3 橙 → L4 绿（最高级）。分布块用
 
 参照实现：`apps/admin-web/src/views/skills/SkillCanaryConfigPage.vue`（`.canary-spin`）、`apps/user-web/src/components/CapabilityPreferencesPage.vue`（`.cp-spin`），以及既有的 `.table-spin`、`.document-list-spin`、`.skill-list-shell` 等同类写法。
 
+### 6.5 列表页卡片与工具条
+
+user-web 里「指标行 + 列表容器卡 + 网格卡片」这一范式（我的 Skills / 我的工具 / 我的记忆 / 我的插件 / 定时任务）统一按下面的口径，页面不要再各写一套表面样式。
+
+| 元素 | 类名 | 统一取值 |
+| --- | --- | --- |
+| 页面根 | `.mg-page`（插件页 `.plugin-workspace`） | `padding` / `gap` = `var(--mg-space-4)`（16px） |
+| 列表容器卡 | `.list-card.shell-card` | 表面由 `base.css` 的 `.shell-card` 提供：`--mg-radius-lg`（14px）+ `--mg-shadow-card`；页面只写 `flex: 1` / `min-height: 0` / `overflow: hidden` |
+| 网格卡片 | `.mg-grid-card` | `--mg-radius-md`（10px）+ `--mg-shadow-sm`；`padding: 14px`、内部 `gap: 10px`、`min-height: 188px` |
+| 指标卡 | `.metric-card` | `--mg-radius-md` + `--mg-shadow-xs`；label 12px / `--mg-text-2`，value 24px / 600 |
+| 工具条 | `.filter-toolbar` | `justify-content: space-between; gap: 12px`，右侧 `.filter-right` 必须 `margin-left: auto` |
+| 工具条分隔线 | `.list-filter-row` | `border-bottom: 1px solid var(--mg-divider)` |
+| 卡片 hover | 各页卡片类 | `border-color: var(--mg-brand)` + `box-shadow: var(--mg-shadow-lg)` + `translateY(-2px)` |
+
+`.shell-card` 在 admin-web 与 user-web 的 `base.css` 中都已定义，页面内的同名局部定义要删掉——scoped 选择器特异性更高，留着会盖掉全局口径（曾出现「列表卡圆角 8px / 14px 混用、阴影写死 rgba」的漂移）。
+
+卡片里的 `rgba()` 阴影一律换成 `--mg-shadow-*` 令牌；输入框 8px、按钮 10px 的圆角是主题层（`theme/naive.ts` 的 `borderRadiusSmall` / `borderRadius`）既有分级，页面不要逐页覆盖。
+
+参照实现：`apps/user-web/src/components/MySkillsPage.vue`、`apps/user-web/src/components/plugins/PluginCatalog.vue`（2026-11-27 统一）。
+
 ## 7. 禁止事项
 
 1. 页面 / 组件样式里写十六进制色值、`rgb()`、`rgba()`（透明度微调用 `color-mix()` + 令牌）。

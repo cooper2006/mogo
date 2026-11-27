@@ -11,7 +11,7 @@
       </n-card>
     </div>
 
-    <n-card class="list-card" :bordered="false" size="large">
+    <n-card class="list-card shell-card" :bordered="false" size="large">
       <MemoryViewTabs v-model="activeView" :pending-count="sharedPendingCount" />
 
       <n-alert v-if="errorMsg" type="warning" :bordered="false" class="hint">{{ errorMsg }}</n-alert>
@@ -340,20 +340,20 @@ async function requestPromote(row: MemoryItem) {
 </script>
 
 <style scoped>
-.memories-page { display: grid; gap: 16px; padding: 20px; height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; }
-.metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.metric-card { border-radius: 10px; }
-.metric-label { color: var(--mg-text-2); font-size: 13px; }
-.metric-value { color: var(--mg-text-1); font-size: 26px; font-weight: 700; line-height: 1.3; }
+.memories-page { display: grid; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; }
+.metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.metric-card { border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); box-shadow: var(--mg-shadow-xs); }
+.metric-label { color: var(--mg-text-2); font-size: 12px; line-height: 1.3; }
+.metric-value { color: var(--mg-text-1); font-size: 24px; font-weight: 600; line-height: 1.1; }
 .metric-value.danger { color: var(--mg-danger-text); }
 .metric-note { color: var(--mg-text-2); font-size: 12px; }
-.list-card { border-radius: 10px; min-width: 0; }
+.list-card { min-width: 0; }
 .hint { margin-bottom: 12px; }
 .filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .filter-left, .filter-right { flex-wrap: wrap; }
 .filter-right { margin-left: auto; }
 .memory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.memory-card { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--mg-border); border-radius: 10px; background: var(--mg-bg-surface); }
+.memory-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-sm); }
 .card-head { display: flex; gap: 6px; flex-wrap: wrap; }
 .card-title { color: var(--mg-text-1); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--mg-text-2); font-size: 12px; }

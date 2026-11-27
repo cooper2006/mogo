@@ -108,6 +108,15 @@ body {
   box-shadow: var(--mg-shadow-card);
 }
 
+/* 列表容器卡表面：与 admin-web base.css 同源，页面不要再各自定义 .shell-card */
+.mg-card,
+.shell-card {
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-lg);
+  background: var(--mg-bg-surface);
+  box-shadow: var(--mg-shadow-card);
+}
+
 .mg-card__header {
   display: flex;
   align-items: center;

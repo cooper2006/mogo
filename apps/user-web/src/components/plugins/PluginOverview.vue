@@ -27,14 +27,14 @@ const metrics = computed(() => [
 
 <style scoped>
 .metrics-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.metric-card{border:1px solid var(--mg-border);border-radius:8px;background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-xs)}
+.metric-card{border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-xs)}
 .metric-main{display:flex;align-items:flex-start;gap:12px}.metric-body{display:flex;flex-direction:column;gap:4px}
 .metric-icon{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center}
 .metric-icon :deep(svg){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .metric-icon-total{color:var(--mg-brand);background:var(--mg-brand-soft)}.metric-icon-personal{color:var(--mg-success-text);background:var(--mg-success-bg)}
 .metric-icon-enterprise{color:var(--mg-warning-text);background:var(--mg-warning-bg)}.metric-icon-enabled{color:var(--mg-accent-violet-text);background:var(--mg-accent-violet-bg)}
-.metric-label{color:var(--mg-text-3);font-size:12px;line-height:1.3}.metric-value{color:var(--mg-text-1);font-size:24px;font-weight:600;line-height:1.1}
-.metric-note{margin-top:6px;color:var(--mg-text-3);font-size:12px}
+.metric-label{color:var(--mg-text-2);font-size:12px;line-height:1.3}.metric-value{color:var(--mg-text-1);font-size:24px;font-weight:600;line-height:1.1}
+.metric-note{margin-top:6px;color:var(--mg-text-2);font-size:12px}
 @media(max-width:1200px){.metrics-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:768px){.metrics-row{grid-template-columns:minmax(0,1fr)}}
 </style>

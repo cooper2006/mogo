@@ -93,7 +93,7 @@ onMounted(reload)
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 12px;
+  padding: var(--mg-space-4);
   background: var(--mg-bg-app);
 }
 </style>

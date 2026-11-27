@@ -84,17 +84,17 @@ const filtered = computed(() => {
 </script>
 
 <style scoped>
-.list-card{width:100%;margin:0;flex:1;min-height:0;overflow:hidden;border:1px solid var(--mg-border);border-radius:8px;background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-md)}
+.list-card{width:100%;margin:0;flex:1;min-height:0;overflow:hidden;border:1px solid var(--mg-border);border-radius:var(--mg-radius-lg);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-card)}
 .list-card :deep(.n-card-content){height:100%;display:flex;flex-direction:column}
 .list-heading-row{display:flex;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--mg-divider)}
 .list-heading{padding:8px 14px;border-radius:8px;background:var(--mg-brand-soft);color:var(--mg-brand-text);font-size:14px;font-weight:650}
 .list-filter-row{padding:0 44px 12px;margin:0 -44px 12px;border-bottom:1px solid var(--mg-divider)}
-.filter-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px}.filter-left,.filter-right{flex-wrap:wrap}
+.filter-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}.filter-left{flex-wrap:wrap}.filter-right{flex-wrap:wrap;margin-left:auto}
 .keyword-input{width:360px}.scope-select{width:160px}
 .filter-toolbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .list-body{flex:1;min-height:0;overflow:auto}
 .plugin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.plugin-card{min-height:188px;padding:14px;border:1px solid var(--mg-border);border-radius:8px;background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-sm);display:flex;flex-direction:column;gap:10px;transition:border-color .2s,box-shadow .2s,transform .2s}
+.plugin-card{min-height:188px;padding:14px;border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-sm);display:flex;flex-direction:column;gap:10px;transition:border-color .2s,box-shadow .2s,transform .2s}
 .plugin-card:hover{border-color:var(--mg-brand);box-shadow:var(--mg-shadow-lg);transform:translateY(-2px)}
 .plugin-card-disabled{background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-subtle))}
 .card-head,.card-footrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.card-tags{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -103,8 +103,8 @@ const filtered = computed(() => {
 .card-footrow{margin-top:auto}.card-actions{display:inline-flex;align-items:center;gap:6px}
 .card-switch{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;background:var(--mg-brand-soft);border:1px solid var(--mg-brand-soft-border);color:var(--mg-brand-text);font-size:12px}
 .delete-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.delete-btn:hover{color:var(--mg-danger-text)}
-.empty-shell{min-height:320px;border:1px dashed var(--mg-border-strong);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-surface))}
-.empty-visual{width:54px;height:36px;border:1px solid var(--mg-border-strong);border-radius:10px;display:grid;place-items:center;color:var(--mg-brand);font-size:11px;font-weight:700;box-shadow:var(--mg-shadow-xs)}
+.empty-shell{min-height:320px;border:1px dashed var(--mg-border-strong);border-radius:var(--mg-radius-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-surface))}
+.empty-visual{width:54px;height:36px;border:1px solid var(--mg-border-strong);border-radius:var(--mg-radius-md);display:grid;place-items:center;color:var(--mg-brand);font-size:11px;font-weight:700;box-shadow:var(--mg-shadow-xs)}
 .empty-title{color:var(--mg-text-1);font-size:15px;font-weight:700}.empty-desc{color:var(--mg-text-3);font-size:13px}
 @media(max-width:768px){.filter-toolbar{flex-direction:column;align-items:stretch}.keyword-input{width:100%}.plugin-grid{grid-template-columns:minmax(0,1fr)}.list-filter-row{padding:0 16px 12px;margin:0 -16px 12px}.card-time{display:none}}
 </style>

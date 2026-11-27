@@ -681,22 +681,10 @@ watch(activeView, (newVal) => {
   -webkit-app-region: no-drag;
 }
 
-.shell-card {
-  border-radius: 14px;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
-}
-
 .metrics-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-}
-
-.metric-card,
-.list-card {
-  border-radius: 8px;
 }
 
 .list-card {
@@ -715,8 +703,9 @@ watch(activeView, (newVal) => {
 
 .metric-card {
   border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px rgba(29, 54, 110, 0.04);
+  box-shadow: var(--mg-shadow-xs);
 }
 
 .metric-main {
@@ -794,7 +783,7 @@ watch(activeView, (newVal) => {
   align-items: center;
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 .filter-left {
@@ -807,12 +796,13 @@ watch(activeView, (newVal) => {
 
 .filter-right {
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .list-filter-row {
   padding: 0 44px 12px;
   margin: 0 -44px 12px;
-  border-bottom: 1px solid var(--mg-border);
+  border-bottom: 1px solid var(--mg-divider);
 }
 
 .list-body {
@@ -842,10 +832,8 @@ watch(activeView, (newVal) => {
 }
 
 .skill-card:hover {
-  border-color: rgba(54, 106, 255, 0.36);
-  box-shadow:
-    0 14px 34px rgba(33, 58, 126, 0.14),
-    0 4px 10px rgba(33, 58, 126, 0.08);
+  border-color: var(--mg-brand);
+  box-shadow: var(--mg-shadow-lg);
   transform: translateY(-2px);
 }
 

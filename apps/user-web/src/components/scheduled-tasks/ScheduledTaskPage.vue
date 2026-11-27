@@ -415,9 +415,9 @@ watch(
   width: 100%;
   padding: 14px 18px;
   border: 1px solid var(--mg-border);
-  border-radius: 8px;
+  border-radius: var(--mg-radius-md);
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px rgba(29, 54, 110, 0.04);
+  box-shadow: var(--mg-shadow-xs);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -437,12 +437,7 @@ watch(
   gap: 12px;
 }
 
-.shell-card {
-  border-radius: 14px;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: 0 6px 20px rgba(16, 38, 84, 0.05);
-}
+/* 卡片表面（圆角 / 描边 / 阴影）由 base.css 的 .shell-card 统一提供 */
 
 .list-card {
   width: 100%;
@@ -462,7 +457,7 @@ watch(
   align-items: center;
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 .filter-left {
@@ -475,12 +470,13 @@ watch(
 
 .filter-right {
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .list-filter-row {
   padding: 0 44px 12px;
   margin: 0 -44px 12px;
-  border-bottom: 1px solid var(--mg-border);
+  border-bottom: 1px solid var(--mg-divider);
 }
 
 .list-body {
@@ -496,14 +492,12 @@ watch(
 }
 
 .task-card {
-  min-height: 200px;
-  padding: 16px;
-  border: 1px solid rgba(28, 45, 82, 0.08);
-  border-radius: 8px;
+  min-height: 188px;
+  padding: 14px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
   background: var(--mg-bg-surface);
-  box-shadow:
-    0 8px 18px rgba(15, 31, 69, 0.06),
-    0 1px 2px rgba(15, 31, 69, 0.04);
+  box-shadow: var(--mg-shadow-sm);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -515,10 +509,8 @@ watch(
 }
 
 .task-card:hover {
-  border-color: rgba(54, 106, 255, 0.36);
-  box-shadow:
-    0 14px 34px rgba(33, 58, 126, 0.14),
-    0 4px 10px rgba(33, 58, 126, 0.08);
+  border-color: var(--mg-brand);
+  box-shadow: var(--mg-shadow-lg);
   transform: translateY(-2px);
 }
 
