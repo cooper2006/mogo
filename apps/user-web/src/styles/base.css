@@ -353,3 +353,15 @@ body,
   background: var(--mg-bg-surface);
   box-shadow: var(--mg-shadow-sm);
 }
+
+/* ===== 列表卡 / 指标卡圆角口径（2026-11-27） =====
+ * .list-card   = 列表容器卡 → --mg-radius-lg(14px)
+ * .metric-card = 指标卡     → --mg-radius-md(10px)
+ * 与 admin-web base.css 同源；页面 scoped 样式内不再复写 border-radius。 */
+.list-card {
+  border-radius: var(--mg-radius-lg);
+}
+
+.metric-card {
+  border-radius: var(--mg-radius-md);
+}
