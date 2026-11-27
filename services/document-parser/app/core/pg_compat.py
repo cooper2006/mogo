@@ -1141,12 +1141,17 @@ class _AggregationCompiler:
     def _num(self, node: Any) -> str:
         """表达式 → 「numeric 或 NULL」（非数值取 NULL，供 sum/avg 忽略）。
 
-        表达式在 SQL 文本里出现两次（``jsonb_typeof`` 与 ``#>>``），因此**构建两次**
+        表达式在 SQL 文本里出现两次（``jsonb_typeof`` 与 ``::text``），因此**构建两次**
         以保证占位符数量与参数数量一致。
+
+        **不能用 ``#>> '{}'`` 取标量文本**（2026-11-27 实测）：openGauss A 模式
+        （PanWeiDB）对空路径提取一律返回 NULL —— 数字、字符串、时间戳取出来全是
+        NULL，``$sum``/``$avg`` 因此恒 0（token 统计整列归零的根因）。``jsonb::text``
+        对 number 给出规范数字文本（不带引号），配合前面的 ``jsonb_typeof`` 已足够。
         """
         first = self._expr_json(node)
         second = self._expr_json(node)
-        return f"CASE WHEN jsonb_typeof({first}) = 'number' THEN ({second} #>> '{{}}')::numeric END"
+        return f"CASE WHEN jsonb_typeof({first}) = 'number' THEN (({second})::text)::numeric END"
 
     def _json_number(self, sql: str) -> str:
         """把 SQL 数值表达式包成 jsonb（``jsonb_set`` 的第三个参数必须是 jsonb）。"""
@@ -1457,10 +1462,13 @@ class _AggregationCompiler:
         if op == "$literal":
             return self._expr_json(arg)
         if op == "$toLower":
-            # 字符串转小写：必须用 #>> '{}' 取无引号文本再 lower 再 to_jsonb。
-            # 若用 ::text，jsonb 字符串会带引号（"failed"），to_jsonb 把带引号的
-            # 文本当字符串内容，得到含引号的 jsonb，与字面量 '"failed"'::jsonb 不等。
-            return f"to_jsonb(lower({self._expr_json(arg)} #>> '{{}}'))"
+            # 字符串转小写：jsonb 字符串用 ::text 会带引号（"failed"），而 openGauss
+            # A 模式（PanWeiDB）的 `#>> '{}'` 取标量文本恒为 NULL（2026-11-27 实测，
+            # 数字/字符串/时间戳全 NULL），两者都不能直接用。改用 btrim 去掉规范
+            # JSON 文本两端的引号，lower 后用 to_jsonb 还原成 jsonb 字符串，
+            # 结果与字面量 '"failed"'::jsonb 可比。
+            text = f"btrim(({self._expr_json(arg)})::text, '\"')"
+            return f"to_jsonb(lower({text}))"
         raise PgCompatUnsupported(f"聚合表达式 {op}")
 
 
