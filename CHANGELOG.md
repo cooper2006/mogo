@@ -48,6 +48,8 @@ image.
 - **部署**：新增 `_host` 网络恢复多网络容器的默认路由（修 models/discover 502 与出站不可达）；`./mogo build` 自动构建带 profile 的 sandbox 镜像，离线包管理页不再 30s 超时。
 - **PanWeiDB 兼容**：`PgCursor` 补 `hint()`，修会话列表接口在 PanWeiDB 后端 500。
 - **配额校验**：租户创建配额校验拒绝无效令牌值。
+- **用户端列表页与卡片样式统一**：「我的插件 / Skills / 工具 / 定时任务 / 记忆」等页面的卡片表面、指标卡、工具条与分隔线收敛到 `base.css` 单一来源（列表容器卡 14px + `--mg-shadow-card`、网格卡与指标卡 10px、工具条 `gap:12px` 且动作组 `margin-left:auto`、分隔线 `--mg-divider`），页面内不再各自复制 `.shell-card`；口径写入 `docs/design-system.md` §6.5。
+- **`n-spin` 打断父级间距**：偏好设置页与灰度配置页的 Naive UI `n-spin` 包裹层会打断父级 `flex` 间距，改用 `.cp-spin` / `.canary-spin` 加 `:deep(.n-spin-content)` 补回，规范见 `docs/design-system.md` §6.4。
 
 ### QA / 发布就绪
 
