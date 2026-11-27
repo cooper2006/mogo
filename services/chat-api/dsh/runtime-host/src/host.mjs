@@ -6,6 +6,8 @@ import { RuntimeHttpServer } from './runtime-http-server.mjs'
 import { migrateLegacyPluginHome } from './plugin-user-home.mjs'
 import { bootstrapKernelModules } from './bootstrap-kernel-modules.mjs'
 
+import { packageManagerEnvironment } from './official-host/pnpm-offline-config.mjs'
+
 function parseArgs(argv) {
   const values = { host: '127.0.0.1', port: 8101, storageRoot: './storage', authTokenFile: '', instanceId: '' }
   for (let index = 0; index < argv.length; index += 2) {
@@ -30,6 +32,11 @@ async function consumeTokenFile(path) {
 }
 
 async function main() {
+  // pnpm 由 DSH 用本进程 env 直接起（managed-profile.mjs 的 packageManager.args 指向
+  // pnpm.mjs 本体，pnpm-package-manager.mjs 那个 shim 全仓无人 import），所以离线
+  // store/cache 必须注入到本进程 env。不注入时 pnpm 落 $HOME 下的 .pnpm-store，而容器
+  // 里 HOME=/app/host-profile-home 是 64M tmpfs，装几个插件就 ENOSPC。
+  Object.assign(process.env, packageManagerEnvironment())
   const options = parseArgs(process.argv.slice(2))
   if (process.env.MOGO_PLUGIN_LEGACY_HOME && process.env.HOME) {
     await migrateLegacyPluginHome(process.env.HOME, process.env.MOGO_PLUGIN_LEGACY_HOME)

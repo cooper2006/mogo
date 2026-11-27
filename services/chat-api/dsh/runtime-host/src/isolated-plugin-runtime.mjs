@@ -19,6 +19,14 @@ function childEnvironment(token) {
   ]
   const env = Object.fromEntries(names.filter(name => process.env[name] !== undefined)
     .map(name => [name, process.env[name]]))
+  // pnpm store/cache 的覆盖只存在于设置它的进程 env 里。不透传的话，隔离子进程中的
+  // pnpm 仍会按 HOME 落 .pnpm-store（容器内是 64M tmpfs），插件装几个就 ENOSPC。
+  if (process.env.MOGO_OFFLINE_PACKAGE_ROOT) {
+    env.MOGO_OFFLINE_PACKAGE_ROOT = process.env.MOGO_OFFLINE_PACKAGE_ROOT
+  }
+  for (const [name, value] of Object.entries(process.env)) {
+    if (name.startsWith('pnpm_config_')) env[name] = value
+  }
   env.DSH_RUNTIME_HOST_TOKEN = token
   env.MOGO_DSH_PLUGIN_CHILD = '1'
   if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
