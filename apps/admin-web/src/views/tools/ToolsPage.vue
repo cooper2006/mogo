@@ -377,7 +377,7 @@ onMounted(loadRows);
 .metric-card {
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-xs);
 }
 
 .metric-main {

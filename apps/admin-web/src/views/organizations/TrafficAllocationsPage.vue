@@ -857,7 +857,7 @@ onMounted(async () => {
 .metric-card {
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  box-shadow: 0 4px 12px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-xs);
 }
 
 .metric-main {
@@ -907,7 +907,7 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  box-shadow: 0 4px 12px var(--mg-shadow-sm);
+  box-shadow: var(--mg-shadow-card);
 }
 
 .list-card :deep(.n-card__content) {
