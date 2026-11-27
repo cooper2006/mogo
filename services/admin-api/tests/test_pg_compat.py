@@ -366,6 +366,24 @@ def test_aggregation_numeric_accumulators_are_wrapped_as_jsonb():
     assert "to_jsonb(avg(" in sql
 
 
+def test_numeric_accumulator_avoids_empty_path_text_extraction():
+    """``#>> '{}'`` 在 openGauss A 模式（PanWeiDB）上恒为 NULL，会让 $sum/$avg 归零。
+
+    2026-11-27 真库实测：数字/字符串/时间戳用 ``#>> '{}'`` 取标量文本全部得到
+    SQL NULL，token 用量统计因此整列为 0。必须改用 ``jsonb::text`` 再转 numeric。
+    """
+    sql, _ = _compile_pipeline([{"$group": {"_id": None, "s": {"$sum": "$n"}, "a": {"$avg": "$n"}}}])
+    assert "#>> '{}'" not in sql
+    assert "::text)::numeric" in sql
+
+
+def test_to_lower_strips_json_string_quotes_without_empty_path():
+    """``$toLower`` 同样不能用 ``#>> '{}'``：改为去掉 ::text 的引号后再 lower。"""
+    sql, _ = _compile_pipeline([{"$group": {"_id": None, "x": {"$sum": {"$toLower": "$a"}}}}])
+    assert "#>> '{}'" not in sql
+    assert "btrim(" in sql
+
+
 def test_aggregation_string_literals_are_json_encoded():
     """字符串字面量必须编码成 JSON（带引号），否则 ::jsonb 会报 invalid input syntax。"""
     sql, params = _compile_pipeline([
