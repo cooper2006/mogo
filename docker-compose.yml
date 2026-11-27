@@ -1652,19 +1652,26 @@ networks:
   # 访问外部库会命中本地 bridge 并报 No route to host，而宿主侧 nc 却是通的。
   # 10.213.0.0/24 既不与既有 mogo_public/backend/default（172.18-172.20）冲突，
   # 也避开了企业内网常用的 172.16/12 与 10.0/8 常见段。
+  # 三个网段都可用环境变量覆盖（默认值即下面写死的本地口径）：生产宿主常与
+  # 既有网络撞池 —— 实测 172.17.5.96 的默认 bridge 占 172.18、nexus3 占
+  # 172.19，compose 建网络会报 "Pool overlaps"。此时无需追加覆盖文件，只需设
+  #   MOGO_HOST_SUBNET / MOGO_PUBLIC_SUBNET / MOGO_BACKEND_SUBNET
+  # 例如远端 prod：MOGO_PUBLIC_SUBNET=172.30.0.0/16 MOGO_BACKEND_SUBNET=172.31.0.0/16。
+  # 注意：只在「网络重建」时生效；既有网络要改段必须先删网络并重建容器，
+  # 步骤见 deploy/production/REMOTE-PUSH-DEPLOY.md。
   _host:
     ipam:
       config:
-        - subnet: 10.213.0.0/24
+        - subnet: ${MOGO_HOST_SUBNET:-10.213.0.0/24}
   # public / backend 同样钉住：不写时 Docker 从默认池分配，`down` 后重建实测
   # 把 public 分到了 172.17.0.0/16（与内网 PanWeiDB 同段），容器访问外部库
   # 直接 No route to host。钉死后网络重建不会再漂到 172.17。
   public:
     ipam:
       config:
-        - subnet: 172.19.0.0/16
+        - subnet: ${MOGO_PUBLIC_SUBNET:-172.19.0.0/16}
   backend:
     internal: true
     ipam:
       config:
-        - subnet: 172.18.0.0/16
+        - subnet: ${MOGO_BACKEND_SUBNET:-172.18.0.0/16}
