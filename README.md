@@ -14,8 +14,8 @@
 
 <p align="center">
   <a href="#start-in-5-minutes"><strong>🚀 Quick Start</strong></a> ·
-  <a href="docs/企业级智能体功能补强规划.md"><strong>📐 Capability Roadmap</strong></a> ·
-  <a href="docs/SDD界面呈现对照表.md"><strong>🔍 SDD Traceability</strong></a> ·
+  <a href="企业级智能体功能补强规划.md"><strong>📐 Capability Roadmap</strong></a> ·
+  <a href="SDD界面呈现对照表.md"><strong>🔍 SDD Traceability</strong></a> ·
   <a href="docs/cases/README.md"><strong>🧩 Cases</strong></a>
 </p>
 
@@ -28,6 +28,7 @@
 - 文档与知识检索：PDF / DOCX / XLSX / PPTX / CSV 多格式解析 + Docling OCR + 企业知识 RAG。
 - 多形态 Agent 执行：Browser Agent、Code Agent、桌面子代理、SkillHub 技能市场。
 - 报告与内容生成：文章、PPTX、Excel、PDF、翻译与表单填充。
+- 会话能力治理：插件按需装载（065）+ 每账号能力偏好（066）+ 会话内按轮选择插件 / 知识 / 技能 / 本体 / 记忆（067）。
 
 **不适用边界**（本仓库不覆盖的场景）：
 - **商业多租户 SaaS**：MOGO 开源版是单租户自托管，不提供多租户隔离、计费与 SaaS 运营后台；相关能力在 MOGO 商业版中。
@@ -50,7 +51,7 @@ MOGO is an enterprise Agent platform built on top of the open-source MOGO platfo
 
 <br>
 
-This repository contains the self-hosted MOGO Open-Source Edition.
+This repository contains the self-hosted MOGO Open-Source Edition, currently at release **0.2.10**. The complete change history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Relationship to open-source MOGO
 
@@ -79,7 +80,7 @@ The `.specify/` and `specs/` directories carry that contract:
   scripts/bash/           #   create-new-feature, setup-plan and friends
   workflows/speckit/      #   workflow registry
 
-specs/                    # 60 feature specifications (001–053, 055–061; 054 in progress), each with a complete chain
+specs/                    # 67 feature specifications (001–067), each with a complete chain
   001-gatekeeper-governance/
   ...
   020-platform-multi-tenancy/
@@ -100,12 +101,30 @@ specs/                    # 60 feature specifications (001–053, 055–061; 054
   047-quota-discoverability/
   048-business-line-removal/
   049-project-members/                     # project members + project-layer quota convergence (2026-11-05)
+  050-sop-human-handoff/                     # 2026-11-09 StaffDeck integration batch (050–053)
+  051-digital-employee-profile/
+  052-team-collaboration-mode/
+  053-plaza-template-distribution/
+  054-resource-center/                       # 2026-11-25 platform-resource hub
+  055-menu-management/                       # sidebar menu overlay layer (2026-11-25)
+  056-unified-approval-kernel/               # 2026-11-12 design-review remediation (056–059)
+  057-pg-compat-capability-list/
+  058-identity-pricing-quota-consistency/
+  059-fail-closed-cross-service/
+  060-threeflows-p3-remediation/             # 2026-11-16 three-flow P3 closure
+  061-approval-kernel-cutover/               # 2026-11-16 kernel becomes authoritative
+  062-offline-package-auto-collection/       # 2026-11-17 offline-package export unblocked
+  063-asset-approval-center-merge/           # 2026-11-19 asset approvals into the center
+  064-project-quota-merge/                   # 2026-11-20 project quota into traffic split
+  065-deferred-plugin-on-demand/             # 2026-11-26 deferred plugin loading
+  066-session-capability-preferences/        # 2026-11-26 per-user capability defaults
+  067-composer-capability-picker/            # 2026-11-26 in-session capability picker
   INDEX.md                # specification index
 ```
 
-All 60 feature directories hold `spec.md` (requirements and acceptance), `plan.md` (technical approach) and `tasks.md` (the executable breakdown); all carry `checklists/requirements.md` (quality checklist) and `quickstart.md`. Eight of them (001, 007, 008, 009, 010, 020, 025, 026) additionally carry a `contracts/` directory.
+All 67 feature directories hold `spec.md` (requirements and acceptance), `plan.md` (technical approach) and `tasks.md` (the executable breakdown); all carry `checklists/requirements.md` (quality checklist) and `quickstart.md`. Eight of them (001, 007, 008, 009, 010, 020, 025, 026) additionally carry a `contracts/` directory.
 
-They fall into seven groups:
+They fall into these groups:
 
 - **17 gap-closing features** (001/002/007–021) — the original backlog plus the platform and context-address scope. **All 17 `tasks.md` files (354 items) are checked off**, with implementation and tests landed together.
 - **5 quality-hardening features** (022–026) — split out of the 2026-10-11 QualityForge full-repository QA audit (412 tasks in total). **Status (updated 2026-10-26): all five have landed their machine-reachable scope — 022 security-hardening fully implemented (58/58); 023 observability-resilience fully implemented (126/126); 024 deployment-hardening 112/119 (remaining 7 = real-environment drills T081/T085/T086/T106/T107 and real docker daemon B004/B005); 025 api-contract-hardening fully implemented (52/52); 026 performance-scalability 56/57 (remaining T041 = real horizontal-scaling load test).** Remaining gaps are environment-only and are deliberately left unchecked (see each spec's `tasks.md` 保留项). The former spec-level blocker — 023's eight open questions (OQ-1~OQ-8) — was resolved via `/speckit-clarify` on 2026-10-24 (Loki / Tempo / pybreaker / local disk + S3-compatible offsite / IM webhook + email / SLO 99.9%·P99<3s / RTO≤30min·RPO≤15min / single-host drill, declared honestly), so all four specs now have zero spec-level blockers (see [Quality hardening: 022–026](#quality-hardening-022026) below).
@@ -115,16 +134,24 @@ They fall into seven groups:
 - **13 AgentOS integration features** (032–044) — the 2026-10-23 enterprise Agent OS product-landing batch: 13 brand-new features (eval gate, canary rollout, credential encryption, cost attribution, trust rating, unified portal, egress sandbox, visual orchestration, model-tier routing, connector market, three-level quota, session replay, multi-agent modes); each carries spec/plan/tasks/checklist and the code landed on 2026-10-24 (see [AgentOS integration batch: 032–044](#agentos-integration-batch-032044) below).
 - **1 asset-center hub** (045) — added 2026-10-29: a unified `(asset_type, asset_key)` coordinate over Skills / capability assets (MCP / tools / connectors) with a catalog page, four status badges (rating / listed / claimed / in-use) and drill-down, wired into portal listing and the approval view; 15/15 tasks landed with `test_capability_assets_admin.py` 5 passed (see [Asset center: 045](#asset-center-045) below).
 - **3 dimension-convergence features** (046–048) — the 2026-10-31 "035/042 口径收敛" batch, code landed 2026-11-01: 046 unifies the three same-named "project" concepts into one (project = working directory, `desktop_projects` → `projects`), 047 makes 042's three-level quota discoverable (dedicated 项目管理 menu + `?open=quota` deep link + 配额异常 dashboard card), 048 removes the business-line dimension (no write-side producer, guaranteed single-bucket fake data); all three carry spec/plan/tasks/checklist/quickstart, 046 34/34 · 047 30/30 · 048 13/13 (see [Dimension-convergence batch: 046–048](#dimension-convergence-batch-046048) below).
+- **1 project-members convergence** (049) — 2026-11-05: project membership moved back into the project centre and the project-layer quota converged onto the same traffic-split model, so a project has one owner list and one quota source.
+- **4 StaffDeck integration features** (050–053) — the 2026-11-09 batch that lifts approval from the tool-call layer to the business-flow layer (050: a `human_approval` node in the orchestration DAG with approve / reject / timeout branches and cross-process resume, the six existing modes untouched), adds the digital employee as an assembly unit (051: capability whitelist + knowledge base + memory scope + model + Harness profile + SOP binding, every execution still passing the 001 six-layer gate), adds the seventh orchestration mode `team` (052: the leader decomposes and assigns, members run asynchronously, material lands on a team blackboard, review can send work back within a round cap), and turns the asset market into a template plaza (053: employee and SOP templates are claimable copies that reuse the 045 coordinate, 016 market, 001 approval and 032 gate); 27/27 · 30/30 · 22/22 · 29/29.
+- **1 resource centre** (054) — 2026-11-25: the platform-resource pages (DSH plugins, memories, model centre, knowledge documents, ontology grants, hook rules) get one grouped entry point instead of six root-level siblings, with the boundary against 045 stated explicitly — 054 owns platform resources, 045 owns claims, ratings and listing; 17/17.
+- **1 menu-overlay feature** (055) — 2026-11-25: sidebar display metadata (label / visibility / order / icon) becomes editable under 权限中心 → 菜单管理. The route table stays the single source of truth and the backend stores only a diff overlay, so a new route shows up in the menu without any configuration; 25/25.
+- **4 design-review remediation features** (056–059) — the 2026-11-12 structural-remediation batch: 056 collapses three approval implementations onto one `ApprovalKernel` with a single todo surface (`/approvals-center`), 057 turns the PG compatibility layer's supported aggregation stages and cursor methods into a machine-checked list (`make check-pg-compat`), 058 single-sources IDs, usage, price and quota (time-ordered 32-hex primary keys instead of ad-hoc `uuid4().hex`), and 059 makes fail-closed the explicit cross-service default with one authoritative contract; 39/39 · 24/24 · 27/27 · 25/25.
+- **2 three-flow closure features** (060–061) — 2026-11-16: 060 closes the P3 gaps (tenant purge ordering, approval mirror, action receipts), and 061 moves tool-approval authorisation onto the kernel after the shadow reconciliation ran with zero differences, with A4 receipts enforced in production; 18/18 · 14/14.
+- **3 offline-package and consolidation features** (062–064) — 062 (2026-11-17) wires the never-connected offline-package collection side and clears the export 503, 063 (2026-11-19) merges asset approvals into the approval centre so portal claims no longer detour to a second page, and 064 (2026-11-20) folds the standalone project-quota page back into the traffic-split tabs and drops the leftover shell; 25/25 · 10/10 · 13/13.
+- **3 capability-control features** (065–067) — 2026-11-26: 065 loads plugin runtimes on demand instead of eagerly into every session profile (deferred tool contract plus a lazily started isolated plugin child runtime), 066 gives an ordinary user per-account capability defaults (`GET`/`PUT /me/capability-preferences`, optimistic locking) plus a per-session baseline, and 067 adds the in-session picker for plugins / knowledge / skills / ontology / memory on top of that baseline without writing back to the stored defaults; 37/37 · 20/21 · 18/20 (the unchecked items are documented as deliberately deferred).
 
-Interface contracts live in two places: the 6 T998 contracts in the top-level [`contracts/`](contracts/) (`orchestration`, `self-evolution`, `session-versioning-contract`, `harness-config`, `a2a-gateway`, `memory-context-contract`), plus 8 per-feature `contracts/` directories inside `specs/` ([`001/contracts/gatekeeper.md`](specs/001-gatekeeper-governance/contracts/gatekeeper.md), [`007/contracts/resilience.md`](specs/007-llm-gateway-resilience/contracts/resilience.md), [`008/contracts/dashboard.md`](specs/008-ops-dashboard/contracts/dashboard.md), [`009/contracts/hooks.md`](specs/009-hooks-interception/contracts/hooks.md), [`010/contracts/orchestration.md`](specs/010-dag-orchestration-engine/contracts/orchestration.md), [`020/contracts/tenants.md`](specs/020-platform-multi-tenancy/contracts/tenants.md), [`025/contracts/`](specs/025-api-contract-hardening/contracts/) — yaml contracts + validation rules, [`026/contracts/performance.md`](specs/026-performance-scalability/contracts/performance.md)).
+Interface contracts live in two places: the 7 T998 contracts in the top-level [`contracts/`](contracts/) (`orchestration`, `self-evolution`, `session-versioning-contract`, `harness-config`, `a2a-gateway`, `memory-context-contract`, `performance`), plus 8 per-feature `contracts/` directories inside `specs/` ([`001/contracts/gatekeeper.md`](specs/001-gatekeeper-governance/contracts/gatekeeper.md), [`007/contracts/resilience.md`](specs/007-llm-gateway-resilience/contracts/resilience.md), [`008/contracts/dashboard.md`](specs/008-ops-dashboard/contracts/dashboard.md), [`009/contracts/hooks.md`](specs/009-hooks-interception/contracts/hooks.md), [`010/contracts/orchestration.md`](specs/010-dag-orchestration-engine/contracts/orchestration.md), [`020/contracts/tenants.md`](specs/020-platform-multi-tenancy/contracts/tenants.md), [`025/contracts/`](specs/025-api-contract-hardening/contracts/) — yaml contracts + validation rules, [`026/contracts/performance.md`](specs/026-performance-scalability/contracts/performance.md)).
 
-[`specs/INDEX.md`](specs/INDEX.md) is the authoritative inventory: it groups the 60 features into retrospective (003–006), gap-closing (001/002/007–019 and 021), newly-added platform scope (020), the quality-hardening set (022–026), the data-backend migration (027), the user-web / data-permission / model-discover experience set (028–031), the AgentOS integration batch (032–044), the asset-center hub (045), the dimension-convergence batch (046–048), the project-members convergence (049), the StaffDeck integration batch (050–053), the general design-review remediation (056–059), three-flow P3 remediation (060), approval-kernel cutover (061), and menu management (055; 054 is in progress and not yet on disk), and records the clarify decisions behind each threshold.
+[`specs/INDEX.md`](specs/INDEX.md) is the authoritative inventory: it groups the 67 features into retrospective (003–006), gap-closing (001/002/007–019 and 021), newly-added platform scope (020), the quality-hardening set (022–026), the data-backend migration (027), the user-web / data-permission / model-discover experience set (028–031), the AgentOS integration batch (032–044), the asset-centre hub (045), the dimension-convergence batch (046–048), the project-members convergence (049), the StaffDeck integration batch (050–053), the resource centre (054), menu management (055), the general design-review remediation (056–059), three-flow P3 remediation (060), approval-kernel cutover (061), the offline-package and consolidation batch (062–064) and the capability-control batch (065–067), and records the clarify decisions behind each threshold.
 
-The payoff is that every enterprise capability has a documented requirement source, acceptance criteria and test evidence. The mapping from specifications to UI touch points is recorded in [`docs/SDD界面呈现对照表.md`](docs/SDD界面呈现对照表.md).
+The payoff is that every enterprise capability has a documented requirement source, acceptance criteria and test evidence. The mapping from specifications to UI touch points is recorded in [`SDD界面呈现对照表.md`](SDD界面呈现对照表.md).
 
 ## Line two: enterprise capability hardening
 
-The hardening backlog comes from [`docs/企业级智能体功能补强规划.md`](docs/企业级智能体功能补强规划.md) and is sequenced P0 → P1 → P2. **All 15 backlog items are implemented and covered by tests** (the governance item itself spans several sub-capabilities: the six-layer gate, the risk matrix, permission codes and redaction). "Implemented" here means library code plus unit tests, all green; four of them (the 001 six-layer gate on the runtime side, 007 gateway resilience, 009 hooks, 002 session versioning) have completed **production wiring + UI delivery** — see the wiring notes in [`docs/SDD界面呈现对照表.md`](docs/SDD界面呈现对照表.md) §4.
+The hardening backlog comes from [`企业级智能体功能补强规划.md`](企业级智能体功能补强规划.md) and is sequenced P0 → P1 → P2. **All 15 backlog items are implemented and covered by tests** (the governance item itself spans several sub-capabilities: the six-layer gate, the risk matrix, permission codes and redaction). "Implemented" here means library code plus unit tests, all green; four of them (the 001 six-layer gate on the runtime side, 007 gateway resilience, 009 hooks, 002 session versioning) have completed **production wiring + UI delivery** — see the wiring notes in [`SDD界面呈现对照表.md`](SDD界面呈现对照表.md) §4.
 
 ### P0 — the compliance entry ticket: production availability
 
@@ -198,7 +225,7 @@ Four specs landed after the hardening waves — one data-backend migration, two 
 
 ### AgentOS integration batch: 032–044
 
-Thirteen features close the gap between MOGO and the *Enterprise Agent OS* product-landing plan (2026-10-15) and its code-level assessment (`docs/MOGO-AgentOS整合方案.md`). Each is a brand-new feature — spec/plan/tasks were written before implementation (unlike 027/030/031, which were retrospective) — and all 13 landed on 2026-10-24. Per ADR-7, the mobile surface is covered by the 013 multi-IM entry (no separate mobile or desktop client):
+Thirteen features close the gap between MOGO and the *Enterprise Agent OS* product-landing plan (2026-10-15) and its code-level assessment (`MOGO-AgentOS整合方案.md`). Each is a brand-new feature — spec/plan/tasks were written before implementation (unlike 027/030/031, which were retrospective) — and all 13 landed on 2026-10-24. Per ADR-7, the mobile surface is covered by the 013 multi-IM entry (no separate mobile or desktop client):
 
 | # | Capability | What it delivers | Spec |
 | :-: | --- | --- | :-: |
@@ -241,6 +268,60 @@ One read-path fix plus one capability extension, closing the leftovers of 042/04
 | # | Capability | What it delivers | Spec |
 | :-: | --- | --- | :-: |
 | 39 | **Project members + project-layer quota convergence** | Admin "project management" read path switched from the retired `quota_projects` (0 rows) to the 046 `projects` table; `projects` gains `member_user_ids` (user-web "…" member picker, department-filtered multi-select from `end_users`); visibility becomes "mine ∪ I'm a member"; project-layer quota = sum of members' (incl. creator) cycle token usage, in sync across both `quota_policy.py` services; `quota_projects` retired. Tasks 23/25 | [049](specs/049-project-members/) |
+
+### StaffDeck integration batch: 050–053
+
+Four features lift the platform from "a tool that executes one request" to "an org unit that runs a business flow". Spec-first, all landed 2026-11-09:
+
+| # | Capability | What it delivers | Spec |
+| :-: | --- | --- | :-: |
+| 40 | **SOP human handoff** | Approval moves up from the tool-call layer to the business-flow layer: the 010 DAG gains a `human_approval` node (`services/chat-api/app/orchestration/human_approval.py`) with approve / reject / timeout branches and cross-process resume, so a flow can pause on a person and continue from a different worker. The six existing orchestration modes are untouched. Tasks 27/27 | [050](specs/050-sop-human-handoff/) |
+| 41 | **Digital employee profile** | A digital employee becomes an assembly unit: capability whitelist + knowledge base + memory scope + model + Harness profile + SOP binding, versioned as one object. Every execution still passes the 001 six-layer gate — the profile narrows capability, it never widens it. Tasks 30/30 | [051](specs/051-digital-employee-profile/) |
+| 42 | **Team collaboration mode** | The seventh orchestration mode `team`: the leader decomposes and assigns, members run asynchronously, material lands on a team blackboard, and review can send work back within a round cap. Tasks 22/22 | [052](specs/052-team-collaboration-mode/) |
+| 43 | **Plaza template distribution** | The asset market turns into a template plaza: employee and SOP templates are claimable copies that reuse the 045 `(asset_type, asset_key)` coordinate, the 016 market rules, 001 approval and the 032 eval gate. Tasks 29/29 | [053](specs/053-plaza-template-distribution/) |
+
+### Resource centre and menu overlay: 054–055
+
+| # | Capability | What it delivers | Spec |
+| :-: | --- | --- | :-: |
+| 44 | **Resource centre** | Plugins / memories / models / knowledge / ontology get one grouped first-level entry (资源中心) instead of five root-level siblings. The boundary against 045 is explicit: 054 owns platform resources, 045 owns claims, ratings and listing. Tasks 17/17 | [054](specs/054-resource-center/) |
+| 45 | **Menu management** | Sidebar display metadata (label / visibility / order / icon) becomes editable under settings → 菜单管理. The route table stays the single source of truth and the backend stores only a diff overlay, so a new route appears in the menu with zero configuration. Display only, not authorisation — hiding a menu does not block its URL, and 工作台 / 菜单管理 / 平台控制台 are locked. Tasks 25/25 | [055](specs/055-menu-management/) |
+
+### Design-review remediation: 056–059
+
+The 2026-11-12 general design review turned up structural problems rather than missing features; these four specs fix them and add machine checks so they cannot come back:
+
+| # | Capability | What it delivers | Spec |
+| :-: | --- | --- | :-: |
+| 46 | **Unified approval kernel** | Three separate approval implementations collapse onto one `ApprovalKernel` (`services/common/approval_kernel.py`, vendored into each service with `make check-common` enforcing byte equality), with a single todo surface (`/approvals-center`) and one state machine. Tasks 39/39 | [056](specs/056-unified-approval-kernel/) |
+| 47 | **PG compatibility capability list** | The PanWeiDB compatibility layer's supported aggregation stages and cursor methods become an explicit, machine-checked list: `make check-pg-compat` scans both dimensions, so an unsupported stage fails the gate instead of failing at runtime. Tasks 24/24 | [057](specs/057-pg-compat-capability-list/) |
+| 48 | **ID / usage / price / quota single source** | Time-ordered 32-hex primary keys everywhere (the ad-hoc `uuid4().hex` bypass is gone; `scripts/check_uuid_hex_usage.py` guards it), and one authoritative source each for usage, price and quota. Tasks 27/27 | [058](specs/058-identity-pricing-quota-consistency/) |
+| 49 | **Fail-closed across services** | The allow-on-error paths found in four places become explicit fail-closed defaults backed by one authoritative contract, checked by `scripts/check_fail_open_patterns.py`. Tasks 25/25 | [059](specs/059-fail-closed-cross-service/) |
+
+### Three-flow closure: 060–061
+
+| # | Capability | What it delivers | Spec |
+| :-: | --- | --- | :-: |
+| 50 | **Three-flow P3 remediation** | Closes the P3 leftovers across the asset / approval / runtime flows: tenant purge ordering, the approval mirror, and action receipts. Tasks 18/18 | [060](specs/060-threeflows-p3-remediation/) |
+| 51 | **Approval-kernel cutover** | Tool-approval authorisation moves onto the kernel after the shadow reconciliation ran with zero differences, with A4 receipts enforced in production — writes without a receipt are rejected. Tasks 14/14 | [061](specs/061-approval-kernel-cutover/) |
+
+### Offline packages and consolidations: 062–064
+
+| # | Capability | What it delivers | Spec |
+| :-: | --- | --- | :-: |
+| 52 | **Offline package auto-collection** | Wires the collection side that was never connected (the export path returned 503) and keeps the sandbox image tag aligned with the running stack (`make check-sandbox-images`). Tasks 25/25 | [062](specs/062-offline-package-auto-collection/) |
+| 53 | **Asset approvals into the approval centre** | Asset claims and listings now decide in the unified approval centre instead of a second page with its own state. Tasks 10/10 | [063](specs/063-asset-approval-center-merge/) |
+| 54 | **Project quota into traffic split** | The standalone project-quota page folds back into the traffic-split tabs; the leftover shell and its dead API path are removed. Tasks 13/13 | [064](specs/064-project-quota-merge/) |
+
+### Capability control: 065–067
+
+This batch answers a single question — *which capabilities should a given session actually carry?* — in three layers: what the platform loads, what the account defaults to, and what this turn uses.
+
+| # | Capability | What it delivers | Spec |
+| :-: | --- | --- | :-: |
+| 55 | **Deferred plugin loading** | Plugin runtimes stop being assembled eagerly into every session profile. The host receives only the tool contract (`deferredPlugins` / `runtimePlacement` in the `askai-dsh-host.v1` overlay) and starts an isolated plugin child runtime (`MOGO_DSH_PLUGIN_CHILD`, isolation key `deferred-plugin:`) when a tool is actually called. Requires a host that advertises `deferred-plugin-on-demand`; a locked image without it may not carry deferred sessions. Tasks 37/37 | [065](specs/065-deferred-plugin-on-demand/) |
+| 56 | **Session capability preferences** | An ordinary account gets persistent capability defaults — `GET` / `PUT /api/v1/me/capability-preferences` with optimistic locking (409 on a stale `version`) — covering plugins, knowledge, skills, ontology, memory scope, model and upload policy. A new session snapshots them once through `GET /api/v1/sessions/{id}/capability-baseline`. Tasks 20/21 (one item documented as deferred) | [066](specs/066-session-capability-preferences/) |
+| 57 | **In-session capability picker** | The composer gains a per-turn picker for plugins / knowledge / skills / ontology / memory, pre-filled from the 066 baseline and scoped so it can only narrow what the account already sees — never widen it — and it does not write back to the stored defaults. Tasks 18/20 (two items documented as deferred) | [067](specs/067-composer-capability-picker/) |
 
 ## Line three: multi-instance Agent runtime
 
@@ -303,7 +384,7 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
   -addext 'subjectAltName = DNS:localhost,IP:127.0.0.1'
 bash deploy/tls/setup-certs.sh   # copies into deploy/tls/ and normalises the key mode to 0644
 
-./mogo up
+./mogo up --build
 ```
 
 Then open:
@@ -312,7 +393,7 @@ Then open:
 https://localhost/admin/setup
 ```
 
-The launcher pulls the official prebuilt images, waits for the services to become healthy and prints the setup address. No `.env` file or local image build is required. HTTPS is on by default — certificates are **not** committed, so the `openssl` step above (or your own CA-issued pair) is a prerequisite; see [HTTPS and TLS certificates](#https-and-tls-certificates). Windows users should run MOGO inside an Ubuntu WSL 2 distribution; see the [Windows installation guide](docs/windows-installation.md).
+The launcher builds the images from this checkout (`--build`), waits for the services to become healthy and prints the setup address. The first run compiles both Vue apps, the Python services and the Node Runtime Host, so it needs network access to the npm and PyPI mirrors and takes several minutes; later runs reuse the cache. No `.env` file is required. HTTPS is on by default — certificates are **not** committed, so the `openssl` step above (or your own CA-issued pair) is a prerequisite; see [HTTPS and TLS certificates](#https-and-tls-certificates). Windows users should run MOGO inside an Ubuntu WSL 2 distribution; see the [Windows installation guide](docs/windows-installation.md).
 
 ## Open-Source Edition
 
@@ -386,14 +467,14 @@ Environments are selected with Compose profiles: `./mogo --profile dev up` (arm6
 - Docker Desktop, or Docker Engine with Docker Compose v2
 - at least 8 GB of available memory
 - at least 20 GB of available disk space for images and application data
-- network access to GHCR and Docker Hub during the initial image pull
+- network access to Docker Hub (or `MOGO_BASE_IMAGE_MIRROR`) for the base images, and to the npm / PyPI mirrors during the first build
 - credentials for at least one compatible model API to complete setup
 
-The quick-start command above works on Linux and macOS. `./mogo up` pulls the published images sequentially and keeps retrying network failures until the pull succeeds or the user presses `Ctrl+C`. The first startup downloads several container images and can take some time. Normal users do **not** need to build the images locally.
+The quick-start command above works on Linux and macOS. `./mogo up --build` builds every application image from this checkout and then starts the stack; the build is the slow part (≈5–6 minutes on an 8-core laptop, cached afterwards). `./mogo up` without `--build` never pulls: it runs strictly on the images already tagged locally and stops with a hint when one is missing, so a fresh clone needs the `--build` form once before plain `./mogo up` works.
 
 On Windows, use Docker Desktop with WSL 2 and Ubuntu. Check that Ubuntu exists with `wsl -l -v`, then enter it explicitly with `wsl -d Ubuntu`; do not run MOGO from a prompt beginning with `docker-desktop:`. See the complete [Windows installation guide](docs/windows-installation.md).
 
-You can also start the same official prebuilt images directly with `docker compose up -d`, including from Windows PowerShell or Command Prompt. Neither command requires an `.env` file, but native Compose pulls in parallel and does not provide the launcher's retry loop or readiness wait. To build and start local images from source instead, use `./mogo up --build`.
+You can also drive native Compose directly, including from Windows PowerShell or Command Prompt: after one `./mogo build`, `docker compose up -d` starts the same local images. Neither form requires an `.env` file, but native Compose gives you neither the launcher's readiness wait nor its image-tag checks, and `docker compose up -d` will not build anything by itself.
 
 After setup:
 
@@ -477,13 +558,15 @@ Full operational detail — including the certificate helper, the known-pitfall 
 ./mogo status
 ./mogo logs chat-api
 ./mogo restart
-./mogo update
+./mogo build && ./mogo up    # upgrade: rebuild from the new checkout, then roll the stack
 ./mogo backup /path/on/a/large-disk/mogo-backup
 ./mogo down       # Stop containers and preserve data
 ./mogo down -v    # Permanently delete MOGO data after confirmation
 ```
 
-For production, pin a release tag instead of using `latest`. See [Docker deployment](docs/docker-deployment.md) for image selection, upgrades, backup and restore, reverse proxy configuration and the production baseline.
+`./mogo update` is retired (it exits 2): the registry name this repository generates (`ghcr.io/mogoai/<service>`) is not published, so the old "pull the newest images" path could only fail. Every upgrade is a local rebuild — `git pull && ./mogo build && ./mogo up` — and the launcher fails fast instead of retrying a pull forever.
+
+For production, install the digest-pinned offline release bundle instead of building on the host; the bundle path is covered under [Air-gapped and cross-architecture releases](#air-gapped-and-cross-architecture-releases). See [Docker deployment](docs/docker-deployment.md) for image selection, upgrade, backup and restore, reverse proxy configuration and the production baseline.
 
 ### Horizontal scaling
 
@@ -512,7 +595,7 @@ document-parser additionally ships `requirements-docling.txt`, holding the Docli
 
 ### Air-gapped and cross-architecture releases
 
-Sites without outbound network cannot pull from GHCR, so the release path builds the images locally, packages them as tarballs and imports them offline:
+Sites without outbound network cannot pull the base images or reach the npm / PyPI mirrors, so the release path builds the images locally, packages them as tarballs and imports them offline:
 
 ```bash
 cd deploy/production
@@ -544,13 +627,13 @@ MOGO pins the DeepSeek Harness (DSH) Agent kernel to an exact release train rath
 
 | Item | Value |
 | --- | --- |
-| DSH release train | `0.2.1-rc.3` |
-| Pinned packages | 40 `@deepseek-ai/dsh*` packages in `services/chat-api/dsh/runtime-host/package.json` |
+| DSH release train | `0.2.2-rc.5` |
+| Pinned packages | 39 `@deepseek-ai/dsh*` packages in `services/chat-api/dsh/runtime-host/package.json` |
 | Node runtime | `^22.19.0 \|\| >=24.0.0` |
 | Host protocol | `askai.dsh-host.v1` |
-| Host overlay | `askai-dsh-host-v1` |
+| Host overlay | `askai-dsh-host-v1` (advertises `deferred-plugin-on-demand`, see [065](specs/065-deferred-plugin-on-demand/)) |
 
-The authoritative declaration lives in [`services/chat-api/dsh/compatibility-matrix.yaml`](services/chat-api/dsh/compatibility-matrix.yaml); the resolved dependency graph is locked in `services/chat-api/dsh/runtime-host/pnpm-lock.yaml`, and `versions.lock` plus `sbom.cdx.json` under `services/chat-api/dsh/` are regenerated alongside it. Prebuilt images already carry the pinned kernel, so a normal `./mogo update` does not change the DSH train.
+The authoritative declaration lives in [`services/chat-api/dsh/compatibility-matrix.yaml`](services/chat-api/dsh/compatibility-matrix.yaml); the resolved dependency graph is locked in `services/chat-api/dsh/runtime-host/pnpm-lock.yaml`, and `versions.lock` plus `sbom.cdx.json` under `services/chat-api/dsh/` are regenerated alongside it. Images built from this checkout carry the pinned kernel, so an ordinary rebuild does not move the DSH train.
 
 **Upgrading the DSH train** is a source change, because the kernel is a build-time dependency:
 
@@ -581,6 +664,8 @@ PUBLIC_BASE_URL=https://mogo.example.com
 
 Keep `MOGO_VOLUME_PREFIX` stable after first startup. DNS, TLS certificates and the external reverse proxy remain the deployment operator's responsibility.
 
+Compose profiles merge from `MOGO_PROFILE` only: `./mogo up` adds `dev` (the in-stack MongoDB) by default and ignores a `COMPOSE_PROFILES=` line written in `.env`. Services behind other profiles — `sandbox` (`sandbox-manager` / `sandbox-egress` / `sandbox-script`) and `pool` (the multi-replica Runtime Host) — start only when the profile is passed explicitly, for example `COMPOSE_PROFILES=dev,sandbox ./mogo up`.
+
 ## Build from source
 
 Building locally is intended for contributors and developers:
@@ -595,21 +680,11 @@ To build the images without starting the services:
 ./mogo build
 ```
 
-Source builds download Playwright, LibreOffice, Docling and model assets, so they need substantially more time and disk space than the prebuilt-image path.
+Source builds download Playwright, LibreOffice, Docling and model assets and compile the Node Runtime Host, so they need substantially more time (≈5–6 minutes on an 8-core laptop) and disk space than starting an already-built stack.
 
-Both paths name images the same way — `<registry>/<service>:<tag>`, with the
-registry read from `MOGO_IMAGE_REGISTRY` in `.env` (default `ghcr.io/mogoai`).
-A source build therefore produces exactly the reference `./mogo up` looks for,
-and `./mogo up` without `--build` resolves the same tag a build just wrote.
+Both paths name images the same way — `<registry>/<service>:<tag>`, with the registry read from `MOGO_IMAGE_REGISTRY` in `.env` (default `ghcr.io/mogoai`) and the tag defaulting to the short git hash of the checkout. A build therefore produces exactly the reference a following `./mogo up` looks for, and `./mogo up` without `--build` resolves the same tag a build just wrote.
 
-`./mogo build` skips the DSH Runtime Host, whose Compose service is gated behind
-the `single-host` profile. The Runtime Host pool reuses that same image name, so
-build it explicitly when you want it to match your working tree:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.build.yml \
-  --profile single-host build dsh-runtime-host
-```
+The DSH Runtime Host is part of the default topology: its Compose service carries no profile, so `./mogo build` builds it together with everything else, and the Runtime Host pool reuses that same image name. Only the multi-replica pool (`dsh-runtime-host-1` … `-3` behind `dsh-runtime-host-lb`) sits behind the `pool` profile — see [Horizontal scaling](#horizontal-scaling).
 
 See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 
@@ -617,8 +692,8 @@ See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 
 | Path | Component |
 | --- | --- |
-| `specs/` | spec-kit SDD specification assets (60 features, plus `INDEX.md`) |
-| `contracts/` | the 6 T998 interface contracts (orchestration, self-evolution, session versioning, harness config, A2A gateway, memory-context) |
+| `specs/` | spec-kit SDD specification assets (67 features, plus `INDEX.md`) |
+| `contracts/` | the 7 T998 interface contracts (orchestration, self-evolution, session versioning, harness config, A2A gateway, memory-context, performance) |
 | `.specify/` | spec-kit workflows, templates and project constitution |
 | `apps/user-web/` | Vue 3 user workspace |
 | `apps/admin-web/` | Vue 3 setup and administration console |
@@ -626,9 +701,11 @@ See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 | `services/chat-api/dsh/runtime-host/` | Node.js DSH Runtime Host |
 | `services/admin-api/` | FastAPI organization, user, model and platform management API |
 | `services/document-parser/` | Document parsing, preview, retrieval API and worker |
+| `services/common/` | Shared policy kernel vendored into every Python service (`make check-common` enforces byte equality) |
 | `deploy/` | Bootstrap scripts, gateway and sticky LB configuration |
 | `deploy/production/` | Offline release packaging for air-gapped sites (Portainer stack template, bundle verifier, deploy doc renderer) |
-| `docs/` | Capability roadmap, SDD traceability, cases and operations docs |
+| `docs/` | Operations guides, deployment and migration runbooks, cases |
+| `企业级智能体功能补强规划.md`, `SDD界面呈现对照表.md` (repo root) | Capability roadmap and the spec → UI traceability matrix |
 
 ## Contributing and support
 
@@ -642,13 +719,13 @@ Issues and feature requests are welcome. Clear use cases and reproducible feedba
 - [Maintainer release process](docs/release-process.md)
 - Security, commercial licensing and support: `support@mogo.com`
 
-Before submitting a change, run the relevant checks described in [CONTRIBUTING.md](CONTRIBUTING.md). CI enforces five jobs on every pull request: `version-consistency` (the version in every manifest must match the newest CHANGELOG heading), `frontend-quality` (typecheck, build and lint for both Vue apps), `backend-quality` (compile, production-wiring check, test suite and per-module coverage floors), `dsh-host-e2e` (the Node Runtime Host as a subprocess) and `security-quality` (secret, content-type and container image scanning). At minimum, the repository hygiene check is:
+Before submitting a change, run the relevant checks described in [CONTRIBUTING.md](CONTRIBUTING.md). CI runs eight jobs on every pull request: `supply-chain-gate` (secret patterns across the tree, action pinning, base-image discovery, contributor guidance), `version-consistency` (the version in every manifest must match the newest CHANGELOG heading), `frontend-quality` (typecheck, build, lint and dependency audit for both Vue apps), `backend-quality` (compile, Python static correctness, production-wiring check, API error-code uniqueness and path naming, the test suite and per-module coverage floors), `security-quality` (secret, content-type and container image scanning), `document-parser-docling` (the Docling pipeline, which needs its own deps), `api-contract-hardening` (the OpenAPI contract checks from 025) and `dsh-host-e2e` (the Node Runtime Host as a real subprocess). At minimum, the repository hygiene check is:
 
 ```bash
 python3 scripts/check_open_source_hygiene.py
 ```
 
-Two of those are worth calling out because they catch failures unit tests cannot. `services/chat-api/scripts/check_production_wiring.py` fails when a subsystem has green tests but no production import — the mode where a whole feature ships unreachable. `scripts/check_module_coverage.py` applies stricter floors than the global 55% to the newer subsystems (017 memory, 021 context space, 009 hooks).
+Two of those are worth calling out because they catch failures unit tests cannot. `services/chat-api/scripts/check_production_wiring.py` fails when a subsystem has green tests but no production import — the mode where a whole feature ships unreachable. `services/chat-api/scripts/check_module_coverage.py` applies stricter floors than the global 55% to the newer subsystems (017 memory, 021 context space, 009 hooks).
 
 ## License
 
@@ -671,7 +748,7 @@ The Docker build images use Chinese mirrors by default, so dependency installati
 
 Three more mirrors are wired in alongside them: the Python base images come from `docker.m.daocloud.io` through `ARG BASE_IMAGE`, chat-api downloads Playwright browsers from `cdn.npmmirror.com`, and chat-api, document-parser and the Runtime Host rewrite `deb.debian.org` to `mirrors.tuna.tsinghua.edu.cn/debian` via `ARG MOGO_APT_MIRROR`.
 
-The movo→mogo brand migration is complete: build args accept the `MOGO_` prefix only, and `MOGO_` is now the single authoritative spelling. The transitional fallback mechanism (the `MOGO_` key fallback, secret double-writes, the `movo` volume-prefix default and the CLI's internal `movo_*` helper names) has been fully retired — any `MOGO_*` keys still left in `.env` or CI must be renamed to `MOGO_*`.
+The movo→mogo brand migration is complete: build args accept the `MOGO_` prefix only, and `MOGO_` is now the single authoritative spelling. The transitional fallback mechanism (the `movo_` key fallback, secret double-writes, the `movo` volume-prefix default and the CLI's internal `movo_*` helper names) has been fully retired — any `MOVO_*` keys still left in `.env` or CI must be renamed to `MOGO_*`.
 
 To use official sources instead, override the build args:
 

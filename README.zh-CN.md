@@ -14,8 +14,8 @@
 
 <p align="center">
   <a href="#5-分钟快速启动"><strong>🚀 快速开始</strong></a> ·
-  <a href="docs/企业级智能体功能补强规划.md"><strong>📐 功能补强规划</strong></a> ·
-  <a href="docs/SDD界面呈现对照表.md"><strong>🔍 SDD 界面呈现对照表</strong></a> ·
+  <a href="企业级智能体功能补强规划.md"><strong>📐 功能补强规划</strong></a> ·
+  <a href="SDD界面呈现对照表.md"><strong>🔍 SDD 界面呈现对照表</strong></a> ·
   <a href="docs/cases/README.md"><strong>🧩 落地案例</strong></a>
 </p>
 
@@ -33,7 +33,7 @@
 
 <br>
 
-本仓库包含可私有化部署的墨攻开源版。
+本仓库包含可私有化部署的墨攻开源版，当前版本 **0.2.10**。完整变更历史见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 与开源 MOGO 的关系
 
@@ -62,7 +62,7 @@
   scripts/bash/           #   create-new-feature、setup-plan 等脚本
   workflows/speckit/      #   工作流注册表
 
-specs/                    # 60 个特性规格（001–053、055–061；054 在途），每个含完整规格链路
+specs/                    # 67 个特性规格（001–067），每个含完整规格链路
   001-gatekeeper-governance/
   ...
   020-platform-multi-tenancy/
@@ -83,12 +83,30 @@ specs/                    # 60 个特性规格（001–053、055–061；054 在
   047-quota-discoverability/
   048-business-line-removal/
   049-project-members/                     # 项目成员与项目层配额收口（2026-11-05）
+  050-sop-human-handoff/                    # 2026-11-09 StaffDeck 整合批次（050–053）
+  051-digital-employee-profile/
+  052-team-collaboration-mode/
+  053-plaza-template-distribution/
+  054-resource-center/                      # 2026-11-25 平台资源中心
+  055-menu-management/                      # 2026-11-25 侧边栏菜单覆盖层
+  056-unified-approval-kernel/               # 2026-11-12 设计复审整改批次（056–059）
+  057-pg-compat-capability-list/
+  058-identity-pricing-quota-consistency/
+  059-fail-closed-cross-service/
+  060-threeflows-p3-remediation/             # 2026-11-16 三流 P3 收口
+  061-approval-kernel-cutover/               # 2026-11-16 审批内核成为权威
+  062-offline-package-auto-collection/       # 2026-11-17 打通离线包导出
+  063-asset-approval-center-merge/           # 2026-11-19 资产审批并入审批中心
+  064-project-quota-merge/                   # 2026-11-20 项目配额并入流量切分
+  065-deferred-plugin-on-demand/             # 2026-11-26 插件按需加载
+  066-session-capability-preferences/        # 2026-11-26 按账号的能力默认值
+  067-composer-capability-picker/            # 2026-11-26 会话内能力选择器
   INDEX.md                # 规格索引
 ```
 
-60 个特性目录都包含 `spec.md`（需求与验收）、`plan.md`（技术方案）与 `tasks.md`（可执行任务拆分），每份均配有 `checklists/requirements.md`（质量清单）与 `quickstart.md`。其中 8 个（001、007、008、009、010、020、025、026）另附 `contracts/` 目录（025 为 yaml 契约与校验规则，其余为 .md 契约）。
+67 个特性目录都包含 `spec.md`（需求与验收）、`plan.md`（技术方案）与 `tasks.md`（可执行任务拆分），每份均配有 `checklists/requirements.md`（质量清单）与 `quickstart.md`。其中 8 个（001、007、008、009、010、020、025、026）另附 `contracts/` 目录（025 为 yaml 契约与校验规则，其余为 .md 契约）。
 
-它们分为七组：
+它们分为以下几组：
 
 - **17 个补齐特性**（001/002/007–021）——原始补强清单加上平台化与地址空间两个新增范围。**17 份 `tasks.md`（354 项）已全部勾选完成**，实现与测试同步落地。
 - **5 个质量加固特性**（022–026）——从 2026-10-11 QualityForge 全量 QA 审计中拆出，共 412 项任务。**落地状态（2026-10-26 更新）：022 安全加固已完整落地（58/58）；023 可观测性与韧性已完整落地（126/126）；024 部署与发布加固 112/119（余 7 项：T081/T085/T086/T106/T107 需真实环境演练、B004/B005 需真实 docker daemon）；025 API 契约加固已完整落地（52/52）；026 性能与扩展性 56/57（余 T041 需真实水平扩展压测）**。剩余缺口全部为环境类，如实留空不勾（见各特性 `tasks.md` 保留项）。原规约层阻塞已解除：023 的 OQ-1~OQ-8 已于 2026-10-24 经 `/speckit-clarify` 全部消解（Loki / Tempo / pybreaker / 本地磁盘+S3 兼容异地 / IM webhook+邮件 / SLO 99.9%·P99<3s / RTO≤30min·RPO≤15min / 单宿主机演练如实声明）（详见下文[质量加固：022–026](#质量加固022026)）。
@@ -98,16 +116,24 @@ specs/                    # 60 个特性规格（001–053、055–061；054 在
 - **13 个 AgentOS 整合特性**（032–044）——2026-10-23 企业级 Agent OS 产品落地批次：13 项全新特性（评估门禁、灰度发布、凭证加密、成本归因、信任评级、统一门户、出口沙箱、可视化编排、模型分级路由、连接器市场、三级配额、会话回放、多智能体模式）；每一项都含 spec/plan/tasks/checklist，代码于 2026-10-24 落地（详见下文[AgentOS 整合批次：032–044](#agentos-整合批次032044)）。
 - **1 个资产中心枢纽**（045）——2026-10-29 新增：用统一坐标 `(asset_type, asset_key)` 把 Skill / 能力资产（MCP / 工具 / 连接器）收拢进一个资产中心页（`GET /api/v1/capabilities/list`），四徽标（评级 / 上架 / 申领 / 在用）可下钻，接入门户上架下拉与审批页资产视角；tasks 15/15、`test_capability_assets_admin.py` 5 passed（详见下文[资产中心：045](#资产中心045)）。
 - **3 个口径收敛特性**（046–048）——2026-10-31「035/042 口径收敛」批次，代码 2026-11-01 落地：046 把三套同名"项目"概念收敛为一套（项目 = 工作目录，`desktop_projects` → `projects`），047 让 042 三级配额真正找得到（独立「项目管理」菜单 + `?open=quota` 深链 + 驾驶舱「配额异常」卡片），048 删除业务线维度（无写方、必产单桶假数据）；四件套齐备，046 34/35 · 047 30/31 · 048 13/13（详见下文[口径收敛批次：046–048](#口径收敛批次046048)）。
+- **1 个项目成员收口**（049）——2026-11-05：项目成员能力重新并入项目中心，项目层配额收敛到同一套流量切分口径，因此一个项目只有一份成员名单、一处配额来源。
+- **4 个 StaffDeck 整合特性**（050–053）——2026-11-09 批次，把审批从工具调用层抬到业务流程层：050 在编排 DAG 中新增 `human_approval` 节点（通过 / 驳回 / 超时三支，可跨进程恢复，既有六种模式不变）；051 把数字员工做成装配单元（能力白名单 + 知识库 + 记忆范围 + 模型 + Harness 配置 + SOP 绑定，每次执行仍过 001 六层门禁）；052 新增第七种编排模式 `team`（主管拆解派活、成员异步执行、物料落到团队黑板、评审可在轮次上限内打回）；053 把资产市场升级为模板广场（员工与 SOP 模板是可领用的副本，复用 045 坐标、016 市场、001 审批与 032 门禁）；27/27 · 30/30 · 22/22 · 29/29。
+- **1 个资源中心**（054）——2026-11-25：平台资源页面（DSH 插件、记忆、模型中心、知识文档、本体授权、钩子规则）从六个根级同级入口收拢为一个分组入口，并明确与 045 的边界——054 管平台资源，045 管申领、评级与上架；17/17。
+- **1 个菜单覆盖层特性**（055）——2026-11-25：侧边栏展示元数据（名称 / 可见性 / 排序 / 图标）在「权限中心 → 菜单管理」下可编辑。路由表仍是唯一真源，后端只存差异覆盖层，因此新增路由无需任何配置即可出现在菜单里；25/25。
+- **4 个设计复审整改特性**（056–059）——2026-11-12 结构性整改批次：056 把三套审批实现收敛为一个 `ApprovalKernel`，只留一处待办入口（`/approvals-center`）；057 把 PG 兼容层支持的聚合阶段与游标方法变成可机器校验的清单（`make check-pg-compat`）；058 统一 ID、用量、价格与配额口径（时间有序 32 位十六进制主键取代零散 `uuid4().hex`）；059 把「失败即拒绝」定为跨服务显式默认并统一到一份权威契约；39/39 · 24/24 · 27/27 · 25/25。
+- **2 个三流收口特性**（060–061）——2026-11-16：060 补齐 P3 缺口（租户清理顺序、审批镜像、动作回执），061 在影子对账零差异后把工具审批授权切到内核，并在生产启用 A4 回执；18/18 · 14/14。
+- **3 个离线包与合并特性**（062–064）——062（2026-11-17）接通从未接线的离线包采集侧并清掉导出 503，063（2026-11-19）把资产审批并入审批中心（门户申领不再绕第二个页面），064（2026-11-20）把独立的项目配额页折回流量切分 tab 并删掉遗留空壳；25/25 · 10/10 · 13/13。
+- **3 个能力管控特性**（065–067）——2026-11-26：065 把插件运行时改为按需加载，不再把每个插件都预置进会话档案（延迟工具契约 + 惰性启动的隔离插件子运行时）；066 给普通用户按账号的能力默认值（`GET`/`PUT /me/capability-preferences`，带乐观锁）与会话级基线；067 在该基线之上提供会话内插件 / 知识 / 技能 / 本体 / 记忆的选择器，且不写回已存默认值；37/37 · 20/21 · 18/20（未勾选项已在规格中登记为主动延后）。
 
-接口契约分布在两处：顶层 [`contracts/`](contracts/) 下 6 份 T998 契约（`orchestration`、`self-evolution`、`session-versioning-contract`、`harness-config`、`a2a-gateway`、`memory-context-contract`），加上 `specs/` 内 5 个按特性划分的 `contracts/` 目录（[`001/contracts/gatekeeper.md`](specs/001-gatekeeper-governance/contracts/gatekeeper.md)、[`007/contracts/resilience.md`](specs/007-llm-gateway-resilience/contracts/resilience.md)、[`008/contracts/dashboard.md`](specs/008-ops-dashboard/contracts/dashboard.md)、[`009/contracts/hooks.md`](specs/009-hooks-interception/contracts/hooks.md)、[`020/contracts/tenants.md`](specs/020-platform-multi-tenancy/contracts/tenants.md)）。
+接口契约分布在两处：顶层 [`contracts/`](contracts/) 下 7 份 T998 契约（`orchestration`、`self-evolution`、`session-versioning-contract`、`harness-config`、`a2a-gateway`、`memory-context-contract`、`performance`），加上 `specs/` 内 8 个按特性划分的 `contracts/` 目录（[`001/contracts/gatekeeper.md`](specs/001-gatekeeper-governance/contracts/gatekeeper.md)、[`007/contracts/resilience.md`](specs/007-llm-gateway-resilience/contracts/resilience.md)、[`008/contracts/dashboard.md`](specs/008-ops-dashboard/contracts/dashboard.md)、[`009/contracts/hooks.md`](specs/009-hooks-interception/contracts/hooks.md)、[`010/contracts/orchestration.md`](specs/010-dag-orchestration-engine/contracts/orchestration.md)、[`020/contracts/tenants.md`](specs/020-platform-multi-tenancy/contracts/tenants.md)、[`025/contracts/`](specs/025-api-contract-hardening/contracts/)（yaml 契约与校验规则）、[`026/contracts/performance.md`](specs/026-performance-scalability/contracts/performance.md)）。
 
-[`specs/INDEX.md`](specs/INDEX.md) 是权威清单：它把 60 个特性分为既有回溯（003–006）、缺口新特性（001/002/007–019 与 021）、新增平台范围（020）、质量加固（022–026）、数据后端迁移（027）、user-web / 本体权限 / 模型发现体验（028–031）、AgentOS 整合批次（032–044）、资产中心枢纽（045）、口径收敛批次（046–048）、项目成员收口（049）、StaffDeck 整合批次（050–053）、菜单管理（055）与通用设计复审整改（056–059）、三流 P3 收口（060）与审批内核切换（061）；054 由其它会话在途，磁盘尚未落地），并记录每条阈值的 clarify 决策依据。
+[`specs/INDEX.md`](specs/INDEX.md) 是权威清单：它把 67 个特性分为既有回溯（003–006）、缺口新特性（001/002/007–019 与 021）、新增平台范围（020）、质量加固（022–026）、数据后端迁移（027）、user-web / 本体权限 / 模型发现体验（028–031）、AgentOS 整合批次（032–044）、资产中心枢纽（045）、口径收敛批次（046–048）、项目成员收口（049）、StaffDeck 整合批次（050–053）、资源中心（054）、菜单管理（055）、通用设计复审整改（056–059）、三流 P3 收口（060）、审批内核切换（061）、离线包与合并批次（062–064）与能力管控批次（065–067），并记录每条阈值的 clarify 决策依据。
 
-这样做的收益是：每一条企业能力都有对应的需求来源、验收标准与测试证据，界面触点与规格的映射关系记录在 [`docs/SDD界面呈现对照表.md`](docs/SDD界面呈现对照表.md)。
+这样做的收益是：每一条企业能力都有对应的需求来源、验收标准与测试证据，界面触点与规格的映射关系记录在 [`SDD界面呈现对照表.md`](SDD界面呈现对照表.md)。
 
 ## 主线二：企业级功能补强
 
-补强清单来自 [`docs/企业级智能体功能补强规划.md`](docs/企业级智能体功能补强规划.md)，按 P0 → P1 → P2 三档优先级推进。规划中的 15 个清单项（其中治理与风控层含六层门禁、风险矩阵、权限码、脱敏等子能力）**已全部实现并通过测试**（口径：库代码 + 单测，全绿；其中 001 六层门禁（运行时侧）、007 网关韧性、009 Hooks、002 会话版本化已完成生产接线 + UI 落地，详见 [`docs/SDD界面呈现对照表.md`](docs/SDD界面呈现对照表.md) §4 的接线状态说明）。
+补强清单来自 [`企业级智能体功能补强规划.md`](企业级智能体功能补强规划.md)，按 P0 → P1 → P2 三档优先级推进。规划中的 15 个清单项（其中治理与风控层含六层门禁、风险矩阵、权限码、脱敏等子能力）**已全部实现并通过测试**（口径：库代码 + 单测，全绿；其中 001 六层门禁（运行时侧）、007 网关韧性、009 Hooks、002 会话版本化已完成生产接线 + UI 落地，详见 [`SDD界面呈现对照表.md`](SDD界面呈现对照表.md) §4 的接线状态说明）。
 
 ### P0 —— 企业入场券：合规刚需与生产可用性
 
@@ -181,7 +207,7 @@ specs/                    # 60 个特性规格（001–053、055–061；054 在
 
 ### AgentOS 整合批次：032–044
 
-13 个特性填补了 MOGO 与*企业级 Agent OS* 产品落地规划（2026-10-15）及其代码级评估（`docs/MOGO-AgentOS整合方案.md`）之间的差距。每一项都是全新特性——spec/plan/tasks 在实现前就已写好（与 027/030/031 的事后回溯不同）——且全部 13 项均于 2026-10-24 落地。依据 ADR-7，移动端由 013 多 IM 入口覆盖（无独立移动端或桌面端客户端）：
+13 个特性填补了 MOGO 与*企业级 Agent OS* 产品落地规划（2026-10-15）及其代码级评估（`MOGO-AgentOS整合方案.md`）之间的差距。每一项都是全新特性——spec/plan/tasks 在实现前就已写好（与 027/030/031 的事后回溯不同）——且全部 13 项均于 2026-10-24 落地。依据 ADR-7，移动端由 013 多 IM 入口覆盖（无独立移动端或桌面端客户端）：
 
 | # | 能力 | 交付内容 | 规格 |
 | :-: | --- | --- | :-: |
@@ -224,6 +250,60 @@ Wave 1（治理闭环）= 032 + 033 + 034；Wave 2（运营与产品完备性）
 | # | 能力 | 交付内容 | 规格 |
 | :-: | --- | --- | :-: |
 | 39 | **项目成员与项目层配额收口** | admin「项目管理」读路径从退役的 `quota_projects`（0 行）切到 046 统一后的 `projects`；`projects` 新增 `member_user_ids`（user-web「…」成员弹窗，`end_users` 按部门过滤多选）；可见性改为「我的 ∪ 我参与的」；项目层配额 = 成员（含创建者）周期用量合计，双服务 `quota_policy.py` 同口径；`quota_projects` 退役。tasks 23/25 | [049](specs/049-project-members/) |
+
+### StaffDeck 整合批次：050–053
+
+四个特性把平台从「执行单次请求的工具」抬升为「跑完一条业务流程的组织单元」。规格先行，全部于 2026-11-09 落地：
+
+| # | 能力 | 交付内容 | 规格 |
+| :-: | --- | --- | :-: |
+| 40 | **SOP 人工交还** | 审批从工具调用层上移到业务流程层：010 编排 DAG 新增 `human_approval` 节点（`services/chat-api/app/orchestration/human_approval.py`），带通过 / 驳回 / 超时三支与跨进程恢复，流程可以停在某个人身上、再从另一个 worker 继续。既有六种编排模式不变。tasks 27/27 | [050](specs/050-sop-human-handoff/) |
+| 41 | **数字员工档案** | 数字员工成为一个装配单元：能力白名单 + 知识库 + 记忆范围 + 模型 + Harness 配置 + SOP 绑定，作为一个对象整体版本化。每次执行仍过 001 六层门禁——档案只收窄能力，绝不放大能力。tasks 30/30 | [051](specs/051-digital-employee-profile/) |
+| 42 | **团队协作模式** | 第七种编排模式 `team`：主管拆解派活、成员异步执行、物料落到团队黑板，评审可在轮次上限内打回。tasks 22/22 | [052](specs/052-team-collaboration-mode/) |
+| 43 | **广场模板分发** | 资产市场升级为模板广场：员工与 SOP 模板是可领用的副本，复用 045 的 `(asset_type, asset_key)` 坐标、016 市场规则、001 审批与 032 评估门禁。tasks 29/29 | [053](specs/053-plaza-template-distribution/) |
+
+### 资源中心与菜单覆盖层：054–055
+
+| # | 能力 | 交付内容 | 规格 |
+| :-: | --- | --- | :-: |
+| 44 | **资源中心** | 插件 / 记忆 / 模型 / 知识文档 / 本体授权 / 钩子规则从六个根级同级入口收拢为一个分组一级入口（资源中心）。与 045 的边界是显式的：054 管平台资源，045 管申领、评级与上架。tasks 17/17 | [054](specs/054-resource-center/) |
+| 45 | **菜单管理** | 侧边栏展示元数据（名称 / 可见性 / 排序 / 图标）在设置 → 菜单管理下可编辑。路由表仍是唯一真源，后端只存差异覆盖层，因此新增路由零配置即可出现在菜单里。只控展示不控权限——隐藏菜单不拦截其 URL，且工作台 / 菜单管理 / 平台控制台为锁定项。tasks 25/25 | [055](specs/055-menu-management/) |
+
+### 设计复审整改：056–059
+
+2026-11-12 通用设计复审暴露的是结构性问题而非功能缺失；这四个规格修复问题并补上机器校验，防止回潮：
+
+| # | 能力 | 交付内容 | 规格 |
+| :-: | --- | --- | :-: |
+| 46 | **统一审批内核** | 三套彼此独立的审批实现收敛为一个 `ApprovalKernel`（`services/common/approval_kernel.py`，各服务内 vendored，`make check-common` 强制字节一致），只留一处待办入口（`/approvals-center`）与一台状态机。tasks 39/39 | [056](specs/056-unified-approval-kernel/) |
+| 47 | **PG 兼容能力清单** | PanWeiDB 兼容层支持的聚合阶段与游标方法变成显式的、可机器校验的清单：`make check-pg-compat` 两个维度都扫，不支持的阶段在门禁就失败，而不是运行时才炸。tasks 24/24 | [057](specs/057-pg-compat-capability-list/) |
+| 48 | **ID / 用量 / 价格 / 配额单一来源** | 全量改用时间有序 32 位十六进制主键（零散 `uuid4().hex` 旁路已清除，由 `scripts/check_uuid_hex_usage.py` 看守），用量、价格、配额各有唯一权威来源。tasks 27/27 | [058](specs/058-identity-pricing-quota-consistency/) |
+| 49 | **跨服务失败即拒绝** | 四处「出错即放行」路径改为显式的失败即拒绝默认，并由一份权威契约兜底，`scripts/check_fail_open_patterns.py` 看守。tasks 25/25 | [059](specs/059-fail-closed-cross-service/) |
+
+### 三流收口：060–061
+
+| # | 能力 | 交付内容 | 规格 |
+| :-: | --- | --- | :-: |
+| 50 | **三流 P3 收口** | 补齐资产 / 审批 / 运行时三条流的 P3 遗留：租户清理顺序、审批镜像、动作回执。tasks 18/18 | [060](specs/060-threeflows-p3-remediation/) |
+| 51 | **审批内核切换** | 影子对账零差异后，工具审批授权切到内核，并在生产启用 A4 回执——没有回执的写入被拒绝。tasks 14/14 | [061](specs/061-approval-kernel-cutover/) |
+
+### 离线包与合并批次：062–064
+
+| # | 能力 | 交付内容 | 规格 |
+| :-: | --- | --- | :-: |
+| 52 | **离线包自动采集** | 接通从未接线的采集侧（导出路径此前返回 503），并让 sandbox 镜像 tag 与运行栈保持一致（`make check-sandbox-images`）。tasks 25/25 | [062](specs/062-offline-package-auto-collection/) |
+| 53 | **资产审批并入审批中心** | 资产申领与上架在统一审批中心裁决，不再绕到第二个自有状态的页面。tasks 10/10 | [063](specs/063-asset-approval-center-merge/) |
+| 54 | **项目配额并入流量切分** | 独立的项目配额页折回流量切分 tab；遗留空壳与其死掉的 API 路径一并移除。tasks 13/13 | [064](specs/064-project-quota-merge/) |
+
+### 能力管控：065–067
+
+这批特性只回答一个问题——*一次会话究竟该带上哪些能力？*——分三层：平台加载什么、账号默认什么、本轮使用什么。
+
+| # | 能力 | 交付内容 | 规格 |
+| :-: | --- | --- | :-: |
+| 55 | **插件按需加载** | 插件运行时不再预先装配进每个会话档案。宿主只拿到工具契约（`askai-dsh-host.v1` 覆盖层里的 `deferredPlugins` / `runtimePlacement`），真正调用工具时才启动隔离的插件子运行时（`MOGO_DSH_PLUGIN_CHILD`，隔离键前缀 `deferred-plugin:`）。要求宿主声明 `deferred-plugin-on-demand`；不含该能力的锁定镜像可能无法承载延迟会话。tasks 37/37 | [065](specs/065-deferred-plugin-on-demand/) |
+| 56 | **会话能力偏好** | 普通账号获得持久的能力默认值——`GET` / `PUT /api/v1/me/capability-preferences`，带乐观锁（`version` 过期返回 409）——覆盖插件、知识、技能、本体、记忆范围、模型与上传策略。新会话通过 `GET /api/v1/sessions/{id}/capability-baseline` 一次性快照继承。tasks 20/21（1 项已登记为延后） | [066](specs/066-session-capability-preferences/) |
+| 57 | **会话内能力选择器** | 输入区新增按轮次生效的选择器（插件 / 知识 / 技能 / 本体 / 记忆），从 066 基线预填，且只能在该账号可见集合内收窄——绝不扩面——也不写回已存默认值。tasks 18/20（2 项已登记为延后） | [067](specs/067-composer-capability-picker/) |
 
 ## 主线三：智能体多实例运行改造
 
@@ -282,7 +362,7 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
   -addext 'subjectAltName = DNS:localhost,IP:127.0.0.1'
 bash deploy/tls/setup-certs.sh   # 复制到 deploy/tls/，并把私钥权限归一化为 0644
 
-./mogo up
+./mogo up --build
 ```
 
 然后打开：
@@ -291,7 +371,7 @@ bash deploy/tls/setup-certs.sh   # 复制到 deploy/tls/，并把私钥权限归
 https://localhost/admin/setup
 ```
 
-启动器会拉取官方预构建镜像、等待服务就绪并打印初始化地址，无需准备 `.env` 文件或本地构建镜像。**HTTPS 默认开启**——证书不入库，所以上面那步 `openssl`（或你自备的证书）是前置条件，详见 [HTTPS 与 TLS 证书](#https-与-tls-证书)。Windows 用户请在 Ubuntu WSL 2 发行版中运行墨攻，参见 [Windows 安装指南](docs/windows-installation.zh-CN.md)。
+启动器会从本 checkout 逐个构建应用镜像、等待服务就绪并打印初始化地址，无需准备 `.env` 文件。**HTTPS 默认开启**——证书不入库，所以上面那步 `openssl`（或你自备的证书）是前置条件，详见 [HTTPS 与 TLS 证书](#https-与-tls-证书)。Windows 用户请在 Ubuntu WSL 2 发行版中运行墨攻，参见 [Windows 安装指南](docs/windows-installation.zh-CN.md)。
 
 ## 开源版说明
 
@@ -336,7 +416,7 @@ flowchart LR
     LB[sticky LB<br/>X-Session-Id 一致性哈希] --> D
 ```
 
-默认 Docker Compose 部署会启动网关、两个 Web 应用、三个应用 API、DSH Runtime Host（多副本 + sticky LB）、文档 Worker、MongoDB、Redis、Weaviate 以及一次性的密钥引导服务。
+默认 Docker Compose 部署会启动网关、两个 Web 应用、三个应用 API、DSH Runtime Host、文档 Worker、MongoDB、Redis、Weaviate 以及一次性的密钥引导服务（DSH Runtime Host 多副本 + sticky LB 属于 `pool` profile，需显式开启）。
 
 ## 部署与运维
 
@@ -346,14 +426,14 @@ flowchart LR
 - Docker Desktop，或 Docker Engine 与 Docker Compose v2
 - 至少 8 GB 可用内存
 - 至少 20 GB 可用磁盘空间（用于镜像与应用数据）
-- 首次拉取镜像时可访问 GHCR 与 Docker Hub
+- 首次构建时可访问 Docker Hub（或 `MOGO_BASE_IMAGE_MIRROR`）拉取基础镜像，并可访问 npm / PyPI 镜像源
 - 至少一个可用模型 API 的凭据，用于完成初始化
 
-上面的快速启动命令适用于 Linux 与 macOS。`./mogo up` 会依次拉取官方镜像，并在网络失败时持续重试，直到成功或用户按 `Ctrl+C`。首次启动需要下载多个镜像，访问 GHCR 或 Docker Hub 较慢时耗时会更长。普通用户**不需要**在本地构建镜像。
+上面的快速启动命令适用于 Linux 与 macOS。`./mogo up --build` 会从本 checkout 构建全部应用镜像再启动整套服务，构建是耗时的主要部分（8 核笔记本约 5–6 分钟，之后有缓存）。不带 `--build` 的 `./mogo up` 不再拉取任何镜像：它只使用本地已打 tag 的镜像，缺任何一个就停下并给出提示，因此全新克隆需要先用一次 `--build` 形式，之后裸 `./mogo up` 才可用。
 
 Windows 用户请使用 Docker Desktop 配合 WSL 2 与 Ubuntu。可以先用 `wsl -l -v` 确认 Ubuntu 存在，再用 `wsl -d Ubuntu` 显式进入；不要在 `docker-desktop:` 开头的提示符下运行。完整步骤见 [Windows 安装指南](docs/windows-installation.zh-CN.md)。
 
-你也可以直接用 `docker compose up -d` 启动同一套官方镜像（包括在 Windows PowerShell 或命令提示符中）。两种方式都不需要 `.env` 文件，但原生 Compose 会并行拉取，且不提供启动器的持续重试与就绪等待。如果要从源码构建并启动本地镜像，使用 `./mogo up --build`。
+你也可以直接用原生 Compose 驱动（包括在 Windows PowerShell 或命令提示符中）：先跑一次 `./mogo build`，再用 `docker compose up -d` 启动同一套本地镜像。两种方式都不需要 `.env` 文件，但原生 Compose 既不提供启动器的就绪等待，也不做镜像 tag 校验，且 `docker compose up -d` 自身不会构建任何东西。
 
 初始化完成后可访问：
 
@@ -435,13 +515,15 @@ openssl s_client -connect localhost:443 -servername localhost </dev/null 2>/dev/
 ./mogo status
 ./mogo logs chat-api
 ./mogo restart
-./mogo update
+./mogo build && ./mogo up    # 升级：从新 checkout 重建，然后滚动更新整套服务
 ./mogo backup /path/to/large-disk/mogo-backup
 ./mogo down       # 停止容器并保留数据
 ./mogo down -v    # 确认后永久删除墨攻数据
 ```
 
-生产环境建议固定发布标签，而不是使用 `latest`。镜像选择、升级、备份恢复、反向代理与生产基线参见 [Docker 部署](docs/docker-deployment.md)。
+`./mogo update` 已退役（调用即返回 2）：本仓库生成的镜像名（`ghcr.io/mogoai/<service>`）并未发布，旧的「拉最新镜像」路径只可能失败。所有升级都是本地重建——`git pull && ./mogo build && ./mogo up`——启动器会快速失败，不再无限重试拉取。
+
+生产环境请安装按 digest 钉版的离线发布包，而不是在宿主机上现场构建；离线包路径见[无外网与跨架构发布](#无外网与跨架构发布)。镜像选择、升级、备份恢复、反向代理与生产基线参见 [Docker 部署](docs/docker-deployment.md)。
 
 ### 多实例横向扩展
 
@@ -470,7 +552,7 @@ document-parser 另有一份 `requirements-docling.txt`，装 Docling 家族（`
 
 ### 无外网与跨架构发布
 
-无外网的生产环境无法从 GHCR 拉取镜像，因此发布路径改为本机构建 → 打包成 tar → 离线导入：
+无外网的生产环境既拉不到基础镜像，也连不上 npm / PyPI 镜像源，因此发布路径改为本机构建 → 打包成 tar → 离线导入：
 
 ```bash
 cd deploy/production
@@ -502,13 +584,13 @@ MOGO 将 DeepSeek Harness（DSH）Agent 内核**钉版到确切的 release train
 
 | 项 | 值 |
 | --- | --- |
-| DSH release train | `0.2.1-rc.3` |
-| 钉版依赖 | `services/chat-api/dsh/runtime-host/package.json` 中的 40 个 `@deepseek-ai/dsh*` 包 |
+| DSH release train | `0.2.2-rc.5` |
+| 钉版依赖 | `services/chat-api/dsh/runtime-host/package.json` 中的 39 个 `@deepseek-ai/dsh*` 包 |
 | Node 运行时 | `^22.19.0 \|\| >=24.0.0` |
 | Host 协议 | `askai.dsh-host.v1` |
-| Host overlay | `askai-dsh-host-v1` |
+| Host overlay | `askai-dsh-host-v1`（声明 `deferred-plugin-on-demand`，见 [065](specs/065-deferred-plugin-on-demand/)） |
 
-版本的权威声明位于 [`services/chat-api/dsh/compatibility-matrix.yaml`](services/chat-api/dsh/compatibility-matrix.yaml)；解析后的依赖图锁定在 `services/chat-api/dsh/runtime-host/pnpm-lock.yaml`，`services/chat-api/dsh/` 下的 `versions.lock` 与 `sbom.cdx.json` 随之一并重新生成。预构建镜像已内置钉版内核，因此常规的 `./mogo update` **不会**改变 DSH train。
+版本的权威声明位于 [`services/chat-api/dsh/compatibility-matrix.yaml`](services/chat-api/dsh/compatibility-matrix.yaml)；解析后的依赖图锁定在 `services/chat-api/dsh/runtime-host/pnpm-lock.yaml`，`services/chat-api/dsh/` 下的 `versions.lock` 与 `sbom.cdx.json` 随之一并重新生成。从本 checkout 构建出的镜像会内置钉版内核，因此一次常规重建不会移动 DSH train。
 
 **升级 DSH train** 属于源码改动，因为内核是构建期依赖：
 
@@ -541,6 +623,8 @@ PUBLIC_BASE_URL=https://mogo.example.com
 
 首次启动后请保持 `MOGO_VOLUME_PREFIX` 不变。DNS、TLS 证书与外部反向代理由部署方负责。
 
+Compose profile 只从 `MOGO_PROFILE` 合并：`./mogo up` 默认并入 `dev`（栈内 MongoDB），并忽略写在 `.env` 里的 `COMPOSE_PROFILES=` 行。其他 profile 下的服务——`sandbox`（`sandbox-manager` / `sandbox-egress` / `sandbox-script`）与 `pool`（多副本 Runtime Host）——只有显式传入 profile 才会启动，例如 `COMPOSE_PROFILES=dev,sandbox ./mogo up`。
+
 ## 从源码构建
 
 本地构建面向贡献者与开发者：
@@ -555,14 +639,20 @@ PUBLIC_BASE_URL=https://mogo.example.com
 ./mogo build
 ```
 
-源码构建会下载 Playwright、LibreOffice、Docling 与模型资源，所需时间与磁盘空间明显高于直接使用预构建镜像。
+源码构建会下载 Playwright、LibreOffice、Docling 与模型资源，并编译 Node Runtime Host，所需时间（8 核笔记本约 5–6 分钟）与磁盘空间明显高于启动一个已构建好的栈。
+
+两条路径的镜像命名规则一致——`<registry>/<service>:<tag>`，registry 取自 `.env` 的 `MOGO_IMAGE_REGISTRY`（默认 `ghcr.io/mogoai`），tag 默认取本 checkout 的 git short hash。因此一次构建产出的正是随后 `./mogo up` 要找的那个引用，而未带 `--build` 的 `./mogo up` 解析的也正是刚写入的那个 tag。
+
+DSH Runtime Host 属于默认拓扑：它的 Compose 服务不带 profile，所以 `./mogo build` 会连它一起构建，Runtime Host 池复用同一个镜像名。只有多副本池（`dsh-runtime-host-1` … `-3`，前置 `dsh-runtime-host-lb`）位于 `pool` profile 之下——见[多实例横向扩展](#多实例横向扩展)。
+
+详见 [docs/docker-deployment.md](docs/docker-deployment.md)。
 
 ## 仓库结构
 
 | 路径 | 组件 |
 | --- | --- |
-| `specs/` | spec-kit SDD 规格资产（60 个特性 + `INDEX.md`） |
-| `contracts/` | 6 份 T998 接口契约（编排、自进化、会话版本化、Harness 配置、A2A 网关、memory-context） |
+| `specs/` | spec-kit SDD 规格资产（67 个特性 + `INDEX.md`） |
+| `contracts/` | 7 份 T998 接口契约（编排、自进化、会话版本化、Harness 配置、A2A 网关、memory-context、性能） |
 | `.specify/` | spec-kit 工作流、模板与项目宪法 |
 | `apps/user-web/` | Vue 3 用户工作台 |
 | `apps/admin-web/` | Vue 3 初始化与管理后台 |
@@ -570,9 +660,11 @@ PUBLIC_BASE_URL=https://mogo.example.com
 | `services/chat-api/dsh/runtime-host/` | Node.js DSH Runtime Host |
 | `services/admin-api/` | FastAPI 组织、用户、模型与平台管理 API |
 | `services/document-parser/` | 文档解析、预览、检索 API 与 Worker |
+| `services/common/` | 各 Python 服务内 vendored 的共享策略内核（`make check-common` 强制字节一致） |
 | `deploy/` | 引导脚本、网关与 sticky LB 配置 |
 | `deploy/production/` | 面向无外网环境的离线发布打包（Portainer Stack 模板、发布包校验、部署单渲染） |
-| `docs/` | 功能补强规划、SDD 对照表、案例与运维文档 |
+| `docs/` | 运维指南、部署与迁移手册、案例 |
+| `企业级智能体功能补强规划.md`、`SDD界面呈现对照表.md`（仓库根） | 能力补强规划与规格 → 界面追溯矩阵 |
 
 ## 参与贡献与支持
 
@@ -586,13 +678,13 @@ PUBLIC_BASE_URL=https://mogo.example.com
 - [发布流程](docs/release-process.md)
 - 安全、商业授权与支持：`support@mogo.com`
 
-提交变更前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 中的检查要求。CI 在每个 PR 上强制执行五个 job：`version-consistency`（各 manifest 的版本号必须与 CHANGELOG 最新标题一致）、`frontend-quality`（两个 Vue 应用的类型检查、构建与 lint）、`backend-quality`（编译、生产接线检查、测试套件与分模块覆盖率门禁）、`dsh-host-e2e`（把 Node Runtime Host 作为子进程跑端到端）与 `security-quality`（密钥、内容类型与容器镜像扫描）。仓库卫生检查至少需要执行：
+提交变更前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 中的检查要求。CI 在每个 PR 上强制执行八个 job：`supply-chain-gate`（全树密钥模式、action 固定、基础镜像发现、贡献者指引）、`version-consistency`（各 manifest 的版本号必须与 CHANGELOG 最新标题一致）、`frontend-quality`（两个 Vue 应用的类型检查、构建、lint 与依赖审计）、`backend-quality`（编译、Python 静态正确性、生产接线检查、API 错误码唯一性与路径命名、测试套件与分模块覆盖率门禁）、`security-quality`（密钥、内容类型与容器镜像扫描）、`document-parser-docling`（依赖独立的 Docling 流水线）、`api-contract-hardening`（025 的 OpenAPI 契约检查）与 `dsh-host-e2e`（把 Node Runtime Host 作为真实子进程跑端到端）。仓库卫生检查至少需要执行：
 
 ```bash
 python3 scripts/check_open_source_hygiene.py
 ```
 
-其中两项值得单独说明，因为它们能拦住单测拦不住的失效。`services/chat-api/scripts/check_production_wiring.py` 会在某子系统"单测全绿但生产侧零引用"时报错——也就是整个特性发不出去的那种失效。`scripts/check_module_coverage.py` 对较新的子系统（017 memory、021 context space、009 hooks）施加比全局 55% 更严的覆盖率下限。
+其中两项值得单独说明，因为它们能拦住单测拦不住的失效。`services/chat-api/scripts/check_production_wiring.py` 会在某子系统"单测全绿但生产侧零引用"时报错——也就是整个特性发不出去的那种失效。`services/chat-api/scripts/check_module_coverage.py` 对较新的子系统（017 memory、021 context space、009 hooks）施加比全局 55% 更严的覆盖率下限。
 
 ## 许可证
 
@@ -615,7 +707,7 @@ Docker 构建镜像默认使用国内镜像源，以便在中国大陆保持较�
 
 此外还有三处镜像接入：Python 基础镜像经 `ARG BASE_IMAGE` 取自 `docker.m.daocloud.io`；chat-api 从 `cdn.npmmirror.com` 下载 Playwright 浏览器；chat-api、document-parser 与 Runtime Host 通过 `ARG MOGO_APT_MIRROR` 把 `deb.debian.org` 改写为 `mirrors.tuna.tsinghua.edu.cn/debian`。
 
-品牌迁移已完成：构建参数只接受 `MOGO_` 前缀，`MOGO_` 是唯一权威拼写。过渡回退机制（`MOGO_` 键回退、secrets 双写、`movo` 卷名前缀默认值、CLI 内部 `movo_*` 辅助函数命名）已彻底下线；`.env` / CI 中若仍残留 `MOGO_*` 键，需改名为 `MOGO_*`。
+movo→mogo 品牌迁移已完成：构建参数只接受 `MOGO_` 前缀，`MOGO_` 是唯一权威拼写。过渡回退机制（`movo_` 键回退、secrets 双写、`movo` 卷名前缀默认值、CLI 内部 `movo_*` 辅助函数命名）已彻底下线；`.env` / CI 中若仍残留 `MOVO_*` 键，需改名为 `MOGO_*`。
 
 如需改用官方源，覆盖构建参数即可：
 
