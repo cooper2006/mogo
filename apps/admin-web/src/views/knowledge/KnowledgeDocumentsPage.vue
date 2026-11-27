@@ -1656,10 +1656,6 @@ watch(documents, syncProcessingPoll, { deep: true });
   gap: 12px;
 }
 
-.metric-card {
-  border-radius: 8px;
-}
-
 .list-workspace {
   width: 100%;
   margin: 0 0 0;

@@ -865,7 +865,6 @@ watch(
   position: relative;
   min-height: 112px;
   overflow: hidden;
-  border-radius: 8px;
   color: #fff;
   box-shadow: 0 8px 18px rgba(29, 48, 94, 0.12);
 }

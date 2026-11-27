@@ -533,3 +533,16 @@ a:hover {
   background: var(--mg-bg-surface);
   box-shadow: var(--mg-shadow-sm);
 }
+
+/* ===== 列表卡 / 指标卡圆角口径（2026-11-27） =====
+ * .list-card   = 列表容器卡 → --mg-radius-lg(14px)
+ * .metric-card = 指标卡     → --mg-radius-md(10px)
+ * 页面 scoped 样式内不再复写 border-radius，本节为唯一来源。
+ * 置于文件末尾，确保后于 §11 的 .n-card 覆写生效。 */
+.list-card {
+  border-radius: var(--mg-radius-lg);
+}
+
+.metric-card {
+  border-radius: var(--mg-radius-md);
+}

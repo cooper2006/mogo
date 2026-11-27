@@ -1001,11 +1001,6 @@ onMounted(reload);
   gap: 12px;
 }
 
-.metric-card,
-.list-card {
-  border-radius: 8px;
-}
-
 .list-card {
   width: 100%;
   margin: 0 0 0;

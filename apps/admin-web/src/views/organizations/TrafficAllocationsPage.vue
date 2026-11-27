@@ -857,7 +857,6 @@ onMounted(async () => {
 .metric-card {
   border: 1px solid var(--mg-border);
   background: var(--mg-bg-surface);
-  border-radius: 8px;
   box-shadow: 0 4px 12px var(--mg-shadow-sm);
 }
 
@@ -908,7 +907,6 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border-radius: 8px;
   box-shadow: 0 4px 12px var(--mg-shadow-sm);
 }
 

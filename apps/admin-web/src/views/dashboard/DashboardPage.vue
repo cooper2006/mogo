@@ -1363,7 +1363,6 @@ onMounted(() => {
   min-height: 132px;
   padding: 14px;
   border: 1px solid var(--mg-border);
-  border-radius: 12px;
   background: var(--mg-bg-surface);
 }
 

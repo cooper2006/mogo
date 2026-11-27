@@ -17,10 +17,6 @@
   padding: 12px;
 }
 
-.metric-card {
-  border-radius: 8px;
-}
-
 .list-workspace {
   width: calc(100% - 24px);
   margin: -16px 12px 0;
