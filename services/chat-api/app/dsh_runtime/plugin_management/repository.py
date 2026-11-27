@@ -8,6 +8,20 @@ from app.core.ids import is_valid_backend_id
 from app.core.db import get_db
 
 
+def _iso(value: Any) -> str | None:
+    """Return an ISO-8601 string for datetime-like values.
+
+    PanWeiDB returns timestamp columns as plain strings while MongoDB returns
+    datetime objects, so both are accepted.
+    """
+
+    if not value:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value)
+
+
 def _public(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(row["_id"]),
@@ -22,7 +36,7 @@ def _public(row: dict[str, Any]) -> dict[str, Any]:
         "source": row.get("source", "manual"),
         "archive_id": row.get("archive_id", ""),
         "availability": row.get("availability") or {"status": "unverified", "reason": "legacy_not_assessed", "checks": {}},
-        "updatedAt": row["updated_at"].isoformat() if row.get("updated_at") else None,
+        "updatedAt": _iso(row.get("updated_at")),
     }
 
 

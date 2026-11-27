@@ -37,9 +37,11 @@ function errorText(error: unknown): string {
     plugin_package_not_found: 'dshPlugins.installError.notFound',
     plugin_registry_unavailable: 'dshPlugins.installError.registryUnavailable',
     'not-a-bundle': 'dshPlugins.installError.notBundle',
+    plugin_source_must_be_prebuilt: 'dshPlugins.installError.notPrebuilt',
   }
-  const key = messages[String(detail)]
-  return key ? t(key) : typeof detail === 'string' ? detail : (error as Error)?.message || t('dshPlugins.error')
+  const raw = typeof detail === 'string' ? detail : ''
+  const key = messages[raw] || Object.entries(messages).find(([code]) => raw.includes(code))?.[1]
+  return key ? t(key) : raw ? raw : (error as Error)?.message || t('dshPlugins.error')
 }
 
 async function reload() {
