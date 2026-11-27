@@ -34,7 +34,7 @@
   border-color: #bfdbfe;
   background: #eff6ff;
   color: #1d4ed8;
-  box-shadow: 0 10px 26px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow-lg);
   outline: none;
 }
 .prompt-guide-tab-icon,
@@ -134,7 +134,7 @@
   border-color: #bfdbfe;
   background: #ffffff;
   color: #1d4ed8;
-  box-shadow: 0 8px 20px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
   outline: none;
 }
 .prompt-guide-item.is-locked {
@@ -184,7 +184,7 @@
   background: #f8fbff;
   padding: 10px 12px;
   color: #334155;
-  box-shadow: 0 10px 26px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow-lg);
 }
 .prompt-guide-notice-icon {
   display: inline-flex;
@@ -227,7 +227,7 @@
 .prompt-guide-config-btn:hover,
 .prompt-guide-config-btn:focus-visible {
   background: #1d4ed8;
-  box-shadow: 0 8px 18px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
   outline: none;
 }
 @media (prefers-reduced-motion: reduce) {

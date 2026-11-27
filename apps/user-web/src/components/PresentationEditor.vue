@@ -2505,7 +2505,7 @@ function applySpacingSnaps(
 .pe-canvas-frame {
   border-radius: 8px; overflow: hidden;
   box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.2),
+    var(--mg-shadow-dialog),
     0 0 0 1px rgba(0, 0, 0, 0.05);
 }
 

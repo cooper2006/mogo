@@ -1500,6 +1500,6 @@ onBeforeUnmount(() => {
 }
 
 .pdf-source-layer :deep(.has-source-highlight) {
-  box-shadow: 0 0 0 2px rgba(54, 106, 255, 0.35), 0 14px 34px rgba(54, 106, 255, 0.18);
+  box-shadow: 0 0 0 2px rgba(54, 106, 255, 0.35), var(--mg-shadow-brand-glow-lg);
 }
 </style>

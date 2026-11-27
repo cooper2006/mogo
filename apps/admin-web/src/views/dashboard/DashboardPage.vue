@@ -1524,7 +1524,7 @@ onMounted(() => {
 .asset-card:hover {
   border-color: var(--mg-brand-soft-border);
   background: var(--mg-bg-surface-hover);
-  box-shadow: 0 8px 20px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
 }
 
 .todo-mark {

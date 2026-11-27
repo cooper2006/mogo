@@ -2738,7 +2738,7 @@ function formatErrorMessage(raw: string): string {
   border-color: var(--mg-info-border);
   background: var(--mg-info-bg);
   color: var(--mg-brand);
-  box-shadow: 0 10px 26px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow-lg);
   outline: none;
 }
 .prompt-guide-tab-icon,
@@ -2836,7 +2836,7 @@ function formatErrorMessage(raw: string): string {
   border-color: var(--mg-info-border);
   background: var(--mg-bg-surface-hover);
   color: var(--mg-brand);
-  box-shadow: 0 8px 20px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
   outline: none;
 }
 .prompt-guide-item.is-locked {
@@ -2886,7 +2886,7 @@ function formatErrorMessage(raw: string): string {
   background: var(--mg-bg-surface);
   padding: 10px 12px;
   color: var(--mg-text-1);
-  box-shadow: 0 10px 26px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow-lg);
 }
 .prompt-guide-notice-icon {
   display: inline-flex;
@@ -2929,7 +2929,7 @@ function formatErrorMessage(raw: string): string {
 .prompt-guide-config-btn:hover,
 .prompt-guide-config-btn:focus-visible {
   background: var(--mg-brand);
-  box-shadow: 0 8px 18px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
   outline: none;
 }
 @media (prefers-reduced-motion: reduce) {

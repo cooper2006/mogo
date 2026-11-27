@@ -2906,7 +2906,7 @@ onUnmounted(() => {
   --n-text-color-hover: var(--mg-text-on-brand) !important;
   --n-text-color-pressed: var(--mg-text-on-brand) !important;
   --n-text-color-focus: var(--mg-text-on-brand) !important;
-  box-shadow: 0 8px 18px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
 }
 
 :deep(.regenerate-button) {
@@ -2937,7 +2937,7 @@ onUnmounted(() => {
   --n-text-color-hover: var(--mg-text-on-brand) !important;
   --n-text-color-pressed: var(--mg-text-on-brand) !important;
   --n-text-color-focus: var(--mg-text-on-brand) !important;
-  box-shadow: 0 8px 18px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
 }
 
 .workflow-grid {

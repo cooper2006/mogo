@@ -1374,7 +1374,7 @@ onMounted(reload);
 
 .model-picker-item.is-selected {
   border-color: #366aff;
-  box-shadow: inset 0 0 0 1px var(--mg-brand), 0 6px 18px var(--mg-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--mg-brand), var(--mg-shadow-brand-glow);
   background: rgba(54, 106, 255, 0.06);
 }
 

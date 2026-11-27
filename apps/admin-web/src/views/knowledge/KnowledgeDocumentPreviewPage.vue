@@ -1244,7 +1244,7 @@ watch(documentId, (next, previous) => {
 .chunk-item.is-target {
   border-color: var(--mg-brand);
   background: var(--mg-brand-soft);
-  box-shadow: 0 10px 24px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow-lg);
 }
 
 .chunk-item-head {

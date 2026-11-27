@@ -289,16 +289,21 @@ user-web 里「指标行 + 列表容器卡 + 网格卡片」这一范式（我�
 | `--mg-shadow-sticky-right` | 横向滚动 sticky 首列 |
 | `--mg-shadow-panel-left` | 右侧停靠面板左投影 |
 | `--mg-shadow-inset-highlight` | 深色面顶部 1px 高光 |
+| `--mg-shadow-brand-glow` | 条目 / 卡片 hover 与选中态的品牌色光晕 |
+| `--mg-shadow-brand-glow-lg` | 浮层 / 焦点大卡的品牌色光晕（更强） |
 
 深色主题在 `html.dark`（user-web 为 `html.theme-dark`）里对同名档位重定义，页面不写分支。
 
-**明确不进阴影档的三类**：
+**品牌色光晕档的深色例外**：`--mg-shadow-brand-glow` / `--mg-shadow-brand-glow-lg` 的颜色取自 `--mg-brand-soft`（深色主题已重定义该变量），档位本身不再写深色覆写——这是第 7 节「新增令牌只写浅色、不写深色取值」的唯一允许例外。
+
+**明确不进阴影档的四类**：
 
 1. `0 0 0 Npx <色>` 形式的 focus ring / 描边——属边框语义，继续用 `outline` / `border`。
 2. 与状态色绑定的投影（如重试按钮 hover 的 `rgba(217, 45, 58, .14)`）——色相随状态走，不塞中性档。
 3. 投影 + 描边叠加时写成两段各自引用：`box-shadow: var(--mg-shadow-raised), inset 0 0 0 1px <ring>`。
+4. 由组件局部域变量驱动的投影（如桌面导航头像的 `--desktop-nav-avatar-shadow`）——变量在组件内定义、全局令牌层引用不到，允许留在组件内。
 
-2026-11-27 收敛：admin-web 17 处非法叠加 + 37 处写死数值、user-web 12 处非法叠加 + 52 处写死数值已全部改为语义档单值引用。
+2026-11-27 收敛：admin-web 17 处非法叠加 + 37 处写死数值、user-web 12 处非法叠加 + 52 处写死数值已全部改为语义档单值引用。同日二次收敛：两前端 21 处「品牌色光晕」硬编码（`0 8px 20px var(--mg-brand-soft)` 一类，几何值写死、只把颜色换成令牌）归入 `brand-glow` 两档，`PresentationEditor` 画布抬升归入 `dialog`。
 
 ## 7. 禁止事项
 

@@ -2757,7 +2757,7 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-text-color-hover: #ffffff !important;
   --n-text-color-pressed: #ffffff !important;
   --n-text-color-focus: #ffffff !important;
-  box-shadow: 0 8px 18px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
 }
 
 :deep(.regenerate-button) {
@@ -2788,7 +2788,7 @@ watch(() => [props.userId, props.tenantId], () => {
   --n-text-color-hover: #ffffff !important;
   --n-text-color-pressed: #ffffff !important;
   --n-text-color-focus: #ffffff !important;
-  box-shadow: 0 8px 18px var(--mg-brand-soft);
+  box-shadow: var(--mg-shadow-brand-glow);
 }
 
 .workflow-grid {

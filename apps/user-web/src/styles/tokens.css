@@ -154,6 +154,10 @@
   --mg-shadow-panel-left: -8px 0 24px rgba(16, 38, 84, 0.05); /* 右侧停靠面板左投影 */
   --mg-shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05); /* 深色面顶部 1px 高光 */
 
+  /* 品牌色光晕（颜色取自 --mg-brand-soft，深浅两套自适应，故不做深色覆写） */
+  --mg-shadow-brand-glow: 0 8px 20px var(--mg-brand-soft); /* 条目 / 卡片 hover、选中态强调 */
+  --mg-shadow-brand-glow-lg: 0 10px 26px var(--mg-brand-soft); /* 浮层 / 焦点大卡强调 */
+
   /* ---------- L3 component：状态 glow（用于 health indicator ring / focus ring）---------- */
   --mg-success-glow: rgba(16, 185, 129, 0.13);
   --mg-warning-glow: rgba(245, 158, 11, 0.14);
