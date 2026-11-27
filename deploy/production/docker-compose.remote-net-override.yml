@@ -1,0 +1,47 @@
+# 远端生产环境网络网段覆盖（docker compose 的第三份 -f 文件）
+#
+# 为什么需要它：
+#   docker-compose.yml 为「本地 dev/test」钉死了 public=172.19.0.0/16、
+#   backend=172.18.0.0/16 —— 目的是防止 Docker 从默认池漂到 172.17.0.0/16，
+#   与内网 PanWeiDB（172.17.5.145）整段重叠后容器访问外部库 No route to host。
+#   但这套固定值搬到生产宿主上会撞车，实测 172.17.5.96：
+#     Docker 默认 bridge    = 172.18.0.0/16  → 与 backend 冲突
+#     nexus3_nexus-net      = 172.19.0.0/16  → 与 public 冲突
+#   compose 建网络时报 "Pool overlaps with other one on this address space"，
+#   整个 up 失败。
+#
+# 怎么用：
+#   docker -c mogo-remote compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.prod-external-panweidb.yml \
+#     -f deploy/production/docker-compose.remote-net-override.yml \
+#     up -d
+#   两个变量都可用 .env 或命令行覆盖，默认值挑的是实测不冲突的 172.30/172.31。
+#
+# 注意：
+#   - 只有「网络重建」时网段才会变。已有网络若要改段，必须先 down 掉相关容器
+#     并集删除 mogo_public / mogo_backend（否则 compose 沿用既有网络定义）。
+#   - 换段后旧容器仍在旧网段上，需要重建容器而不是只重启。
+#   - 生产宿主上的实际占用请先自检：
+#       docker -c mogo-remote network ls --format '{{.Name}}\t{{.Driver}}'
+#       docker -c mogo-remote network inspect <name> --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'
+
+networks:
+  # 出网 + 承接宿主回环访问的非 internal 网络
+  public:
+    ipam:
+      config:
+        - subnet: ${MOGO_PUBLIC_SUBNET:-172.30.0.0/16}
+  # 内部服务间网络（internal: true 必须保留，否则破坏既有出网边界）
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${MOGO_BACKEND_SUBNET:-172.31.0.0/16}
+  # _host 保持与仓库一致：它只承接 host.docker.internal，10.213.0.0/24 实测
+  # 与常见企业网段（172.16/12、10.0/8）及上述两段都不冲突，一般无需覆盖。
+  # 若生产宿主确实占用 10.213.0.0/24，取消下面注释并设置 MOGO_HOST_SUBNET。
+  # _host:
+  #   ipam:
+  #     config:
+  #       - subnet: ${MOGO_HOST_SUBNET:-10.213.0.0/24}

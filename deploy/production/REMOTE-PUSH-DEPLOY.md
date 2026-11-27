@@ -80,7 +80,7 @@ amd64 构建完成，希望一条命令把镜像推上去并拉起服务。
 
 ---
 
-## 3. 步骤 A：本地 amd64 镜像构建（仅代码更新 / 缺镜像时）
+## 3. 步骤 A：镜像构建（本地交叉构建 / 远端原生构建）
 
 > **何时需要**：① 代码有改动要上线；② 本地缺某个 `:latest` 应用镜像；③ 镜像被清掉。
 > 若 10 个 `:latest` 应用镜像都已在本地（default context）且为 amd64，**跳过本步，直接进步骤 B**。
@@ -193,6 +193,49 @@ done
 > 非 amd64 会跳过并告警。切换用 `bash deploy/production/switch-base-image-arch.sh amd64`（context 默认 kiri）
 > （见 3.2 前置 1）；缺失时该脚本会从 `base-images/images/amd64/*.tar` load 补齐。
 
+
+### 3.4 本机无法交叉构建时：远端原生离线构建
+
+3.1–3.3 的前提是**本机引擎能跑 amd64 构建**。若引擎跑在页大小 16 KiB 的 VM 里
+（Dory 0.4.x 实测），QEMU 仿真的 amd64 进程在启动阶段就直接 SIGSEGV，
+`switch-base-image-arch.sh amd64` 只能准备基础镜像，救不了构建本身：
+
+```text
+$ docker run --rm --platform linux/amd64 alpine cat /proc/version
+<jemalloc>: Unsupported system page size
+<jemalloc>: Unsupported system page size
+<jemalloc>: Unsupported system page size
+exit=139
+```
+
+这类环境改用**远端 amd64 主机原生构建**：产物直接留在远端 daemon，不跨机搬运镜像。
+
+```bash
+# 1) 先看将执行的命令（会自检 context 架构 + 3 个基础镜像是否在远端）
+bash deploy/production/build-remote-offline.sh --list
+bash deploy/production/build-remote-offline.sh --dry-run
+
+# 2) 全部 10 个服务逐个串行构建；也可只挑几个
+bash deploy/production/build-remote-offline.sh
+bash deploy/production/build-remote-offline.sh chat-api document-api
+
+# 3) 接步骤 B：校验镜像引用 / up 命令 / secrets 一致性
+bash deploy/production/deploy-remote-push.sh --check
+```
+
+原理与三条铁律（细节见脚本头注释）：
+
+- 基础镜像用 `--build-context <name>=docker-image://<ref>` 作为**本地 image store
+  context** 传入，并把 Dockerfile 的 `FROM` 改写成该 context 名（`-f -` 走 stdin，
+  不落仓库文件）——实测解析 0.2s、零网络。
+- **绝不要 `docker builder prune -af`**：离线远端的基础镜像 metadata 被清掉后，
+  所有 `FROM` 都回源 `registry-1.docker.io` 并 i/o timeout，`--build-context`
+  也救不回已删的解析结果。只清 build cache（`builder prune --keep-storage`）也够慎用。
+- 必须**串行**：BuildKit v0.13.2 并发 resolve 同一基础镜像时会绕过 context 回源，
+  并行的第二、三个服务就卡死。远端 `docker load` 灌入的镜像 `RepoDigests` 恒为 `[]`，
+  正是这个回源的诱因。
+
+构建完可直接进入步骤 B：`deploy-remote-push.sh` 按层指纹判定内容一致后会跳过推送。
 ---
 
 > 📌 只想要「照抄的命令 + 排障速查」看一页版：
@@ -449,8 +492,9 @@ prod 值写进了本机 `.env`，且**不会自动还原**；基础镜像也被�
 test/arm64 开发，必须手动复位（2026-11-20 固化）：
 
 ```bash
-# 1) 基础镜像切回 arm64（context 默认 kiri，无需传）
-bash deploy/production/switch-base-image-arch.sh arm64
+# 1) 基础镜像切回 arm64
+#    MOGO_DOCKER_CONTEXT 指本机引擎的 context；脚本默认 kiri，这台开发机实测是 dory
+MOGO_DOCKER_CONTEXT=dory bash deploy/production/switch-base-image-arch.sh arm64
 
 # 2) .env 改回 test 语义（把脚本注入的 prod 值还原）
 sed -i.bak \
@@ -459,8 +503,9 @@ sed -i.bak \
   -e '/^MOGO_PULL_POLICY=never$/d' \
   .env && rm -f .env.bak
 
-# 3) context 切回本地 Kiri，重启本地 test 栈
-docker context use default
+# 3) context 切回本地引擎，重启本地 test 栈
+docker context ls                      # 先确认本机引擎的 context 名（这台实测是 dory，不是 default）
+docker context use dory
 ./mogo --lang zh-CN --profile test up
 ```
 
@@ -487,12 +532,19 @@ docker context use default
 | 11 | 远端 up 报镜像 `denied`（离线拉不到；当时前缀为 ghcr.io/mogoai）；或 prune 后刚推的镜像/刚起的容器消失 | push 脚本 `APP_IMAGES` 与 prune 脚本保留清单**都只列了 7 个核心应用**，缺 sandbox 三件套；而 `deployment-observer` 无 profile、up 必起，用的正是 sandbox-manager 镜像。prune 又把不在保留清单里的 `:latest` 当旧版本删、并移除引用它的容器 | **已修（2ac8a55d）**：两边清单都补 sandbox-manager/egress/script；push 脚本显式对齐全部 `MOGO_*_IMAGE`（远端 up 读本机 `.env`，任何 Harbor/dev-tag 覆盖都会被带到远端）；prune 补「被运行中容器引用→跳过」的实现（此前只是注释承诺）。 |
 | 12 | scp 反复 `Failure` / `Can't assign requested address`，且远端 `df -h /` 显示 100% | 历次 scp 中断在远端 `/home/bonc/mogo-deploy/images/` 残留 tar（脚本只清本地临时目录），11GB 堆满 30GB 根分区 | 清远端残留 `rm -f .../images/*.tar` + `docker image prune -f`（实测回收 25.68GB）；大镜像改手动 rsync `--partial` 三段式（见 4.1）。 |
 | 13 | 校验架构循环输出全 `MISSING`，或 inspect 报 `chat-apiatest: No such image` | zsh 下 `"$s:latest"` 的 `:l` 被当作历史/参数修饰符吃掉，拼出 `chat-apiatest` | 循环里用 `${s}` 花括号写法 `"${MOGO_IMAGE_REGISTRY}/${s}:latest"`。**2026-11-20 又踩一次**（重打 tag 时产出 `movo/chat-apiatest:latest`），已改为带花括号。 |
-| 14 | 部署完成后本地 `./mogo up` 起不来 / 拉到 prod 拓扑 | 推送脚本把 `MOGO_PROFILE=prod` 等写进本机 `.env` 且**不还原**；基础镜像也停在 amd64；context 可能被切到 mogo-remote | 按步骤 E 复位：切回 arm64、`.env` 改回 test、`docker context use default`。 |
+| 14 | 部署完成后本地 `./mogo up` 起不来 / 拉到 prod 拓扑 | 推送脚本把 `MOGO_PROFILE=prod` 等写进本机 `.env` 且**不还原**；基础镜像也停在 amd64；context 会被切到 mogo-remote | 按步骤 E 复位：切回 arm64、`.env` 改回 test、`docker context use <本机引擎 context>`（这台是 `dory`，不是 `default`）。 |
 | 15 | 远端用户端对话报 `模型 API Key 解密失败`，但本地同一账号正常 | 两端共享同一 PanWeiDB，但 `deployment-secrets` 卷各自独立（两端 bootstrap 各生成一份随机密钥）。本地重录的模型 Key 用本地 `MODEL_CONFIG_SECRET` 加密，远端解不开 | 脚本已内置比对（不一致即告警）；加 `--sync-secrets` 同步（备份 + md5 校验 + 重启应用容器）。2026-11-20 实测修复。 |
 | 16 | 同步 secrets 后 `deployment-observer` 转 unhealthy，日志满屏 `401 Unauthorized` | observer 进程启动时把 token 读进内存，健康检查却每次重读 `runtime.env`：secrets 变了但容器没重启，两边对不上 | 同步后的重启清单必须含 `deployment-observer`（已加入 `SECRETS_RESTART_SERVICES` 默认值）；手动补 `docker restart mogo-deployment-observer-1` 即可恢复。 |
 | 17 | 管理端「离线包管理」报 **无法读取离线包源**；「审批中心」报 `AxiosError: timeout of 10000ms exceeded` | 离线包页是 admin-api 代理 `http://sandbox-manager:8300`，而远端 up 未启用 sandbox profile → 没有 sandbox-manager 容器，代理挂 30s 才 503；审批中心的 10s 超时是同一阻塞的连带症状（服务端本接口实测 0.02s） | **已修**：远端 up 显式带 `COMPOSE_PROFILES=...sandbox`；手工补 `COMPOSE_PROFILES=sandbox docker --context mogo-remote compose ... up -d`。修复后 offline-packages 200/0.07s，两页均正常。 |
 | 18 | 本地 `docker push` 报 `connection refused`，`./mogo up` 卡在拉取 | 本地 Harbor 挂了（`nginx` 容器退出、`jobservice` 重启循环，端口 8080 无监听） | `cd ~/harbor && docker compose up -d`；`curl http://127.0.0.1:8080/v2/` 返回 401 即恢复。2026-11-20 实测 nginx 已退出 6 小时。 |
 | 19 | 重打 tag 后出现 `movo/chat-apiatest:latest` 这类怪名 | zsh 把 `"$s:latest"` 的 `:l` 当参数修饰符（同 #13） | 一律写 `"${s}:latest"`；已产生的怪 tag 用 `docker rmi` 清掉。 |
+| 20 | 本地 `docker run --platform linux/amd64` 打印三行 `<jemalloc>: Unsupported system page size` 后 `exit=139` | 本机 Docker 引擎跑在 16 KiB 页的 VM 内（Dory 0.4.x 实测 `PAGESIZE=16384`），amd64 用户态与 QEMU 仿真都假定 4 KiB 页 | 本地交叉构建整条路断，改用 §3.4 远端原生构建。要恢复本地路径只能换 4 KiB 页引擎（OrbStack / 独立 Linux 主机）。**别再试 `switch-base-image-arch.sh amd64` + 本地 build**，那只解决基础镜像。 |
+| 21 | 远端 `docker compose build` 全部 `failed to resolve source metadata for docker.io/library/python:3.13-slim-bookworm: dial tcp … i/o timeout`，串行也一样 | 之前跑过 `docker builder prune -af`，BuildKit 的基础镜像 metadata/解析缓存被清空；远端离线无法回源 | 唯一解法是 §3.4 的 `--build-context <name>=docker-image://<ref>` + 改写 `FROM`（实测 0.2s、零网络）。**离线远端永久禁止 `builder prune -af`**。 |
+| 22 | 远端 `up -d` 报 `Pool overlaps with other one on this address space`；`network rm` 报 `has active endpoints` | 仓库把 public/backend 钉死 172.19/172.18，而生产宿主默认 bridge 已占 172.18、`nexus3_nexus-net` 占 172.19；且删网络前仍有非 compose 容器挂在上面 | 用 `deploy/production/docker-compose.remote-net-override.yml` 换到 172.30/172.31 作为第三份 `-f`；删网络前先对每个 endpoint `network disconnect`，再 `network rm`。 |
+| 23 | 远端 gateway 起来后 443 握手失败、80 反而 200 | `deploy-remote-push.sh` 默认只 scp 只 `listen 80` 的 `deploy/docker/nginx.conf`；生产 TLS 需要 `deploy/docker/nginx-https.conf` + `MOGO_TLS=1` + `MOGO_HTTPS_PORT=443` | 手工 scp `nginx-https.conf` 并注入这两个变量后重建 gateway。正确口径：443 返回 200，80/3000/8080 全部 301。 |
+| 24 | 远端 `docker ps` 看不到占用 8080 的容器，但端口确实被占 | 端口由同机**其他业务**容器映射（实测 `mesc-web: 80 => 8080`），`docker ps` 默认只列运行中容器，名字也不带 mogo 前缀 | `docker ps -a` 逐个 `inspect .NetworkSettings.Ports` 定位。顺带纠正：远端 8080 不是 Harbor，是 mesc-web，别再当镜像仓库用。 |
+| 25 | 批量 `docker -c mogo-remote` 并发调用后 SSH 全部 `kex_exchange_identification: Connection reset by peer` | 远端 sshd 对短时间大量新连接限流 | 降并发 + sleep 重试即可，不是凭据或网络故障，别去改 `remote.env`。 |
+| 26 | `scp -p 22 file host:` 报 `stat local "22": No such file or directory` | `-p` 是「保留时间戳」开关，端口必须大写 `-P` | 用 `scp -P 22 …`，或省略端口走默认 22。报错时目标文件通常已由前一次成功上传。 |
 
 ---
 
@@ -504,6 +556,9 @@ docker context use default
 | `deploy/tests/test_deploy_push_guard.py` | 推送守卫回归测试（24 例）：`bash -n`、`--help`、静态契约、mock 分支行为、`--dry-run` 无副作用、secrets 同步契约。 |
 | `deploy/production/prune-old-app-images.sh` | 旧版本清理（远端默认；`--local` 清本机；`--dry-run` 预览）；保留清单必须与 push 脚本 `APP_IMAGES` 一致。 |
 | `deploy/production/remote.env` | 远端 SSH 连接信息（密码含特殊字符须单引号，`chmod 600`，已 gitignore）。 |
+| `deploy/production/remote.env.example` | 上面那份的模板（不含真实密码）；复制成 `remote.env` 后填值即可。 |
+| `deploy/production/build-remote-offline.sh` | **本机无法交叉构建时**的替代主脚本：远端原生 amd64 离线构建 10 个应用镜像（改写 `FROM` + `--build-context docker-image://`，零回源）。`--list` / `--dry-run` / `--tag`。 |
+| `deploy/production/docker-compose.remote-net-override.yml` | 生产宿主网段覆盖（`public`/`backend` → 172.30/172.31），解决与宿主默认 bridge、nexus3 网段的冲突。作为第三份 `-f` 传入。 |
 | `deploy/production/switch-base-image-arch.sh` | 基础镜像干净名在 arm64 ↔ amd64 间切换（`MOGO_DOCKER_CONTEXT=default` 指定 daemon）。 |
 | `docker-compose.prod-external-panweidb.yml` | 覆盖文件（仓库根）：停用 mongo/panweidb，保留栈内 redis/weaviate，钉 `platform/pull_policy`。 |
 | `docker-compose.build.yml` | 10 个应用的 build 上下文定义（与 `docker-compose.yml` 组合使用）。 |
