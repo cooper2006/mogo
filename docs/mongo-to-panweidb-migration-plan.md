@@ -370,6 +370,15 @@ UPDATE t AS tgt SET doc = s2.doc, updated_at = now() FROM s2 WHERE tgt.id = s2.i
 | `$elemMatch` / `$pull` | 各 1 | 单独重写 |
 | `$text` / `$near` / geo | 0 | 不需要 |
 
+**`$let` / `$$变量` 的补记（2026-11-27）**：R1/R2 两次盘点都漏了这一项，而
+`chat-api` 的 `token_usage_service._request_group_id_expr()` 一直在用。缺 `$let`
+会直接抛 `PgCompatUnsupported`（`GET /api/v1/token-usage` 500）；更要紧的是
+`$$变量` 当时被 `_expr_json` 按 `$` 前缀判成字段路径，编译成
+`(doc #> '$userReq')` 后**恒为 NULL 且不报错**，属于静默错值。现已由聚合编译器
+实现：作用域内保存的是原始表达式、每次引用就地重编译（保证 `%s` 与 `params`
+同步），`$$` 未定义即报错；差分用例见 `verify_mongo_pg_diff.py` 的
+`group-let-var-and-cond`，单测见 `tests/test_pg_compat.py` 的 8 项 `$let` 用例。
+
 ### 5.5 已知语义差异（消费侧需注意）
 
 | 差异 | 说明 | 影响 |
@@ -463,10 +472,10 @@ PANWEIDB_POOL_MAX_SIZE=10
 
 | 项 | 状态 |
 |---|---|
-| **聚合管道编译器**（`$match`/`$group`/`$sort`/`$limit`/`$skip`/`$count`/`$project`；累加器 `$sum`/`$avg`/`$min`/`$max`/`$push`/`$addToSet`/`$first`/`$last`；表达式 `$ifNull`/`$cond`/`$eq` 等比较/`$and`/`$or`/`$not`/`$add`/`$subtract`/`$multiply`/`$divide`/`$max`/`$min`/`$literal`/`$percentile`） | ✅ |
+| **聚合管道编译器**（`$match`/`$group`/`$sort`/`$limit`/`$skip`/`$count`/`$project`；累加器 `$sum`/`$avg`/`$min`/`$max`/`$push`/`$addToSet`/`$first`/`$last`；表达式 `$ifNull`/`$cond`/`$let`（含 `$$变量`）/`$eq` 等比较/`$and`/`$or`/`$not`/`$add`/`$subtract`/`$multiply`/`$divide`/`$max`/`$min`/`$literal`/`$percentile`） | ✅ |
 | **`bulk_write`**（`InsertOne`/`UpdateOne`/`UpdateMany`/`ReplaceOne`/`DeleteOne`/`DeleteMany`，结果对象对齐 pymongo） | ✅ |
 | **审计库分离**（独立 schema + 未配置时回退 + schema 自举） | ✅ |
-| **差分测试**：同一管道/同一批操作在 MongoDB 与 PanWeiDB 上跑并比对结果 | ✅ 聚合 11/11、`bulk_write` 8/8 |
+| **差分测试**：同一管道/同一批操作在 MongoDB 与 PanWeiDB 上跑并比对结果 | ✅ 聚合 12/12、`bulk_write` 8/8 |
 | **纯逻辑单测**（聚合编译器，含占位符不变量与 openGauss 偏差回归） | ✅ +15 项（共 44 项） |
 | **三服务全量回归** | 见下 |
 | 逐域开关（`MOGO_DATA_BACKEND_<DOMAIN>`） | ✅ `effective_data_backend_for`（域级覆盖回退全局；逐域路由双池属 R3） |

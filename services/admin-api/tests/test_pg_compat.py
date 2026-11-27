@@ -407,6 +407,88 @@ def test_aggregation_expressions():
     assert "GREATEST(" in sql and " - " in sql
 
 
+def _compile_expr(expr):
+    """编译单个表达式，并校验占位符与参数数量一致。"""
+    compiler = _AggregationCompiler('"s"."t"')
+    sql = compiler._expr_json(expr)
+    assert sql.count("%s") == len(compiler.params), (
+        f"占位符/参数数量不符: {sql!r} vs {compiler.params!r}"
+    )
+    return sql, compiler.params
+
+
+_TOKEN_USAGE_LET = {
+    "$let": {
+        "vars": {"userReq": {"$ifNull": ["$user_request_id", ""]}},
+        "in": {"$cond": [{"$ne": ["$$userReq", ""]}, "$$userReq", "$request_id"]},
+    }
+}
+
+
+def test_aggregation_let_expands_variable_in_place():
+    """``$$变量`` 展开成变量表达式本身，而不是 ``$变量名`` 那样的字段路径。"""
+    sql, params = _compile_expr({"$let": {"vars": {"v": "$payload.mode"}, "in": "$$v"}})
+    assert sql == "(doc #> '{payload,mode}')"
+    assert params == []
+
+
+def test_aggregation_let_inner_scope_sees_outer_variable():
+    sql, _ = _compile_expr(
+        {"$let": {
+            "vars": {"a": "$x"},
+            "in": {"$let": {"vars": {"b": "$y"}, "in": {"$ne": ["$$a", "$$b"]}}},
+        }}
+    )
+    assert "(doc #> '{x}')" in sql and "(doc #> '{y}')" in sql
+
+
+def test_aggregation_let_scopes_are_popped_after_body():
+    """变量出了 ``$let.in`` 就不再可见，证明作用域是压栈/出栈而非全局。"""
+    compiler = _AggregationCompiler('"s"."t"')
+    assert compiler._expr_json({"$let": {"vars": {"v": "$x"}, "in": "$$v"}}) == "(doc #> '{x}')"
+    with pytest.raises(PgCompatUnsupported):
+        compiler._expr_json("$$v")
+
+
+def test_aggregation_let_system_variables():
+    assert _compile_expr({"$let": {"vars": {"a": "$$ROOT"}, "in": "$$a"}})[0] == "doc"
+    assert _compile_expr("$$NOW")[0] == "to_jsonb(now()::text)"
+
+
+def test_aggregation_let_rejects_unknown_variable():
+    with pytest.raises(PgCompatUnsupported):
+        _compile_expr("$$nope")
+    with pytest.raises(PgCompatUnsupported):
+        _compile_expr("$$")
+
+
+def test_aggregation_let_rejects_malformed_argument():
+    for bad in (["a", "b"], {"in": "$x"}, {"vars": {"a": 1}}, {"vars": ["a"]}, {"vars": {}}):
+        with pytest.raises(PgCompatUnsupported):
+            _compile_expr({"$let": bad})
+
+
+def test_aggregation_let_depth_is_bounded():
+    expr = "$v"
+    for _ in range(21):
+        expr = {"$let": {"vars": {"v": "$x"}, "in": expr}}
+    with pytest.raises(PgCompatUnsupported):
+        _compile_expr(expr)
+
+
+def test_aggregation_let_token_usage_expression_keeps_placeholders_aligned():
+    """真实用例（``token_usage_service._request_group_id_expr``）要能编到 SQL。
+
+    ``$ifNull`` 展开后被引用两次、``$ne`` 的右操作数引用一次，因此 ``%s``
+    恰好 3 个；变量若被缓存成 SQL 文本，占位符就会多于 params。
+    """
+    sql, params = _compile_pipeline([{"$group": {"_id": _TOKEN_USAGE_LET, "c": {"$sum": 1}}}])
+    assert sql.count("%s") == 3
+    assert params == ['""', '""', '""']
+    assert "(doc #> '{request_id}')" in sql
+    assert "$userReq" not in sql
+
+
 def test_aggregation_group_max_is_accumulator_not_expression():
     """$group 字段值位置上的 $max 是累加器（对数组表达式取最大），不是 GREATEST。"""
     sql, _ = _compile_pipeline([{"$group": {"_id": None, "m": {"$max": [0, "$x"]}}}])

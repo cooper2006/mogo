@@ -94,6 +94,18 @@ PIPELINES = [
         {"$group": {"_id": "$tenant_id", "count": {"$sum": 1}, "max_cursor": {"$max": "$cursor"}}},
         {"$sort": {"count": -1}},
     ]),
+    # Mongo 的 $let 变量 + $$引用：group_id 优先取 user_request_id，缺省回落 request_id。
+    # 兼容层曾把它当字段路径（$$ 静默成 doc #> '$userReq'，恒 NULL），这条用例是回归守卫。
+    ("group-let-var-and-cond", "token_usage_logs", [
+        {"$match": {}},
+        {"$group": {
+            "_id": {"$let": {
+                "vars": {"userReq": {"$ifNull": ["$user_request_id", ""]}},
+                "in": {"$cond": [{"$ne": ["$$userReq", ""]}, "$$userReq", "$request_id"]},
+            }},
+            "calls": {"$sum": 1},
+        }},
+    ]),
 ]
 
 #: $percentile 无法与 Mongo 6.0 对照（7.0+ 才有），单独验证

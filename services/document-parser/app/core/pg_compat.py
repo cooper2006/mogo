@@ -1076,6 +1076,9 @@ _COMPARE_OPS = {"$eq": "=", "$ne": "<>", "$gt": ">", "$gte": ">=", "$lt": "<", "
 #: Mongo 算术运算符 → SQL（操作数先转 numeric）
 _ARITH_OPS = {"$add": "+", "$subtract": "-", "$multiply": "*", "$divide": "/"}
 
+#: ``$let`` 嵌套层数上限。Mongo 未规定上限，这里给一个防御性边界。
+_LET_MAX_DEPTH = 20
+
 
 class _AggregationCompiler:
     """把 Mongo 聚合管道编译成 ``WITH`` 链 + 最终 ``SELECT``。
@@ -1112,6 +1115,10 @@ class _AggregationCompiler:
         self._counter = 0
         self._order: list[tuple[str, str]] = []
         self._columns: dict[str, str] = dict(column_map or {})
+        #: ``$let`` 变量的作用域栈；每项是 ``{变量名: 原始表达式}``，最内层在尾部。
+        self._let_scopes: list[dict[str, Any]] = []
+        #: 当前 ``$let`` 嵌套深度，用于挡住病态表达式导致的递归失控。
+        self._let_depth = 0
 
     # -- 基础设施 --------------------------------------------------------
     def _p(self, value: Any) -> str:
@@ -1361,6 +1368,25 @@ class _AggregationCompiler:
         # to_jsonb 对未知类型会报错，这里显式标注 numeric[]。
         return f"to_jsonb(ARRAY[{', '.join(parts)}]::numeric[])"
 
+    def _var_sql(self, node: str) -> str:
+        """``$$变量`` → SQL。
+
+        ``$let`` 的变量每次引用就地重编译（见 ``$let`` 分支的注释），因此这里
+        返回的是重新生成的 SQL 片段，不能缓存文本。
+        """
+        name = node[2:]
+        if not name:
+            raise PgCompatUnsupported(f"非法的变量引用：{node!r}")
+        if name in {"ROOT", "CURRENT"}:
+            return "doc"
+        if name == "NOW":
+            # now() 是 timestamptz；to_jsonb 对不认识的类型会报错，显式转 text 更稳。
+            return "to_jsonb(now()::text)"
+        for scope in reversed(self._let_scopes):
+            if name in scope:
+                return self._expr_json(scope[name])
+        raise PgCompatUnsupported(f"未定义的变量引用：{node!r}")
+
     # -- 表达式（返回 jsonb）---------------------------------------------
     def _expr_json(self, node: Any) -> str:
         if node is None:
@@ -1370,6 +1396,8 @@ class _AggregationCompiler:
         if isinstance(node, (int, float)):
             return f"'{node}'::jsonb"
         if isinstance(node, str):
+            if node.startswith("$$"):
+                return self._var_sql(node)
             if node.startswith("$"):
                 field = node[1:]
                 if not field:
@@ -1459,6 +1487,26 @@ class _AggregationCompiler:
                 raise PgCompatUnsupported(f"{op} 数组形式需要至少两个操作数")
             fn = "GREATEST" if op == "$max" else "LEAST"
             return f"{fn}(" + ", ".join(self._expr_json(x) for x in arg) + ")"
+        if op == "$let":
+            if not isinstance(arg, Mapping):
+                raise PgCompatUnsupported("$let 需要 {vars,in}")
+            variables, body = arg.get("vars"), arg.get("in")
+            if not isinstance(variables, Mapping) or "in" not in arg:
+                raise PgCompatUnsupported("$let 需要 {vars,in}")
+            if self._let_depth >= _LET_MAX_DEPTH:
+                raise PgCompatUnsupported("$let 嵌套层数超过上限")
+            # scope 存**原始表达式**而非编译后的 SQL：同一变量被引用多次时，
+            # 每次引用都要重新产出占位符，否则 SQL 文本里的 %s 会多于 params。
+            scope: dict[str, Any] = {}
+            self._let_depth += 1
+            self._let_scopes.append(scope)
+            try:
+                for name, value in variables.items():
+                    scope[str(name)] = value
+                return self._expr_json(body)
+            finally:
+                self._let_scopes.pop()
+                self._let_depth -= 1
         if op == "$literal":
             return self._expr_json(arg)
         if op == "$toLower":
