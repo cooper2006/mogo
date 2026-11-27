@@ -342,7 +342,11 @@ function onWindowReposition() {
   if (modelDropdownOpen.value) positionModelDropdownPanel()
 }
 
+/** 用户在本会话里手动点选过模型后，偏好预填不再覆盖（066 FR-027 可临时改）。 */
+const modelPickedByUser = ref(false)
+
 function selectChatModel(modelId: string) {
+  modelPickedByUser.value = true
   emit('select-model', modelId)
   modelDropdownOpen.value = false
 }
@@ -692,17 +696,65 @@ onBeforeUnmount(() => {
   pendingDocuments.value = []
 })
 
-watch(() => props.userId, () => {
-  closeSkillPicker()
-  selectedSkill.value = null
-  skillPickerItems.value = []
-  selectedEmployeeId.value = null
-  employeeOptions.value = []
+/**
+ * 066 FR-027 客户端部分 / 067：进入会话时就按「我的默认」（已建会话按会话基线）预填，
+ * 不再等用户打开 ⊕ 面板——否则数字员工、模型、内部知识按钮全是空态。
+ */
+async function hydrateCapabilities() {
+  if (!props.userId) return
+  await capability.hydrate(props.sessionId || '', {
+    userId: props.userId,
+    tenantId: props.tenantId,
+  })
+  syncSkillFromCapability()
+  if (props.isNewSessionView && !employeeOptions.value.length) void loadEmployeeOptions()
+}
+
+watch(
+  () => [props.userId, props.tenantId],
+  (next, prev) => {
+    // 换身份 / 换租户：上一身份的选择不得带进新身份（067 T-014）。
+    if (prev && (next[0] !== prev[0] || next[1] !== prev[1])) {
+      capability.reset()
+      closeSkillPicker()
+      selectedSkill.value = null
+      skillPickerItems.value = []
+      selectedEmployeeId.value = null
+      employeeOptions.value = []
+    }
+    void hydrateCapabilities()
+  },
+  { immediate: true },
+)
+
+watch(() => props.sessionId, () => {
+  void hydrateCapabilities()
+})
+
+// 数字员工预填：偏好里有默认值、当前还没选、且是新建会话时才写。
+watch(() => capabilitySelection.employeeId, (value) => {
+  if (!value || !props.isNewSessionView || selectedEmployeeId.value) return
+  selectedEmployeeId.value = value
+  if (!employeeOptions.value.length) void loadEmployeeOptions()
+})
+
+// 模型预填：新会话里用户还没动过模型时，用偏好默认覆盖 pane 继承来的模型（066 FR-027）。
+watch(() => capabilitySelection.modelId, (value) => {
+  if (!value || !props.isNewSessionView || props.running || modelPickedByUser.value) return
+  if (props.selectedModelId === value) return
+  emit('select-model', value)
 })
 
 watch(() => props.isNewSessionView, (isNew) => {
   if (isNew) {
     void loadEmployeeOptions()
+    const preferredModelId = capabilitySelection.modelId
+    if (preferredModelId && !modelPickedByUser.value && props.selectedModelId !== preferredModelId) {
+      emit('select-model', preferredModelId)
+    }
+    if (capabilitySelection.employeeId && !selectedEmployeeId.value) {
+      selectedEmployeeId.value = capabilitySelection.employeeId
+    }
   } else {
     employeePickerOpen.value = false
     selectedEmployeeId.value = null

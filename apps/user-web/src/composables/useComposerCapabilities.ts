@@ -57,6 +57,13 @@ export interface ComposerCapabilitySelection {
   ontologyScope: ComposerOntologyScope
   ontologyIds: string[]
   memoryScope: ComposerMemoryScope
+  /**
+   * 默认模型 / 默认数字员工（066 FR-027 客户端预填）。
+   * 只影响新建会话界面的初始态，发送仍走既有 `modelId` / `employeeId` 字段，
+   * 不进 `toPayload()`，因此不影响请求体零回归（067 FR-014）。
+   */
+  modelId: string
+  employeeId: string
 }
 
 /** 五类候选目录。 */
@@ -102,6 +109,8 @@ function emptySelection(): ComposerCapabilitySelection {
     ontologyScope: 'all',
     ontologyIds: [],
     memoryScope: '',
+    modelId: '',
+    employeeId: '',
   }
 }
 
@@ -113,6 +122,8 @@ function copySelection(source: ComposerCapabilitySelection, target: ComposerCapa
   target.ontologyScope = source.ontologyScope
   target.ontologyIds = [...source.ontologyIds]
   target.memoryScope = source.memoryScope
+  target.modelId = source.modelId
+  target.employeeId = source.employeeId
 }
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
@@ -185,6 +196,9 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
       ontologyIds: [...preferences.ontology.ids],
       // 偏好里记忆范围是多选集合，会话层是单选：按固定顺序取第一个命中的档位。
       memoryScope: MEMORY_SCOPES.find((scope) => preferences.memory.scopes.includes(scope)) || '',
+      // 066 FR-027 客户端部分：默认模型 / 默认数字员工也要能预填，否则新会话页是空态。
+      modelId: preferences.model.modelInstanceId || '',
+      employeeId: preferences.employee.employeeId || '',
     }
     copySelection(next, selection)
     copySelection(next, baseline)

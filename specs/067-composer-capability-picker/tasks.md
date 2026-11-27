@@ -31,7 +31,9 @@
 - [x] T-011 改 `ChatComposer.vue` + `ChatWindow.vue` + `App.vue` + `useChatRuntimeStore.ts` + `useChatStream.ts`：payload 增 `selectedPluginIds` / `ontology` / `memoryScope` / `knowledgeBaseIds`；`knowledgeQaEnabled` 改为与面板同源的 computed；技能 chip 与面板共用 `selection.skillId`。
 - [ ] T-012 `ComposerSelections.vue` chip 移除 + 溢出折叠「+N」**未做**（该组件当前无引用，chip 仍由 `ChatComposer.vue` 内联渲染）。
 - [x] T-013 只读性：面板只改内存状态，全程不触发任何 PUT（无 066 偏好/基线写接口调用）。**未做**：版本号前后比对的自动化断言。
-- [ ] T-014 未登录 / 切换租户时清空面板状态**未专门实现**（依赖组件重建与 `hydrate` 重新拉基线；无显式清空逻辑）。
+- [x] T-014 未登录 / 切换租户时清空选择：`ChatComposer.vue` 的 `watch([userId, tenantId])` 在身份变化时 `capability.reset()` 并清空技能 chip 与员工选择；`hydrate` 失败降级为不预填。
+
+- [x] T-015 补 066 T-017b 客户端预填：`ComposerCapabilitySelection` 增 `modelId` / `employeeId`（`prefillFromPreferences` 原本读到后直接丢弃）；`ChatComposer.vue` 进入会话即 `hydrate`（不再等用户打开 ⊕ 面板），新会话按偏好预填模型（用户手动点选后 `modelPickedByUser` 不再覆盖）、数字员工、内部知识开关与技能 chip；两者不进 `toPayload()`，发送仍走既有 `modelId` / `employeeId` 字段，请求体零回归。
 
 ## Phase 6 · 验证
 
@@ -39,9 +41,11 @@
 - [x] V-002 `vue-tsc --noEmit` = 48 个既有错误（与改动前基线同集合，新增/改动文件 0 错）；`vite build` ✓ built；新增文件无 `n-*` 字面量。
 - [x] V-003 本地栈端到端（`user-web:067wip` / `chat-api:067wip`）：⊕ → 插件面板 5 个候选、默认勾选与基线一致的 3 个 → 取消 1 个 + 记忆切「项目记忆」→ 发送请求体含 `selectedPluginIds`(2) 与 `memoryScope:"project"` → 下一轮发送请求体无这两个键（回落基线）。
 - [x] V-004 零回归：未改选时直接发送，请求体键集合 = `modelId / knowledgeQaEnabled / timezone / messages / output_spec`，与 067 改动前逐字段一致。
+- [x] V-005 066 FR-027 客户端预填（T-015）实测（`user-web:067prefill`）：偏好 `model.modelInstanceId = lmd/deepseek-v4.1-flash` 时新会话页模型按钮显示该模型（改前显示 `unsloth/LFM2.5-24B-A2B-GGUF`）；把偏好 `employee.employeeId` 临时设为「合同审查助手」后新会话显示该员工（验毕已还原为 `null`）；发送请求体键集仍为 `modelId / knowledgeQaEnabled / timezone / messages / output_spec`，`modelId` 值为偏好模型。
 
 ## 已知阻塞与口径（不隐藏）
 
 - **知识库权威可见性**：同 066 T-014，权威来源不在 chat-api（仅有 `knowledge_directories` / `personal_knowledge_directories` / `knowledge_documents` 投影）。067 口径：候选由客户端按可见集合过滤，服务端只做结构校验并剔除不可解析 id，不新增授权判定。
 - **门户资产包 / 记忆沉淀开关**：本期不做，见 spec Non-Goals；资产包会话语义待产品定义（已与用户确认按此项暂缓）。
 - **运行镜像 tag**：本地验证用 `localhost:5000/{chat-api,user-web}:067wip`，`.env` 仍指向 `8b429f25` / `391e8ac0`；正式发布需重新打 tag 并同步 `.env`。
+- **066 T-017b（客户端预填）此前是空项**，已由 T-015 补齐；偏好里 `employee.employeeId` 当前为 `null`（未设默认数字员工），所以新会话显示「未选择」是配置结果而非缺陷。
