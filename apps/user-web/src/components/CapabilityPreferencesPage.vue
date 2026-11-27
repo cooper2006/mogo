@@ -54,8 +54,7 @@
       </div>
     </section>
 
-    <n-spin :show="loading">
-      <div class="cp-cards">
+    <n-spin :show="loading" class="cp-spin">
       <!-- 1. 默认模型 -->
       <section class="cp-card">
         <div class="cp-card-head">
@@ -226,7 +225,6 @@
           {{ L.ontologyNothing }}
         </p>
       </section>
-      </div>
     </n-spin>
   </div>
 </template>
@@ -685,7 +683,7 @@ onMounted(async () => {
   gap: 8px;
   margin-left: auto;
 }
-.cp-cards {
+.cp-spin :deep(.n-spin-content) {
   display: flex;
   flex-direction: column;
   gap: 14px;

@@ -23,8 +23,7 @@
       </div>
     </header>
 
-    <n-spin :show="loading">
-      <div class="canary-cards">
+    <n-spin :show="loading" class="canary-spin">
       <n-alert v-if="notice" type="warning" closable class="notice" @close="notice = ''">
         {{ notice }}
       </n-alert>
@@ -125,7 +124,6 @@
           </div>
         </n-card>
       </template>
-      </div>
     </n-spin>
   </section>
 </template>
@@ -256,7 +254,7 @@ onMounted(load);
 .page-header { display: flex; align-items: center; justify-content: flex-end; }
 .header-actions { display: flex; gap: 8px; }
 .card { margin-bottom: 0; }
-.canary-cards { display: flex; flex-direction: column; gap: 16px; }
+.canary-spin :deep(.n-spin-content) { display: flex; flex-direction: column; gap: 16px; }
 .notice { margin-bottom: 0; }
 .stat-grid { display: flex; flex-wrap: wrap; gap: 24px; }
 .ladder-editor { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

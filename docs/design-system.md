@@ -226,6 +226,30 @@ export function readToken(name: string, depth = 0): string {
 L1 基础（灰）→ L2 蓝 → L3 橙 → L4 绿（最高级）。分布块用 `.mg-level-cell--l{1..4}`，
 表格内标签用 `NTag` + 对应语义 `type`，不要自造颜色。
 
+### 6.4 NSpin 打断父级 flex / grid 间距
+
+`NSpin` 会把默认插槽内容包进自己的 `.n-spin-content`（`display: block`）。父级 `display: flex/grid` 的 `gap` 因此只作用于 `.n-spin-content` 这一个直接子元素，插槽里的多张卡片会**紧贴、间距为 0**。
+
+修法：给 `n-spin` 加类名划清作用域，再穿透到它的内容层：
+
+```css
+/* 模板：<n-spin :show="loading" class="canary-spin"> */
+.canary-spin :deep(.n-spin-content) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+```
+
+约定：
+
+- `gap` 复用该页父容器已有的间距值（同一屏内保持一致），不要另造数值。
+- 原本为补偿 0 间距而写的子元素 `margin-bottom`（如 `.notice { margin-bottom: 12px }`）要归零，否则会与 `gap` 叠加。
+- 给 `n-spin` 加类名，不要直接写裸 `:deep(.n-spin-content)`：scoped 的 `:deep()` 会穿透进子组件内部的 `n-spin`，加类名才能限定在本组件。
+- 不要为了补间距在插槽里再套一层自建 flex / grid 容器——多一层 DOM，且与新页面写法不一致。
+
+参照实现：`apps/admin-web/src/views/skills/SkillCanaryConfigPage.vue`（`.canary-spin`）、`apps/user-web/src/components/CapabilityPreferencesPage.vue`（`.cp-spin`），以及既有的 `.table-spin`、`.document-list-spin`、`.skill-list-shell` 等同类写法。
+
 ## 7. 禁止事项
 
 1. 页面 / 组件样式里写十六进制色值、`rgb()`、`rgba()`（透明度微调用 `color-mix()` + 令牌）。
