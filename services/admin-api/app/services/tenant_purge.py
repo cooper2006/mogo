@@ -184,6 +184,10 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     # 话题准入策略：tenant-scoped（topic_admission/service.COLLECTION）。策略里
     # 含租户自定的话题/关键词与受众配置，属租户私有数据，必须随租户清除。
     "topic_admission_policies",
+    # 066 会话能力偏好（chat-api capability_preferences/store.py:30）：每条
+    # 文档带标量 tenant_id + user_id，保存用户的默认能力选择。漏掉会让被删
+    # 租户的偏好残留，并被同 ID 重建的租户读到。2026-11-27 全树扫描发现。
+    "user_capability_preferences",
     "user_field_defs",
     "user_field_values",
     "user_identities",
