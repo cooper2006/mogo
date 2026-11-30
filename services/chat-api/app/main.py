@@ -70,6 +70,7 @@ app = FastAPI(
 )
 _receipt_gc_task: asyncio.Task | None = None
 _memory_decay_task: asyncio.Task | None = None
+_idle_sediment_task: asyncio.Task | None = None
 _orchestration_recovery_task: asyncio.Task | None = None
 _token_usage_reconcile_task: asyncio.Task | None = None
 _approval_audit_flush_task: asyncio.Task | None = None
@@ -672,6 +673,13 @@ async def startup_event() -> None:
             await asyncio.sleep(3600)  # hourly
 
     _memory_decay_task = asyncio.create_task(_memory_decay_loop())
+    # 017 sedimentation 的唯一载体是 002 SessionEnd，但此前没有任何调用方：会话
+    # 从不结束，memories 从 2026-11-04 起停更（2026-11-30 审计：0/53 有 ended_at）。
+    # 本循环把闲置超过 MEMORY_IDLE_END_HOURS 的会话按 idle_timeout 结束，幂等由
+    # end_session 内的 ended_at 判据保证；单会话失败只记日志，不打断整轮。
+    from app.memory.idle_sediment import idle_end_loop
+
+    _idle_sediment_task = asyncio.create_task(idle_end_loop())
     # MongoDB → PanWeiDB 迁移：openGauss 无原生 TTL 索引，用后台循环定期清理过期
     # 文档（对兼容层登记的 expireAfterSeconds 声明）。mongo 模式下 start() 为 no-op。
     from app.core.ttl_purge import ttl_purge_loop
@@ -692,7 +700,7 @@ async def startup_event() -> None:
 
 @app.on_event("shutdown")
 async def shutdown_event() -> None:
-    global _receipt_gc_task, _memory_decay_task, _orchestration_recovery_task, _token_usage_reconcile_task, _approval_audit_flush_task
+    global _receipt_gc_task, _memory_decay_task, _idle_sediment_task, _orchestration_recovery_task, _token_usage_reconcile_task, _approval_audit_flush_task
     for callback in reversed(product_extension.shutdown):
         result = callback()
         if asyncio.iscoroutine(result):
@@ -703,6 +711,9 @@ async def shutdown_event() -> None:
     if _memory_decay_task is not None:
         _memory_decay_task.cancel()
         _memory_decay_task = None
+    if _idle_sediment_task is not None:
+        _idle_sediment_task.cancel()
+        _idle_sediment_task = None
     if _orchestration_recovery_task is not None:
         _orchestration_recovery_task.cancel()
         _orchestration_recovery_task = None

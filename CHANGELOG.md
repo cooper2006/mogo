@@ -6,6 +6,9 @@ image.
 
 ## Unreleased
 
+### Added
+
+- **017 会话闲置自动沉淀**：chat-api 新增后台 sweep（`app/memory/idle_sediment.py`），把闲置超过 `MEMORY_IDLE_END_HOURS`（默认 24 小时）的会话按 `idle_timeout` 结束，经 002 `SessionEnd` 触发 017 沉淀，写入一条 `source_type=session` 的记忆。起因是审计发现 002 `SessionEnd` 全仓没有调用方——会话永远 `ended_at` 为空，`memories` 自 2026-11-04 起停更（0/53 会话有 `ended_at`）。幂等靠 `end_session` 自身的 `ended_at` 判据（已结束的会话不会重复沉淀），单会话失败只记日志、不打断整轮；`MEMORY_IDLE_END_MAX_PER_RUN`（默认 10）限制每轮条数、`MEMORY_IDLE_END_INTERVAL_SECONDS`（默认 1800）决定扫描间隔，积压按「30 分钟 / 10 条」渐进消化；`MEMORY_IDLE_END_MAX_AGE_DAYS`（默认 7）只回补最近 7 天仍有动静的会话，更早的会话不复活（置 0 才回补全部历史）；`MEMORY_IDLE_END_ENABLED` 可整体关闭。
 ## v0.2.10 - 2026-11-27
 
 ### Added

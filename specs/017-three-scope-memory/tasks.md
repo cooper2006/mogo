@@ -116,6 +116,7 @@
 - [ ] T043 **未执行**：049 回归 SC-9 的手工全链路步骤（配额 / 成员用量 / 归档），需 admin 会话与 A/B/C 账号凭据；自动侧 049 既有测试未在本轮重跑。**手册已产出**：`cutover-drill-runbook.md` §T043 给出配额/成员(C-7)/归档(H-3·H-6) 三步手工清单。
 - [x] T044 [P] 文档同步（J-4）：`plan.md` / `quickstart.md` / `checklists/requirements.md`（重写为 Gate）/ `contracts/memory-context-contract.md` / `specs/INDEX.md` / 021 spec+plan+tasks+quickstart / 046 / 042 / 035；SC-15 旧字面量全局扫描收口
 - [ ] T045 **未执行**：M4 对账清理（备份保留、旧字段残留移除、监控告警阈值、SC-15 签收表）——依赖 T042 切换完成。**手册已产出**：`cutover-drill-runbook.md` §T045 给出四项清理清单与双签口径。
+- [x] T047 沉淀链路补闭环（2026-11-30 审计）：022/002 的 `SessionEnd` 全仓无调用方，`chat_sessions.ended_at` 恒为 null（审计时 0/53），`memories` 停在 2026-11-04。新增 `app/memory/idle_sediment.py`（`sweep_idle_sessions` / `idle_end_loop`，settings `MEMORY_IDLE_END_ENABLED` / `MEMORY_IDLE_END_HOURS=24` / `MEMORY_IDLE_END_INTERVAL_SECONDS=1800` / `MEMORY_IDLE_END_MAX_PER_RUN=10` / `MEMORY_IDLE_END_MAX_AGE_DAYS=7`（只回补最近 7 天的会话，更早的不复活）），`main.py` lifespan 起任务、shutdown 取消；幂等沿用 `end_session` 的 `ended_at` 判据，`reason=idle_timeout`。单测 `tests/memory/test_idle_sediment.py`（5 passed）；实测 panweidb test 栈：一轮 10 条结束、`memories` 5→15、`idle_open` 42→32。
 - [ ] T046 [P] **部分**：本地全量回归（chat-api 记忆 275+ / admin-api 治理 35 / 双端 `vue-tsc` 0 错误 / 迁移 `--self-test` / 两服务 `compileall`）**已绿**；真实构建 + 双端真实浏览器 E2E（T031）+ 049 全量回归 + 切换演练（T042/T043/T045）**待维护窗口与凭据**。**清单已产出**：`cutover-drill-runbook.md` §T046 拆 A(本地可核验,已勾)/B(真实构建+E2E)/C(049回归+演练) 三组。
 
 ---

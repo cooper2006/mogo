@@ -312,6 +312,18 @@ class Settings(BaseSettings):
     # ``cleanup`` accepts ``archive`` (default, non-destructive) or ``delete``.
     MEMORY_DECAY_DAYS: int = 30
     MEMORY_DECAY_CLEANUP: str = "archive"
+    # 017 sedimentation used to depend on a SessionEnd that nothing emitted, so
+    # a session that went idle simply never sedimented (audit 2026-11-30: 0/53
+    # sessions ended). The idle sweep ends sessions untouched for
+    # ``MEMORY_IDLE_END_HOURS``; ``MAX_PER_RUN`` throttles backlog draining.
+    MEMORY_IDLE_END_ENABLED: bool = True
+    MEMORY_IDLE_END_HOURS: int = 24
+    MEMORY_IDLE_END_INTERVAL_SECONDS: int = 1800
+    MEMORY_IDLE_END_MAX_PER_RUN: int = 10
+    # Only sessions touched within this many days are eligible, so a fresh
+    # deployment does not flood memory lists with months-old sessions. 0
+    # removes the lower bound and backfills the whole history.
+    MEMORY_IDLE_END_MAX_AGE_DAYS: int = 7
 
     # Object storage. STORAGE_BACKEND=oss preserves the existing enterprise
     # Aliyun OSS behavior; STORAGE_BACKEND=local stores artifacts on disk and
