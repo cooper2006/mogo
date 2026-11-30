@@ -400,6 +400,7 @@ async def _issue_login_response(user: dict[str, Any], tenant_id: str, request: R
         token_expires_at=expires_at,
         user_agent=request.headers.get("user-agent"),
         ip=request.client.host if request.client else None,
+        tenant_id=tenant_id,
     )
     response: dict[str, object] = {
         "token": token,
@@ -1115,7 +1116,12 @@ async def _issue_mfa_login_response(
         expires_in_seconds=3600,
     )
     # Reuse the original session_id if available, otherwise create a new one.
-    await create_session(sid, username, tenant_id, expires_at)
+    await create_session(
+        session_id=sid,
+        username=username,
+        token_expires_at=expires_at,
+        tenant_id=tenant_id,
+    )
     return token, expires_at, sid, await _issue_refresh_token_pair(username, tenant_id, sid)
 
 
