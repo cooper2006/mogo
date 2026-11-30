@@ -710,8 +710,8 @@ def _flat_filter_compiler(table: str) -> _FilterCompiler:
 
 
 def test_column_map_invariants():
-    """单一数据源不变量：44 表、列都有类型、doc_key↔column 1:1、基础列不入表。"""
-    assert len(COLUMN_MAP) == 44
+    """单一数据源不变量：78 表、列都有类型、doc_key↔column 1:1、基础列不入表。"""
+    assert len(COLUMN_MAP) == 78
     base = {"id", "tenant_id", "created_at", "updated_at"}
     for table, entries in COLUMN_MAP.items():
         seen: dict[str, str] = {}
@@ -955,7 +955,10 @@ async def test_insert_one_dual_writes_mapped_columns():
 
 @pytest.mark.asyncio
 async def test_insert_one_without_mapping_keeps_original_sql():
-    coll = PgCollection(_RowsPool(), "end_user_sessions", "s")
+    # audit_events 未纳入扁平化映射（见 test_column_map_invariants）；
+    # end_user_sessions 已随批次 A 加列，不再适合充当"无映射表"。
+    assert mapped_columns("audit_events") == {}
+    coll = PgCollection(_RowsPool(), "audit_events", "s")
     captured: list = []
 
     async def _capture(sql, params):
@@ -966,7 +969,7 @@ async def test_insert_one_without_mapping_keeps_original_sql():
     await coll.insert_one({"_id": "x", "tenant_id": "t"})
     sql, params = captured[0]
     assert sql == (
-        'INSERT INTO "s"."end_user_sessions" (id, tenant_id, doc) '
+        'INSERT INTO "s"."audit_events" (id, tenant_id, doc) '
         "VALUES (%s, %s, %s::jsonb) ON CONFLICT (id) DO NOTHING"
     )
     assert len(params) == 3
@@ -1087,6 +1090,8 @@ async def test_read_path_merges_columns_over_doc():
         None,                                               # last_message_at
         "m-1",                                              # last_message_id
         "预览",                                              # last_message_preview
+        7,                                                  # message_count（批次 C 新增）
+        8,                                                  # next_message_seq（批次 C 新增）
         ["u1", "u2"],                                       # participant_ids (JSONB)
         "active",                                           # status
         "标题",                                              # title
@@ -1104,6 +1109,7 @@ async def test_read_path_merges_columns_over_doc():
     assert "last_message_at" not in docs[0]       # 列 NULL 且 doc 无键 → 不新增
     assert docs[0]["participant_ids"] == ["u1", "u2"]
     assert docs[0]["created_by"] == "creator-1"
+    assert docs[0]["message_count"] == 7          # 批次 C 新增整数列（钉住 entries 顺序）
 
 
 # ── R3 后续优化：排序 / 去重 / 聚合路由 ──────────────────────────────────

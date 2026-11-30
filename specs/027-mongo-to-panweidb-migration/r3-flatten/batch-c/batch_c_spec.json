@@ -1,0 +1,1115 @@
+{
+  "schema": "public",
+  "generated_by": "build_batch_c.py",
+  "source_scan": "specs/027-mongo-to-panweidb-migration/r3-flatten/batch-ab/next-round-scan.json",
+  "tables": {
+    "admin_account_groups": [
+      {
+        "doc_key": "code",
+        "column": "code",
+        "type": "TEXT"
+      }
+    ],
+    "admin_accounts": [
+      {
+        "doc_key": "group_code",
+        "column": "group_code",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "is_protected",
+        "column": "is_protected",
+        "type": "BOOLEAN"
+      }
+    ],
+    "admin_model_groups": [
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      }
+    ],
+    "admin_model_instances": [
+      {
+        "doc_key": "group_id",
+        "column": "group_id",
+        "type": "TEXT"
+      }
+    ],
+    "admin_model_providers": [
+      {
+        "doc_key": "code",
+        "column": "code",
+        "type": "TEXT"
+      }
+    ],
+    "admin_recovery_tokens": [
+      {
+        "doc_key": "expires_at",
+        "column": "expires_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "used",
+        "column": "used",
+        "type": "BOOLEAN"
+      }
+    ],
+    "admin_sessions": [
+      {
+        "doc_key": "backfilled_at",
+        "column": "backfilled_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "revoked_at",
+        "column": "revoked_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "agent_kernel_bindings": [
+      {
+        "doc_key": "binding_id",
+        "column": "binding_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "conversation_id",
+        "column": "conversation_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "current",
+        "column": "current",
+        "type": "BOOLEAN"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      }
+    ],
+    "autonomy_matrix": [
+      {
+        "doc_key": "cell",
+        "column": "cell",
+        "type": "TEXT"
+      }
+    ],
+    "chat_messages": [
+      {
+        "doc_key": "message_id",
+        "column": "message_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "seq",
+        "column": "seq",
+        "type": "INTEGER"
+      }
+    ],
+    "chat_sessions": [
+      {
+        "doc_key": "message_count",
+        "column": "message_count",
+        "type": "INTEGER"
+      },
+      {
+        "doc_key": "next_message_seq",
+        "column": "next_message_seq",
+        "type": "INTEGER"
+      }
+    ],
+    "document_jobs": [
+      {
+        "doc_key": "attempts",
+        "column": "attempts",
+        "type": "INTEGER"
+      },
+      {
+        "doc_key": "finishedAt",
+        "column": "finished_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "progress",
+        "column": "progress",
+        "type": "INTEGER"
+      },
+      {
+        "doc_key": "startedAt",
+        "column": "started_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      }
+    ],
+    "dsh_plugin_installations": [
+      {
+        "doc_key": "engine",
+        "column": "engine",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      }
+    ],
+    "employees": [
+      {
+        "doc_key": "creator_id",
+        "column": "creator_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      }
+    ],
+    "end_user_org_relations": [
+      {
+        "doc_key": "is_primary",
+        "column": "is_primary",
+        "type": "BOOLEAN"
+      }
+    ],
+    "enterprise_action_receipts": [
+      {
+        "doc_key": "action_id",
+        "column": "action_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "idempotency_key",
+        "column": "idempotency_key",
+        "type": "TEXT"
+      }
+    ],
+    "enterprise_session_approval_grants": [
+      {
+        "doc_key": "conversation_id",
+        "column": "conversation_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "grant_id",
+        "column": "grant_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "profile_version",
+        "column": "profile_version",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scope_key",
+        "column": "scope_key",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      }
+    ],
+    "enterprise_tool_approvals": [
+      {
+        "doc_key": "action_id",
+        "column": "action_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "conversation_id",
+        "column": "conversation_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      }
+    ],
+    "enterprise_tool_audit": [
+      {
+        "doc_key": "occurred_at",
+        "column": "occurred_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "external_search_configs": [
+      {
+        "doc_key": "enabled",
+        "column": "enabled",
+        "type": "BOOLEAN"
+      },
+      {
+        "doc_key": "last_test_at",
+        "column": "last_test_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "external_tools": [
+      {
+        "doc_key": "scope",
+        "column": "scope",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "type",
+        "column": "type",
+        "type": "TEXT"
+      }
+    ],
+    "gate_events": [
+      {
+        "doc_key": "occurred_at",
+        "column": "occurred_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "gatekeeper_rules": [
+      {
+        "doc_key": "kind",
+        "column": "kind",
+        "type": "TEXT"
+      }
+    ],
+    "kernel_event_inbox": [
+      {
+        "doc_key": "cursor",
+        "column": "cursor",
+        "type": "INTEGER"
+      },
+      {
+        "doc_key": "event_id",
+        "column": "event_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "kernel_session_id",
+        "column": "kernel_session_id",
+        "type": "TEXT"
+      }
+    ],
+    "kernel_event_projections": [
+      {
+        "doc_key": "event_id",
+        "column": "event_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "message_id",
+        "column": "message_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "ts",
+        "column": "ts",
+        "type": "BIGINT"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      }
+    ],
+    "knowledge_resources": [
+      {
+        "doc_key": "size",
+        "column": "size",
+        "type": "INTEGER"
+      }
+    ],
+    "memories": [
+      {
+        "doc_key": "archived_at",
+        "column": "archived_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "last_accessed_at",
+        "column": "last_accessed_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "org_units": [
+      {
+        "doc_key": "code",
+        "column": "code",
+        "type": "TEXT"
+      }
+    ],
+    "organizations": [
+      {
+        "doc_key": "total_points",
+        "column": "total_points",
+        "type": "BIGINT"
+      }
+    ],
+    "portal_listings": [
+      {
+        "doc_key": "asset_key",
+        "column": "asset_key",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "asset_type",
+        "column": "asset_type",
+        "type": "TEXT"
+      }
+    ],
+    "position_role_migrations": [
+      {
+        "doc_key": "completed_at",
+        "column": "completed_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "position_roles": [
+      {
+        "doc_key": "protected",
+        "column": "protected",
+        "type": "BOOLEAN"
+      },
+      {
+        "doc_key": "system_key",
+        "column": "system_key",
+        "type": "TEXT"
+      }
+    ],
+    "presence_heartbeats": [
+      {
+        "doc_key": "last_beat",
+        "column": "last_beat",
+        "type": "DOUBLE PRECISION"
+      }
+    ],
+    "projects": [
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "workspace_id",
+        "column": "workspace_id",
+        "type": "TEXT"
+      }
+    ],
+    "runtime_profile_audit": [
+      {
+        "doc_key": "occurred_at",
+        "column": "occurred_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "runtime_profile_versions": [
+      {
+        "doc_key": "published_at",
+        "column": "published_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "scheduled_job_runs": [
+      {
+        "doc_key": "dispatch_lease_until",
+        "column": "dispatch_lease_until",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "owner_user_id",
+        "column": "owner_user_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scheduled_for",
+        "column": "scheduled_for",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "scheduled_jobs": [
+      {
+        "doc_key": "owner_user_id",
+        "column": "owner_user_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "run_at",
+        "column": "run_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "skill_packages": [
+      {
+        "doc_key": "digest",
+        "column": "digest",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "owner_id",
+        "column": "owner_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "owner_scope",
+        "column": "owner_scope",
+        "type": "TEXT"
+      }
+    ],
+    "skill_quality_metrics": [
+      {
+        "doc_key": "successful_calls",
+        "column": "successful_calls",
+        "type": "INTEGER"
+      },
+      {
+        "doc_key": "total_calls",
+        "column": "total_calls",
+        "type": "INTEGER"
+      }
+    ],
+    "skills": [
+      {
+        "doc_key": "enabled",
+        "column": "enabled",
+        "type": "BOOLEAN"
+      },
+      {
+        "doc_key": "package_slug",
+        "column": "package_slug",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "source_kind",
+        "column": "source_kind",
+        "type": "TEXT"
+      }
+    ],
+    "system_audit_logs": [
+      {
+        "doc_key": "module",
+        "column": "module",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "occurred_at",
+        "column": "occurred_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "result",
+        "column": "result",
+        "type": "TEXT"
+      }
+    ],
+    "system_bootstrap": [
+      {
+        "doc_key": "completed",
+        "column": "completed",
+        "type": "BOOLEAN"
+      }
+    ],
+    "token_usage_logs": [
+      {
+        "doc_key": "request_id",
+        "column": "request_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "session_id",
+        "column": "session_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "trace_id",
+        "column": "trace_id",
+        "type": "TEXT"
+      }
+    ],
+    "trust_ratings": [
+      {
+        "doc_key": "asset_key",
+        "column": "asset_key",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "asset_type",
+        "column": "asset_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "level",
+        "column": "level",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "score",
+        "column": "score",
+        "type": "DOUBLE PRECISION"
+      }
+    ],
+    "user_quota_policies": [
+      {
+        "doc_key": "quota_tokens",
+        "column": "quota_tokens",
+        "type": "INTEGER"
+      }
+    ],
+    "user_skills": [
+      {
+        "doc_key": "draft_updated_at",
+        "column": "draft_updated_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "package_slug",
+        "column": "package_slug",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "source_kind",
+        "column": "source_kind",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      }
+    ],
+    "user_token_allocation_logs": [
+      {
+        "doc_key": "after_quota_tokens",
+        "column": "after_quota_tokens",
+        "type": "BIGINT"
+      },
+      {
+        "doc_key": "delta_tokens",
+        "column": "delta_tokens",
+        "type": "BIGINT"
+      }
+    ]
+  },
+  "indexes": [
+    {
+      "name": "bc_aa_is_protected",
+      "table": "admin_accounts",
+      "columns": [
+        "tenant_id",
+        "is_protected"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_art_expires_at",
+      "table": "admin_recovery_tokens",
+      "columns": [
+        "tenant_id",
+        "expires_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_art_used",
+      "table": "admin_recovery_tokens",
+      "columns": [
+        "tenant_id",
+        "used"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_as_backfilled_at",
+      "table": "admin_sessions",
+      "columns": [
+        "tenant_id",
+        "backfilled_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_as_revoked_at",
+      "table": "admin_sessions",
+      "columns": [
+        "tenant_id",
+        "revoked_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_akb_binding_id_uq",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "binding_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_akb_conversation_id",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "tenant_id",
+        "conversation_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_akb_current",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "tenant_id",
+        "current"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_am_cell",
+      "table": "autonomy_matrix",
+      "columns": [
+        "tenant_id",
+        "cell"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_cm_message_id_uq",
+      "table": "chat_messages",
+      "columns": [
+        "message_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_dj_finished_at",
+      "table": "document_jobs",
+      "columns": [
+        "tenant_id",
+        "finished_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_dj_started_at",
+      "table": "document_jobs",
+      "columns": [
+        "tenant_id",
+        "started_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_dj_status",
+      "table": "document_jobs",
+      "columns": [
+        "tenant_id",
+        "status"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_e_status",
+      "table": "employees",
+      "columns": [
+        "tenant_id",
+        "status"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_euor_is_primary",
+      "table": "end_user_org_relations",
+      "columns": [
+        "tenant_id",
+        "is_primary"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_ear_action_id_uq",
+      "table": "enterprise_action_receipts",
+      "columns": [
+        "action_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_ear_idempotency_key_uq",
+      "table": "enterprise_action_receipts",
+      "columns": [
+        "idempotency_key"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_esag_conversation_id",
+      "table": "enterprise_session_approval_grants",
+      "columns": [
+        "tenant_id",
+        "conversation_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_esag_grant_id_uq",
+      "table": "enterprise_session_approval_grants",
+      "columns": [
+        "grant_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_esag_status",
+      "table": "enterprise_session_approval_grants",
+      "columns": [
+        "tenant_id",
+        "status"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_eta_action_id_uq",
+      "table": "enterprise_tool_approvals",
+      "columns": [
+        "action_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_eta_conversation_id",
+      "table": "enterprise_tool_approvals",
+      "columns": [
+        "tenant_id",
+        "conversation_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_eta_status",
+      "table": "enterprise_tool_approvals",
+      "columns": [
+        "tenant_id",
+        "status"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_eta_occurred_at",
+      "table": "enterprise_tool_audit",
+      "columns": [
+        "tenant_id",
+        "occurred_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_esc_enabled",
+      "table": "external_search_configs",
+      "columns": [
+        "tenant_id",
+        "enabled"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_esc_last_test_at",
+      "table": "external_search_configs",
+      "columns": [
+        "tenant_id",
+        "last_test_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_et_scope",
+      "table": "external_tools",
+      "columns": [
+        "tenant_id",
+        "scope"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_et_type",
+      "table": "external_tools",
+      "columns": [
+        "tenant_id",
+        "type"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_ge_occurred_at",
+      "table": "gate_events",
+      "columns": [
+        "tenant_id",
+        "occurred_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_gr_kind",
+      "table": "gatekeeper_rules",
+      "columns": [
+        "tenant_id",
+        "kind"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_kei_event_id_uq",
+      "table": "kernel_event_inbox",
+      "columns": [
+        "event_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_kep_event_id_uq",
+      "table": "kernel_event_projections",
+      "columns": [
+        "event_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_m_archived_at",
+      "table": "memories",
+      "columns": [
+        "tenant_id",
+        "archived_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_m_last_accessed_at",
+      "table": "memories",
+      "columns": [
+        "tenant_id",
+        "last_accessed_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_pl_asset_type",
+      "table": "portal_listings",
+      "columns": [
+        "tenant_id",
+        "asset_type"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_prm_completed_at",
+      "table": "position_role_migrations",
+      "columns": [
+        "tenant_id",
+        "completed_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_pr_protected",
+      "table": "position_roles",
+      "columns": [
+        "tenant_id",
+        "protected"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_p_status",
+      "table": "projects",
+      "columns": [
+        "tenant_id",
+        "status"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_p_workspace_id",
+      "table": "projects",
+      "columns": [
+        "tenant_id",
+        "workspace_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_rpa_occurred_at",
+      "table": "runtime_profile_audit",
+      "columns": [
+        "tenant_id",
+        "occurred_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_rpv_published_at",
+      "table": "runtime_profile_versions",
+      "columns": [
+        "tenant_id",
+        "published_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sjr_dispatch_lease_until",
+      "table": "scheduled_job_runs",
+      "columns": [
+        "tenant_id",
+        "dispatch_lease_until"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sjr_scheduled_for",
+      "table": "scheduled_job_runs",
+      "columns": [
+        "tenant_id",
+        "scheduled_for"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sj_run_at",
+      "table": "scheduled_jobs",
+      "columns": [
+        "tenant_id",
+        "run_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sp_owner_scope",
+      "table": "skill_packages",
+      "columns": [
+        "tenant_id",
+        "owner_scope"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_s_enabled",
+      "table": "skills",
+      "columns": [
+        "tenant_id",
+        "enabled"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_s_source_kind",
+      "table": "skills",
+      "columns": [
+        "tenant_id",
+        "source_kind"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sal_module",
+      "table": "system_audit_logs",
+      "columns": [
+        "tenant_id",
+        "module"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sal_occurred_at",
+      "table": "system_audit_logs",
+      "columns": [
+        "tenant_id",
+        "occurred_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_sal_result",
+      "table": "system_audit_logs",
+      "columns": [
+        "tenant_id",
+        "result"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_tul_request_id_uq",
+      "table": "token_usage_logs",
+      "columns": [
+        "request_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "bc_tr_asset_type",
+      "table": "trust_ratings",
+      "columns": [
+        "tenant_id",
+        "asset_type"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_tr_level",
+      "table": "trust_ratings",
+      "columns": [
+        "tenant_id",
+        "level"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_us_draft_updated_at",
+      "table": "user_skills",
+      "columns": [
+        "tenant_id",
+        "draft_updated_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bc_us_source_kind",
+      "table": "user_skills",
+      "columns": [
+        "tenant_id",
+        "source_kind"
+      ],
+      "unique": false
+    }
+  ],
+  "skipped": [
+    "admin_sessions.last_activity_at：写入侧形态二义，暂缓",
+    "bw_probe2.v：测试残留表",
+    "bw_probe3.v：测试残留表",
+    "bw_probe_dbg.v：测试残留表",
+    "bw_probe_dbg2.v：测试残留表",
+    "document_jobs.createdAt：与基础列 created_at 同名",
+    "document_jobs.updatedAt：与基础列 updated_at 同名"
+  ]
+}

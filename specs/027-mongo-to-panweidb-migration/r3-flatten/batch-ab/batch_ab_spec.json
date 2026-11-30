@@ -1,0 +1,862 @@
+{
+ "schema": "public",
+ "generated_by": "gen_batch_ab.py",
+ "tables": {
+  "admin_refresh_tokens": [
+   {
+    "doc_key": "token_id",
+    "column": "token_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "family_id",
+    "column": "family_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "username",
+    "column": "username",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "is_current",
+    "column": "is_current",
+    "type": "BOOLEAN"
+   }
+  ],
+  "memories": [
+   {
+    "doc_key": "memory_id",
+    "column": "memory_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "owner_id",
+    "column": "owner_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "scope",
+    "column": "scope",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "source_type",
+    "column": "source_type",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "archived",
+    "column": "archived",
+    "type": "BOOLEAN"
+   },
+   {
+    "doc_key": "tierable",
+    "column": "tierable",
+    "type": "BOOLEAN"
+   }
+  ],
+  "position_role_audit_logs": [
+   {
+    "doc_key": "action",
+    "column": "action",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "actor",
+    "column": "actor",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "target_type",
+    "column": "target_type",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "target_id",
+    "column": "target_id",
+    "type": "TEXT"
+   }
+  ],
+  "system_audit_logs": [
+   {
+    "doc_key": "action",
+    "column": "action",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "actor",
+    "column": "actor",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "route",
+    "column": "route",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "target",
+    "column": "target",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "module_label",
+    "column": "module_label",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "client_ip",
+    "column": "client_ip",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "method",
+    "column": "method",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "status_code",
+    "column": "status_code",
+    "type": "INTEGER"
+   },
+   {
+    "doc_key": "duration_ms",
+    "column": "duration_ms",
+    "type": "INTEGER"
+   }
+  ],
+  "enterprise_tool_audit": [
+   {
+    "doc_key": "event",
+    "column": "event",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "user_id",
+    "column": "user_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "action_id",
+    "column": "action_id",
+    "type": "TEXT"
+   }
+  ],
+  "gate_events": [
+   {
+    "doc_key": "decision",
+    "column": "decision",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "user_id",
+    "column": "user_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "tool",
+    "column": "tool",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "layer",
+    "column": "layer",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "event_id",
+    "column": "event_id",
+    "type": "TEXT"
+   }
+  ],
+  "kernel_event_inbox": [
+   {
+    "doc_key": "conversation_id",
+    "column": "conversation_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "user_id",
+    "column": "user_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "runtime_id",
+    "column": "runtime_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "profile_version",
+    "column": "profile_version",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "received_at",
+    "column": "received_at",
+    "type": "TIMESTAMPTZ"
+   }
+  ],
+  "kernel_event_projections": [
+   {
+    "doc_key": "conversation_id",
+    "column": "conversation_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "kernel_session_id",
+    "column": "kernel_session_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "stream_seq",
+    "column": "stream_seq",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "stream_seq_end",
+    "column": "stream_seq_end",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "type",
+    "column": "type",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "item_kind",
+    "column": "item_kind",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "revision",
+    "column": "revision",
+    "type": "BIGINT"
+   }
+  ],
+  "enterprise_action_receipts": [
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "user_id",
+    "column": "user_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "conversation_id",
+    "column": "conversation_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "tool_name",
+    "column": "tool_name",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "kernel_session_id",
+    "column": "kernel_session_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "schema_version",
+    "column": "schema_version",
+    "type": "TEXT"
+   }
+  ],
+  "token_usage_logs": [
+   {
+    "doc_key": "user_id",
+    "column": "user_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "model_name",
+    "column": "model_name",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "start_time",
+    "column": "start_time",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "end_time",
+    "column": "end_time",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "total_tokens",
+    "column": "total_tokens",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "prompt_tokens",
+    "column": "prompt_tokens",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "completion_tokens",
+    "column": "completion_tokens",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "cost_estimate_usd",
+    "column": "cost_estimate_usd",
+    "type": "DOUBLE PRECISION"
+   }
+  ],
+  "admin_login_challenges": [
+   {
+    "doc_key": "challenge_token",
+    "column": "challenge_token",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "username",
+    "column": "username",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "expires_at",
+    "column": "expires_at",
+    "type": "TIMESTAMPTZ"
+   }
+  ],
+  "end_user_sessions": [
+   {
+    "doc_key": "token_id",
+    "column": "token_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "user_id",
+    "column": "user_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "last_seen_at",
+    "column": "last_seen_at",
+    "type": "TIMESTAMPTZ"
+   }
+  ],
+  "admin_sessions": [
+   {
+    "doc_key": "session_id",
+    "column": "session_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "username",
+    "column": "username",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "expires_at",
+    "column": "expires_at",
+    "type": "TIMESTAMPTZ"
+   }
+  ],
+  "scheduled_jobs": [
+   {
+    "doc_key": "next_run_at",
+    "column": "next_run_at",
+    "type": "TIMESTAMPTZ"
+   },
+   {
+    "doc_key": "lease_until",
+    "column": "lease_until",
+    "type": "TIMESTAMPTZ"
+   },
+   {
+    "doc_key": "lease_owner",
+    "column": "lease_owner",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "schedule_kind",
+    "column": "schedule_kind",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "last_run_status",
+    "column": "last_run_status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "timezone",
+    "column": "timezone",
+    "type": "TEXT"
+   }
+  ],
+  "scheduled_job_runs": [
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "started_at",
+    "column": "started_at",
+    "type": "TIMESTAMPTZ"
+   },
+   {
+    "doc_key": "finished_at",
+    "column": "finished_at",
+    "type": "TIMESTAMPTZ"
+   },
+   {
+    "doc_key": "run_id",
+    "column": "run_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "job_id",
+    "column": "job_id",
+    "type": "TEXT"
+   }
+  ],
+  "runtime_profile_versions": [
+   {
+    "doc_key": "profile_version",
+    "column": "profile_version",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "status",
+    "column": "status",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "active",
+    "column": "active",
+    "type": "BOOLEAN"
+   },
+   {
+    "doc_key": "model_instance_id",
+    "column": "model_instance_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "context_window",
+    "column": "context_window",
+    "type": "INTEGER"
+   },
+   {
+    "doc_key": "max_output_tokens",
+    "column": "max_output_tokens",
+    "type": "INTEGER"
+   }
+  ],
+  "agent_kernel_bindings": [
+   {
+    "doc_key": "execution_mode",
+    "column": "execution_mode",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "execution_location",
+    "column": "execution_location",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "runtime_id",
+    "column": "runtime_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "kernel_version",
+    "column": "kernel_version",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "event_cursor",
+    "column": "event_cursor",
+    "type": "BIGINT"
+   },
+   {
+    "doc_key": "isolation_key",
+    "column": "isolation_key",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "detached_head",
+    "column": "detached_head",
+    "type": "BOOLEAN"
+   },
+   {
+    "doc_key": "worktree",
+    "column": "worktree",
+    "type": "BOOLEAN"
+   }
+  ],
+  "runtime_profile_audit": [
+   {
+    "doc_key": "action",
+    "column": "action",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "actor_id",
+    "column": "actor_id",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "profile_version",
+    "column": "profile_version",
+    "type": "TEXT"
+   }
+  ],
+  "autonomy_matrix": [
+   {
+    "doc_key": "decision",
+    "column": "decision",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "level",
+    "column": "level",
+    "type": "TEXT"
+   },
+   {
+    "doc_key": "risk",
+    "column": "risk",
+    "type": "TEXT"
+   }
+  ]
+ },
+ "indexes": [
+  {
+   "name": "ab_admin_refresh_tokens_token_id_uq",
+   "table": "admin_refresh_tokens",
+   "columns": [
+    "token_id"
+   ],
+   "unique": true
+  },
+  {
+   "name": "ab_admin_refresh_tokens_family",
+   "table": "admin_refresh_tokens",
+   "columns": [
+    "tenant_id",
+    "family_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_admin_refresh_tokens_username",
+   "table": "admin_refresh_tokens",
+   "columns": [
+    "tenant_id",
+    "username"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_memories_memory_id_uq",
+   "table": "memories",
+   "columns": [
+    "memory_id"
+   ],
+   "unique": true
+  },
+  {
+   "name": "ab_memories_owner_scope",
+   "table": "memories",
+   "columns": [
+    "tenant_id",
+    "owner_id",
+    "scope"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_memories_archived",
+   "table": "memories",
+   "columns": [
+    "tenant_id",
+    "archived"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_pra_action",
+   "table": "position_role_audit_logs",
+   "columns": [
+    "tenant_id",
+    "action"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_pra_actor",
+   "table": "position_role_audit_logs",
+   "columns": [
+    "tenant_id",
+    "actor"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_sal_status",
+   "table": "system_audit_logs",
+   "columns": [
+    "tenant_id",
+    "status_code"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_sal_module",
+   "table": "system_audit_logs",
+   "columns": [
+    "tenant_id",
+    "module_label"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_eta_event",
+   "table": "enterprise_tool_audit",
+   "columns": [
+    "tenant_id",
+    "event"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_eta_user",
+   "table": "enterprise_tool_audit",
+   "columns": [
+    "tenant_id",
+    "user_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_eta_action",
+   "table": "enterprise_tool_audit",
+   "columns": [
+    "tenant_id",
+    "action_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_ge_decision",
+   "table": "gate_events",
+   "columns": [
+    "tenant_id",
+    "decision"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_ge_user",
+   "table": "gate_events",
+   "columns": [
+    "tenant_id",
+    "user_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_kei_conv",
+   "table": "kernel_event_inbox",
+   "columns": [
+    "tenant_id",
+    "conversation_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_kei_user",
+   "table": "kernel_event_inbox",
+   "columns": [
+    "tenant_id",
+    "user_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_kep_conv_seq",
+   "table": "kernel_event_projections",
+   "columns": [
+    "tenant_id",
+    "conversation_id",
+    "stream_seq"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_ear_status",
+   "table": "enterprise_action_receipts",
+   "columns": [
+    "tenant_id",
+    "status"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_ear_conv",
+   "table": "enterprise_action_receipts",
+   "columns": [
+    "tenant_id",
+    "conversation_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_tul_start",
+   "table": "token_usage_logs",
+   "columns": [
+    "tenant_id",
+    "start_time"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_tul_model",
+   "table": "token_usage_logs",
+   "columns": [
+    "tenant_id",
+    "model_name"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_tul_user",
+   "table": "token_usage_logs",
+   "columns": [
+    "tenant_id",
+    "user_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_alc_token_uq",
+   "table": "admin_login_challenges",
+   "columns": [
+    "challenge_token"
+   ],
+   "unique": true
+  },
+  {
+   "name": "ab_alc_username",
+   "table": "admin_login_challenges",
+   "columns": [
+    "tenant_id",
+    "username"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_eus_token_uq",
+   "table": "end_user_sessions",
+   "columns": [
+    "token_id"
+   ],
+   "unique": true
+  },
+  {
+   "name": "ab_eus_user",
+   "table": "end_user_sessions",
+   "columns": [
+    "tenant_id",
+    "user_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_as_session_uq",
+   "table": "admin_sessions",
+   "columns": [
+    "session_id"
+   ],
+   "unique": true
+  },
+  {
+   "name": "ab_as_status",
+   "table": "admin_sessions",
+   "columns": [
+    "tenant_id",
+    "status"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_sj_next_run",
+   "table": "scheduled_jobs",
+   "columns": [
+    "next_run_at"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_sjr_job_start",
+   "table": "scheduled_job_runs",
+   "columns": [
+    "job_id",
+    "started_at"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_sjr_status",
+   "table": "scheduled_job_runs",
+   "columns": [
+    "tenant_id",
+    "status"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_rpv_active",
+   "table": "runtime_profile_versions",
+   "columns": [
+    "tenant_id",
+    "active"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_akb_runtime",
+   "table": "agent_kernel_bindings",
+   "columns": [
+    "tenant_id",
+    "runtime_id"
+   ],
+   "unique": false
+  },
+  {
+   "name": "ab_rpa_version",
+   "table": "runtime_profile_audit",
+   "columns": [
+    "tenant_id",
+    "profile_version"
+   ],
+   "unique": false
+  }
+ ]
+}
