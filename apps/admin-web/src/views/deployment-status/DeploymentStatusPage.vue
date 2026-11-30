@@ -17,7 +17,7 @@
         </div>
         <div class="summary-metrics">
           <div><span>{{ t('deployment.upgradedAt') }}</span><strong>{{ displayTime(status.deployment.upgradedAt) }}</strong></div>
-          <div><span>{{ t('deployment.version') }}</span><strong class="mono" :title="status.deployment.commit || ''">{{ displayVersion }}</strong></div>
+          <div><span>{{ t('deployment.version') }}</span><strong class="mono" :title="versionTitle">{{ displayVersion }}</strong></div>
           <div><span>{{ t('deployment.dshVersion') }}</span><strong class="mono">{{ status.deployment.dshVersion || t('deployment.unknown') }}</strong></div>
           <div><span>{{ t('deployment.runningCount') }}</span><strong>{{ counts.running }}</strong></div>
           <div><span>{{ t('deployment.issueCount') }}</span><strong :class="{ danger: counts.issues }">{{ counts.issues }}</strong></div>
@@ -171,8 +171,16 @@ const displayVersion = computed(() => {
   if ((deployment.revisions?.length ?? 0) > 1) return t('deployment.mixedRevisions')
   if (deployment.commit) return deployment.commit.slice(0, 12)
   if (deployment.version && deployment.version !== 'latest') return deployment.version
-  const imageId = status.value.services.find(service => service.name === 'admin-api')?.imageId
-  return imageId ? shortId(imageId) : t('deployment.unknown')
+  // 兜底不再回退到镜像 ID：镜像摘要不是源码版本，会让「代码版本」显示成
+  // sha256:… 这类无意义值。缺少部署记录时明确显示未知，镜像 ID 只留在
+  // 服务表的「实际镜像 ID」列（以及本字段的 title 提示）里。
+  return t('deployment.unknown')
+})
+const versionTitle = computed(() => {
+  const deployment = status.value?.deployment
+  if (!deployment) return ''
+  if (deployment.commit) return deployment.commit
+  return status.value?.services.find(service => service.name === 'admin-api')?.imageId || ''
 })
 const counts = computed(() => status.value ? serviceCounts(status.value) : { running: 0, issues: 0, disabled: 0, mismatches: 0 })
 const groups = computed(() => status.value ? [
