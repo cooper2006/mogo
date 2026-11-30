@@ -85,9 +85,28 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, AsyncIterator, Iterable, Mapping, Sequence
 
+from pymongo.errors import OperationFailure
+
 from app.core.column_map import column_type, mapped_columns
 
 logger = logging.getLogger(__name__)
+
+
+def _as_operation_failure(exc: Exception) -> OperationFailure:
+    """把 psycopg 的 DDL 异常映射成 Mongo 的 ``OperationFailure``。
+
+    兼容层用 ``CREATE INDEX`` 实现 Mongo 的 ``create_index``；调用方普遍用
+    ``except OperationFailure`` 对索引创建失败做降级（例如唯一序号索引因历史
+    重复数据建不起来时只告警、不让服务起不来）。psycopg 原生异常会穿透该
+    catch，导致进程启动失败——因此在此统一映射，保留原始信息便于诊断。
+    """
+    code = getattr(exc, "sqlstate", None)
+    detail = getattr(exc, "diag", None)
+    hint = getattr(detail, "message_detail", None) if detail else None
+    message = f"{type(exc).__name__}: {exc}"
+    if hint:
+        message = f"{message} | {hint}"
+    return OperationFailure(message, code=code)
 
 SUPPORTED_AGGREGATION_STAGES: frozenset[str] = frozenset({
     "match", "sort", "limit", "skip", "count", "group", "project",
@@ -2147,7 +2166,14 @@ class PgCollection:
             partialFilterExpression=partialFilterExpression,
             column_map=self._columns,
         )
-        await self._execute(sql, [])
+        try:
+            await self._execute(sql, [])
+        except Exception as exc:
+            # 见 _as_operation_failure：让调用方的 except OperationFailure 降级生效。
+            import psycopg
+            if isinstance(exc, psycopg.DatabaseError):
+                raise _as_operation_failure(exc) from exc
+            raise
         return index_name
 
     async def create_indexes(self, indexes: Iterable[Any]) -> list[str]:

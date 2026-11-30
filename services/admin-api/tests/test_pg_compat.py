@@ -1361,3 +1361,45 @@ def test_decode_accepts_text_rows_and_none() -> None:
     assert PgCollection._decode('{"a": 1}') == {"a": 1}
     assert PgCollection._decode({"a": 1}) == {"a": 1}
     assert PgCollection._decode(None) == {}
+
+
+# ── create_index 异常映射：psycopg → OperationFailure ──────────────────────
+@pytest.mark.asyncio
+async def test_create_index_maps_psycopg_error_to_operation_failure():
+    """唯一索引冲突必须映射成 OperationFailure，调用方的降级 catch 才生效。
+
+    2026-11-30 实测：chat-api 用 `except OperationFailure` 让唯一序号索引
+    建不起来时只告警，但 pg_compat 抛 psycopg.UniqueViolation 穿透了 catch，
+    导致整个服务启动失败。
+    """
+    from psycopg.errors import UniqueViolation
+    from pymongo.errors import OperationFailure
+
+    from app.core.pg_compat import PgCollection
+
+    coll = PgCollection(_FakePool(), "chat_messages", "public")
+
+    async def _raise(sql, params):
+        raise UniqueViolation('duplicate key value violates unique constraint "uq_seq"')
+
+    coll._execute = _raise  # type: ignore[assignment]
+    with pytest.raises(OperationFailure) as exc_info:
+        await coll.create_index([("tenant_id", 1), ("session_id", 1), ("seq", 1)],
+                                unique=True, name="uq_seq")
+    assert "UniqueViolation" in str(exc_info.value)
+    assert "duplicate key" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_create_index_passes_through_non_psycopg_errors():
+    """非 psycopg 异常（如参数错误）必须原样透传，不能被误包装。"""
+    from app.core.pg_compat import PgCollection
+
+    coll = PgCollection(_FakePool(), "docs", "public")
+
+    async def _raise(sql, params):
+        raise ValueError("bad input")
+
+    coll._execute = _raise  # type: ignore[assignment]
+    with pytest.raises(ValueError, match="bad input"):
+        await coll.create_index([("a", 1)])
