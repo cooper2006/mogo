@@ -1331,3 +1331,33 @@ def test_column_value_to_doc_normalizes_decimal():
     assert isinstance(_column_value_to_doc(Decimal("5")), int)
     assert _column_value_to_doc(Decimal("5.5")) == 5.5
     assert isinstance(_column_value_to_doc(Decimal("5.5")), float)
+
+
+# ── PanWeiDB 数值溢出 / 损坏 jsonb 文本的读路径兜底 ──────────────────────
+def test_loads_jsonb_lenient_keeps_valid_documents() -> None:
+    """正常 jsonb 文本必须原样解析，兜底逻辑不得改写合法数据。"""
+    from app.core.pg_compat import PgCollection
+
+    assert PgCollection._loads_jsonb_lenient('{"a": 1, "b": -2.5, "c": null}') == {
+        "a": 1,
+        "b": -2.5,
+        "c": None,
+    }
+
+
+def test_loads_jsonb_lenient_cleans_open_gauss_broken_numbers() -> None:
+    """openGauss 损坏数值文本归一为 0（否则 dashboard overview 整页 500）。"""
+    from app.core.pg_compat import PgCollection
+
+    assert PgCollection._loads_jsonb_lenient('{"n": -000}') == {"n": 0}
+    assert PgCollection._loads_jsonb_lenient('{"n": :267000}') == {"n": 0}
+    # NaN / ±Infinity 是 Python json 的宽松扩展，必须先归一而非解析成 float
+    assert PgCollection._loads_jsonb_lenient('{"n": NaN, "m": -Infinity}') == {"n": 0, "m": 0}
+
+
+def test_decode_accepts_text_rows_and_none() -> None:
+    from app.core.pg_compat import PgCollection
+
+    assert PgCollection._decode('{"a": 1}') == {"a": 1}
+    assert PgCollection._decode({"a": 1}) == {"a": 1}
+    assert PgCollection._decode(None) == {}

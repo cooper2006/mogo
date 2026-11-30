@@ -81,5 +81,7 @@ def test_supported_stage_compiles_without_raise() -> None:
     compiler = _AggregationCompiler("docs")
     sql = compiler.compile([{"$match": {"active": True}}])
     # $match 也经 CTE（ag1）产出，最终 SELECT 读 CTE 而非基表。
+    # 结果列显式转 text：PanWeiDB 的 sum(numeric) 偶发产出非法 jsonb 数值
+    # 文本，读路径需按 text 取回后容错解析（见 PgCollection._loads_jsonb_lenient）。
     assert sql.startswith("WITH ag1 AS (SELECT id, doc FROM docs WHERE")
-    assert sql.endswith("SELECT doc FROM ag1")
+    assert sql.endswith("SELECT doc::text FROM ag1")
