@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from pymongo.errors import DuplicateKeyError
+
 from app.core.db import get_db
 from app.dsh_runtime.bindings import BindingReplacementConflict, KernelBindingRepository
 from app.infrastructure.observability.config import log_print
@@ -240,16 +242,30 @@ class DshChatService:
                     model_instance_id=model_instance_id,
                     activate=False,
                 )
-                binding = await self._coordinator.create_binding(
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    conversation_id=conversation_id,
-                    profile_version=profile.profile_version,
-                    model_instance_id=profile.model_instance_id,
-                    # 续用历史会话时以其自身 project_id 为权威（046 FR-004）；
-                    # 客户端上报值不可信，不作为绑定归属来源。
-                    source_workspace_id=project_id or None,
-                )
+                try:
+                    binding = await self._coordinator.create_binding(
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        conversation_id=conversation_id,
+                        profile_version=profile.profile_version,
+                        model_instance_id=profile.model_instance_id,
+                        # 续用历史会话时以其自身 project_id 为权威（046 FR-004）；
+                        # 客户端上报值不可信，不作为绑定归属来源。
+                        source_workspace_id=project_id or None,
+                    )
+                except DuplicateKeyError:
+                    # 并发首轮：唯一索引只放行一个创建者，失败方的 Kernel
+                    # session 已由 coordinator 内 dispose 并原样抛出。这里重
+                    # 解析胜者的 binding 继续本轮，而不是让 DuplicateKeyError
+                    # 漏成 500；胜者 binding 取自库，需走下方 restore 注册。
+                    binding_is_new = False
+                    binding = await self._bindings.current(
+                        conversation_id, tenant_id=tenant_id, user_id=user_id
+                    )
+                    if binding is None:
+                        raise ConversationBusyError(
+                            "another DSH turn is already running for this Conversation"
+                        ) from None
             if str(binding.get("execution_location") or "server") != "server":
                 raise ValueError("this Code task must continue on its bound desktop Runtime")
             if is_owner and model_instance_id is None:
