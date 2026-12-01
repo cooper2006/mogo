@@ -107,7 +107,7 @@ def _wire(monkeypatch, memories: list[Memory], *, viewer: MemoryViewerContext) -
             return list(memories)
 
     async def _source(tenant_id):
-        return {"mode": "movo", "displayName": "MOVO 知识库"}
+        return {"mode": "movo", "displayName": "MOGO 知识库"}
 
     async def _kg(**kwargs):
         return []
