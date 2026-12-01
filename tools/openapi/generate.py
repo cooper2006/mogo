@@ -101,6 +101,10 @@ def _build_openapi(service: str) -> dict:
 def _run_service(service: str, out_dir: Path, check: bool) -> int:
     """在子进程内生成单服务 OpenAPI 并写出 artifact。"""
     out = out_dir / f"{service}-openapi.json"
+    if check:
+        # --check 必须先比对、后写：原实现先把 artifact 覆盖成本次生成结果，
+        # 再拿它和新生成结果比对，二者恒等，门禁永远假通过。
+        return _diff_check(service, out)
     code = (
         "import json, sys, pathlib\n"
         f"sys.argv = ['generate.py', '--service', {service!r}]\n"
@@ -157,9 +161,15 @@ def _diff_check(service: str, out: Path) -> int:
         if proc.returncode != 0:
             print(f"{service}: 重新生成失败\n{proc.stderr.strip()}", file=sys.stderr)
             return 1
-        committed = out.read_text(encoding="utf-8")
-        current = fresh.read_text(encoding="utf-8")
-        if committed == current:
+        try:
+            committed_spec = json.loads(out.read_text(encoding="utf-8"))
+            current_spec = json.loads(fresh.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"{service}: artifact 不是合法 JSON（{exc}），请重新生成 openapi.json", file=sys.stderr)
+            return 1
+        # FR-25：语义比对。键顺序、缩进、末尾换行等格式差异不应让门禁误红
+        # （历史问题：document-parser artifact 仅缺末尾换行即被判不一致）。
+        if committed_spec == current_spec:
             print(f"{service}: artifact 与当前实现一致")
             return 0
         print(f"{service}: artifact 与当前实现不一致（需提交新的 openapi.json）", file=sys.stderr)
