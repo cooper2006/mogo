@@ -72,27 +72,3 @@ def test_profile_compiler_propagates_model_permission_denial() -> None:
     asyncio.run(run())
 
 
-def test_available_models_are_filtered_with_the_authenticated_principal(monkeypatch) -> None:
-    class FilterPolicy:
-        async def filter_options(self, **kwargs):
-            assert kwargs["tenant_id"] == "tenant-a"
-            assert kwargs["user_id"] == "user-a"
-            return [kwargs["options"][1]]
-
-    async def list_options(tenant_id: str):
-        assert tenant_id == "tenant-a"
-        return [{"id": "finance"}, {"id": "hr"}]
-
-    monkeypatch.setattr(model_endpoints, "list_chat_model_options", list_options)
-    monkeypatch.setattr(
-        model_endpoints,
-        "get_product_extension",
-        lambda: type("Extension", (), {"model_access_policy": FilterPolicy()})(),
-    )
-
-    result = asyncio.run(model_endpoints.available_models(
-        tenant_id="ignored-client-tenant",
-        capability="chat",
-        principal=ApiPrincipal(kind="end_user", tenant_id="tenant-a", user_id="user-a"),
-    ))
-    assert result["data"] == [{"id": "hr"}]

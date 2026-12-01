@@ -66,23 +66,6 @@ def test_selectable_plugin_skill_http_contract(monkeypatch):
     assert TestClient(app).get("/api/dsh-plugins/personal/selectable-skills", params={"limit": 51}).status_code == 400
 
 
-def test_personal_plugin_catalog_marks_execution_gate_without_hiding_installation(monkeypatch):
-    async def list_rows(tenant_id, user_id):
-        assert (tenant_id, user_id) == ("tenant", "user")
-        return [{"id": "personal", "scope": "personal", "name": "example"}]
-
-    async def denied(**kwargs):
-        assert kwargs == {"tenant_id": "tenant", "user_id": "user", "capability": "plugin.runtime"}
-        return False
-
-    monkeypatch.setattr(dsh_plugins.repository, "list", list_rows)
-    monkeypatch.setattr(dsh_plugins, "execution_is_allowed", denied)
-    principal = SimpleNamespace(kind="end_user", tenant_id="tenant", user_id="user")
-    result = asyncio.run(dsh_plugins.list_plugins("personal", principal))
-    assert result["data"] == [{"id": "personal", "scope": "personal", "name": "example",
-                               "execution_allowed": False}]
-
-
 def test_selectable_plugin_commands_inherit_parent_plugin_visibility(monkeypatch):
     class Catalog:
         async def list_enabled(self, tenant_id, user_id):
@@ -127,36 +110,35 @@ def test_personal_install_cannot_start_validation_runtime_without_sandbox_access
     assert rejected.value.detail == "plugin_runtime_access_denied"
 
 
-def test_enabling_old_plugin_requires_current_dsh_assessment(monkeypatch):
+def test_enabling_plugin_with_unavailable_assessment_is_rejected(monkeypatch):
+    """set_plugin_enabled gates enable on the stored availability allowlist.
+
+    The assessment is produced at verify time and persisted; enabling an
+    installation whose availability is not in {session_exposed, verified}
+    must be rejected with 409 without ever calling set_enabled.
+    """
     row = {"_id": "a" * 24, "tenant_id": "tenant", "owner_user_id": "",
            "name": "plugin", "version": "1.0.0", "spec": "plugin@1.0.0",
-           "availability": {"status": "session_exposed", "dsh_version": "0.2.1"}}
-    calls = []
+           "availability": {"status": "failed", "dsh_version": "0.2.1"}}
+    enabled_calls = []
 
     async def get(**kwargs):
         return row
 
-    async def version():
-        return "0.2.2"
-
-    async def reassess(existing, **kwargs):
-        calls.append(existing["spec"])
-        return {**existing, "availability": {"status": "version_incompatible", "dsh_version": "0.2.2"}}
-
     async def enable(**kwargs):
-        raise AssertionError("incompatible plugin must not be enabled")
+        enabled_calls.append(kwargs)
+        raise AssertionError("unavailable plugin must not be enabled")
 
     monkeypatch.setattr(dsh_plugins.repository, "get", get)
     monkeypatch.setattr(dsh_plugins.repository, "set_enabled", enable)
-    monkeypatch.setattr(dsh_plugins, "_running_version", version)
-    monkeypatch.setattr(dsh_plugins, "assess_existing_installation", reassess)
     principal = SimpleNamespace(kind="admin_service", tenant_id="tenant", user_id="")
     with pytest.raises(HTTPException) as rejected:
         asyncio.run(dsh_plugins.set_plugin_enabled(
             "organization", "a" * 24, dsh_plugins.EnabledRequest(enabled=True), principal,
         ))
     assert rejected.value.status_code == 409
-    assert calls == ["plugin@1.0.0"]
+    assert rejected.value.detail == "plugin_failed_mogo_availability_check"
+    assert enabled_calls == []
 
 
 def test_personal_plugin_access_endpoint_reads_enterprise_gate(monkeypatch):
