@@ -155,7 +155,14 @@ async def on_session_end(
     if not content:
         return None
     # N2/E-4: the 049 tenant-wide "default" row is not a usable project context.
-    has_project_context = bool(project_id and project_id != DEFAULT_PROJECT_ID)
+    # N1: a project memory needs BOTH halves of the (project_id,
+    # project_owner_id) visibility key. A half-resolved context (e.g. an emit
+    # hook carrying only the session's project id) must not produce a
+    # project-scoped memory that visible_to would reject as malformed —
+    # fall back to personal instead.
+    has_project_context = bool(
+        project_id and project_owner_id and project_id != DEFAULT_PROJECT_ID
+    )
     default_scope = resolve_default_scope(
         multi_user_session=multi_user_session,
         has_project_context=has_project_context,

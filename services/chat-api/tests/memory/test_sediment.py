@@ -79,6 +79,56 @@ async def test_on_session_end_saves_with_provenance() -> None:
     assert saved["content"] == "body"
 
 
+async def test_on_session_end_half_project_context_falls_back_to_personal() -> None:
+    """A project id without its owner is not a usable N1 visibility key.
+
+    Writing a project-scoped memory with an empty project_owner_id produces a
+    record that ``visible_to`` rejects as malformed, so the writer must fall
+    back to personal instead of persisting an invisible memory.
+    """
+    saved: dict = {}
+
+    class FakeStore:
+        async def save(self, **kw):
+            saved.update(kw)
+            return Memory(**kw)
+
+    await on_session_end(
+        session_id="s-half",
+        snapshot={"title": "T", "transcript": "body", "scope": "project"},
+        store=FakeStore(),
+        owner_id="u1",
+        tenant_id="t1",
+        project_id="project-without-owner",
+        project_owner_id="",
+    )
+    assert saved["scope"] == "personal"
+    assert saved["project_id"] == "project-without-owner"
+    assert saved["project_owner_id"] == ""
+
+
+async def test_on_session_end_full_project_context_keeps_project_scope() -> None:
+    saved: dict = {}
+
+    class FakeStore:
+        async def save(self, **kw):
+            saved.update(kw)
+            return Memory(**kw)
+
+    await on_session_end(
+        session_id="s-full",
+        snapshot={"title": "T", "transcript": "body", "scope": "project"},
+        store=FakeStore(),
+        owner_id="u1",
+        tenant_id="t1",
+        project_id="project-1",
+        project_owner_id="owner-1",
+    )
+    assert saved["scope"] == "project"
+    assert saved["project_id"] == "project-1"
+    assert saved["project_owner_id"] == "owner-1"
+
+
 async def test_sediment_session_end_saves_from_doc() -> None:
     saved: dict = {}
 
