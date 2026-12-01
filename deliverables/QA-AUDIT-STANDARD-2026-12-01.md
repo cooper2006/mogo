@@ -11,7 +11,7 @@
 
 ## 0. 一句话结论
 
-- [x] **文档层 / 治理资产 / 生产接线层：发布就绪**。SDD 五件套主件 67/67 齐备，tasks 1974/1987（99.35%），版本 8 源 0.2.10 一致，colima 栈 12 容器全 healthy、网关契约四轮零波动、drift/baseline 全绿。
+- [x] **文档层 / 治理资产 / 生产接线层：发布就绪**。SDD 五件套主件 67/67 齐备，tasks 1975/1987（99.40%），版本 8 源 0.2.10 一致，colima 栈 12 容器全 healthy、网关契约四轮零波动、drift/baseline 全绿。
 - [x] **本轮发现并修复 2 类真实 P0/P1 缺陷 + 1 测试隔离缺陷**：① approval_kernel 5 副本 3 种 digest 漂移（A3 治理契约违规）；② chat-api `pg_compat` 缺 PanWeiDB 容错解析层（172.17.5.96 部署栈两端同连 PanWeiDB，聚合接口会复现 overview 类 500）；③ admin `test_admin_session_tenant_id` 隔离缺陷。均附回归测试与复验证据。
 - [ ] **测试层：未达全绿**。chat-api 仍有 56 项失败，全部集中在 `dsh_runtime/`（DSH node 载体缺失），上轮 11-17 已判定为**载体差异而非产品回归**。非 dsh_runtime 的 chat 测试 + admin 全量 + sandbox-manager 全量均绿。
 - [x] **PR 评审可进入**；**版本发布需先补齐 DSH node 载体回归或签字接受 56 项载体差异风险**。
@@ -22,19 +22,19 @@
 
 - [x] **D1 需求门禁**：67 特性 `checklists/requirements.md` 全存在且非空（D1D3 重扫 `/tmp/qa-colima-20261201/D1D3.txt`）
 - [x] **D2 设计完备性**：67 特性 `plan.md` 全存在且非空
-- [x] **D3 实现任务落地**：67 特性 `tasks.md` 勾选 **1974/1987 = 99.35%**（本轮脚本实测，非沿用 11-17 旧数字）
+- [x] **D3 实现任务落地**：67 特性 `tasks.md` 勾选 **1975/1987 = 99.40%**（本轮脚本实测，非沿用 11-17 旧数字）
 - [x] **五件套主件齐备**：67/67（spec/plan/tasks/quickstart/门禁 全 OK，无缺件——11-17 登记的 060/061 缺件已补齐）
 
 ### 1.1 未达 100% 勾选的特性（保留项，逐条勾）
 
-- [ ] **017 three-scope-memory（42/47）** — 5 项保留：T031 真实浏览器 E2E（已落地用例未执行，需浏览器+凭据+维护窗口）、T042 切换/`--reverse` 演练、T043 049 回归手工全链路、T045 M4 对账清理、T046 部分（本地已绿，真实构建+E2E+演练待维护窗口）。手册 `cutover-drill-runbook.md` 已产出。
+- [ ] **017 three-scope-memory（43/47）** — 4 项保留：T031 真实浏览器 E2E（已落地用例未执行，需浏览器+凭据+维护窗口）、T042 切换/`--reverse` 演练、T045 M4 对账清理、T046 部分（本地已绿，真实构建+E2E+演练待维护窗口）。**T043 已于 2026-12-01 执行**：A(zhujunfeng)/B(zhangming)/C(zhouting) 三账号实测配额/成员/归档全链路，四条通过判据全过，证据 `pending-review/t043-drill-2026-12-01.md`（LLM 真实调用消耗配额一步按约定未测）。手册 `cutover-drill-runbook.md` 已产出。
 - [ ] **024 deployment-hardening（112/119）** — 7 项保留：T081/T085/T086 DR 演练（需远端/预发集群，不得 mock）、T106 压测容量对照、T107 扩容实测、B004 `mogo up` 全链路回归、B005 backup 脚本真实环境模式。均需真实 docker daemon 全链路与变更审批。
 - [ ] **066 session-capability-preferences（20/21）** — 1 项保留：T-014 知识库/技能权威可见性校验（**口径已定 2026-11-27，不属阻塞待办**——统一为「客户端按可见集合过滤候选 + 服务端只做结构校验」，不新增授权判定）。
 
 ### 1.2 结论
 
 - [x] 67 特性 spec/plan/tasks/quickstart/门禁 全部存在且非空
-- [x] tasks 勾选 1974/1987（99.35%），67/67 五件套齐备（含 11-17 登记的缺件 060/061 已补齐）
+- [x] tasks 勾选 1975/1987（99.40%），67/67 五件套齐备（含 11-17 登记的缺件 060/061 已补齐）
 - [ ] 15 项未勾全部为「真实演练 / 远端压测 / 维护窗口凭据 / 口径已定」类，诚实留空
 
 ---
@@ -71,13 +71,13 @@
 | **admin-api** | **1891 passed / 0 failed** | 修复 `test_admin_session_tenant_id` 后全绿（本地 venv，无 Mongo 不影响） |
 | **chat-api** | **4012 passed / 56 failed / 204 skipped** | 56 项**全部**在 `dsh_runtime/`（DSH node 载体缺失）；approval_kernel 副本测试由 fail→pass；非 dsh_runtime 测试 0 失败 |
 | **sandbox-manager** | **70 passed / 0 failed** | e959f07e 清理 5 个稳定失败后保持全绿 |
-| **document-parser** | 载体受限（本地 venv httpx/starlette 冲突），未取得干净全量 | 同 11-17 保留项 |
+| **document-parser** | **72 passed / 6 skipped / 0 failed（8.33s）** | 2026-12-01 用 `INSTALL_TEST_DEPS_AT_BUILD=true` 测试载体镜像取得干净全量；根因是本地 venv 依赖全空（非 httpx/starlette 版本冲突）。载体问题关闭 |
 
 - [x] **approval_kernel 副本一致**：`test_approval_kernel_copies` 1/1（修复后 5 份全 e556）
 - [x] **chat pg_compat 容错回归**：`tests/core/test_pg_compat_lenient.py` 3/3（NaN/-0/损坏/Infinity 全归 0，合法数据不动）
 - [x] **admin 隔离修复**：`test_admin_session_tenant_id` 2/2 全绿
 - [ ] **chat dsh_runtime 56 项**：DSH node 载体差异（需 linux node v24 + 735MB node_modules 载体），**非产品回归**，与 11-17 同口径保留
-- [ ] **document-parser 载体受限**：本地 venv 依赖冲突，未取得干净全量
+- [x] **document-parser 载体受限 → 已关闭（2026-12-01）**：用 `INSTALL_TEST_DEPS_AT_BUILD=true` 构建测试载体镜像（httpx 0.28.1 / starlette 1.7.0 一致），挂载 tests 跑出 **72 passed / 6 skipped / 0 failed**。根因是本地 venv 依赖全空，非版本冲突。
 
 ### 失败归因（不掩盖）
 
@@ -111,7 +111,7 @@
 ## 5. D7 文档一致性（逐条勾）
 
 - [x] 特性数口径 67（README 中英 / INDEX 一致）
-- [x] 勾选率 1974/1987（99.35%）已登记本报告
+- [x] 勾选率 1975/1987（99.40%）已登记本报告
 - [x] 版本 8 源 0.2.10 一致
 - [x] 060/061 缺件已补齐（11-17 保留项本轮清零）
 
@@ -130,8 +130,8 @@
 ### 6.2 保留项（不假通过）
 
 - [ ] **chat dsh_runtime 56 项载体差异**：需 linux node v24 + node_modules 载体，非产品回归；建议用 11-17 同口径载体重跑取干净基线
-- [ ] **document-parser 载体受限**：本地 venv 依赖冲突
-- [ ] **017/024/066 保留勾选**：真实演练 / 远端 DR/压测 / 维护窗口凭据 / 口径已定
+- [x] **document-parser 载体受限 → 2026-12-01 关闭**：测试载体镜像 `INSTALL_TEST_DEPS_AT_BUILD=true` 跑出 72 passed / 6 skipped / 0 failed
+- [ ] **017/024/066 保留勾选**：**017 T043 已于 2026-12-01 实跑关闭**（证据 `pending-review/t043-drill-2026-12-01.md`）；066 T-014 口径已定非阻塞；剩余 017 T031/T042/T045/T046 与 024 DR/压测/全链路类仍需维护窗口 / 远端隔离环境 / 真实浏览器凭据，诚实留空
 - [ ] **远程 172.17.5.96 部署栈端到端验收**：仍待 PanWeiDB 恢复（本轮 colima 侧等价验证已完成）
 
 ---
@@ -139,7 +139,7 @@
 ## 7. 发布就绪结论（逐条勾）
 
 - [x] 67 特性 spec/plan/tasks/quickstart/门禁 67/67 齐备
-- [x] tasks 勾选 1974/1987（99.35%），15 项未勾为环境/窗口/凭据类，诚实留空
+- [x] tasks 勾选 1975/1987（99.40%），14 项未勾为环境/窗口/凭据类，诚实留空
 - [x] 版本 8 源 0.2.10 一致
 - [x] colima 生产接线全绿（12 容器、镜像 tag、网关契约四轮、drift/baseline、部署状态页）
 - [x] 本轮 3 类修复（QA-1 P0 / QA-2 P1 / QA-3 P2）均附复验证据，未引入回归
