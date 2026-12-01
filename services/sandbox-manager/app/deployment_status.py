@@ -51,12 +51,25 @@ def inventory(engine: DockerEngine) -> dict:
     expected_images = recorded_images()
     record = deployment_record()
     sandbox_enabled = "sandbox-manager" in rows or "sandbox-egress" in rows
+    # image-ids.txt 由部署脚本按「本次升级实际启动的容器」写入（见
+    # deploy/cli/deployment-status.sh mogo_record_deployment），它是本次部署
+    # 拓扑的权威清单。profile 可选服务（mongo=dev、panweidb=panweidb profile）
+    # 不在所选 profile 里时既不在记录里也不会有容器——缺席应视为「未启用」，
+    # 而不是「缺失」告警，否则 panweidb 后端部署的部署状态页永远黄色。
+    # 记录里登记了却没起来的容器，才是真正的「缺失」。
+    optional = {name for name in SERVICES if name not in expected_images}
     services = []
     image_revisions: dict[str, str] = {}
     for name in SERVICES:
         row = rows.get(name)
         if row is None:
-            services.append({"name": name, "status": "disabled" if name in SANDBOX_SERVICES and not sandbox_enabled else "missing"})
+            if name in SANDBOX_SERVICES and not sandbox_enabled:
+                status = "disabled"
+            elif name in optional:
+                status = "disabled"
+            else:
+                status = "missing"
+            services.append({"name": name, "status": status})
             continue
         try:
             details = engine.inspect(row["Id"])

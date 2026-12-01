@@ -44,9 +44,9 @@ def test_running_dsh_version_reads_container_manifest():
 class EngineFake:
     def request(self, method, path, **kwargs):
         if path == "/containers/json":
-            assert json.loads(kwargs["params"]["filters"])["label"] == ["com.docker.compose.project=movo"]
+            assert json.loads(kwargs["params"]["filters"])["label"] == ["com.docker.compose.project=mogo"]
             return Response([{
-                "Id": "container-id", "Image": "movo-chat-api:latest", "ImageID": "sha256:image",
+                "Id": "container-id", "Image": "mogo-chat-api:latest", "ImageID": "sha256:image",
                 "Labels": {"com.docker.compose.service": "chat-api"},
             }])
         if path == "/images/sha256:image/json":
@@ -56,7 +56,7 @@ class EngineFake:
     def inspect(self, container_id):
         assert container_id == "container-id"
         return {
-            "Id": container_id, "Image": "sha256:image", "Config": {"Image": "movo-chat-api:latest"},
+            "Id": container_id, "Image": "sha256:image", "Config": {"Image": "mogo-chat-api:latest"},
             "State": {"Status": "running", "Health": {"Status": "healthy"}, "StartedAt": "2026-11-04T00:00:00Z"},
             "RestartCount": 2,
         }
@@ -69,18 +69,44 @@ def test_inventory_reports_actual_image_and_optional_services(tmp_path, monkeypa
     images.write_text("chat-api sha256:previous\n", encoding="utf-8")
     monkeypatch.setenv("MOGO_DEPLOYMENT_RECORD", str(record))
     monkeypatch.setenv("MOGO_DEPLOYMENT_IMAGES", str(images))
-    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "movo-sandbox-script:latest")
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "mogo-sandbox-script:latest")
     result = inventory(EngineFake())
     chat = next(item for item in result["services"] if item["name"] == "chat-api")
     sandbox = next(item for item in result["services"] if item["name"] == "sandbox-manager")
-    assert (chat["image"], chat["imageId"], chat["restarts"]) == ("movo-chat-api:latest", "sha256:image", 2)
+    assert (chat["image"], chat["imageId"], chat["restarts"]) == ("mogo-chat-api:latest", "sha256:image", 2)
     assert chat["versionMismatch"] is True
     assert chat["revision"] == "d4ccf30a6bc26737ee6a9a6092067b5f0345d288"
     assert result["deployment"]["commit"] == chat["revision"]
     assert sandbox["status"] == "disabled"
+    # mongo 不在 image-ids.txt（panweidb 后端部署不含栈内 mongo）且无容器：
+    # 应标「未启用」而不是「缺失」告警，否则部署状态页永远黄色。
+    mongo = next(item for item in result["services"] if item["name"] == "mongo")
+    assert mongo["status"] == "disabled"
     assert result["deployment"]["version"] == "latest"
     assert result["scriptImage"]["available"] is False
     assert [image["kind"] for image in result["sandboxImages"]] == ["general", "plugin"]
+
+
+def test_inventory_reports_recorded_service_absent_as_missing(tmp_path, monkeypatch):
+    """image-ids.txt 里登记过的服务缺席才是「缺失」；未登记的缺席=未启用。"""
+    record = tmp_path / "deployment.json"
+    record.write_text('{"upgradedAt":"2026-11-04T00:00:00Z","version":"latest"}', encoding="utf-8")
+    images = tmp_path / "image-ids.txt"
+    images.write_text(
+        "chat-api sha256:image\nmongo sha256:mongo-image\ngateway sha256:gateway-image\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MOGO_DEPLOYMENT_RECORD", str(record))
+    monkeypatch.setenv("MOGO_DEPLOYMENT_IMAGES", str(images))
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "mogo-sandbox-script:latest")
+    result = inventory(EngineFake())
+    by_name = {item["name"]: item for item in result["services"]}
+    # mongo 登记过但没起来：真缺失。
+    assert by_name["mongo"]["status"] == "missing"
+    # gateway 登记过但没起来：真缺失。
+    assert by_name["gateway"]["status"] == "missing"
+    # weaviate 既没登记也没容器（部署未包含）：未启用。
+    assert by_name["weaviate"]["status"] == "disabled"
 
 
 @pytest.mark.parametrize("contents", ["null", "[]"])
@@ -88,7 +114,7 @@ def test_inventory_survives_non_object_deployment_record(tmp_path, monkeypatch, 
     record = tmp_path / "deployment.json"
     record.write_text(contents, encoding="utf-8")
     monkeypatch.setenv("MOGO_DEPLOYMENT_RECORD", str(record))
-    monkeypatch.setenv("MOGO_SANDBOX_COMPOSE_PROJECT", "movo")
+    monkeypatch.setenv("MOGO_SANDBOX_COMPOSE_PROJECT", "mogo")
 
     result = inventory(EngineFake())
 
@@ -121,6 +147,8 @@ def test_sandbox_images_include_a_prepared_skill_image(tmp_path, monkeypatch):
             names = {
                 "/images/base:latest/json": "sha256:base",
                 "/images/runtime:latest/json": "sha256:runtime",
+                # movo-skill-deps 是产品内置的 skill 依赖镜像名（见
+                # sandbox_image_inventory.py），不是 MOGO_ 前缀改名的对象。
                 f"/images/movo-skill-deps:{tag}/json": "sha256:prepared",
             }
             return Response({"Id": names[path]})
