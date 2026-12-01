@@ -42,13 +42,27 @@ import logging
 import secrets
 from app.core.ids import generate_hex32_id
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Callable, Literal, Optional
 
 from app.common.shared_constants import utc_now
 
 logger = logging.getLogger(__name__)
+
+
+def _to_aware_utc(dt: datetime | None) -> datetime | None:
+    """将 naive datetime 归一化为 timezone-aware UTC。
+
+    MongoDB 驱动默认将 ISODate 解码为 naive UTC datetime（``tzinfo=None``），
+    而 :func:`utc_now` 返回 aware datetime；二者直接比较会触发
+    ``TypeError: can't compare offset-naive and offset-aware datetimes``。
+    本函数在比较前统一归一化，避免该错误。
+    """
+    if dt is not None and dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
 
 #: 内核专属集合——与旧 ``gate_approvals`` / ``portal_requests`` 隔离，存量数据不热迁移（E2）。
 TICKETS_COLLECTION = "approval_tickets"
@@ -456,22 +470,33 @@ class ApprovalKernel:
         source: ApprovalSource,
         source_id: str,
         tenant_id: str,
-        token: str,
+        token: str = "",
         actor_id: str,
         approved: bool,
         reason: str = "",
+        ticket_id: str = "",
     ) -> ApprovalOutcome:
-        """审批人决策（approve/deny），带身份校验 + revision 原子推进（056 R-1/R-2/R-5）。"""
+        """审批人决策（approve/deny），带身份校验 + revision 原子推进（056 R-1/R-2/R-5）。
+
+        定位票据有两种方式（其余校验/会签/原子 CAS/审计全部共用）：
+        - ``token``（内部 /gatekeeper/decide，持一次性票据原文）→ token_hash 匹配；
+        - ``ticket_id``（管理端 JWT 决策，只有票据 ID、无原文）→ ticket_id 匹配。
+        二者都带 tenant_id + source + state 约束，避免越权定位。
+        """
         collection = self._tickets()
-        doc = await collection.find_one(
-            {
-                "source": source.value,
-                "source_id": str(source_id),
-                "tenant_id": str(tenant_id),
-                "token_hash": _token_hash(token),
-                "state": {"$in": _DECIDABLE_STATES},
-            }
-        )
+        locator: dict[str, Any] = {
+            "source": source.value,
+            "tenant_id": str(tenant_id),
+            "state": {"$in": _DECIDABLE_STATES},
+        }
+        if ticket_id:
+            locator["ticket_id"] = str(ticket_id)
+            if source_id:
+                locator["source_id"] = str(source_id)
+        else:
+            locator["source_id"] = str(source_id)
+            locator["token_hash"] = _token_hash(token)
+        doc = await collection.find_one(locator)
         if doc is None:
             raise ApprovalNotFoundError("approval ticket not found or not pending", source_id=str(source_id))
         approver = str(doc.get("approver_id") or "")
@@ -490,7 +515,7 @@ class ApprovalKernel:
                 source_id=str(source_id), actor_id=str(actor_id),
             )
         # fail-closed：已过 deadline 的票据哪怕仍是 pending 也不得批准。
-        if doc.get("deadline") and doc["deadline"] < self._clock():
+        if doc.get("deadline") and _to_aware_utc(doc["deadline"]) < self._clock():
             await self._expire(doc, reason="decide_after_deadline")
             raise ApprovalConflictError("approval ticket expired", source_id=str(source_id))
 
@@ -620,7 +645,7 @@ class ApprovalKernel:
         now = self._clock()
         # fail-closed：批准后过了 deadline 的票据同样不得消费（防止挂起轮次
         # 无限期滞留批准态），并原子收敛为 expired。
-        if doc.get("deadline") and doc["deadline"] < now:
+        if doc.get("deadline") and _to_aware_utc(doc["deadline"]) < now:
             result = await collection.update_one(
                 {"_id": doc["_id"], "state": ApprovalState.APPROVED.value, "revision": expected},
                 {

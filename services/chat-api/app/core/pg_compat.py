@@ -1213,8 +1213,11 @@ class _AggregationCompiler:
                 )
             handler(spec)
         order = f" ORDER BY {self._order_sql()}" if self._order else ""
-        # 最终只取 doc 一列：`_fetch()` 读的是第 0 列（与 find 的 SELECT doc 一致）。
-        return f"WITH {', '.join(self._ctes)} SELECT doc FROM {self._src}{order}"
+        # 最终只取 doc 一列，但显式转 text：PanWeiDB 的 sum(numeric) 偶尔产出
+        # 非法 jsonb 数值文本（-0 / -000… / :267000…），psycopg 的 jsonb loader
+        # 会在 fetchall 阶段直接 JSONDecodeError。以 text 取回后由
+        # _decode() 的容错解析清洗，避免整页 500（2026-11-30 实测，admin 侧 9751e59d）。
+        return f"WITH {', '.join(self._ctes)} SELECT doc::text FROM {self._src}{order}"
 
     # -- 阶段 ------------------------------------------------------------
     def _stage_match(self, spec: Any) -> None:
@@ -1701,10 +1704,48 @@ class PgCollection:
         """本表的 ``[(doc_key, column)]``（1:1，顺序即 SELECT 列顺序）。"""
         return list(self._columns.items())
 
+    #: 匹配 JSON 对象里「值位置」的非法数值 token（openGauss 的 -0 / -000… /
+    #: :267000… / 纯 000… 等损坏文本），供容错解析兜底。合法数值先经
+    #: 匹配 JSON 值位置（``:`` / ``,`` / ``[`` 之后）的数值 token，含 openGauss
+    #: 损坏形态（``-0`` / ``-000…`` / ``:267000…``）。合法数值验证后原样保留。
+    _BAD_JSON_NUMBER = re.compile(r"((?::|,|\[)\s*)(-?(?:[0-9:.*]+))(\s*[,}\]])")
+    #: JSON 非标准常量（openGauss 偶发产出），先归一为 0 再做数值清洗。
+    _JSON_CONSTANT = re.compile(r"(?<![A-Za-z0-9_])(?:NaN|-?Infinity)(?![A-Za-z0-9_])")
+
     @staticmethod
-    def _decode(doc: Any) -> dict[str, Any]:
+    def _reject_constant(value: str) -> Any:
+        """拒绝 JSON 非标准常量（Python json 默认把 NaN/Infinity 解析成 float）。"""
+        raise ValueError(f"非法 JSON 常量：{value}")
+
+    @classmethod
+    def _loads_jsonb_lenient(cls, text: str) -> Any:
+        """解析 jsonb 文本；非法数值 token 归一为 0（PanWeiDB 兼容兜底）。
+
+        openGauss 3.2 的 ``sum(numeric)`` 在全零/边界分组上偶发产出非法 JSON
+        数值（``-0``、``-000000…``、``:267000…``）或 ``NaN``；psycopg 的严格
+        jsonb loader 会抛 ``JSONDecodeError``，而 Python json 又把 ``NaN``
+        静默解析成 float（下游 ``int()`` 报 "cannot convert float NaN"）。
+        因此先用 ``parse_constant`` 严格解析；失败才把值位置的损坏数值 token
+        清洗为 0。正常数据不受影响。（与 admin-api pg_compat 同步，9751e59d）
+        """
+        try:
+            return json.loads(text, parse_constant=cls._reject_constant)
+        except (json.JSONDecodeError, ValueError):
+            text = cls._JSON_CONSTANT.sub("0", text)
+
+            def repl(m: re.Match[str]) -> str:
+                token = m.group(2)
+                try:
+                    json.loads(token, parse_constant=cls._reject_constant)
+                    return m.group(0)
+                except (json.JSONDecodeError, ValueError):
+                    return f"{m.group(1)}0{m.group(3)}"
+            return json.loads(cls._BAD_JSON_NUMBER.sub(repl, text), parse_constant=cls._reject_constant)
+
+    @classmethod
+    def _decode(cls, doc: Any) -> dict[str, Any]:
         if isinstance(doc, str):
-            doc = json.loads(doc)
+            doc = cls._loads_jsonb_lenient(doc)
         return dict(doc or {})
 
     async def _fetch(self, sql: str, params: Sequence[Any]) -> list[dict[str, Any]]:

@@ -26,6 +26,12 @@ def captured_session(monkeypatch) -> dict:
         calls.append(kwargs)
 
     monkeypatch.setattr(auth_routes, "create_session", fake_create_session)
+    # 本测试只验证参数契约，不触真实数据库：`_issue_login_response` 内
+    # `mfa_gate.evaluate_login_gate(get_db(), ...)` 会把真实 get_db() 当参数
+    # 传入（即便闸门已 mock 成放行，get_db() 仍会先求值）。本地无数据后端
+    # 配置时 get_db() 回退 Mongo 空 URI 即抛 ConfigurationError——把 get_db
+    # 也 mock 掉，使测试与数据后端解耦（colima/panweidb 生产下本就可用）。
+    monkeypatch.setattr(auth_routes, "get_db", lambda: object())
     return calls
 
 
