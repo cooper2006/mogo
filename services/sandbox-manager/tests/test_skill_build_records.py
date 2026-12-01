@@ -70,7 +70,7 @@ def test_live_build_output_is_available_before_attempt_finishes():
     class Engine:
         def request(self, method, path, **kwargs):
             assert (method, path) == ("GET", "/containers/json")
-            assert "movo.role=skill-dependency-build" in kwargs["params"]["filters"]
+            assert "mogo.role=skill-dependency-build" in kwargs["params"]["filters"]
             return type("Response", (), {"json": lambda self: [{"Id": "active-build"}]})()
 
         def recent_logs(self, container_id):

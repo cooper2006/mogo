@@ -34,7 +34,9 @@ class OfflinePackageStore:
             (self.root / kind).mkdir(parents=True, exist_ok=True)
             (self.root / kind).chmod(0o777)
         for kind in ("apt-archives", "apt-lists"):
-            (self.root / kind / "partial").mkdir(exist_ok=True)
+            # exist_ok=True 保证重复构造（应用启动/请求内再次实例化）幂等，
+            # 不因目录已存在而炸（EEXIST）。
+            (self.root / kind / "partial").mkdir(parents=True, exist_ok=True)
         self._write_npm_config()
 
     @property

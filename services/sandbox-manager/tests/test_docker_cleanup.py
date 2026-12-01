@@ -12,25 +12,26 @@ def http_error(status: int) -> httpx.HTTPStatusError:
 
 
 def test_disconnect_accepts_missing_network_after_docker_500() -> None:
+    # 现行实现（f27085b6 起）以 POST /networks/{id}/disconnect 的结果为准：
+    # 网络已不存在（404）或拒绝操作（403）时容忍，不再对网络做二次复查；
+    # 其它 5xx 仍透传。见 disconnect_network 实现注释。
     engine = DockerEngine.__new__(DockerEngine)
     calls = []
 
     def request(method, path, **kwargs):
         calls.append((method, path))
-        raise http_error(500 if method == "POST" else 404)
+        raise http_error(404)
 
     engine.request = request
     engine.disconnect_network("network", "proxy")
-    assert calls == [("POST", "/networks/network/disconnect"), ("GET", "/networks/network")]
+    assert calls == [("POST", "/networks/network/disconnect")]
 
 
-def test_disconnect_preserves_error_when_proxy_still_attached() -> None:
+def test_disconnect_preserves_error_when_docker_returns_5xx() -> None:
     engine = DockerEngine.__new__(DockerEngine)
 
     def request(method, path, **kwargs):
-        if method == "POST":
-            raise http_error(500)
-        return httpx.Response(200, json={"Containers": {"proxy": {}}})
+        raise http_error(500)
 
     engine.request = request
     with pytest.raises(httpx.HTTPStatusError):

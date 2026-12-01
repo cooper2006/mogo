@@ -103,6 +103,15 @@ class DockerEngine:
             if exc.response.status_code != 404:
                 raise
 
+    def create_outbound_network(self, name: str) -> str:
+        """任务脚本专用网络：允许外部访问（e4a0b4fc 起开放出网沙箱）。"""
+        payload = {
+            "Name": name, "Driver": "bridge", "Internal": False,
+            "CheckDuplicate": True,
+            "Labels": {"mogo.role": "sandbox-script-network"},
+        }
+        return self.request("POST", "/networks/create", json=payload).json()["Id"]
+
     def create_internal_network(self, name: str) -> str:
         payload = {
             "Name": name, "Driver": "bridge", "Internal": True,
