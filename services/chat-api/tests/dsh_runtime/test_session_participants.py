@@ -263,7 +263,7 @@ def test_database_isolation_second_witness_sees_a_clean_database(real_mongo_db):
 
 def test_fixture_yields_a_real_motor_database(real_mongo_db):
     harness = real_mongo_db
-    assert harness.db.name.startswith("movo_test_")
+    assert harness.db.name.startswith("mogo_test_")
     build_info = harness.run(harness.db.client.admin.command("buildInfo"))
     major, minor = (int(part) for part in build_info["version"].split(".")[:2])
     # partialFilterExpression indexes need MongoDB >= 3.2.

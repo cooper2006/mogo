@@ -49,7 +49,7 @@ def test_profile_compiler_resolves_an_authorized_default_for_the_user() -> None:
         assert catalog.selected == "model-allowed"
         assert snapshot.model_instance_id == "model-allowed"
         assert policy.calls == [{
-            "tenant_id": "tenant-a",
+            "main_id": "tenant-a",
             "user_id": "user-a",
             "model_id": None,
             "capability": "chat",

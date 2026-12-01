@@ -161,7 +161,7 @@ def test_enabling_old_plugin_requires_current_dsh_assessment(monkeypatch):
 
 def test_personal_plugin_access_endpoint_reads_enterprise_gate(monkeypatch):
     async def denied(**kwargs):
-        assert kwargs == {"tenant_id": "tenant", "user_id": "user", "capability": "plugin.runtime"}
+        assert kwargs == {"main_id": "tenant", "user_id": "user", "capability": "plugin.runtime"}
         return False
 
     monkeypatch.setattr(dsh_plugins, "execution_is_allowed", denied)
