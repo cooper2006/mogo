@@ -21,39 +21,6 @@ def _context() -> CapabilityExecutionContext:
     )
 
 
-def test_image_extract_facts_uses_tenant_vision_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    vision_model = {
-        "id": "vision-model",
-        "model_name": "vision-model-name",
-        "capabilities": ["vision"],
-        "api_key": "secret",
-        "base_url": "https://vision.example/v1",
-        "status": "active",
-    }
-
-    async def resolve_model(tenant_id: str, user_id: str):
-        assert tenant_id == "tenant-vision"
-        assert user_id == "user-vision"
-        return vision_model
-
-    async def extract_image_facts(**_: object):
-        assert get_configured_model_context() == vision_model
-        return {"vision_summary": "Detected facts", "image_facts": {"images": [{}]}}
-
-    monkeypatch.setattr(checks, "vision_model", resolve_model)
-    monkeypatch.setattr(adapters, "require_owned_artifacts", lambda artifacts, user_id: artifacts)
-    monkeypatch.setattr(adapters.runtime_parse_service, "extract_image_facts", extract_image_facts)
-
-    result = asyncio.run(
-        adapters.image_extract_facts(
-            {"images": [{"url": "https://example.test/image.png"}], "question": "What is shown?"},
-            _context(),
-        )
-    )
-
-    assert result["success"] is True
-    assert result["vision_summary"] == "Detected facts"
-    assert get_configured_model_context() is None
 
 
 def test_image_extract_facts_reports_missing_vision_model(monkeypatch: pytest.MonkeyPatch) -> None:

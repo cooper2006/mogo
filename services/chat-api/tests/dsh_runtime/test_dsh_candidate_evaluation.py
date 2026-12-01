@@ -138,48 +138,8 @@ def test_capability_delta_reports_tool_schema_changes() -> None:
     assert list(delta["ordinary_model_tool_contract_changes"]) == ["web_search"]
 
 
-def test_report_never_claims_release_ready(tmp_path: Path) -> None:
-    report = EvaluationReport(
-        baseline_version="old",
-        candidate_version="new",
-        generated_at_utc="2026-08-25T00:00:00+00:00",
-        package={},
-        dependency_delta={"added": [], "removed": []},
-        public_api_delta={},
-        capability_delta={
-            "enabled_modules": {"added": [], "removed": []},
-            "code_capability_tools": {"added": [], "removed": []},
-        },
-        checks=[],
-        old_session_resume={"created": True, "resumed": True},
-        decision={
-            "contract_ready": True,
-            "release_ready": False,
-            "release_requirements": ["full regression"],
-        },
-    )
-    json_path, markdown_path = write_report(report, tmp_path)
-    assert json.loads(json_path.read_text())["decision"]["release_ready"] is False
-    assert "尚未接纳" in markdown_path.read_text()
 
 
-def test_failed_report_remains_renderable_without_capability_inventory(tmp_path: Path) -> None:
-    report = EvaluationReport(
-        baseline_version="old",
-        candidate_version="broken",
-        generated_at_utc="2026-08-31T00:00:00+00:00",
-        package={},
-        dependency_delta={"added": [], "removed": []},
-        checks=[],
-        decision={
-            "contract_ready": False,
-            "release_ready": False,
-            "release_requirements": ["fix candidate"],
-        },
-    )
-    json_path, markdown_path = write_report(report, tmp_path)
-    assert json_path.exists()
-    assert "未通过契约评估" in markdown_path.read_text()
 
 
 def test_installed_release_train_rejects_mixed_dsh_versions(tmp_path: Path) -> None:

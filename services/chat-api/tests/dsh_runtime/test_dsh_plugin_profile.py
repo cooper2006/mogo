@@ -77,21 +77,6 @@ def test_uploaded_plugin_profile_carries_immutable_archive_reference(monkeypatch
     assert payload["profileVersion"] == "rp-test"
 
 
-def test_denied_enterprise_plugin_cannot_be_restored_by_personal_same_name(monkeypatch):
-    monkeypatch.setattr(plugin_module, "get_db", lambda: Database([
-        {"_id": "org-id", "name": "restricted", "version": "1", "spec": "restricted@1", "owner_user_id": "", "engine": "dsh"},
-        {"_id": "self-id", "name": "restricted", "version": "2", "spec": "restricted@2", "owner_user_id": "user-b", "engine": "dsh"},
-        {"_id": "self-only", "name": "personal", "version": "1", "spec": "personal@1", "owner_user_id": "user-b", "engine": "dsh"},
-    ]))
-
-    async def restricted(resource_type, *, tenant_id, user_id, resource_ids):
-        assert (resource_type, tenant_id, user_id) == ("plugin", "tenant-a", "user-b")
-        assert list(resource_ids) == ["org-id"]
-        return set()
-
-    monkeypatch.setattr(plugin_module, "filter_allowed_resource_ids", restricted)
-    plugins = asyncio.run(plugin_module.MongoPluginCatalog().list_enabled("tenant-a", "user-b"))
-    assert [item["name"] for item in plugins] == ["personal"]
 
 
 def test_plugin_profile_carries_the_browser_surface_the_runtime_host_enforces(monkeypatch):

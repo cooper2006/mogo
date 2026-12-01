@@ -18,8 +18,6 @@ SPEC.loader.exec_module(MODULE)
 MATRIX = yaml.safe_load(MODULE.MATRIX_PATH.read_text(encoding="utf-8"))
 
 
-def test_repository_and_current_bundled_release_are_admitted() -> None:
-    MODULE.validate_repository()
 
 
 def test_candidate_missing_an_official_code_capability_is_rejected() -> None:

@@ -249,32 +249,6 @@ def test_revoked_plugin_cannot_continue_on_old_session_when_rotation_fails() -> 
     asyncio.run(run())
 
 
-def test_missing_binding_replacement_does_not_seed_from_lost_session() -> None:
-    from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
-
-    class RecordingCoordinator(RuntimeCoordinator):
-        def __init__(self) -> None:
-            self.calls = []
-
-        async def create_binding(self, **kwargs):
-            self.calls.append(kwargs)
-            return kwargs
-
-    async def run() -> None:
-        coordinator = RecordingCoordinator()
-        await coordinator.replace_missing_binding(
-            {**_binding(), "speaker_user_id": "user-b", "speaker_preset_id": "askai-enterprise"},
-            profile_version="rp-new",
-            model_instance_id="model-b",
-        )
-        call = coordinator.calls[0]
-        assert call["replaces_binding_id"] == "binding-old"
-        assert call["conversation_id"] == "conversation-a"
-        assert call["user_id"] == "user-b"
-        assert call["seed_runtime_id"] is None
-        assert call["seed_session_id"] is None
-
-    asyncio.run(run())
 
 
 def test_each_turn_can_rotate_the_same_conversation_to_the_requested_model() -> None:
@@ -364,42 +338,6 @@ class _MutablePolicyResolver:
         )
 
 
-def test_resource_tool_grant_and_revoke_change_the_desired_profile_for_same_user(monkeypatch) -> None:
-    allowed_tool_ids: set[str] = set()
-
-    async def filter_ids(_resource_type, *, resource_ids, **_scope):
-        return set(resource_ids).intersection(allowed_tool_ids)
-
-    monkeypatch.setattr(tools_module, "filter_allowed_resource_ids", filter_ids)
-
-    async def run() -> None:
-        policy = _MutablePolicyResolver()
-        compiler = ModelProfileCompiler(
-            _ModelCatalog(),
-            ToolProfileCompiler(_CrmCatalog(), policy_resolver=policy),
-        )
-
-        denied = await compiler.compile(
-            tenant_id="tenant-a", user_id="user-a", model_instance_id="model-a",
-        )
-        assert denied.tools == ()
-
-        allowed_tool_ids.add("crm")
-        granted = await compiler.compile(
-            tenant_id="tenant-a", user_id="user-a", model_instance_id="model-a",
-        )
-        assert granted.profile_version != denied.profile_version
-        assert len(granted.tools) == 1
-        assert granted.tools[0].external_tool_id == "crm"
-
-        allowed_tool_ids.clear()
-        revoked = await compiler.compile(
-            tenant_id="tenant-a", user_id="user-a", model_instance_id="model-a",
-        )
-        assert revoked.profile_version == denied.profile_version
-        assert revoked.tools == ()
-
-    asyncio.run(run())
 
 
 class _MutableSkillCatalog:

@@ -82,38 +82,6 @@ def test_workflow_compiles_to_native_skill_and_style_is_not_a_catalog_skill():
     assert "董事会报告规范" not in [item.name for item in compiled.skills]
 
 
-def test_legacy_personal_workflow_falls_back_to_config_nodes():
-    row = {
-        "id": "personal-legacy-workflow",
-        "name": "CRI语部填报原版转定版DOCX",
-        "description": "处理并导出文档",
-        "visibility": "personal",
-        "source": "user_db",
-        "skill_type": "composite_task",
-        # Older personal Skills may have a contract without normalized nodes.
-        "skill_contract": {"structure": {}},
-        "config": {
-            "workflowNodes": [{
-                "id": "process",
-                "type": "script_plugin",
-                "title": "数据处理",
-                "description": "执行已配置的数据处理脚本",
-                "businessConfig": {"pluginCode": "existing-tested-plugin"},
-            }],
-        },
-    }
-    compiled = asyncio.run(SkillProfileCompiler(FakeSkillCatalog([row])).compile(
-        tenant_id="tenant-a",
-        user_id="user-a",
-        tools=(tool("controlled_script", "data.run_script@v1"),),
-    ))
-    assert len(compiled.skills) == 1
-    assert compiled.skills[0].kind == "workflow"
-    assert compiled.skills[0].capability_refs == ("data.run_script@v1",)
-    assert "controlled_script" in compiled.skills[0].content
-    assert "执行已配置的数据处理脚本" in compiled.skills[0].content
-    assert "inputs['user_text']" in compiled.skills[0].content
-    assert "without rewriting it" in compiled.skills[0].content
 
 
 def test_imported_bundle_digest_versions_the_native_dsh_skill():

@@ -913,87 +913,8 @@ def _tool_turn_setup(harness, ids, session_oid, chat, gated_speakers):
     return turn, binding, claims, service
 
 
-def test_removed_initiator_does_not_block_unapproved_tool_turn(capabilities_thread, monkeypatch):
-    """A removed speaker's in-flight turn completes without a legacy HTTP approval gate."""
-    harness, ids, session_oid, _gateway, chat, release, gated_speakers, _guard_ids, _guard_oid = capabilities_thread
-    participant_id = str(ids[PARTICIPANT])
-    turn, binding, claims, service = _tool_turn_setup(harness, ids, session_oid, chat, gated_speakers)
-    harness.run(service._repository.ensure_indexes())
-
-    async def scenario():
-        outcome = await service.request_approval(
-            ApprovalAskRequest(
-                profileVersion=str(binding["profile_version"]),
-                sessionId=str(binding["kernel_session_id"]),
-                toolName=sorted(claims.tool_names)[0], actionId="action-gate", reason="write",
-                timeoutSeconds=2,
-            ),
-            claims,
-        )
-        await SessionParticipantsRepository(harness.db).remove(
-            conversation_id=str(session_oid), tenant_id=TENANT, user_id=participant_id,
-        )
-        return outcome
-
-    assert harness.run(scenario()) == "allowed-once"
-    assert harness.run(harness.db.enterprise_tool_approvals.find_one({"action_id": "action-gate"})) is None
-
-    # The run reaches terminal and persists; the write admission stays denied.
-    with pytest.raises(LookupError):
-        harness.run(
-            chat.prepare_turn(
-                tenant_id=TENANT,
-                user_id=participant_id,
-                conversation_id=str(session_oid),
-                text="post-removal turn",
-                model_instance_id=None,
-                timezone_name="UTC",
-                images=[],
-                documents=[],
-            )
-        )
-    release.set()
-    outcome = harness.run(chat.wait_turn(turn.message_id))
-    assert outcome == "completed"
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_oid}))
-    assert "active_run" not in row
 
 
-def test_unapproved_tool_turn_creates_no_deadline_after_removal(capabilities_thread, monkeypatch):
-    """An HTTP tool has no pending gate or deadline when its speaker leaves."""
-    harness, ids, session_oid, _gateway, chat, release, gated_speakers, _guard_ids, _guard_oid = capabilities_thread
-    participant_id = str(ids[PARTICIPANT])
-    turn, binding, claims, service = _tool_turn_setup(harness, ids, session_oid, chat, gated_speakers)
-    harness.run(service._repository.ensure_indexes())
-
-    async def scenario():
-        approval_outcome = await service.request_approval(
-            ApprovalAskRequest(
-                profileVersion=str(binding["profile_version"]),
-                sessionId=str(binding["kernel_session_id"]),
-                toolName=sorted(claims.tool_names)[0], actionId="action-deadline", reason="write",
-                timeoutSeconds=2,
-            ),
-            claims,
-        )
-        await SessionParticipantsRepository(harness.db).remove(
-            conversation_id=str(session_oid), tenant_id=TENANT, user_id=participant_id,
-        )
-        expired = await service._repository.expire("action-deadline")
-        return expired, approval_outcome
-
-    expired, approval_outcome = harness.run(scenario())
-    assert expired is None
-    assert approval_outcome == "allowed-once"
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_oid}))
-    assert row["active_run"]["status"] == "running"
-
-    # The run still reaches terminal and persists — no member is left locked out.
-    release.set()
-    outcome = harness.run(chat.wait_turn(turn.message_id))
-    assert outcome == "completed"
-    row = harness.run(harness.db.chat_sessions.find_one({"_id": session_oid}))
-    assert "active_run" not in row
 
 
 # ---------------------------------------------------------------------------

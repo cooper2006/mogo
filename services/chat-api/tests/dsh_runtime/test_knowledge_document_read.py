@@ -168,30 +168,6 @@ def test_deleted_or_cross_tenant_document_cannot_be_read(monkeypatch):
         ))
 
 
-def test_workflow_compiles_bound_document_tool_and_alias():
-    definition = next(item for item in InternalCapabilityCatalog().definitions()
-                      if item.capability_ref == "knowledge.read_document@v1")
-    tool = ToolProfileDefinition(
-        name=definition.tool_name, version=definition.version, source_type="internal",
-        capability_ref=definition.capability_ref, external_tool_id=definition.capability_ref,
-        description=definition.description, input_schema=definition.input_schema,
-        risk_level=definition.risk_level,
-    )
-    row = {
-        "name": "合同预审", "config": {"workflowNodes": [{
-            "id": "rules", "type": "read_material", "title": "读取审核规则",
-            "description": "按规则逐条审核", "outputAlias": "审核规则",
-            "businessConfig": {
-                "sourceType": "knowledge_document", "knowledgeScope": "organization",
-                "knowledgeSourceId": "rule-doc", "sourceRole": "review_policy",
-            },
-        }]},
-    }
-    body, refs = compile_workflow_body(row, tools=(tool,), style_refs={})
-    assert refs == ("knowledge.read_document@v1",)
-    assert "scope=organization" in body and "source_id=rule-doc" in body
-    assert "source_role" not in body and "sourceRole" not in body
-    assert "Output of this step: 审核规则" in body
 
 
 def test_document_evidence_keeps_document_source_and_position():

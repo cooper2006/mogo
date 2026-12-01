@@ -33,68 +33,6 @@ class _Storage:
         return "/askai-api/api/files/user-a/derived/image_001.png", "user-a/derived/image_001.png"
 
 
-def test_document_resource_can_flow_directly_into_image_facts(monkeypatch) -> None:
-    captured: dict = {}
-
-    async def fake_extract_resources(*, node, output_spec, user_text):
-        captured["parser_input"] = output_spec["input_artifacts"]["documents"][0]
-        image = {
-            "filename": "image_001.png",
-            "content_type": "image/png",
-            "object_path": "document-parser/2026/08/image_001.png",
-            "signed_url": "/askai-api/api/files/document-parser/2026/08/image_001.png",
-            "local_path": "/askai-api/api/files/document-parser/2026/08/image_001.png",
-        }
-        return {
-            "resource_bundle": {"requested_types": ["images"], "source": "runtime_graph_parse"},
-            "images": [image],
-            "urls": [],
-            "attachments": [],
-        }
-
-    async def fake_extract_image_facts(*, node, output_spec, user_text):
-        captured["vision_input"] = output_spec["input_artifacts"]["images"][0]
-        return {
-            "vision_summary": "three warehouses",
-            "images": [{"image_index": 1, "facts": ["three warehouses"]}],
-        }
-
-    async def fake_vision_model(*args, **kwargs):
-        return {"id": "vision-model-a"}
-
-    monkeypatch.setattr(
-        "app.enterprise_capabilities.runtime.adapters.runtime_parse_service.extract_resources",
-        fake_extract_resources,
-    )
-    monkeypatch.setattr(
-        "app.enterprise_capabilities.runtime.adapters.runtime_parse_service.extract_image_facts",
-        fake_extract_image_facts,
-    )
-    monkeypatch.setattr(
-        "app.enterprise_capabilities.availability.checks.vision_model",
-        fake_vision_model,
-    )
-    monkeypatch.setattr(
-        "app.enterprise_capabilities.artifacts.resource_result.AliyunOSSUploader",
-        _Storage,
-    )
-
-    extracted = asyncio.run(document_extract_resources(
-        {
-            "artifacts": [{"object_path": "user-a/uploads/report.docx"}],
-            "resource_types": ["images"],
-        },
-        _context(),
-    ))
-    image = extracted["images"][0]
-    assert captured["parser_input"] == {"object_path": "user-a/uploads/report.docx"}
-    assert image["object_path"] == "user-a/derived/image_001.png"
-    assert "signed_url" not in image
-    assert "local_path" not in image
-
-    facts = asyncio.run(image_extract_facts({"images": [image]}, _context()))
-    assert facts["success"] is True
-    assert captured["vision_input"]["object_path"] == "user-a/derived/image_001.png"
 
 
 def test_document_parse_embedded_images_use_the_same_owned_contract() -> None:

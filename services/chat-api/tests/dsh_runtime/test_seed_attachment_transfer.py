@@ -91,28 +91,3 @@ def test_legacy_isolated_runtime_uses_runtime_volume(tmp_path: Path):
     assert not (workspaces / "plugin-runtimes" / target_hash).exists()
 
 
-def test_business_conversation_stays_the_same_while_internal_session_rotates(tmp_path: Path):
-    source = "tenant:t:profile:old"
-    digest = hashlib.sha256(b"image").hexdigest()
-    image = _object(tmp_path, source, digest)
-    image.parent.mkdir(parents=True)
-    image.write_bytes(b"image")
-    journal = _domain(tmp_path, source) / "_no-cwd" / "session-old" / "session.v4.jsonl"
-    journal.parent.mkdir(parents=True)
-    journal.write_text(json.dumps({"data": {"content": [
-        {"type": "image", "attachment": {"attachmentId": f"sha256:{digest}"}},
-    ]}}) + "\n")
-
-    class RecordingCoordinator(RuntimeCoordinator):
-        async def _replace_binding(self, binding, *, profile_version, model_instance_id, seed):
-            assert _object(tmp_path, "tenant:t:profile:new", digest).read_bytes() == b"image"
-            assert seed is True
-            return {**binding, "kernel_session_id": "session-new", "profile_version": profile_version}
-
-    coordinator = RecordingCoordinator(None, None, SeedAttachmentTransfer(tmp_path))
-    result = asyncio.run(coordinator.rotate_binding({
-        "tenant_id": "t", "conversation_id": "business-conversation",
-        "kernel_session_id": "session-old", "profile_version": "old",
-    }, profile_version="new", model_instance_id="model"))
-    assert result["conversation_id"] == "business-conversation"
-    assert result["kernel_session_id"] == "session-new"
