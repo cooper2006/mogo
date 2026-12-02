@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from app.core.tenant import resolve_tenant_id
 from app.services.skill_sharing.member_directory import SkillShareMemberDirectory
@@ -224,7 +225,9 @@ class PersonalKnowledgeService:
         row = row or {}
         grant = grant or {}
         def iso(value: Any) -> str:
-            return value.isoformat() if isinstance(value, datetime.datetime) else ""
+            # PanWeiDB 把时间列以字符串读回（见 app.core.pg_compat），
+            # 只认 datetime 会让 createdAt/updatedAt 全为空、前端显示 “--”。
+            return utc_iso(value)
         deleted = row.get("deleted_at") is not None
         grant_status = str(grant.get("status") or "")
         inactive = bool(grant) and (deleted or grant_status != "active")

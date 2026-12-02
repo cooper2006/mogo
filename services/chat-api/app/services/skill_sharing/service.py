@@ -6,6 +6,7 @@ import secrets
 import uuid
 from typing import Any
 
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
 from app.services.skill_packages import SkillPackageInstaller, validate_skill_package
@@ -229,7 +230,7 @@ class SkillShareService:
             "version": str(package.get("version") or "1.0.0"),
             "fileCount": len(package.get("files") or []),
             "childCount": len(package.get("children") or []),
-            "expiresAt": expires_at.isoformat() if isinstance(expires_at, datetime.datetime) else "",
+            "expiresAt": utc_iso(expires_at),
         }
 
     @staticmethod

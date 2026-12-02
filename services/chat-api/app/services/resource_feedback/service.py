@@ -4,6 +4,7 @@ import datetime
 import uuid
 from typing import Any
 
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from app.core.tenant import resolve_tenant_id
 from app.services.member_identity import public_display_name, public_identity
@@ -221,7 +222,7 @@ class ResourceFeedbackService:
             created = row.get("created_at")
             items.append({"id": str(row.get("_id") or ""), "resourceType": resource_type, "resourceId": resource_id,
                 "name": name, "actor": public_identity(row.get("actor")),
-                "createdAt": created.isoformat() if isinstance(created, datetime.datetime) else ""})
+                "createdAt": utc_iso(created)})
         return {"items": items, "unreadCount": await db[NOTIFICATION_COLLECTION].count_documents(query)}
 
     async def _subject(self, tenant_id: str, user_id: str, resource_type: str, resource_id: str) -> FeedbackSubject:
@@ -257,7 +258,7 @@ class ResourceFeedbackService:
             "replyTo": public_identity(row.get("reply_to")),
             "likes": int(like_counts.get(comment_id, 0)), "likedByMe": comment_id in liked_by_me,
             "mine": str(row.get("user_id") or "") == str(user_id),
-            "createdAt": created.isoformat() if isinstance(created, datetime.datetime) else "",
+            "createdAt": utc_iso(created),
         }
         # 004 FR-4: expose the release linkage when present.
         release_id = str(row.get("release_id") or "")
@@ -277,4 +278,4 @@ class ResourceFeedbackService:
 
     @staticmethod
     def _cursor(value: Any) -> str:
-        return value.isoformat() if isinstance(value, datetime.datetime) else ""
+        return utc_iso(value)

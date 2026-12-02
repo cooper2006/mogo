@@ -6,6 +6,7 @@ import json
 import uuid
 from typing import Any
 
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from app.core.tenant import resolve_tenant_id
 
@@ -273,7 +274,7 @@ class SkillDistributionService:
             "newVersion": str(row.get("new_version") or release.get("version") or ""),
             "releaseNotes": str(row.get("release_notes") or ""),
             "changes": cls._changed_sections(installed, dict(release.get("profile") or {})),
-            "createdAt": created.isoformat() if isinstance(created, datetime.datetime) else "",
+            "createdAt": utc_iso(created),
         }
 
     @staticmethod

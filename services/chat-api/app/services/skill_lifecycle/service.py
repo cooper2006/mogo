@@ -7,6 +7,7 @@ import re
 import uuid
 from typing import Any
 
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
 
@@ -256,7 +257,7 @@ class SkillLifecycleService:
             "version": str(row.get("version") or ""),
             "digest": str(row.get("digest") or ""),
             "releaseNotes": str(row.get("release_notes") or ""),
-            "createdAt": created.isoformat() if isinstance(created, datetime.datetime) else "",
+            "createdAt": utc_iso(created),
         }
 
     @staticmethod
