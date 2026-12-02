@@ -10,8 +10,8 @@ from pymongo.errors import DuplicateKeyError
 from app.core.db import get_db
 from app.core.tenant import resolve_tenant_id
 
+from .prewarm import DEPENDENCY_FILES
 from .validator import ValidatedSkillPackage
-
 
 InstallScope = Literal["personal", "organization"]
 
@@ -81,6 +81,14 @@ class SkillPackageInstaller:
         }
         await db.skill_packages.insert_one(package_doc)
 
+        # Mirror readiness.needs_environment for a package that has no row yet:
+        # a bundle shipping a dependency manifest cannot be enabled before the
+        # sandbox has built its environment.
+        requires_environment = any(
+            isinstance(item, dict) and str(item.get("path") or "") in DEPENDENCY_FILES
+            for item in package.files
+        )
+
         common = {
             "name": package.display_name,
             "description": package.description,
@@ -114,6 +122,41 @@ class SkillPackageInstaller:
             "updated_at": now,
         }
         if current:
+            if requires_environment:
+                # A replacement that needs its own environment build must not
+                # evict the version currently serving traffic: stage it and
+                # let readiness.promote_if_ready swap it in once the sandbox
+                # reports the new digest ready. Overwriting here would break
+                # a working skill the moment it was upgraded.
+                pending_fields = {
+                    **common,
+                    "enabled": bool(current.get("enabled")),
+                    "is_active": bool(current.get("is_active")),
+                    "package_requires_environment": True,
+                }
+                try:
+                    await collection.update_one(
+                        {"_id": current["_id"], **owner_query},
+                        {
+                            "$set": {
+                                "pending_package": {
+                                    "digest": package.archive_digest,
+                                    "fields": pending_fields,
+                                }
+                            }
+                        },
+                    )
+                except Exception:
+                    await db.skill_packages.delete_one({"_id": package_id})
+                    raise
+                updated = await collection.find_one({"_id": current["_id"], **owner_query})
+                return self._result(
+                    updated or {**current, "pending_package": pending_fields},
+                    package,
+                    duplicate=False,
+                    updated=True,
+                    package_source=package_source,
+                )
             previous = [str(item) for item in current.get("previous_package_ids") or [] if str(item)]
             old_package = str(current.get("package_id") or "")
             if old_package:
@@ -140,8 +183,9 @@ class SkillPackageInstaller:
             "tenant_id": tenant_id,
             **common,
             "config": {},
-            "enabled": scope == "personal",
-            "is_active": scope == "personal",
+            "enabled": scope == "personal" and not requires_environment,
+            "is_active": scope == "personal" and not requires_environment,
+            "package_requires_environment": requires_environment,
             "visibility": "private" if scope == "personal" else "organization",
             "category": "Imported Expert Package" if package.package_kind == "expert_package" else "Imported Skill",
             "tags": ["zip", package.package_kind],

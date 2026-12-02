@@ -147,7 +147,9 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         return
 
 
-def _tool(name: str, *, source: str, approval: bool) -> ToolProfileDefinition:
+def _tool(
+    name: str, *, source: str, approval: bool, capability_ref: str = "",
+) -> ToolProfileDefinition:
     output_schema = (
         {"type": "string"}
         if source == "http"
@@ -159,6 +161,7 @@ def _tool(name: str, *, source: str, approval: bool) -> ToolProfileDefinition:
     )
     return ToolProfileDefinition(
         name=name, version=f"v-{name}", source_type=source, external_tool_id=f"id-{name}",
+        capability_ref=capability_ref,
         mcp_tool_name="native" if source == "mcp" else "", description=f"Call {name}",
         input_schema={"type": "object", "properties": {"value": {"type": "string"}}},
         output_schema=output_schema, output_validation="strict" if source == "mcp" else "none",
@@ -365,7 +368,13 @@ async def _run_e2e(tmp_path: Path) -> None:
     tools = (
         _tool("askai_http_lookup", source="http", approval=False),
         _tool("askai_mcp_search", source="mcp", approval=False),
-        _tool("askai_write_publish", source="http", approval=True),
+        # 审批闸口只对未被 enterprise_approval_policy 豁免的工具生效
+        # （http/mcp 一律免审批，见 profile/enterprise_approval_policy.py），
+        # 所以写工具必须用 internal + 非 UNAPPROVED_CAPABILITIES 的引用才能覆盖审批闭环。
+        _tool(
+            "askai_write_publish", source="internal", approval=True,
+            capability_ref="org.approval.write@v1",
+        ),
     )
     profile = RuntimeProfileSnapshot(
         profile_version="profile-tools", content_hash="c" * 64, tenant_id="tenant-a", subject_user_id="user-a",

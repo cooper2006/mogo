@@ -216,6 +216,11 @@ class HttpKernelHostTransport:
                 base_url=url,
                 timeout=httpx.Timeout(timeout_seconds),
                 headers=headers,
+                # Runtime Host is an in-cluster peer. Honouring a process-wide
+                # HTTP(S)_PROXY/ALL_PROXY would route the call through an egress
+                # proxy that cannot reach the host, so a stray proxy env var in
+                # the container silently broke every turn.
+                trust_env=False,
                 # Injection point for tests. Assigning ``client._transport`` after
                 # construction is NOT sufficient with httpx >= 0.28: a request
                 # carrying an absolute URL is routed through
@@ -237,6 +242,7 @@ class HttpKernelHostTransport:
                 base_url=url,
                 timeout=httpx.Timeout(timeout_seconds),
                 headers=headers,
+                trust_env=False,
                 transport=transport_factory(url) if transport_factory else None,
             )
             for url in self._replica_urls

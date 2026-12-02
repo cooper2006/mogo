@@ -622,8 +622,25 @@ async def desktop_conversation_runtime_rebind(
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     tenant_id, user_id, _ = await _identity(authorization)
+    bindings = dsh_runtime_application.require_desktop_bindings()
     try:
-        await dsh_runtime_application.require_desktop_bindings().rebind_runtime(
+        await bindings.resolve(
+            tenant_id=tenant_id, user_id=user_id, device_id=payload.device_id,
+            conversation_id=conversation_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    # 共享会话守卫（plan todo 17）：会话仍有活跃参与者时拒绝把它重绑到个人
+    # 桌面 runtime —— revoke 不会移除既有参与者，重绑后会让他们永久无法发送。
+    participants = await SessionParticipantsRepository(get_db()).list(
+        conversation_id, tenant_id=tenant_id
+    )
+    if participants:
+        raise HTTPException(
+            status_code=409, detail={"code": "session_shared_rebind_blocked"}
+        )
+    try:
+        await bindings.rebind_runtime(
             tenant_id=tenant_id, user_id=user_id, device_id=payload.device_id,
             conversation_id=conversation_id, profile_version=payload.profile_version,
             runtime_id=payload.runtime_id,

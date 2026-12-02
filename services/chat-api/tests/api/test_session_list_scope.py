@@ -202,8 +202,11 @@ def test_owner_scope_characterization_query_and_response_pinned(api_db, monkeypa
     assert mine.execution_location == "server"
     assert mine.pending_approval_count == 0
     assert response.data["has_more"] is False
-    assert "access" not in mine_wire  # owner list payload unchanged by this todo
-    assert "participant_count" not in mine_wire
+    # f172584d restored the upstream SessionSummary, which declares access
+    # and participant_count on every summary; the owner row therefore carries
+    # the owner defaults rather than omitting the keys.
+    assert mine_wire["access"] == "owner"
+    assert mine_wire["participant_count"] == 0
 
 
 def test_owner_scope_unpaged_characterization(api_db, monkeypatch) -> None:

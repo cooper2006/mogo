@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.db import get_db
+from app.core import db as db_module
 from app.core.tenant import add_tenant_scope
 
 from .injection import employee_profile_from_session
@@ -46,7 +46,7 @@ async def enforce_employee_skill_boundary(
     db: Any | None = None,
 ) -> bool:
     """员工边界：白名单外 Skill 拒绝（返回 False 表示被拒）。"""
-    db = db if db is not None else get_db()
+    db = db if db is not None else db_module.get_db()
     profile = await session_employee_profile(db, session_id)
     if profile is None:
         return True
@@ -78,7 +78,7 @@ async def enforce_employee_tool_boundary(
     * 内部能力（``capability_ref`` 非空）：按能力键判定；
     * 外部工具（``external_tool_id`` 非空）：按工具白名单判定。
     """
-    db = db if db is not None else get_db()
+    db = db if db is not None else db_module.get_db()
     profile = await session_employee_profile(db, session_id)
     if profile is None:
         return True

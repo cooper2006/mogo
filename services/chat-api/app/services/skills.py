@@ -18,6 +18,11 @@ from app.services.skill_assets.publish_channels import publish_channel_registry
 from app.services.skill_assets.composite_task import parse_composite_skill
 from app.services.llm import llm_service
 from app.services.org_skill_adapter import _workflow_markdown, _workflow_nodes
+from app.services.style_skill_locale import (
+    source_style_language,
+    style_body_language_instruction,
+    style_description_fallback,
+)
 from app.utils.oss_uploader import AliyunOSSUploader
 
 
@@ -1897,7 +1902,10 @@ class UserSkillService:
         """Phase 2: Compile a style SKILL.md from the analysis results."""
         analysis_str = json.dumps(style_analysis, indent=2, ensure_ascii=False)
         skill_name = str(style_analysis.get("skill_name") or "user_writing_style")
-        skill_desc = str(style_analysis.get("skill_description") or "用户写作规范")
+        language = source_style_language(style_analysis, flavor)
+        skill_desc = str(
+            style_analysis.get("skill_description") or style_description_fallback(language)
+        )
 
         system = (
             "你是一个写作规范技能编译器。你的任务是根据写作规范分析结果，生成一个 SKILL.md 文件。\n"
@@ -1934,7 +1942,7 @@ class UserSkillService:
             "---\n"
             "```\n\n"
             "== Markdown 正文 ==\n"
-            "正文是给 LLM 的写作指南（软约束），用中文自然语言写，内容包括：\n"
+            f"正文是给 LLM 的写作指南（软约束）。{style_body_language_instruction(language)} 内容包括：\n"
             "1. **开头风格**：描述应该怎么开头，给出具体指导和示例\n"
             "2. **整体语气与叙事节奏**：如何保持一致的语气\n"
             "3. **段落与结构习惯**：段落长短、过渡方式\n"

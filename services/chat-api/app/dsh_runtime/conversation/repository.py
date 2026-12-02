@@ -321,12 +321,18 @@ class ConversationRepository:
         capability; without it a restarted/stalled run's durable terminal
         state is never written back to the assistant row (binding stays
         ``running`` even though the event stream completed).
+
+        A turn that never produced an assistant row (admission denied after the
+        claim, rolled-back claim) has no projection target: the binding
+        transition is its durable terminal record, so this is a no-op. Raising
+        here turned the binding into a permanently un-finalizable one, which
+        failed every later ``prepare_turn`` on the same conversation.
         """
         from .terminal_projection import with_terminal
 
         row = await self._messages.find_one({"message_id": message_id, "tenant_id": tenant_id})
         if row is None:
-            raise LookupError("assistant_message_not_found")
+            return
         events = list(row.get("execution_events") or [])
         completed = with_terminal(message_id, status, events)
         if completed is not events:

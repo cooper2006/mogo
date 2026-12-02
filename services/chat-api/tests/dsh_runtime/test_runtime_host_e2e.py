@@ -23,7 +23,7 @@ from app.dsh_runtime.contracts import (
     SendRequest,
     SessionSpec,
 )
-from app.dsh_runtime.errors import DshTransportError
+from app.dsh_runtime.errors import DshAffinityError
 
 
 CHAT_API_ROOT = Path(__file__).parents[2]
@@ -168,7 +168,9 @@ async def _test_real_dsh_host_session_replay_cancel_isolation_plugin_and_crash(t
         assert any(event.type == "agent.message.completed" for event in steered)
 
         second = await gateway.create_runtime(_runtime_request("tenant-b:profile-1"))
-        with pytest.raises(DshTransportError, match="not live"):
+        # 555bd2e0 起 host 的 “session ... not live” 归为 DshAffinityError（可恢复的
+        # 归属失效，coordinator 会走 seed 重建），不再冒泡成 DshTransportError。
+        with pytest.raises(DshAffinityError, match="not live"):
             await transport.request(
                 "GET",
                 f"/v1/runtimes/{second.runtime_id}/sessions/{session.session_id}/events",

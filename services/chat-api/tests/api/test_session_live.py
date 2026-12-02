@@ -364,7 +364,14 @@ async def _open_stream(app, session_id: str, *, token: str | None) -> SimpleName
 
 
 async def _read_until(state, predicate, *, timeout: float = 8.0) -> str:
-    """Accumulate body messages until ``predicate`` holds or the body ends."""
+    """Accumulate body messages until ``predicate`` holds or the body ends.
+
+    EOF arrives as an empty ``http.response.body`` message, so the app flips
+    ``state.done`` without ever enqueueing a chunk. Waiting on the queue alone
+    therefore hangs until the deadline whenever the last frame and the
+    terminator are delivered in separate event-loop turns (the revoke frame,
+    then EOF). Both are awaited so the body end is seen the moment it lands.
+    """
     buffer = ""
     deadline = time.monotonic() + timeout
     while True:
@@ -373,15 +380,27 @@ async def _read_until(state, predicate, *, timeout: float = 8.0) -> str:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise AssertionError(f"stream read timed out; arrived={buffer!r}")
+        chunk_task = asyncio.ensure_future(state.queue.get())
+        eof_task = asyncio.ensure_future(state.done.wait())
         try:
-            chunk = await asyncio.wait_for(state.queue.get(), timeout=remaining)
-        except asyncio.TimeoutError:
-            raise AssertionError(
-                f"stream read timed out; arrived={buffer!r}"
-            ) from None
-        buffer += chunk.decode("utf-8")
-        if predicate(buffer):
-            return buffer
+            finished, _pending = await asyncio.wait(
+                {chunk_task, eof_task},
+                timeout=remaining,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        finally:
+            for task in (chunk_task, eof_task):
+                if not task.done():
+                    task.cancel()
+        if not finished:
+            raise AssertionError(f"stream read timed out; arrived={buffer!r}")
+        if chunk_task in finished:
+            buffer += chunk_task.result().decode("utf-8")
+            if predicate(buffer):
+                return buffer
+            continue
+        # EOF only: loop once more so a chunk enqueued in the same turn is
+        # still consumed before the empty-but-finished body is reported.
 
 
 async def _drain(state, *, timeout: float = 8.0) -> str:

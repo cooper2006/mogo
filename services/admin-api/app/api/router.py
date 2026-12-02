@@ -62,7 +62,6 @@ api_router.include_router(external_search.router, prefix="/settings/external-sea
 api_router.include_router(page_collection.router, prefix="/settings/page-collection", tags=["page-collection"])
 api_router.include_router(presentation_settings.router, prefix="/settings/presentation", tags=["presentation-settings"])
 api_router.include_router(shortcut_settings.router, prefix="/settings/shortcuts", tags=["shortcut-settings"])
-api_router.include_router(topic_admission.router, prefix="/settings/topic-admission", tags=["topic-admission"])
 api_router.include_router(sandbox_settings.router, prefix="/settings/sandbox", tags=["sandbox-settings"])
 api_router.include_router(menu_settings.router, prefix="/settings/menus", tags=["menu-settings"])  # 055 菜单管理
 api_router.include_router(connector_market.router, prefix="/connectors", tags=["connectors"])
