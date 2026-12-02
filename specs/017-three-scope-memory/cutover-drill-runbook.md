@@ -99,8 +99,9 @@ org_id 残留           → 0
 ### T043-3 归档（H-3 / H-6 关联）
 1. 归档 `P1` → 其 `status=archived`；B 的 `visible_project_keys` 立即不含 `P1`
    （viewer 每次解析，动态重算）。
-2. 触发 017 治理端点 `POST /memories/admin/governance/project-archive`
+2. 触发 017 治理端点 `POST /admin-api/api/v1/memories/admin/governance/project-archive`
    `{project_id, project_owner_id, reason}` → `P1` 的 project 记忆 `invalidated=true`
+   （2026-12-02 路径补全：经网关须带 `/admin-api/api/v1` 前缀；2026-12-01 T043 实测此路径 200）
    退出 RAG 默认检索（H-6）。
 3. 解除归档 `P1` → B 重新可见（成员仍有效时）。
 
