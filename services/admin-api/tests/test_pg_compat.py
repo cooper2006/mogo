@@ -725,7 +725,11 @@ def test_column_map_invariants():
     assert COLUMN_MAP["admin_accounts"]["username"] == "login_name"
     assert COLUMN_MAP["admin_accounts"]["display_name"] == "name"
     assert COLUMN_MAP["chat_sessions"]["user_id"] == "owner_user_id"
-    assert COLUMN_MAP["organizations"]["org_name"] == "name"
+    assert COLUMN_MAP["organizations"]["name"] == "name"
+    # organizations.org_name 曾是 name 的语义别名，实测 doc.org_name 是机构简称
+    # （BOND/BONC）、doc.name 是机构全名（「BONC 集团总部」），两者语义不同：
+    # 别名会让 name 列被简称覆盖。批次 F 拆成独立列后不再互为别名。
+    assert COLUMN_MAP["organizations"]["org_name"] == "org_name"
     # 非扁平表无映射
     assert mapped_columns("audit_events") == {}
 
