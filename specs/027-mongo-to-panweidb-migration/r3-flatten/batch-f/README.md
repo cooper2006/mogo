@@ -169,19 +169,37 @@ name=海外业务事业部       org_name=BONC
 
 ---
 
-## 5. `bw_probe*` 4 张测试残留表：登记，不动
+## 5. `bw_probe*` 4 张测试残留表：已按授权 DROP
 
 | 表 | 行数 | doc 键 | 处置 |
 | --- | --- | --- | --- |
-| `bw_probe2` | 2 | `_id`(基础键)、`v`(档3) | 不加列、不删表 |
-| `bw_probe3` | 2 | `_id`、`v`(档3)、`replaced`(待定) | 同上 |
-| `bw_probe_dbg` | 2 | `_id`、`v`(档3)、`replaced`(待定) | 同上 |
-| `bw_probe_dbg2` | 2 | `_id`、`v`(档3)、`replaced`(待定) | 同上 |
+| `bw_probe2` | 2 | `_id`(基础键)、`v`(档3) | DROP |
+| `bw_probe3` | 2 | `_id`、`v`(档3)、`replaced`(待定) | DROP |
+| `bw_probe_dbg` | 2 | `_id`、`v`(档3)、`replaced`(待定) | DROP |
+| `bw_probe_dbg2` | 2 | `_id`、`v`(档3)、`replaced`(待定) | DROP |
 
 扫描里共 **11 条**记录（基础键 4 + 档3 的 `v` 4 + 待定档的 `replaced` 3）。
-它们不是业务表，是历史调试留下的探针表；分级标 `X`，批次 A–F 一律跳过。
-**按 AGENTS.md「禁止删除任何文件/对象、需移除先列待确认清单」的口径，
-本批只登记，不 DROP、不清数据**，是否清理留待人工确认。
+它们不是业务表，是历史调试留下的探针表；分级标 `X`，批次 A–F 一律跳过加列。
+
+**处置记录（2026-12-02）**：AGENTS.md 禁止自行删除对象，本批先登记、再向用户确认；
+获得明确授权后执行 DROP。表数 **176 → 172**，`information_schema` 里 `bw_probe%` 残留 0。
+
+```
+DROP TABLE IF EXISTS public."bw_probe2", public."bw_probe3",
+                     public."bw_probe_dbg", public."bw_probe_dbg2";
+```
+
+删除前快照（四表结构一致：`id text, tenant_id text, doc jsonb, created_at timestamptz,
+updated_at timestamptz`，各 2 行，内容为纯探针值，无业务数据）：
+
+| 表 | 行 |
+| --- | --- |
+| `bw_probe2` | `{"v": 1, "_id": "a"}`、`{"v": 3, "_id": "b"}` |
+| `bw_probe3` | `{"v": 99, "_id": "p-2", "replaced": true}`、`{"v": 9, "_id": "p-9"}` |
+| `bw_probe_dbg` | `{"v": 99, "_id": "q-2", "replaced": true}`、`{"v": 9, "_id": "q-9"}` |
+| `bw_probe_dbg2` | `{"v": 99, "_id": "r-2", "replaced": true}`、`{"v": 9, "_id": "r-9"}` |
+
+如需恢复，重建上面 4 条 DDL 并按快照回填即可（这 4 表不含任何业务数据）。
 
 ---
 
@@ -281,7 +299,7 @@ UPDATE public."organizations" SET "name" = doc->>'org_name';
 | --- | --- | --- |
 | 「不建议」档保持 JSONB | 192 | 本批已给分类理由，**结案** |
 | 「待定」档保持 JSONB | 173 | 同上，**结案** |
-| `bw_probe*` 4 表 | 4 表 / 11 键 | 只登记；删表须人工确认（AGENTS.md 禁止删对象） |
+| `bw_probe*` 4 表 | 4 表 / 11 键 | 已获授权 DROP（表数 176 → 172），快照留档见 §5，**结案** |
 | 7 处别名差 | 7 | 逐条实测判为独立字段，**结案** |
 | 批次 E 128 列 + 本批 23 列索引 | 151 列 | 无真实查询证据，维持不建；模板见 §6 |
 | `skills.skill_type` ↔ `type` 收敛 | 1 | 受写路径 `multiple assignments` 限制，需改 `pg_compat` 写路径才能并；本批不动 |
