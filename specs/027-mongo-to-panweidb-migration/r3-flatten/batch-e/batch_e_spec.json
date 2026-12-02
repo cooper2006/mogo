@@ -1,0 +1,747 @@
+{
+  "schema": "public",
+  "generated_by": "build_batch_e.py",
+  "source_scan": "next-round-scan-3.json",
+  "groups": [
+    "P2",
+    "P3"
+  ],
+  "tables": {
+    "admin_account_groups": [
+      {
+        "doc_key": "description",
+        "column": "description",
+        "type": "TEXT"
+      }
+    ],
+    "admin_accounts": [
+      {
+        "doc_key": "org_name",
+        "column": "org_name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "password_salt",
+        "column": "password_salt",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "role_name",
+        "column": "role_name",
+        "type": "TEXT"
+      }
+    ],
+    "admin_login_challenges": [
+      {
+        "doc_key": "used_tenant_id",
+        "column": "used_tenant_id",
+        "type": "TEXT"
+      }
+    ],
+    "admin_model_groups": [
+      {
+        "doc_key": "api_key_encrypted",
+        "column": "api_key_encrypted",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "api_key_masked",
+        "column": "api_key_masked",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "api_version",
+        "column": "api_version",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "base_url",
+        "column": "base_url",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "description",
+        "column": "description",
+        "type": "TEXT"
+      }
+    ],
+    "admin_model_instances": [
+      {
+        "doc_key": "api_key_masked",
+        "column": "api_key_masked",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "health_status",
+        "column": "health_status",
+        "type": "TEXT"
+      }
+    ],
+    "admin_model_providers": [
+      {
+        "doc_key": "provider_type",
+        "column": "provider_type",
+        "type": "TEXT"
+      }
+    ],
+    "admin_recovery_tokens": [
+      {
+        "doc_key": "token_hash",
+        "column": "token_hash",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "username",
+        "column": "username",
+        "type": "TEXT"
+      }
+    ],
+    "approval_requests": [
+      {
+        "doc_key": "asset_id",
+        "column": "asset_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "asset_type",
+        "column": "asset_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "reason",
+        "column": "reason",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      }
+    ],
+    "approval_tickets": [
+      {
+        "doc_key": "deadline",
+        "column": "deadline",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "revision",
+        "column": "revision",
+        "type": "BIGINT"
+      },
+      {
+        "doc_key": "source_id",
+        "column": "source_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "state",
+        "column": "state",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "ticket_id",
+        "column": "ticket_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "token_hash",
+        "column": "token_hash",
+        "type": "TEXT"
+      }
+    ],
+    "asset_templates": [
+      {
+        "doc_key": "category",
+        "column": "category",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "description",
+        "column": "description",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "digest",
+        "column": "digest",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "owner_id",
+        "column": "owner_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "template_id",
+        "column": "template_id",
+        "type": "TEXT"
+      }
+    ],
+    "audit_logs": [
+      {
+        "doc_key": "action",
+        "column": "action",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "operator",
+        "column": "operator",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "target_id",
+        "column": "target_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "target_type",
+        "column": "target_type",
+        "type": "TEXT"
+      }
+    ],
+    "business_entity_index": [
+      {
+        "doc_key": "code",
+        "column": "code",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "entity_type",
+        "column": "entity_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "ontology_id",
+        "column": "ontology_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "orderNo",
+        "column": "order_no",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "sku",
+        "column": "sku",
+        "type": "TEXT"
+      }
+    ],
+    "capability_assets": [
+      {
+        "doc_key": "asset_id",
+        "column": "asset_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "key",
+        "column": "key",
+        "type": "TEXT"
+      }
+    ],
+    "chat_sessions": [
+      {
+        "doc_key": "ended_at",
+        "column": "ended_at",
+        "type": "TIMESTAMPTZ"
+      }
+    ],
+    "connector_installs": [
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "template_id",
+        "column": "template_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "tool_id",
+        "column": "tool_id",
+        "type": "TEXT"
+      }
+    ],
+    "dag_definitions": [
+      {
+        "doc_key": "orchestration_id",
+        "column": "orchestration_id",
+        "type": "TEXT"
+      }
+    ],
+    "document_jobs": [
+      {
+        "doc_key": "documentId",
+        "column": "document_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "error",
+        "column": "error",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "jobId",
+        "column": "job_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "jobType",
+        "column": "job_type",
+        "type": "TEXT"
+      }
+    ],
+    "egress_allowlist": [
+      {
+        "doc_key": "entry_id",
+        "column": "entry_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "match_domain",
+        "column": "match_domain",
+        "type": "TEXT"
+      }
+    ],
+    "employees": [
+      {
+        "doc_key": "description",
+        "column": "description",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "employee_id",
+        "column": "employee_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "memory_scope",
+        "column": "memory_scope",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "skill_access_mode",
+        "column": "skill_access_mode",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "tool_access_mode",
+        "column": "tool_access_mode",
+        "type": "TEXT"
+      }
+    ],
+    "end_users": [
+      {
+        "doc_key": "password_salt",
+        "column": "password_salt",
+        "type": "TEXT"
+      }
+    ],
+    "enterprise_session_approval_grants": [
+      {
+        "doc_key": "source_action_id",
+        "column": "source_action_id",
+        "type": "TEXT"
+      }
+    ],
+    "enterprise_tool_approvals": [
+      {
+        "doc_key": "decided_by",
+        "column": "decided_by",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "grant_scope",
+        "column": "grant_scope",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "kernel_session_id",
+        "column": "kernel_session_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "message_id",
+        "column": "message_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "profile_version",
+        "column": "profile_version",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "reason",
+        "column": "reason",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scope_key",
+        "column": "scope_key",
+        "type": "TEXT"
+      }
+    ],
+    "external_search_configs": [
+      {
+        "doc_key": "health_status",
+        "column": "health_status",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "last_error",
+        "column": "last_error",
+        "type": "TEXT"
+      }
+    ],
+    "external_tools": [
+      {
+        "doc_key": "usage_hint",
+        "column": "usage_hint",
+        "type": "TEXT"
+      }
+    ],
+    "gate_events": [
+      {
+        "doc_key": "autonomy_level",
+        "column": "autonomy_level",
+        "type": "TEXT"
+      }
+    ],
+    "hook_rules": [
+      {
+        "doc_key": "rule_type",
+        "column": "rule_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scope",
+        "column": "scope",
+        "type": "TEXT"
+      }
+    ],
+    "knowledge_resources": [
+      {
+        "doc_key": "resource_type",
+        "column": "resource_type",
+        "type": "TEXT"
+      }
+    ],
+    "organizations": [
+      {
+        "doc_key": "owner_user_id",
+        "column": "owner_user_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "slug",
+        "column": "slug",
+        "type": "TEXT"
+      }
+    ],
+    "position_role_migrations": [
+      {
+        "doc_key": "completed_by",
+        "column": "completed_by",
+        "type": "TEXT"
+      }
+    ],
+    "position_roles": [
+      {
+        "doc_key": "skill_access_mode",
+        "column": "skill_access_mode",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "tool_access_mode",
+        "column": "tool_access_mode",
+        "type": "TEXT"
+      }
+    ],
+    "presence_heartbeats": [
+      {
+        "doc_key": "session_id",
+        "column": "session_id",
+        "type": "TEXT"
+      }
+    ],
+    "projects": [
+      {
+        "doc_key": "title",
+        "column": "title",
+        "type": "TEXT"
+      }
+    ],
+    "runtime_profile_versions": [
+      {
+        "doc_key": "content_hash",
+        "column": "content_hash",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "display_name",
+        "column": "display_name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "model_name",
+        "column": "model_name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "model_source_tenant_id",
+        "column": "model_source_tenant_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "subject_user_id",
+        "column": "subject_user_id",
+        "type": "TEXT"
+      }
+    ],
+    "scheduled_job_runs": [
+      {
+        "doc_key": "dispatch_owner",
+        "column": "dispatch_owner",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "error",
+        "column": "error",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "message_id",
+        "column": "message_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "session_id",
+        "column": "session_id",
+        "type": "TEXT"
+      }
+    ],
+    "scheduled_jobs": [
+      {
+        "doc_key": "last_session_id",
+        "column": "last_session_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "prompt",
+        "column": "prompt",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "session_title_template",
+        "column": "session_title_template",
+        "type": "TEXT"
+      }
+    ],
+    "session_presence_state": [
+      {
+        "doc_key": "session_id",
+        "column": "session_id",
+        "type": "TEXT"
+      }
+    ],
+    "skill_packages": [
+      {
+        "doc_key": "kind",
+        "column": "kind",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "root_prefix",
+        "column": "root_prefix",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "slug",
+        "column": "slug",
+        "type": "TEXT"
+      }
+    ],
+    "skill_quality_metrics": [
+      {
+        "doc_key": "date",
+        "column": "date",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "skill_key",
+        "column": "skill_key",
+        "type": "TEXT"
+      }
+    ],
+    "skills": [
+      {
+        "doc_key": "category",
+        "column": "category",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "notes",
+        "column": "notes",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "package_digest",
+        "column": "package_digest",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "package_id",
+        "column": "package_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "package_kind",
+        "column": "package_kind",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scenario",
+        "column": "scenario",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "skill_type",
+        "column": "skill_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "summary",
+        "column": "summary",
+        "type": "TEXT"
+      }
+    ],
+    "tenants": [
+      {
+        "doc_key": "admin_username",
+        "column": "admin_username",
+        "type": "TEXT"
+      }
+    ],
+    "trust_ratings": [
+      {
+        "doc_key": "asset_id",
+        "column": "asset_id",
+        "type": "TEXT"
+      }
+    ],
+    "user_quota_policies": [
+      {
+        "doc_key": "scope_id",
+        "column": "scope_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scope_type",
+        "column": "scope_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "updated_by",
+        "column": "updated_by",
+        "type": "TEXT"
+      }
+    ],
+    "user_skills": [
+      {
+        "doc_key": "category",
+        "column": "category",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "description",
+        "column": "description",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "notes",
+        "column": "notes",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "role",
+        "column": "role",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "scenario",
+        "column": "scenario",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "skill_contract_version",
+        "column": "skill_contract_version",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "skill_type",
+        "column": "skill_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "summary",
+        "column": "summary",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "type",
+        "column": "type",
+        "type": "TEXT"
+      }
+    ],
+    "user_token_allocation_logs": [
+      {
+        "doc_key": "action",
+        "column": "action",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "before_quota_tokens",
+        "column": "before_quota_tokens",
+        "type": "INTEGER"
+      },
+      {
+        "doc_key": "operator",
+        "column": "operator",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "reason",
+        "column": "reason",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "user_id",
+        "column": "user_id",
+        "type": "TEXT"
+      }
+    ]
+  },
+  "indexes": [],
+  "skipped": [
+    "document_jobs.createdAt：snake 后撞基础列 created_at，按基础列处理",
+    "document_jobs.updatedAt：snake 后撞基础列 updated_at，按基础列处理"
+  ],
+  "retyped": [
+    "approval_tickets.revision：扫描推断 INTEGER，按已注册 BIGINT 落列"
+  ]
+}
