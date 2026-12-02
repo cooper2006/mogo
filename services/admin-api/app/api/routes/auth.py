@@ -35,6 +35,7 @@ from app.core.encryption import decrypt_secret, encrypt_secret, verify_and_decry
 from app.core.rate_limiter import get_default_limiter
 # 022 Phase 1: FR-1 口令策略 + FR-2/3/4 MFA 闸门组合层
 from app.security import mfa_gate
+from app.security.session_timeout import epoch_seconds
 from app.security.password_policy import (
     MIN_CLASSES,
     MIN_PASSWORD_LENGTH,
@@ -1182,19 +1183,14 @@ class RecoveryResetRequest(BaseModel):
 
 
 def _epoch_seconds(value: Any) -> int:
-    """把 Mongo 里混用的 datetime / epoch int / epoch float 统一成 Unix 秒。
+    """把会话文档里混用的 datetime / epoch int / epoch float / ISO 字符串统一成 Unix 秒。
 
     `admin_sessions` 的历史写入既可能是 `datetime`（`create_session`）也可能是
-    epoch int（refresh 轮换时写入），读取侧必须两种都吃。
+    epoch int（refresh 轮换时写入），读路径列优先时还会拿到 TIMESTAMPTZ 列回写的
+    ISO 字符串，读取侧必须全都吃。口径与 :func:`app.security.session_timeout.epoch_seconds`
+    完全一致（naive 按 UTC 解释），避免两条会话链路对同一字段算出不同结果。
     """
-    if value is None:
-        return 0
-    if isinstance(value, datetime):
-        return int(value.timestamp())
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0
+    return epoch_seconds(value)
 
 
 async def _revoke_refresh_family(

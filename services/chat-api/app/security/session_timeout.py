@@ -55,6 +55,31 @@ class SessionTimeoutVerdict:
         return not self.ok
 
 
+def _iso_text_seconds(text: str) -> int:
+    """把 ISO 8601 / 常见时间字符串按 UTC 解释成 Unix 秒，无法解析返回 0。
+
+    读路径在列优先覆盖时会把 ``TIMESTAMPTZ`` 列值经 ``_column_value_to_doc``
+    转成 ISO 字符串写回 doc 键（``2026-09-28T03:21:55.933000+00:00``）。此前
+    本函数只认 ``datetime`` / 数字，ISO 字符串会落进 ``int()`` 抛 ``ValueError``
+    → 返回 0，两个窗口起点同时退化成 0，超时判定静默 fail-open。
+    """
+    raw = text.strip()
+    if not raw:
+        return 0
+    try:
+        return int(float(raw))
+    except ValueError:
+        pass
+    if raw.endswith(("Z", "z")):
+        raw = raw[:-1] + "+00:00"
+    try:
+        parsed = _dt.datetime.fromisoformat(raw)
+    except ValueError:
+        return 0
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=_dt.timezone.utc)
+    return int(parsed.timestamp())
+
 def epoch_seconds(value: Any) -> int:
     """把 ``datetime`` / epoch int / epoch float 统一成 Unix 秒。
 
@@ -72,6 +97,8 @@ def epoch_seconds(value: Any) -> int:
         if value.tzinfo is None:
             value = value.replace(tzinfo=_dt.timezone.utc)
         return int(value.timestamp())
+    if isinstance(value, str):
+        return _iso_text_seconds(value)
     try:
         return int(value)
     except (TypeError, ValueError):

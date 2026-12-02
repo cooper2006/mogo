@@ -80,6 +80,32 @@ def test_epoch_seconds_none_and_garbage_are_zero() -> None:
     assert epoch_seconds(object()) == 0
 
 
+def test_epoch_seconds_parses_iso_strings() -> None:
+    """读路径列优先会把 TIMESTAMPTZ 列值写成 ISO 字符串读回。"""
+    iso = "2023-11-14T22:13:20+00:00"
+    assert epoch_seconds(iso) == NOW
+    assert epoch_seconds("2023-11-14 22:13:20") == NOW  # 空格分隔、naive 按 UTC
+    assert epoch_seconds("2023-11-14T22:13:20Z") == NOW
+    assert epoch_seconds("2023-11-14T22:13:20.500000+00:00") == NOW
+    assert epoch_seconds("1700000000") == NOW  # 数字字符串
+
+
+def test_iso_string_session_does_not_fail_open() -> None:
+    """回归：两个窗口起点都是 ISO 字符串时，空闲超时仍须判出。
+
+    此前 ISO 字符串被 ``int()`` 吞成 0，``evaluate_session_timeout`` 返回
+    ``ok=True``（静默永不超时）。
+    """
+    session = {
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "last_activity_at": "2023-11-14T22:13:20+00:00",
+    }
+    assert evaluate_session_timeout(session, now=NOW + 60).ok is True
+    assert evaluate_session_timeout(
+        session, now=NOW + 30 * 60 + 1
+    ).reason == REASON_IDLE
+
+
 # ---------------------------------------------------------------------------
 # 纯判定：空闲 / 绝对 / 通过
 # ---------------------------------------------------------------------------
