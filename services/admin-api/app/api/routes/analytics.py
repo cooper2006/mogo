@@ -8,6 +8,7 @@ from app.core.ids import is_valid_backend_id, to_backend_id
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import get_current_admin_user
+from app.api.time_utils import parse_utc_datetime
 from app.core.db import get_db
 from app.repositories.directory_repository import DEPARTMENT_COLLECTION, USER_COLLECTION, USER_ORG_REL_COLLECTION
 from app.services.token_usage_analytics_helpers import (
@@ -87,29 +88,12 @@ def _summary_defaults() -> dict[str, Any]:
 
 
 def _normalize_utc_datetime(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
-    # 027 R3：PanWeiDB 把 created_at/updated_at 存成 ISO 字符串（Mongo 时代是
-    # datetime 对象），字符串原样落到这里会被判成 None → 接口返回 null → 前端
-    # 词元统计时间整列渲染成「—」。补字符串分支：带时区偏移的（``…+00:00`` /
-    # ``…Z``）直接解析；naive 空格串（``2026-09-29 01:46:55.119000``，实测与
-    # epoch start_time 同时刻）按 UTC 补时区。两种形态见 2026-12-02 实测。
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        try:
-            if text.endswith("Z"):
-                text = text[:-1] + "+00:00"
-            parsed = datetime.fromisoformat(text)
-        except ValueError:
-            return None
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc)
-    return None
+    """时间字段归一（PanWeiDB 读回 ISO 字符串，Mongo 时代是 datetime）。
+
+    统一走 ``app.api.time_utils.parse_utc_datetime``，避免与本文件早期的
+    私有实现分叉——出站审计/账号表格就是「两套实现只修一套」才漏掉的。
+    """
+    return parse_utc_datetime(value)
 
 
 def _format_utc_datetime(value: Any) -> str | None:
@@ -255,6 +239,24 @@ async def list_token_usage(
             {"$sort": {"created_at": -1}},
         ]
         rows = await usage_coll.aggregate(data_pipeline).to_list(length=50000)
+        # 幽灵行过滤（2026-12-02）：pg_compat 的 GROUP BY 在部分数据上会多带出
+        # 一条 ``_id`` 为空、聚合值全空的伪行（实测 ``_id=None``、``$sum`` 也是
+        # None）。它排在 ``created_at`` 降序最前，于是词元统计第一行的时间列显示
+        # 「—」，看着像「整列时间坏了」，其实只有这一行且不含任何业务信息。
+        # 判定用「无归属键 + 无时间 + 三个 token 计数全 0 + calls 空」，四者同时
+        # 成立才丢，避免误删真实但恰好零 token 的请求。
+        rows = [
+            row
+            for row in rows
+            if not (
+                not str(row.get("_id") or "").strip()
+                and row.get("created_at") is None
+                and int(row.get("total_tokens") or 0) == 0
+                and int(row.get("prompt_tokens") or 0) == 0
+                and int(row.get("completion_tokens") or 0) == 0
+                and not row.get("calls")
+            )
+        ]
         execution_statuses = await load_execution_statuses(rows, resolved_tenant_id)
         for row in rows:
             group_key = str(row.get("_id") or "").strip()

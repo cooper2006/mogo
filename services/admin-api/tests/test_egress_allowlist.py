@@ -203,3 +203,50 @@ def test_logs_returns_envelope(monkeypatch) -> None:
     assert payload["page"] == 1
     assert payload["page_size"] == 20
     assert payload["total"] == 0
+
+
+# ---------------------------------------------------------------------------
+# 审计行 details 解析（2026-12-02：出站审计三列恒为「—」的回归守卫）
+# ---------------------------------------------------------------------------
+
+
+def test_log_item_details_from_flat_payload() -> None:
+    """PanWeiDB 里 ``details_json`` 是**平铺** payload，不是 ``{"details": {...}}``。
+
+    旧实现 ``json.loads(raw).get("details")`` 恒为 None，导致「工具/能力」
+    「目标 URL」「原因」三列全部退化成「—」。这里锁死平铺形态能被正确读出。
+    """
+    row = {
+        "event": "egress.denied",
+        "tenant_id": TENANT_ID,
+        "user_id": "u-1",
+        "action_id": "a-1",
+        "occurred_at": "2026-11-30T09:13:51.180904+00:00",
+        "details": None,
+        "details_json": (
+            '{"egress":"egress-sandbox","capability":"tool.askai_mcp_db_tables",'
+            '"domain":"host.docker.internal","url_safe":"http://host.docker.internal/x",'
+            '"reason":"not in allowlist","allowed":false}'
+        ),
+    }
+    item = egress_routes._to_log_item(row)
+    assert item["details"]["capability"] == "tool.askai_mcp_db_tables"
+    assert item["details"]["url_safe"] == "http://host.docker.internal/x"
+    assert item["details"]["reason"] == "not in allowlist"
+    # domain 过滤依赖同一个解析，必须一起生效
+    assert egress_routes._domain_from_details(row) == "host.docker.internal"
+
+
+def test_log_item_details_still_accepts_nested_and_dict() -> None:
+    """嵌套 ``{"details": {...}}``、真 dict、脏 JSON 三种形态都不能退化。"""
+    base = {"event": "egress.allowed", "tenant_id": TENANT_ID}
+    nested = egress_routes._to_log_item(
+        dict(base, details_json='{"details":{"capability":"c-nested"}}')
+    )
+    assert nested["details"]["capability"] == "c-nested"
+
+    direct = egress_routes._to_log_item(dict(base, details={"capability": "c-dict"}))
+    assert direct["details"]["capability"] == "c-dict"
+
+    broken = egress_routes._to_log_item(dict(base, details_json="not-json"))
+    assert broken["details"] == {}

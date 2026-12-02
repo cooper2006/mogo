@@ -12,6 +12,7 @@ own tenant entries.
 
 from __future__ import annotations
 
+import json
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
@@ -226,28 +227,55 @@ async def list_egress_logs(
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
+def _row_details(row: dict[str, Any]) -> dict[str, Any]:
+    """审计行的 details 载荷，兼容三种存储形态（2026-12-02 修复）。
+
+    历史写法只认 ``{"details": {...}}`` 嵌套，于是 ``json.loads(raw).get("details")``
+    恒为 ``None``；而 PanWeiDB 里 ``enterprise_tool_audit.doc.details_json`` 实际是
+    **平铺** payload（``{"egress":..,"capability":..,"domain":..,"reason":..}``），
+    结果出站审计的「工具/能力」「目标 URL」「原因」三列全部退化成 ``—``。
+    实测 6 条记录 ``details keys = []``，而 ``occurred_at`` 正常——是解析错，不是没数据。
+
+    现在按优先级取：
+    1. ``details`` 本身已是 dict（内存 / Mongo 时代结构）；
+    2. ``details_json`` 已是 dict（部分读路径会把 jsonb 解码成 dict）；
+    3. ``details_json`` 是字符串 → 解析后：有嵌套 ``details`` 就用它，否则**整个
+       payload 就是 details**（当前库的实际形态）。
+    """
+    direct = row.get("details")
+    if isinstance(direct, dict):
+        return direct
+
+    raw = row.get("details_json")
+    if isinstance(raw, dict):
+        nested = raw.get("details")
+        return nested if isinstance(nested, dict) else raw
+
+    if not isinstance(raw, str):
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except Exception:  # noqa: BLE001 — 脏 JSON 不该让整个列表 500
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    nested = parsed.get("details")
+    return nested if isinstance(nested, dict) else parsed
+
+
 def _domain_from_details(row: dict[str, Any]) -> str:
-    details = row.get("details") or {}
-    return str(details.get("domain") or "") if isinstance(details, dict) else ""
+    details = _row_details(row)
+    return str(details.get("domain") or "")
 
 
 def _to_log_item(row: dict[str, Any]) -> dict[str, Any]:
-    details = row.get("details")
-    if not isinstance(details, dict):
-        raw = row.get("details_json") or "{}"
-        try:
-            import json
-
-            details = json.loads(raw).get("details") if isinstance(raw, str) else {}
-        except Exception:  # noqa: BLE001
-            details = {}
     return {
         "event": row.get("event"),
         "tenant_id": row.get("tenant_id"),
         "user_id": row.get("user_id"),
         "action_id": row.get("action_id"),
         "occurred_at": row.get("occurred_at"),
-        "details": details if isinstance(details, dict) else {},
+        "details": _row_details(row),
     }
 
 
