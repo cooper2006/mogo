@@ -30,7 +30,7 @@
 | 角色 | 隐含「全能力管理员」 | 006 `end_user_position_roles` → `position_roles.system_key` |
 | 部门可见性 | 「全组织」 | 所在部门 + **全部后代**，不含祖先（D3） |
 | 改名 | 无 | **一次性全量替换 + 离线幂等迁移 + 原子切换**（D4），无别名 / 双写 / 回退 |
-| 双端界面 | 无 | admin `/memories` + user「我的记忆」+ `/audit` 记忆 module |
+| 双端界面 | 无 | admin `/resources/memories` + user「我的记忆」+ `/audit` 记忆 module |
 | FR 编号 | FR-1 ~ FR-20 | **A–J 分组**（§7），标注与原 FR 的关系 |
 | 验收 | 6 条定性描述 | SC-1 ~ SC-15 可测口径（§8） |
 
@@ -87,7 +87,7 @@
 ### US4 (P1) — 双端治理与使用
 admin 侧治理全租户记忆，user 侧管理自己的记忆；两端共用同一 `visible_to` 判据。
 
-**Acceptance**: admin `/memories` 指标卡 / 跨范围列表 / 详情抽屉 / 提升审批 / 策略配额；user「我的记忆」双 Tab（我的 / 共享给我）/ 增删改 / 提升申请；所有治理动作在 `/audit` 可查；不可见即 404；记忆不挂 `/assets`（045 排除项）。
+**Acceptance**: admin `/resources/memories` 指标卡 / 跨范围列表 / 详情抽屉 / 提升审批 / 策略配额；user「我的记忆」双 Tab（我的 / 共享给我）/ 增删改 / 提升申请；所有治理动作在 `/audit` 可查；不可见即 404；记忆不挂 `/assets`（045 排除项）。
 
 ## 4. 数据流（目标态，详见设计文档 §5）
 
@@ -212,7 +212,7 @@ P0 = 前置 / 不修不可用；P1 = 目标态核心；P2 = 治理增强。标�
 
 | FR | 要求 |
 |---|---|
-| I-1 | admin `/memories`：指标卡 / 跨范围列表 / 筛选 / 详情抽屉 / 治理动作 |
+| I-1 | admin `/resources/memories`：指标卡 / 跨范围列表 / 筛选 / 详情抽屉 / 治理动作 |
 | I-2 | admin 可见范围配置（部门 / 岗位 / 指定员工 + 含下级）、策略配置、配额 |
 | I-3 | admin 独立审计视图复用 `/audit`，新增「记忆管理」module（纳入 `memory.*` 与 `project.member.*`） |
 | I-4 | user「我的记忆」：双 Tab / 搜索 / 卡片 / 增删改 / 提升申请 / 通知（**不含成员编辑**，归 049） |
@@ -246,7 +246,7 @@ P0 = 前置 / 不修不可用；P1 = 目标态核心；P2 = 治理增强。标�
 | SC-8 | 用户停用/删号后 personal/project 不可见，department 仍对部门可见 |
 | SC-9 | 049 回归：管理端 `/projects` 有数据、四列有值、join 不丢行、`/projects/{id}/policy` 可用；017 改动后行为不变 |
 | SC-10 | **（D4）** 迁移脚本连续两次执行第二次 0 条写入；`--reverse` 能还原 S1/S2/S6 且不撤销 S4/S7 的 `archived`；三类孤儿全部进清单且无猜测性归属 |
-| SC-11 | admin `/memories` 与 user「我的记忆」可见性结果一致（同一 `visible_to`）；治理动作在 `/audit` 可查 |
+| SC-11 | admin `/resources/memories` 与 user「我的记忆」可见性结果一致（同一 `visible_to`）；治理动作在 `/audit` 可查 |
 | SC-12 | 017 + 021 相关单测全绿，**无 monkeypatch 出契约外字段的用例**；测试不得假定 `project_members` 集合或 `sharing_enabled` 字段 |
 | SC-13 | 同名 `project_id` 不同创建者的项目记忆互相不可见；历史缺 `project_owner_id` 的记忆一律不可见 |
 | **SC-14** | **（C-7）** 成员变更事件在 `/audit` 两个 module 可查、payload 含 diff 与 actor；只改 `title`/`status` 或 diff 为空不发；审计桥异常时 PATCH 仍成功且响应码不变；049 既有语义回归全绿 |
@@ -256,7 +256,7 @@ P0 = 前置 / 不修不可用；P1 = 目标态核心；P2 = 治理增强。标�
 
 > 详细的逐任务勾选、证据与未执行原因见 `tasks.md`。本节只记录规格级结论。
 
-**B2–B4 代码已落地（本轮，尚未发布）**：范围模型改为 `personal / project / department`，`MemoryViewerContext` 补齐 A-1 目标态字段，`visible_to(memory, viewer)` 成为唯一判据；N1 的 `(project_id, project_owner_id)` 二元组与 N2 的 `default` 隔离已强制，且**结构性不完整记录对 admin 也不可见**；D3 部门后代展开、写时摘要注入、promote 增量 `$set`、检索 `skipped` 归因、地址新段与旧段 404 均已接线；新增 `app/memory/project_context.py` 让两处会话沉淀调用点反查项目创建者。admin `/memories` 治理页 + admin-api 治理端点 + user「我的记忆」双 Tab 均已落地，跨端分页/错误语义/PATCH/promote 四处硬伤已修复，两端 `vue-tsc` 0 错误。
+**B2–B4 代码已落地（本轮，尚未发布）**：范围模型改为 `personal / project / department`，`MemoryViewerContext` 补齐 A-1 目标态字段，`visible_to(memory, viewer)` 成为唯一判据；N1 的 `(project_id, project_owner_id)` 二元组与 N2 的 `default` 隔离已强制，且**结构性不完整记录对 admin 也不可见**；D3 部门后代展开、写时摘要注入、promote 增量 `$set`、检索 `skipped` 归因、地址新段与旧段 404 均已接线；新增 `app/memory/project_context.py` 让两处会话沉淀调用点反查项目创建者。admin `/resources/memories` 治理页 + admin-api 治理端点 + user「我的记忆」双 Tab 均已落地，跨端分页/错误语义/PATCH/promote 四处硬伤已修复，两端 `vue-tsc` 0 错误。
 
 **B5 / B6 / B7 部分落地**：C-7 成员变更审计（049 钩子 + 白名单 + 规格同步 + 13 例回归）、`MEMORY_DECAY_DAYS` 配置注入与 `touch` 接线、迁移脚本（S1–S7、dry-run/`--apply`/`--reverse`/`--self-test`）与发布/回滚手册、周边 SDD 全量同步均已完成。**未执行**：普通用户提升审批状态机（T035）、离职/删号的显式失效逻辑（T037 部分）、D4 切换演练与 `--reverse` 对账（T042）、049 手工回归（T043）、M4 清理（T045）、双端真实 E2E 与全链路集成用例（T031/T025/T046）。
 

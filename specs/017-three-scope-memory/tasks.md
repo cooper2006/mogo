@@ -85,7 +85,7 @@
 
 ## Phase B4 — 双端功能 ✅ 代码已落地（E2E 待补）
 
-- [x] T026 admin `/memories`：`routes.ts` 新增路由、`MemoriesPage.vue` + `MemoryDetailDrawer.vue` + `MemoryApprovalDialog.vue` + `MemoryGovernancePanels.vue`（I-1）
+- [x] T026 admin `/resources/memories`：`routes.ts` 新增路由、`MemoriesPage.vue` + `MemoryDetailDrawer.vue` + `MemoryApprovalDialog.vue` + `MemoryGovernancePanels.vue`（I-1）
 - [x] T027 admin 可见范围配置 / 策略 / 配额（I-2）；配套新增 `admin-api/app/api/routes/memories.py` 治理端点（list / stats / detail / archive / restore / delete / approvals / policies）
 - [x] T028 `SystemAuditPage.vue` 增加「记忆管理」module 过滤，纳入 `memory.*` 与 `project.member.*`（I-3）
 - [x] T029 user 侧栏「我的记忆」：`MyMemoriesPage.vue` + `MemoryViewTabs.vue` + `MemoryDetailDialog.vue`，双 Tab / 搜索 / 增删改 / 提升申请（I-4，**不含成员编辑**）

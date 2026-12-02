@@ -521,7 +521,7 @@ flowchart LR
 v1 的 §5.7 修复设计（主数据源切 `projects`、join key 统一 `workspace_id`、成员数读 `project_members`、`_require_project` 同步）**已由 049 T004–T008 全部实现**，详见 §1.6。017 与该页的关系只剩两条：
 
 1. **回归不破坏**：017 改 `memories` 模型、加 `project_owner_id` 时，不得触碰 `quota_projects.py` / `traffic_allocations.py` / `ProjectsPage.vue`；SC-9 用 049 的既有验收口径做回归。
-2. **可选联动（P2）**：admin `/memories` 详情抽屉展示「项目 / 创建者 / 共享成员数」时，读 `project_view()` 的 `name` / `memberCount`（口径不含创建者），或按 017 自己的 `visible_project_keys` 展示当前用户可见范围；两者不得混用。
+2. **可选联动（P2）**：admin `/resources/memories` 详情抽屉展示「项目 / 创建者 / 共享成员数」时，读 `project_view()` 的 `name` / `memberCount`（口径不含创建者），或按 017 自己的 `visible_project_keys` 展示当前用户可见范围；两者不得混用。
 
 > 管理端 `projects` 数据的写入唯一归 chat-api（049 已下线 admin 侧三个写端点），017 沿用该边界：admin-api 对 `projects` / `memories` **只读**。
 
@@ -539,7 +539,7 @@ v1 的 §5.7 修复设计（主数据源切 `projects`、join key 统一 `worksp
 | **B6** | 跨范围提升审批 | `personal`/`project` → `department` 需 `full_access_admin` + 目标部门在可见集合内 + 001 审计 | 非管理员 403；提升后分层字段 / provenance 不丢失（G4） |
 | **B7** | 单人会话沉淀 | `end_session` → 009 → 017；非空项目 → `project`，`default` → `personal`（N2） | 一次会话至多一条；`source_session_id` 可回查；L0/L1 非空 |
 | **B8** | 多人协同会话沉淀 | co-presence → `project`；无项目上下文回落 `personal` | 049 项目成员可召回；`project_id` + `project_owner_id` 标签保留 |
-| **B9** | 管理员查看与治理 | admin `/memories` 列表 → 详情抽屉 → 归档 / 恢复 / 审批提升 / 批量归档 | 跨范围查看走治理接口并落审计；不可见普通路径 404 |
+| **B9** | 管理员查看与治理 | admin `/resources/memories` 列表 → 详情抽屉 → 归档 / 恢复 / 审批提升 / 批量归档 | 跨范围查看走治理接口并落审计；不可见普通路径 404 |
 | **B10** | 用户查看「我的记忆」 | user「我的记忆 / 共享给我」Tab → 搜索 / 范围筛选 → 详情 | 「共享给我」= project/department 范围内他人创建的记忆 |
 | **B11** | 部门调整 / 调岗 / 离职 | 关系表变更 → 可见集合重算；删号 → personal/project 失效，department 保留 | 无需数据迁移；部门记忆不因创建者离职消失 |
 | **B12** | 管理端项目用量对账（**049 已达成**） | 项目列表显示成员数 / 额度 / 用量 / 成本，四列均来自同一 `workspace_id` | 017 只做回归：不破坏 049 的 SC-001 / T022 口径 |
@@ -557,9 +557,14 @@ v1 的 §5.7 修复设计（主数据源切 `projects`、join key 统一 `worksp
 
 **不照搬**：不挂 `/assets`（045 明确排除记忆）；不假定已有批量 / 配额 / 收藏控件（插件与 Skill 列表页均无）；不新增移动端（ADR-7）。
 
-**前端起点为空**（G10），需新建 admin `/memories` 与 user「我的记忆」两个入口；但**项目成员相关 UI 已由 049 提供，不得重复建设**（§1.7）。
+**前端起点为空**（G10），需落地 admin「资源中心 → 记忆管理」`/resources/memories`（054 资源中心二级菜单）与 user「我的记忆」两个入口；但**项目成员相关 UI 已由 049 提供，不得重复建设**（§1.7）。
 
-### 7.2 admin 端（治理）— 新增一级菜单「记忆管理」`/memories`
+### 7.2 admin 端（治理）— 二级菜单「记忆管理」`/resources/memories`（054 资源中心子项）
+
+> （2026-12-02 同步）原设计为 admin 一级菜单 `/memories`；054 资源中心重构后落地为
+> `/resources` 分组下的二级菜单 `memories`（routes.ts:122-126，meta.title=记忆管理），
+> 与 dsh 插件 / 模型中心 / 知识文档 / 本体授权 / 钩子规则并列。功能与治理能力不变，
+> 仅入口层级从一级下沉为二级。
 
 | 区块 | 功能 | 参考范式 |
 |---|---|---|
@@ -606,7 +611,7 @@ v1 的 §5.7 修复设计（主数据源切 `projects`、join key 统一 `worksp
 
 | 端 | 路由 / 位置 | 组件 | 状态 |
 |---|---|---|---|
-| admin | `/memories` | `views/memories/MemoriesPage.vue` + `MemoryDetailDrawer.vue` + `MemoryApprovalDialog.vue` | **017 新建** |
+| admin | `/resources/memories`（054 资源中心二级菜单；原设计为一级 `/memories`，2026-12-02 同步） | `views/memories/MemoriesPage.vue` + `MemoryDetailDrawer.vue` + `MemoryApprovalDialog.vue` | **017 新建** |
 | admin | `/audit`（复用） | `SystemAuditPage.vue` 增加「记忆管理」module | **017 扩展** |
 | admin | `/projects`（复用） | `ProjectsPage.vue` 主数据源 / 成员数 / 归档分组 | **049 已修复，017 零改动** |
 | user | 侧栏「我的记忆」 | `components/MyMemoriesPage.vue` + `MemoryViewTabs.vue` + `MemoryDetailDialog.vue` | **017 新建** |
@@ -701,7 +706,7 @@ v1 的 §5.7 修复设计（主数据源切 `projects`、join key 统一 `worksp
 
 | FR | 内容 | 来源 |
 |---|---|---|
-| I-1 | admin `/memories`：指标卡 / 跨范围列表 / 筛选 / 详情抽屉 / 治理动作 | 新增（§7.2） |
+| I-1 | admin `/resources/memories`：指标卡 / 跨范围列表 / 筛选 / 详情抽屉 / 治理动作 | 新增（§7.2） |
 | I-2 | admin 可见范围配置（部门 / 岗位 / 指定员工 + 含下级）、策略配置、配额 | 新增（§7.2） |
 | I-3 | admin 独立审计视图复用 `/audit`，新增记忆 module | 新增 |
 | I-4 | user「我的记忆」：双 Tab / 搜索 / 卡片 / 增删改 / 提升申请 / 通知（**不含成员编辑**，归 049） | 新增（§7.3） |
@@ -867,7 +872,7 @@ mogo://memory/department/<owner>/<id>/[L0|L1|L2]    ← 一次性替换 org 段�
 | SC-8 | 用户停用/删号后 personal/project 不可见，department 仍对部门可见 |
 | SC-9 | **（v2 改）049 回归**：管理端 `/projects` 在有真实项目时显示数据（2026-11-06 实测已见 10 行 / 2 active），四列（成员数/额度/用量/成本）均有值、join 不丢行、`/projects/{id}/policy` 可用；017 改动后该页行为不变；剩余 T022 步骤（配额/成员用量/归档）按 049 `quickstart.md` 补齐 |
 | SC-10 | **（v3/D4）** 迁移脚本连续两次执行，第二次 0 条写入；`--reverse` 能还原 S1/S2/S6 且不撤销 S4/S7 的 `archived`；**同名 `project_id` 多行 / 零行 / `default` 三类孤儿全部进清单且无猜测性归属**；S6 三清单齐全、无法定位的旧地址只登记不重写 |
-| SC-11 | admin `/memories` 与 user「我的记忆」两端可见性结果一致（同一 `visible_to`）；治理动作在 `/audit` 可查 |
+| SC-11 | admin `/resources/memories` 与 user「我的记忆」两端可见性结果一致（同一 `visible_to`）；治理动作在 `/audit` 可查 |
 | SC-12 | 017 + 021 相关单测全绿，无依赖 monkeypatch 出契约外字段的用例；**测试不得假定存在 `project_members` 集合或 `sharing_enabled` 字段** |
 | SC-13 | **（v2）** 同名 `workspace_id` 的两个项目（不同创建者）各自写入 `project` 记忆，互相不可见；历史缺 `project_owner_id` 的记忆一律不可见 |
 | **SC-14** | **（v3/C-7）** 049 增加成员 → `project.member.granted` 可在 `/audit`「记忆管理」与「项目管理」module 查到，payload 含 `actor` / `project_id` / `project_owner_id` / `added`；移除 → `project.member.revoked` 含 `removed`；只改 `title`/`status` 或 diff 为空不发事件；**审计桥抛异常时 PATCH 仍成功且响应码不变**，仅留观测日志；049 既有鉴权 / 去重 / 500 上限 / `default` 400 回归全绿 |
@@ -923,7 +928,7 @@ mogo://memory/department/<owner>/<id>/[L0|L1|L2]    ← 一次性替换 org 段�
 | **B1** | DEP-1/3：统一 `MemoryViewerContext` + 真实 049 fixture 回归测试（含 N1/N2 两类越权用例） | B0 | 可独立提交的 P0 修复 |
 | **B2** | 范围模型、可见性算法、049 项目成员消费、部门集合展开（**D3 含后代**）；**+ D4 一次性代码/契约全量替换（J-5，删除别名与回退）** | B1 | 纯逻辑 + 单测；**不新建成员集合/端点/UI，不发布** |
 | **B3** | 写入 / 沉淀 / 检索三条链路改造（§5.1–5.4/§8-D/E/F），补 `project_owner_id` 与 `default` 回落 | B2 | 生产接线 + 集成测试 |
-| **B4** | **双端页面**：admin `/memories` + user「我的记忆」+ 审计视图（§7/§8-I） | B3 | 两端可操作 + E2E；复用 049 成员 UI |
+| **B4** | **双端页面**：admin `/resources/memories` + user「我的记忆」+ 审计视图（§7/§8-I） | B3 | 两端可操作 + E2E；复用 049 成员 UI |
 | **B5** | 治理、生命周期、组织变更（§8-G/H）**+ C-7 成员变更审计（必做）**：钩子 + 白名单 + 049 spec/tasks 同步 + SC-14 | B3（C-7 仅需 B1，可提前独立提交） | 审计与离职/调岗用例；`project.member.*` 可在 `/audit` 查 |
 | **B6** | **（v3/D4 改）** `scripts/migrate_017_scopes.py`（S1–S7 + `--reverse`）+ 维护窗口内 **M2 数据迁移 → M3 原子切换**；**无兼容开关、无双写** | B3（且 B2 代码产物已就绪） | 幂等脚本 + dry-run 报告 + 切换演练记录 |
 | **B7** | 049 回归（SC-9 / T022 手工清单）+ 文档同步 + **M4 对账清理**（旧值 0 条、备份保留、监控） | B6 | 全量 SDD 对齐 + SC-15 |
@@ -941,7 +946,7 @@ mogo://memory/department/<owner>/<id>/[L0|L1|L2]    ← 一次性替换 org 段�
 - **017 本体**：`spec.md`（FR-1/2/3/4/5/7/8/9/10/11/14/15/16/17/18/19/20 改写 + Status）、`plan.md`（Project Structure 删 `promote.py` 等陈旧项、OQ-1/3/10）、`tasks.md`（开头残留、T016 行号、按 B1–B7 重排）、`quickstart.md`、`checklists/requirements.md` —— **全部按 D4 新值域改写，删除任何别名 / 兼容期 / 双写表述**
 - **契约**：`contracts/memory-context-contract.md:12-24`（范围轴三值、地址语法、委托矩阵、`project_owner_id` 不进地址、不变量）；**删除别名与兼容期条款**，补「旧段不解析」
 - **索引与邻特性**：`specs/INDEX.md`（017 行补「依赖 049」）、`specs/021-unified-context-address/*`（`ViewerContext` 字段、**地址段新值**）
-- **前端**：`apps/admin-web/src/router/routes.ts`（新增 `/memories`）、`SystemAuditPage.vue`（「记忆管理」module 纳入 **`project.member.*`**）、`apps/user-web/src/App.vue`（**仅新增记忆入口，不动 049 的成员菜单项**）、`ProjectsPage.vue`（**零改动**）
+- **前端**：`apps/admin-web/src/router/routes.ts`（记忆管理落地为 `/resources/memories`，054 资源中心二级菜单；原设计一级 `/memories`，2026-12-02 同步）、`SystemAuditPage.vue`（「记忆管理」module 纳入 **`project.member.*`**）、`apps/user-web/src/App.vue`（**仅新增记忆入口，不动 049 的成员菜单项**）、`ProjectsPage.vue`（**零改动**）
 - **审计白名单与钩子**：`services/chat-api/app/services/feature_audit.py:17-38`（扩充 `"017"` + **新增 `"049"` 分组**）、`chat-api/app/api/endpoints/projects.py:168-217`（C-7 diff 钩子）
 - **（v3/D4 新增）切换工件**：`scripts/migrate_017_scopes.py`（S1–S7、`--apply`、`--reverse`、三清单）、发布手册中的**维护窗口 SOP**（冻结写入 → 迁移 → 原子切换 → 解冻 → 对账）与**成对回滚 SOP**、SC-15 检查单
 

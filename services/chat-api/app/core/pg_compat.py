@@ -81,7 +81,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, AsyncIterator, Iterable, Mapping, Sequence
 
@@ -487,6 +487,26 @@ def _column_param_sql(column: str) -> str:
     if column_type(column) == "JSONB":
         return "%s::jsonb"
     return f"%s::{column_type(column).lower()}"
+
+
+def _column_param_value(column: str, value: Any) -> Any:
+    """映射列绑定值归一化：JSONB 走 JSON 文本，epoch 数字的时间列转 aware datetime。
+
+    ``store.py`` 把 ``created_at`` / ``last_accessed_at`` / ``archived_at`` 等
+    时间字段以 epoch float 写进 doc。这些键在 ``column_map`` 里映射到
+    TIMESTAMPTZ 列，而 ``_column_param_sql`` 生成 ``%s::timestamptz``：psycopg3
+    把 float 适配成 double precision，openGauss/PanWeiDB 不允许
+    ``double precision → timestamptz`` 直接 cast（``CannotCoerce``），导致
+    `store.save` 新写入记忆整条失败——017 沉淀链路因此停摆（2026-12-02 实测）。
+    这里按列类型把数字 epoch 转成 UTC aware datetime，与 datetime/ISO 字符串
+    输入统一为 psycopg3 可绑定的形态；非数字的既有输入保持原样。
+    """
+    col_type = column_type(column)
+    if col_type == "JSONB":
+        return to_json_text(value) if value is not None else None
+    if col_type == "TIMESTAMPTZ" and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+    return value
 
 
 def _column_value_to_doc(value: Any) -> Any:
@@ -1909,11 +1929,7 @@ class PgCollection:
                 value = doc.get(key)
                 # JSONB 列的 None 也落 SQL NULL（与 _update 的 CASE 防护一致），
                 # 避免 insert 写进 jsonb 'null' 而 update 写 SQL NULL 的两套语义。
-                params.append(
-                    to_json_text(value)
-                    if column_type(col) == "JSONB" and value is not None
-                    else value
-                )
+                params.append(_column_param_value(col, value))
         else:
             sql = (
                 f"INSERT INTO {self._qualified} (id, tenant_id, doc) "
@@ -1959,7 +1975,7 @@ class PgCollection:
         for key, col in self._column_entries():
             assignments.append(f'"{col}" = {_column_param_sql(col)}')
             value = doc.get(key)
-            params.append(to_json_text(value) if column_type(col) == "JSONB" else value)
+            params.append(_column_param_value(col, value))
         params.append(existing)
         await self._execute(
             f"UPDATE {self._qualified} SET {', '.join(assignments)} WHERE id = %s",

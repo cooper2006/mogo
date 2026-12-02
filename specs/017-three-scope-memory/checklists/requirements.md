@@ -99,7 +99,7 @@
 
 | FR | v3 要求（摘要） | 状态 |
 | --- | --- | --- |
-| I-1 | admin `/memories`：指标卡 / 跨范围列表 / 筛选 / 详情抽屉 / 治理动作 | 待 B4 验收（T026，前端完全空白） |
+| I-1 | admin `/resources/memories`：指标卡 / 跨范围列表 / 筛选 / 详情抽屉 / 治理动作 | 待 B4 验收（T026，前端完全空白） |
 | I-2 | admin 可见范围配置 / 策略 / 配额 | 待 B4 验收（T027） |
 | I-3 | admin 独立审计视图复用 `/audit`，新增「记忆管理」module（纳入 `memory.*` 与 `project.member.*`） | 待 B4/B5 验收（T028） |
 | I-4 | user「我的记忆」：双 Tab / 搜索 / 卡片 / 增删改 / 提升申请（**不含成员编辑**，归 049） | 待 B4 验收（T029） |
@@ -131,7 +131,7 @@
 | SC-8 | 用户停用/删号后 personal/project 不可见，department 仍对部门可见 | 待 B5 验收（T037） |
 | SC-9 | 049 回归：管理端 `/projects` 有数据、四列有值、join 不丢行、`/policy` 可用；017 改动后行为不变 | 待 B7 验收（T043） |
 | SC-10 | （D4）迁移脚本第二次 0 条写入；`--reverse` 还原 S1/S2/S6 且不撤销 S4/S7 `archived`；三类孤儿进清单 | 待 B6 验收（T039/T042） |
-| SC-11 | admin `/memories` 与 user「我的记忆」可见性一致（同一 `visible_to`）；治理动作在 `/audit` 可查 | 待 B4 验收（T031） |
+| SC-11 | admin `/resources/memories` 与 user「我的记忆」可见性一致（同一 `visible_to`）；治理动作在 `/audit` 可查 | 待 B4 验收（T031） |
 | SC-12 | 017 + 021 单测全绿、**无 monkeypatch 出契约外字段的用例**；不假定 `project_members` / `sharing_enabled` | 部分（B1 已通过「无契约外字段 mock」；全量回归待 B7/T046） |
 | SC-13 | 同名 `project_id` 不同创建者的项目记忆互相不可见；历史缺 `project_owner_id` 一律不可见 | 待 B2 验收（N1/T014/T017） |
 | SC-14 | （C-7）成员变更事件在 `/audit` 两 module 可查、payload 含 diff 与 actor；空 diff / 只改标题状态不发；审计桥异常 PATCH 仍成功；049 语义回归全绿 | 待 B5 验收（T032/T033/T038） |
