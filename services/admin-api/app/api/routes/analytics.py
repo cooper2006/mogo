@@ -87,11 +87,29 @@ def _summary_defaults() -> dict[str, Any]:
 
 
 def _normalize_utc_datetime(value: Any) -> datetime | None:
-    if not isinstance(value, datetime):
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+    # 027 R3：PanWeiDB 把 created_at/updated_at 存成 ISO 字符串（Mongo 时代是
+    # datetime 对象），字符串原样落到这里会被判成 None → 接口返回 null → 前端
+    # 词元统计时间整列渲染成「—」。补字符串分支：带时区偏移的（``…+00:00`` /
+    # ``…Z``）直接解析；naive 空格串（``2026-09-29 01:46:55.119000``，实测与
+    # epoch start_time 同时刻）按 UTC 补时区。两种形态见 2026-12-02 实测。
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            if text.endswith("Z"):
+                text = text[:-1] + "+00:00"
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    return None
 
 
 def _format_utc_datetime(value: Any) -> str | None:
