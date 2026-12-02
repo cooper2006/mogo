@@ -602,9 +602,12 @@ v1 的 §5.7 修复设计（主数据源切 `projects`、join key 统一 `worksp
 |---|---|
 | 数据 | `memories` / `projects`（049，含 `member_user_ids`）/ `org_units`；**无 `project_members` 集合**；admin-api 对 `projects`、`memories` **只读**，写入唯一归 chat-api |
 | 响应 | `{code, message, data}`；错误遵循 025 `ErrorResponse`（含 `trace_id` / `detail`） |
-| 分页 | admin 用 `PageParams`（`page` / `page_size` / `total`），user 用 `cursor` / `limit`；与 `pagination.py:3-15` 及 `/skills/selectable` 对齐 |
-| 可见性 | **唯一判据** `visible_to(MemoryViewerContext)`，两端与 021 均不得各写一套 |
+| 分页 | 两端**均用** `page` / `page_size` / `total`（T030 已对齐）；user 侧 `limit` 是 `page_size` 兼容别名、`cursor` 是时间序上的简单偏移，新调用方不应再使用 |
+| 可见性 | 普通读取路径**唯一判据** `visible_to(MemoryViewerContext)`（user 端 + 021 均不得各写一套）。admin 治理路径例外：`_governance_visible()`（admin-api `memories.py:124`）对齐其结构完整性 / 租户 / N1·N2 判据，但**不因 `archived` 过滤**——治理页需按 `status=archived` 筛选并 restore；该差异见 `scope.py` 注释「governance surface reads it through a separate, audited path」 |
+| 排序 | user 列表按 `last_accessed_at or created_at` 降序（「我的记忆」按最近访问）；admin 治理列表按 `created_at` 降序（跨租户审计按创建时间）；两端集合一致但首条可能不同，属场景差异而非缺陷 |
+| 时间字段 | user 端 `created_at` / `last_accessed_at` 为 **Unix 秒浮点**，admin 端为 **ISO 8601 字符串**（admin-api 序列化 `_as_epoch` 反转）；前端各自用 `toMemoryDate()` / `formatAdminDateTime()` 转换。admin 时间函数自 2026-12-02 起兼容 epoch 数字输入作为防御，但后端不主动回归该格式 |
 | 审计 | `emit_feature_event(feature, action, payload)` → `feature.audit` → `position_role_audit_logs`；`feature="017"` 用于 `memory.*`，**`feature="049"` 用于 C-7 的 `project.member.*`**（白名单须同批扩充）；失败只留日志不阻断（现 `memory/scope.py:143-166` 同款纪律） |
+| 项目名回显 | 记忆详情按 `(project_id, project_owner_id)` 二元组消歧：`GET /api/v1/traffic-allocations/projects-with-usage` 自 2026-12-02 返回 `ownerId`（项目创建者，来自 `projects.user_id`），与 `memberUserIds` 口径分离；前端 `resolveProjectName()` 据此匹配，同名 id 不同 owner 不再串名 |
 | 前端组件 | 指标卡 + 筛选行 + 卡片/表格 + n-tag + 抽屉/弹窗，两端同构 |
 
 ### 7.5 页面与路由清单（v2 目标态）
