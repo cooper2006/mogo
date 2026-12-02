@@ -96,8 +96,12 @@ const columns: DataTableColumns<MemoryItem> = [
       // 实测 318 条 personal 里 department_id 全空、project_id 313/318 空，
       // 但每条都带 owner_id（能解析到真人）。personal 的归属就是「这个人」。
       if (row.scope === 'personal') {
-        // personal 不应带 project/department 归属；带 project_owner_id 说明数据破损。
-        if (row.owner_name) return row.owner_name;
+        // personal 的真实归属是「人」+ 其所属部门，而不是 project/department 字段。
+        if (row.owner_name) {
+          return row.owner_department_name
+            ? `${row.owner_name}（${row.owner_department_name}）`
+            : row.owner_name;
+        }
         // 名字查不到时退到 owner_id 尾号，仍比「-」有信息量。
         if (row.owner_id) return `…${String(row.owner_id).slice(-6)}`;
         return '-';

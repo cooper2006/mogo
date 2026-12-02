@@ -60,6 +60,9 @@ PROJECTS_COLLECTION = "projects"
 # personal 记忆的归属人解析目标：end_users（_id = 用户 id，name 为显示名）。
 # 与 directory 路由同一集合；记忆只存 owner_id，展示名需 join 一次。
 END_USERS_COLLECTION = "end_users"
+# 归属人的部门：用户↔组织单元关系表 + 组织单元表（两级 join 拿部门名）。
+USER_ORG_REL_COLLECTION = "end_user_org_relations"
+ORG_UNITS_COLLECTION = "org_units"
 # 策略 / 配额配置：按 tenant_id 一份文档，GET 未配置时回前端默认契约。
 POLICIES_COLLECTION = "memory_policies"
 
@@ -211,6 +214,7 @@ def _serialize(
     doc: dict[str, Any],
     project_name: str | None = None,
     owner_name: str | None = None,
+    owner_department: str | None = None,
 ) -> dict[str, Any]:
     """DB 行 → 前端 MemoryItem（apps/admin-web/src/api/memories.ts）。
 
@@ -266,6 +270,11 @@ def _serialize(
         # personal 记忆的真实归属：这个人。前端「项目 / 部门归属」列据此显示姓名，
         # 而不是因为 project_id/department_id 为空就整列显示「-」。
         item["owner_name"] = owner_name
+    if owner_department:
+        # 该归属人所属部门（经 end_user_org_relations → org_units 两级 join）。
+        # 与 owner_name 分开回显：前端拼成「朱军峰（移动客服部）」，
+        # 部门查不到时只显示姓名，不丢信息也不编造。
+        item["owner_department_name"] = owner_department
     return item
 
 
@@ -279,23 +288,28 @@ async def _project_names(db: Any, tenant_id: str) -> dict[tuple[str, str], str]:
     return mapping
 
 
-async def _owner_names(db: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
-    """``owner_id -> 显示名`` 批量映射（personal 记忆的「归属」就是这个人）。
+async def _owner_names(db: Any, rows: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
+    """``owner_id -> {"name": 显示名, "department": 部门名}`` 批量映射。
 
     为什么需要：personal 记忆的 ``department_id`` 恒为空、``project_id`` 多数也
     为空（2026-12-02 实测 318 条里 313/318 空），治理页「项目 / 部门归属」列于是
     整列显示 ``-``。但记忆本身带 ``owner_id``，能解析到真实用户（如「朱军峰」），
-    只是此前没有任何一列展示它。这里一次 ``$in`` 批量取名，避免逐行查。
+    只是此前没有任何一列展示它。
 
-    取名优先级 ``name → display_name → login_name → email``，都取不到则回落到空
-    （前端再退到 owner_id 尾号，而不是 ``-``）。
+    部门要**两级 join**：``owner_id`` → ``end_user_org_relations.org_id`` →
+    ``org_units.name``。一个用户可能挂多个组织（实测朱军峰有 2 条关系，其中一条
+    ``org_id='10000'`` 在 ``org_units`` 里查不到），因此按关系顺序取**第一个能解析
+    出名字**的部门，解析不到就留空，不编造。
+
+    全批量查询：3 次 ``$in``（用户、关系、组织单元），与页大小无关。
     """
     owner_ids = sorted({str(row.get("owner_id") or "").strip() for row in rows} - {""})
     if not owner_ids:
         return {}
-    found = await db[END_USERS_COLLECTION].find({"_id": {"$in": owner_ids}}).to_list(length=None)
-    mapping: dict[str, str] = {}
-    for user in found:
+
+    users = await db[END_USERS_COLLECTION].find({"_id": {"$in": owner_ids}}).to_list(length=None)
+    names: dict[str, str] = {}
+    for user in users:
         user_id = str(user.get("_id") or "").strip()
         if not user_id:
             continue
@@ -307,7 +321,40 @@ async def _owner_names(db: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
             or ""
         ).strip()
         if name:
-            mapping[user_id] = name
+            names[user_id] = name
+    if not names:
+        return {}
+
+    relations = await db[USER_ORG_REL_COLLECTION].find(
+        {"user_id": {"$in": list(names)}}
+    ).to_list(length=None)
+    org_ids_by_user: dict[str, list[str]] = {}
+    org_ids: set[str] = set()
+    for relation in relations:
+        user_id = str(relation.get("user_id") or "").strip()
+        org_id = str(relation.get("org_id") or "").strip()
+        if user_id and org_id:
+            org_ids_by_user.setdefault(user_id, []).append(org_id)
+            org_ids.add(org_id)
+
+    org_names: dict[str, str] = {}
+    if org_ids:
+        orgs = await db[ORG_UNITS_COLLECTION].find({"_id": {"$in": sorted(org_ids)}}).to_list(length=None)
+        for org in orgs:
+            org_id = str(org.get("_id") or "").strip()
+            org_name = str(org.get("name") or "").strip()
+            if org_id and org_name:
+                org_names[org_id] = org_name
+
+    mapping: dict[str, dict[str, str]] = {}
+    for user_id, name in names.items():
+        department = ""
+        for org_id in org_ids_by_user.get(user_id, []):
+            resolved = org_names.get(org_id)
+            if resolved:
+                department = resolved
+                break
+        mapping[user_id] = {"name": name, "department": department}
     return mapping
 
 
@@ -531,8 +578,15 @@ async def list_admin_memories(
         if str(row.get("scope") or "") == "project" and str(row.get("project_id") or ""):
             key = (str(row.get("project_id") or ""), str(row.get("project_owner_id") or ""))
             project_name = proj_map.get(key) or ARCHIVED_PROJECT_LABEL
-        owner_name = owner_map.get(str(row.get("owner_id") or "").strip())
-        items.append(_serialize(row, project_name=project_name, owner_name=owner_name))
+        owner = owner_map.get(str(row.get("owner_id") or "").strip()) or {}
+        items.append(
+            _serialize(
+                row,
+                project_name=project_name,
+                owner_name=owner.get("name"),
+                owner_department=owner.get("department"),
+            )
+        )
 
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 

@@ -58,6 +58,8 @@ export interface MemoryItem {
   owner_id?: string;
   /** personal 记忆的归属人显示名（后端 join end_users 回显）。 */
   owner_name?: string;
+  /** 归属人所属部门名（后端 join end_user_org_relations → org_units）。 */
+  owner_department_name?: string;
   tenant_id?: string;
   content?: string;
   l0_summary?: string;

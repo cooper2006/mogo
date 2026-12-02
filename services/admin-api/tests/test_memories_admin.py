@@ -550,16 +550,20 @@ def test_list_and_detail_echo_resolved_from_actual_scope(api):
 
 
 def test_list_echoes_owner_name_for_personal_memories(api):
-    """personal 记忆的「归属」是 owner_id 对应的人，列表要回显其姓名。
+    """personal 记忆的「归属」是 owner_id 对应的人（+ 其部门），列表要回显。
 
     回归：治理页「项目 / 部门归属」列原先只查 project_id/department_id，而
     personal 记忆这两个字段恒空（实测 318 条里 department_id 全空、
     project_id 313/318 空），整列显示「-」。真正能回答「这个人是谁」的是
-    owner_id → end_users.name。
+    owner_id → end_users.name，部门则再经 end_user_org_relations → org_units。
     """
     client, db = api
-    # fixture 的记忆默认 owner_id="u1"，这里补上对应的用户显示名。
+    # fixture 的记忆默认 owner_id="u1"，补上用户、部门关系与组织单元。
     db["end_users"].docs.append({"_id": "u1", "name": "朱军峰", "tenant_id": TENANT})
+    db["end_user_org_relations"].docs.append({"user_id": "u1", "org_id": "org-1"})
+    # 先挂一个解析不到名字的组织，验证「取第一个能解析出名字的部门」这条规则。
+    db["end_user_org_relations"].docs.append({"user_id": "u1", "org_id": "org-missing"})
+    db["org_units"].docs.append({"_id": "org-1", "name": "移动客服部", "tenant_id": TENANT})
 
     body = client.get(BASE).json()
     items = body["items"]
@@ -567,6 +571,19 @@ def test_list_echoes_owner_name_for_personal_memories(api):
     matched = [i for i in items if i.get("owner_id") == "u1"]
     assert matched, "fixture 里应有 owner_id=u1 的记忆"
     assert matched[0]["owner_name"] == "朱军峰"
+    assert matched[0]["owner_department_name"] == "移动客服部"
+
+
+def test_owner_department_absent_when_org_unresolvable(api):
+    """部门解析不到时只回显姓名，不编造部门、也不影响姓名回显。"""
+    client, db = api
+    db["end_users"].docs.append({"_id": "u1", "name": "朱军峰", "tenant_id": TENANT})
+    db["end_user_org_relations"].docs.append({"user_id": "u1", "org_id": "org-missing"})
+
+    body = client.get(BASE).json()
+    matched = [i for i in body["items"] if i.get("owner_id") == "u1"]
+    assert matched and matched[0]["owner_name"] == "朱军峰"
+    assert matched[0].get("owner_department_name") in (None, "")
 
 
 def test_owner_name_absent_when_user_not_found(api):
