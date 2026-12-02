@@ -63,6 +63,20 @@ def _patch_lookups(monkeypatch, *, role_keys=(), project_keys=(), department_ids
     monkeypatch.setattr("app.memory.viewer.load_visible_department_ids", _departments)
 
 
+def _expect_matches(memory: Memory, expect: dict[str, Any]) -> bool:
+    """最小 CAS 条件求值：支持等值、``$ne``、``$in``（够覆盖本文件的断言）。"""
+    for key, want in expect.items():
+        current = getattr(memory, key, None)
+        if isinstance(want, dict):
+            if "$ne" in want and current == want["$ne"]:
+                return False
+            if "$in" in want and current not in want["$in"]:
+                return False
+        elif current != want:
+            return False
+    return True
+
+
 class _FakeStore:
     """Persistent in-memory MemoryStore stand-in (mirrors test_memory_endpoints)."""
 
@@ -99,18 +113,31 @@ class _FakeStore:
             if tid == viewer.tenant_id and visible_to(m, viewer=viewer)
         ][:top_n]
 
-    async def update_fields(self, *, tenant_id, memory_id, **fields):
+    async def update_fields(self, *, tenant_id, memory_id, expect=None, **fields):
+        from app.memory.store import MemoryStateConflict
+
         self.last_update_fields = dict(fields)
         m = self._memories.get((tenant_id, memory_id))
         if m is None:
             return False
+        if expect and not _expect_matches(m, expect):
+            # 与真实 MemoryStore 一致：文档存在但 CAS 前置条件不满足 → 冲突，
+            # 不是 404。端点据此返回 409 promotion_conflict。
+            raise MemoryStateConflict(f"memory {memory_id!r} state changed concurrently")
         for key, value in fields.items():
             if hasattr(m, key):
                 setattr(m, key, value)
         return True
 
     async def get(self, *, tenant_id, memory_id):
-        return self._memories.get((tenant_id, memory_id))
+        # 返回快照而非引用：真实 MemoryStore.get() 每次都从 DB 行重新构造
+        # ``Memory``，调用方对它的原地修改不会回写到库里（CAS 依赖这一点）。
+        # 若这里直接返回同一对象，``request_promotion`` 的原地改写会让 CAS
+        # 条件看到已变更的状态，测试就会与生产行为背离。
+        import copy
+
+        m = self._memories.get((tenant_id, memory_id))
+        return copy.deepcopy(m) if m is not None else None
 
     async def delete(self, *, tenant_id, memory_id, owner_id):
         key = (tenant_id, memory_id)
@@ -149,6 +176,37 @@ async def test_owner_can_request_promotion(env):
     # persisted on the store
     stored = env._memories[("t1", m["data"]["memory_id"])]
     assert stored.promotion_status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_request_loses_cas_returns_409(env):
+    """两个并发 request 只能有一个赢（2026-12-02 CAS）。
+
+    构造「读到旧快照、写时状态已变」的竞态：端点拿到的 ``memory`` 是
+    ``promotion_status=none`` 的快照（状态机校验通过），但库里已经是
+    ``approved``（另一个请求已赢）。没有 CAS 时这里会静默把 approved
+    覆盖回 pending；有 CAS 时应当 409，而不是假装成功或报 404。
+    """
+    import copy
+
+    m = await _create_personal(env)
+    mid = m["data"]["memory_id"]
+    real = env._memories[("t1", mid)]
+    snapshot = copy.deepcopy(real)
+    real.promotion_status = "approved"  # 并发赢家已落库
+
+    async def _stale_get(*, tenant_id, memory_id):
+        return snapshot
+
+    env.get = _stale_get
+    with pytest.raises(HTTPException) as exc:
+        await request_promote_memory(
+            mid, payload={"department_id": "d1"}, authorization="Bearer t"
+        )
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "promotion_conflict"
+    # 赢家的状态没有被覆盖
+    assert real.promotion_status == "approved"
 
 
 @pytest.mark.asyncio

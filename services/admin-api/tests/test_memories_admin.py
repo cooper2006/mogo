@@ -387,6 +387,36 @@ def test_approval_unknown_department_returns_404(api):
         json={"memory_id": "proj1", "target_scope": "department", "department_id": "not-exist"},
     )
     assert resp.status_code == 404
+
+
+def test_duplicate_approval_is_cas_conflict(api):
+    """并发/重复提升第二次必须 409（2026-12-02 CAS）。
+
+    没有 CAS 时第二次会用陈旧快照把「已 approved」重新写一遍，审计里
+    from_scope 失真，且两个管理员并发点「通过」时后写者覆盖赢家。
+    """
+    client, db = api
+    payload = {
+        "memory_id": "proj1", "target_scope": "department",
+        "department_id": "d1", "reason": "共享",
+    }
+    assert client.post(f"{BASE}/approvals", json=payload).status_code == 200
+    resp = client.post(f"{BASE}/approvals", json=payload)
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "promotion_conflict"
+
+
+def test_approval_of_invalidated_memory_is_rejected(api):
+    """已失效（离职 / 项目归档）的记忆不可提升 —— 提了也 visible_to 不可见。"""
+    client, db = api
+    row = next(d for d in db[memories.MEMORIES_COLLECTION].docs if d["memory_id"] == "proj1")
+    row["invalidated"] = True
+    resp = client.post(
+        f"{BASE}/approvals",
+        json={"memory_id": "proj1", "target_scope": "department", "department_id": "d1"},
+    )
+    assert resp.status_code == 409
+    assert row["scope"] == "project"  # 未被改成 department
     assert db["position_role_audit_logs"].docs == []
 
 

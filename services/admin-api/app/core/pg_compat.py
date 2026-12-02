@@ -1194,10 +1194,20 @@ class _AggregationCompiler:
         NULL，``$sum``/``$avg`` 因此恒 0（token 统计整列归零的根因）。``jsonb::text``
         对 number 给出规范数字文本（不带引号），配合前面的 ``jsonb_typeof`` 已足够。
 
-        **必须显式精度**（2026-11-30 实测）：PanWeiDB 的裸 ``::numeric`` 等价于
-        ``numeric(10,0)``，毫秒时间戳（如 ``start_time``/``end_time`` ~1.8e12）
-        及大额 token 累加会触发 ``numeric field overflow`` 使整页 500。显式
-        ``numeric(38,10)`` 既能承载毫秒时间戳，也保留成本计算所需小数。
+        **显式精度是防御性写法，不是已知必现故障**（2026-11-30 引入，2026-12-02 复核）：
+        当时 dashboard overview 500 的修复记录称「裸 ``::numeric`` 在 openGauss 默认
+        ``numeric(10,0)``，毫秒时间戳溢出」。**2026-12-02 在当前 PanWeiDB 实例逐条实测
+        未能复现**：``CASE ... THEN (text)::numeric END``、``sum()``、``avg()``、
+        ``jsonb #> path → ::numeric`` 在 1.8e12 量级全部正常，``pg_typeof`` 返回裸
+        ``numeric``（无精度上限）而非 ``numeric(10,0)``。真正修掉 500 的是同批提交里的
+        ``doc::text`` 取回 + ``_loads_jsonb_lenient`` 容错。
+
+        仍保留 ``numeric(38,10)``：① 显式精度严格不比裸 numeric 弱，且保留成本计算
+        所需小数；② 不依赖具体 openGauss 版本的默认精度推断；③ 三份副本需字节一致
+        （守卫 ``deploy/tests/test_pg_compat_parity.py``）。**不要据此注释断言
+        「不加就必 500」** —— 那是未复现的旧结论。
+
+        改动本函数后请跑 ``python scripts/pg/sync_pg_compat.py`` 同步三份副本。
         """
         first = self._expr_json(node)
         second = self._expr_json(node)

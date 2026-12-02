@@ -629,6 +629,37 @@ async def list_projects_with_usage(current_user: dict[str, Any] = Depends(get_cu
     tenant_id = _tenant_id(current_user)
     items = await projects_service.list_projects(tenant_id)
     db = get_db()
+    # 017 消歧：project_view() 不输出 owner，而记忆详情需按
+    # (project_id, project_owner_id) 二元组回显项目名。一次查询取 id→owner，
+    # 避免逐项回查造成 N+1（本接口的设计初衷）。
+    project_rows = await db[projects_service.PROJECT_COLLECTION].find(
+        {"tenant_id": tenant_id}
+    ).to_list(length=projects_service.MAX_MEMBERS)
+    # 同一 project_id 在 N1 口径下可对应多个 owner（同名项目不同创建者）。
+    # 契约 ``ownerId`` 是**单值**，取任意一个都会让前端把 (id, owner) 二元组
+    # 消歧退化成「按 id 匹配」——若该 id 真有多个 owner，就会显示错项目名。
+    # 因此这里只在「唯一」时给值；冲突时留空并记日志，让调用方保守回退，
+    # 而不是静默返回一个可能错误的 owner。
+    owner_sets: dict[str, set[str]] = {}
+    for row in project_rows:
+        pid = str(row.get("_id") or "")
+        if not pid:
+            continue
+        owner_sets.setdefault(pid, set()).add(str(row.get("user_id") or ""))
+    owner_by_id: dict[str, str] = {}
+    ambiguous: list[str] = []
+    for pid, owners in owner_sets.items():
+        if len(owners) == 1:
+            owner_by_id[pid] = next(iter(owners))
+        else:
+            ambiguous.append(pid)
+    if ambiguous:
+        logger.warning(
+            "[traffic_allocations.projects_with_usage] %s 个项目 id 对应多个 owner，"
+            "ownerId 留空以免前端消歧到错误项目: %s",
+            len(ambiguous),
+            ambiguous[:5],
+        )
     policies = await db[USER_QUOTA_POLICY_COLLECTION].find(
         {"tenant_id": tenant_id, "scope_type": "project"}
     ).to_list(length=projects_service.MAX_MEMBERS)
@@ -661,6 +692,8 @@ async def list_projects_with_usage(current_user: dict[str, Any] = Depends(get_cu
         item["period"] = normalize_period((policy or {}).get("period"))
         item["policyStatus"] = str((policy or {}).get("status") or "")
         item["usage"] = usage_by_project.get(item["id"])
+        # 017：项目创建者（与 memberUserIds 口径不同，创建者不落成员列表）。
+        item["ownerId"] = owner_by_id.get(str(item.get("id") or ""), "")
     return {"items": items, "total": len(items)}
 
 

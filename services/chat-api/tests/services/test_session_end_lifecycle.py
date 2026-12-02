@@ -221,7 +221,14 @@ async def test_end_session_invalid_id_raises_value(fake_db) -> None:
 
 
 async def test_end_session_survives_subscriber_failure(fake_db) -> None:
-    """A broken hook consumer must not roll back the state change."""
+    """A broken hook consumer must not raise — and must leave the session
+    retryable by idle_sediment (which only scans ``ended_at: None``).
+
+    Before this fix the failed session kept ``ended_at`` set, so its memory was
+    permanently lost: no subscriber wrote one and the idle sweep never picked
+    it up again. Now the failure branch clears ``ended_at`` and records a retry
+    counter, so the next sweep can re-drive sedimentation.
+    """
     _seed_session(fake_db)
 
     from app.dsh_runtime.hooks.dispatcher import subscribe
@@ -234,4 +241,11 @@ async def test_end_session_survives_subscriber_failure(fake_db) -> None:
     doc = await sps.session_persistence_service.end_session(
         session_id="507f1f77bcf86cd799439011a1b2c3d4", user_id="u1", tenant_id="t1"
     )
-    assert doc["ended_at"] is not None
+    # No exception propagated (the surviving part of the original contract).
+    assert doc["end_reason"] == "user_ended"
+    # New contract: failure leaves the session retryable, not silently lost.
+    assert doc["ended_at"] is None
+    assert doc["sediment_retry_count"] == 1
+    stored = fake_db["chat_sessions"]._docs[0]
+    assert stored["ended_at"] is None
+    assert stored["sediment_retry_count"] == 1

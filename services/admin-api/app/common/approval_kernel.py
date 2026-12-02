@@ -51,15 +51,21 @@ from app.common.shared_constants import utc_now
 logger = logging.getLogger(__name__)
 
 
-def _to_aware_utc(dt: datetime | None) -> datetime | None:
-    """将 naive datetime 归一化为 timezone-aware UTC。
+def _to_aware_utc(dt: datetime | str | None) -> datetime | None:
+    """将 naive datetime / ISO 字符串归一化为 timezone-aware UTC。
 
     MongoDB 驱动默认将 ISODate 解码为 naive UTC datetime（``tzinfo=None``），
-    而 :func:`utc_now` 返回 aware datetime；二者直接比较会触发
-    ``TypeError: can't compare offset-naive and offset-aware datetimes``。
-    本函数在比较前统一归一化，避免该错误。
+    PanWeiDB 兼容层则把 timestamp 列读回为 ISO 字符串（如
+    ``'2026-12-02 02:49:35.944829+00:00'``）；二者与 :func:`utc_now` 的
+    aware datetime 直接比较都会抛错（TypeError / AttributeError）。
+    本函数在比较前统一归一化，保证两种后端行为一致（E4 后端透明）。
     """
-    if dt is not None and dt.tzinfo is None:
+    if dt is None:
+        return None
+    if isinstance(dt, str):
+        parsed = datetime.fromisoformat(dt)
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+    if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
 
@@ -498,7 +504,50 @@ class ApprovalKernel:
             locator["token_hash"] = _token_hash(token)
         doc = await collection.find_one(locator)
         if doc is None:
-            raise ApprovalNotFoundError("approval ticket not found or not pending", source_id=str(source_id))
+            # 幂等重放（P3，2026-12-02）：locator 带 ``state in _DECIDABLE_STATES``，
+            # 票据一旦被上一次 decide 推进到终态就查不到了。此时若直接把 404 抛给
+            # 调用方，网关/前端重试（超时重发、双击）会看到「票据不存在」——与
+            # 「票已批完」混淆，客户端无法判断该不该重试。
+            # 这里去掉 state 再查一次：同一张票、同一决策方向 → 返回上次结果
+            # （ok=True + 原 revision，detail 标 ``idempotent_replay``）；方向相反
+            # → 冲突（不能把已批的票再拒一次）。找不到才真的是 NotFound。
+            replay_locator = {k: v for k, v in locator.items() if k != "state"}
+            prev = await collection.find_one(replay_locator)
+            if prev is None:
+                raise ApprovalNotFoundError(
+                    "approval ticket not found or not pending", source_id=str(source_id)
+                )
+            prev_state = str(prev.get("state") or "")
+            # 只有「已决策」终态才谈幂等重放。cancelled / expired / consumed 等
+            # 非决策终态仍按原契约抛 NotFound —— 它们不是「同一个决定被重发」，
+            # 而是「票已作废」，返回上次结果会掩盖真实的状态冲突。
+            if prev_state not in (
+                ApprovalState.APPROVED.value,
+                ApprovalState.DENIED.value,
+            ):
+                raise ApprovalNotFoundError(
+                    "approval ticket not found or not pending", source_id=str(source_id)
+                )
+            wanted = (
+                ApprovalState.APPROVED.value if approved else ApprovalState.DENIED.value
+            )
+            if prev_state != wanted:
+                raise ApprovalConflictError(
+                    f"approval ticket already {prev_state}",
+                    source_id=str(source_id),
+                    expected_revision=int(prev.get("revision") or 0),
+                )
+            return ApprovalOutcome(
+                ok=True,
+                state=ApprovalState(prev_state),
+                ticket_id=str(prev.get("ticket_id") or ""),
+                revision=int(prev.get("revision") or 0),
+                detail={
+                    "source_id": str(source_id),
+                    "reason": str(reason or ""),
+                    "idempotent_replay": True,
+                },
+            )
         approver = str(doc.get("approver_id") or "")
         requester = str(doc.get("actor_id") or "")
         if approver:

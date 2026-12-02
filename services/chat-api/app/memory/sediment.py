@@ -170,6 +170,9 @@ async def on_session_end(
     scope = str(snapshot.get("scope") or default_scope)
     if scope == MemoryScope.PROJECT.value and not has_project_context:
         scope = MemoryScope.PERSONAL.value
+        # Keep project_id as provenance (f2726bf2). For personal scope the
+        # visibility key is owner_id alone, so a dangling project_id is
+        # harmless; migrate_017_scopes.py S3 must likewise skip personal rows.
     fields = build_session_memory(
         session_id=session_id,
         content=content,

@@ -609,7 +609,18 @@ async def submit_memory_approval(
     tenant = _tenant_id(current_user)
     db = get_db()
 
-    # G-1：目标部门须在当前租户内可见（fail-closed，不注入无关部门）。
+    # G-1：目标部门须在当前租户内存在（fail-closed，不注入无关部门）。
+    #
+    # 为什么**不**再套 D3「直接部门 + 后代」子树校验（2026-12-02 复核）：
+    # ``chat-api/app/memory/scope.py::promote_to_department`` 用
+    # ``department_id in viewer.visible_department_ids`` 限制目标，而
+    # ``visible_to`` 对 ``is_full_access_admin`` 是**租户内直接短路返回 True**
+    # （D4/006 语义：全权管理员治理租户内全部有效记忆，不受部门子树约束）。
+    # 两者叠加会产生一个坏边界：``visible_department_ids`` 来自
+    # ``end_user_org_relations``，一个**不属于任何部门**的全权管理员其集合为空，
+    # 于是「有权治理全租户」却被拒绝提升到任何部门。
+    # 因此治理路径以「同租户存在」为界，与 ``visible_to`` 的 admin 分支一致。
+    # 若将来要统一口径，方向应是放宽 chat-api 侧，**不要**收紧这里。
     dept = await db["org_units"].find_one(
         {"tenant_id": tenant, "_id": payload.department_id}
     )
@@ -618,8 +629,17 @@ async def submit_memory_approval(
 
     doc = await _load_visible(db, tenant, payload.memory_id)
     # G-2 / G4：只改落点字段，保留 L0/L1/L2、provenance、project_owner_id。
-    await db[MEMORIES_COLLECTION].update_one(
-        {"memory_id": payload.memory_id, "tenant_id": tenant},
+    # CAS（2026-12-02）：把「未归档 / 未失效 / 未被并发提升」写进查询条件，
+    # 避免两个管理员并发点击时后写者用陈旧快照覆盖赢家，或把已归档/已失效
+    # 的记录重新提升成可见（审计里的 from_scope 也会随之失真）。
+    result = await db[MEMORIES_COLLECTION].update_one(
+        {
+            "memory_id": payload.memory_id,
+            "tenant_id": tenant,
+            "promotion_status": {"$ne": "approved"},
+            "invalidated": {"$ne": True},
+            "archived": {"$ne": True},
+        },
         {
             "$set": {
                 "scope": "department",
@@ -632,6 +652,11 @@ async def submit_memory_approval(
             }
         },
     )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        # 文档存在（前面 _load_visible 已确认）却没匹配上 → 状态被并发改掉了。
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="promotion_conflict"
+        )
     await _emit_001_audit(
         db,
         tenant_id=tenant,
@@ -668,7 +693,14 @@ async def list_pending_approvals(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
-    """T035 待审批队列：promotion_status == "pending" 的记忆列表。"""
+    """T035 待审批队列：promotion_status == "pending" 的记忆列表。
+
+    ``invalidated`` 的记忆**不进队列**（2026-12-02）：失效（离职 / 项目归档）
+    意味着 ``visible_to`` 已对它 fail-closed，批准了也不会生效。chat-api 侧
+    ``offboarding._invalidation_set`` 现在会把 ``promotion_status`` 一并收敛为
+    ``rejected``；这里再过滤一次是为了兜住**历史残留**（该修复之前失效的数据
+    仍停在 pending）。
+    """
     _require(current_user, MEMORY_READ)
     tenant = _tenant_id(current_user)
     db = get_db()
@@ -676,6 +708,7 @@ async def list_pending_approvals(
     pending = [
         row for row in rows
         if str(row.get("promotion_status") or "none") == "pending"
+        and not bool(row.get("invalidated"))
         and _governance_visible(row, tenant)
     ]
     pending.sort(key=lambda r: _as_epoch(r.get("promotion_requested_at") or r.get("created_at")), reverse=True)
@@ -708,15 +741,31 @@ async def approve_memory_promotion(
     doc = await _load_visible(db, tenant, memory_id)
     if str(doc.get("promotion_status") or "none") != "pending":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="promotion_not_pending")
+    # 失效记录不可批准（2026-12-02）：即便队列已过滤，直接调用本端点也必须拒绝，
+    # 否则会写出「promotion_status=approved 但 invalidated=true」的自相矛盾状态。
+    if bool(doc.get("invalidated")):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="memory_invalidated",
+        )
     dept = (payload.department_id if payload else "") or str(doc.get("pending_department_id") or "")
     if not dept:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="missing department_id")
+    # 口径同 ``promote_memory``：只验同租户存在，不套 D3 子树（理由见该函数注释）。
     target = await db["org_units"].find_one({"tenant_id": tenant, "_id": dept})
     if not target:
         raise _not_found()
 
-    await db[MEMORIES_COLLECTION].update_one(
-        {"memory_id": memory_id, "tenant_id": tenant},
+    # CAS（2026-12-02）：审批是 pending → approved 的状态机转换，必须把
+    # 「仍是 pending 且未失效」写进写条件。两个管理员同时点「通过」时，
+    # 后写者不再覆盖赢家，也不会把刚被驳回/失效的记录重新置为 approved。
+    result = await db[MEMORIES_COLLECTION].update_one(
+        {
+            "memory_id": memory_id,
+            "tenant_id": tenant,
+            "promotion_status": "pending",
+            "invalidated": {"$ne": True},
+        },
         {
             "$set": {
                 "scope": "department",
@@ -728,6 +777,10 @@ async def approve_memory_promotion(
             }
         },
     )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="promotion_conflict"
+        )
     await _emit_001_audit(
         db,
         tenant_id=tenant,

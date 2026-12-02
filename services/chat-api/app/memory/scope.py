@@ -235,6 +235,16 @@ def promote_to_department(memory: Memory, *, viewer: Any, department_id: str) ->
 
     The target department must be inside the viewer's visible department set,
     so an admin cannot inject a memory into an unrelated department.
+
+    **已知口径差异（2026-12-02 复核，未改行为）**：admin-api 的治理路径
+    （``routes/memories.py::promote_memory`` / ``approve_memory_promotion``）
+    只校验「目标部门同租户存在」，不套这里的子树校验。两者对
+    ``is_full_access_admin`` 的预期并不一致 —— ``visible_to`` 对该角色是
+    **租户内直接短路 True**，而本函数的 ``visible_department_ids`` 来自
+    ``end_user_org_relations``：一个**不属于任何部门**的全权管理员其集合为空，
+    于是「有权治理全租户」却被这里拒绝提升到任何部门（潜在误拒）。
+    统一口径的方向应是放宽本函数（对齐 ``visible_to`` 的 admin 语义），
+    但那是放宽权限，需产品决策后再动；此处先记录，不静默保留。
     """
     if not can_promote_to_department(viewer):
         raise MemoryAccessError("full_access_admin required to promote to department")

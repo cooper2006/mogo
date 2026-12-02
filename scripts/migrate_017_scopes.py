@@ -36,6 +36,15 @@ T040 —— 写入边界（硬性，脚本任何路径都不得违反）
 白名单内时才改写，落盘前仍由 ``_assert_writable`` 强制拦截白名单集合。
 049 的 ``member_user_ids`` 已在 ``projects`` 上，017 不迁移、不复制、不建镜像集合。
 
+**后端限制（2026-12-02 核实）**：本脚本用 ``motor`` 直连 **MongoDB**
+（``MONGODB_URI`` / ``MOGO_DB_NAME``，默认 ``mongodb://localhost:27017/mogo``）。
+当前生产后端已切到 **PanWeiDB**（openGauss 兼容），数据在 ``PANWEIDB_DB``
+（现为 ``cooper``）里 —— 直接跑本脚本会连到空的 Mongo 库、统计恒 0（实测
+``tenants=0 documents=0``）。**在 PanWeiDB 环境执行 017 迁移/回滚前必须先
+适配后端**（把下面的 DB 层换成 ``app.core.pg_compat`` 或写等价 SQL），
+否则 dry-run 的「0 条」会误导成「无需处理」。纯判定层（S1–S7 / reverse）
+与后端无关，``--self-test`` 仍可直接跑。
+
 步骤
 ----
 S1 scope 值 ``workspace→project`` / ``org→department``（personal 不变）。
@@ -56,6 +65,14 @@ S7 其它孤儿（未知 scope、缺 project_owner_id、缺归属 id）统一 ``
 还原 S1 / S2 / S6（逆映射），并 ``$unset`` 删除 S3 补的 ``project_owner_id``；
 **明确不撤销 S4 / S7 写入的 ``archived`` 标记**（避免把已判定越权的记忆
 重新放出），由管理员按失败清单手工决定。输出会打印 WARN。
+
+S3 的删除是**有条件**的（2026-12-02）：正向迁移回填 ``project_owner_id`` 时
+同时写 ``project_owner_id_source="017-s3"``，``--reverse`` 只删带该标记的行。
+无标记的行（017 之前就存在的原始 owner，或打标记机制上线前跑过 S3 的存量）
+**保留不删**并写入 conflicts 清单，提示人工核对 —— 宁可留一个可再删的字段，
+也不可静默毁掉原始归属。此改动前已跑过正向迁移的库，其 S3 回填行没有标记，
+回滚时会落到「保留 + 提示」这一支，需要人工按清单处理。
+
 reverse 是对 ``memories`` 的整库逆映射，仅在成对回滚窗口、已冻结写入时执行。
 
 Usage
@@ -119,6 +136,12 @@ NEW_SCOPES = frozenset({"personal", "project", "department"})
 DEFAULT_PROJECT_ID = "default"
 FIELD_RENAMES = (("workspace_id", "project_id"), ("org_id", "department_id"))
 REVERSE_FIELD_RENAMES = (("project_id", "workspace_id"), ("department_id", "org_id"))
+
+#: S3 回填 ``project_owner_id`` 时写入的来源标记字段与取值。
+#: ``--reverse`` 只删除带此标记的 owner，避免把 017 之前就存在的原始
+#: ``project_owner_id`` 一并删掉（成对回滚必须可逆）。
+PROJECT_OWNER_SOURCE_FIELD = "project_owner_id_source"
+PROJECT_OWNER_SOURCE_S3 = "017-s3"
 
 #: S6 默认扫描的 memories 文本字段（持久化地址可能落在分层内容里）。
 MEMORY_TEXT_FIELDS = ("content", "l0_summary", "l1_overview", "l2_raw")
@@ -312,10 +335,17 @@ def evaluate_document(doc: dict[str, Any], lookup: Lookup) -> Evaluation:
     po = doc.get("project_owner_id")
 
     # S3：project_owner_id 回填（N1 / D8）
-    if pid and str(pid) != DEFAULT_PROJECT_ID:
+    # 仅 project scope 需要 (project_id, project_owner_id) 二元组作为可见性键。
+    # personal 回退写法（f2726bf2）会保留 project_id 作溯源，但 personal 的
+    # 可见性只看 owner_id —— 这类溯源字段不参与 S3，否则合法 personal 记忆
+    # 会因「有 pid 无 owner」被误归档。
+    if new_scope == "project" and pid and str(pid) != DEFAULT_PROJECT_ID:
         if not po:
             if lookup.project_match_count == 1 and lookup.project_owner_id:
                 ev.set_fields["project_owner_id"] = lookup.project_owner_id
+                # 打来源标记：--reverse 据此只删「本脚本补的」owner，绝不误删
+                # 017 之前就存在的原始 project_owner_id（成对回滚要求）。
+                ev.set_fields[PROJECT_OWNER_SOURCE_FIELD] = PROJECT_OWNER_SOURCE_S3
                 ev.steps.append("S3")
             else:
                 if lookup.project_match_count > 1:
@@ -390,8 +420,20 @@ def evaluate_reverse(doc: dict[str, Any]) -> Evaluation:
             ev.rename[old_f] = new_f
 
     if "project_owner_id" in doc:
-        ev.unset["project_owner_id"] = ""
-        ev.steps.append("S3-rev")
+        # 只删「本脚本 S3 补的」owner（带来源标记）。无标记的行可能有两种来源：
+        # ① 017 之前就存在的原始值 —— 删了就破坏回滚前数据；② 打标记机制上线
+        # 之前跑过 S3 的存量 —— 无法与 ① 区分。两者都**保留**并写进 conflicts
+        # 提示人工核对，宁可留一个可再删的字段，也不可静默毁掉原始归属。
+        if str(doc.get(PROJECT_OWNER_SOURCE_FIELD) or "") == PROJECT_OWNER_SOURCE_S3:
+            ev.unset["project_owner_id"] = ""
+            ev.steps.append("S3-rev")
+        else:
+            ev.conflicts.append(
+                "S3-rev: project_owner_id 无来源标记（可能是 017 前的原始值，"
+                "也可能是打标记前跑过 S3 的存量）；--reverse 保留不删，请人工核对"
+            )
+    if PROJECT_OWNER_SOURCE_FIELD in doc:
+        ev.unset[PROJECT_OWNER_SOURCE_FIELD] = ""
     return ev
 
 
@@ -690,6 +732,11 @@ async def run(args: argparse.Namespace) -> int:
             "明确不撤销 S4/S7 写入的 archived 标记（避免重新放出已判定越权的记忆）。"
         )
         report["warnings"].append(
+            f"S3 的删除有条件：仅删带 {PROJECT_OWNER_SOURCE_FIELD}={PROJECT_OWNER_SOURCE_S3!r} "
+            "标记的行；无标记的 project_owner_id 保留不删并列入 conflicts（可能是 017 前"
+            "的原始值，也可能是打标记前跑过 S3 的存量，需人工核对）。"
+        )
+        report["warnings"].append(
             "外部只读持久化引用（--address-source）从未由脚本自动改写，--reverse 对其不生效；"
             "若人工改写过请人工回退。"
         )
@@ -697,11 +744,24 @@ async def run(args: argparse.Namespace) -> int:
             "--reverse 是 memories 整库逆映射，仅在成对回滚窗口、已冻结写入时执行。"
         )
         _log("WARN", "--reverse 不撤销 S4/S7 的 archived 标记；按失败清单人工决定")
-        _log("WARN", "--reverse 仅还原 S1/S2/S6 并删除 project_owner_id；外部只读引用不自动还原")
+        _log(
+            "WARN",
+            "--reverse 仅删带来源标记的 project_owner_id；无标记的保留并列入 conflicts",
+        )
 
     db = _get_db()
     tenant_ids = await _tenant_ids(db, args.tenant_id)
     _log("INFO", f"mode={mode} dry_run={dry_run} db={DB_NAME} tenants={len(tenant_ids)}")
+    if not tenant_ids:
+        # 0 租户既可能是「确实没有数据」，也可能是「连错了后端」——当前生产已切
+        # PanWeiDB，而本脚本仍是 Mongo-only，误连空 Mongo 库会让 dry-run 的
+        # 「0 条」看起来像「无需处理」。必须显式提示，不能让人据此下结论。
+        _log(
+            "WARN",
+            f"在 {DB_NAME} 库未读到任何 tenant_id。请确认 MONGODB_URI / MOGO_DB_NAME "
+            "指向的库确实有 memories 数据；若生产已切 PanWeiDB（PANWEIDB_DB），"
+            "本脚本需先适配后端，否则本次 0 条不代表无需处理。",
+        )
 
     rewrite_allowed = {COLLECTION_MEMORIES, *args.address_allow_rewrite} - READONLY_COLLECTIONS
     await _process_memories(db, tenant_ids, mapping, args.reverse, dry_run, report)
@@ -779,6 +839,10 @@ def _self_test() -> int:
     check(ev.scope_set == "project", "S1 scope 值转换")
     check(ev.rename == {"workspace_id": "project_id"}, "S2 $rename")
     check(ev.set_fields.get("project_owner_id") == "u1", "S3 单行回填 project_owner_id")
+    check(
+        ev.set_fields.get(PROJECT_OWNER_SOURCE_FIELD) == PROJECT_OWNER_SOURCE_S3,
+        "S3 回填同时写来源标记（供 --reverse 精确删除）",
+    )
     check("archived" not in ev.set_fields, "S3 成功不归档")
     upd = ev.as_update()
     check(upd.get("$set", {}).get("scope") == "project", "as_update 合并 $set")
@@ -826,15 +890,26 @@ def _self_test() -> int:
     check("archived" not in again.set_fields and again.write_count() == 0,
           "可重入：已归档文档第二次 0 条变更")
 
-    # --reverse 还原字段、删 project_owner_id、不碰 archived
+    # --reverse 还原字段、删「S3 补的」project_owner_id、不碰 archived
     migrated = {"scope": "project", "project_id": "p1", "project_owner_id": "u1",
+                "project_owner_id_source": PROJECT_OWNER_SOURCE_S3,
                 "department_id": "d1", "archived": True, "tenant_id": "t1"}
     rev = evaluate_reverse(migrated)
     check(rev.scope_set == "workspace", "reverse 还原 S1")
     check(rev.rename.get("project_id") == "workspace_id", "reverse 还原 S2")
-    check(rev.unset.get("project_owner_id") == "", "reverse 删除 project_owner_id")
+    check(rev.unset.get("project_owner_id") == "", "reverse 删除 S3 补的 project_owner_id")
+    check(rev.unset.get(PROJECT_OWNER_SOURCE_FIELD) == "", "reverse 清理来源标记")
     check("archived" not in rev.set_fields and "archived" not in rev.unset,
           "reverse 不撤销 archived")
+
+    # --reverse 对「无来源标记」的 owner 必须保留（成对回滚不可毁原始归属）
+    original = {"scope": "project", "project_id": "p1", "project_owner_id": "u_original",
+                "tenant_id": "t1"}
+    rev_orig = evaluate_reverse(original)
+    check("project_owner_id" not in rev_orig.unset,
+          "reverse 保留无标记的 project_owner_id（可能是 017 前原始值）")
+    check(any("无来源标记" in c for c in rev_orig.conflicts),
+          "reverse 对无标记 owner 写入 conflicts 提示人工核对")
 
     # T040 只读白名单
     check(READONLY_COLLECTIONS == frozenset(

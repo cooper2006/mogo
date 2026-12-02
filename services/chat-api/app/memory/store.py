@@ -33,6 +33,15 @@ class MemoryTooLargeError(ValueError):
     """Raised when non-tierable content exceeds the FR-16 hard byte limit."""
 
 
+class MemoryStateConflict(Exception):
+    """CAS 前置条件不满足：文档存在，但状态已被并发写改掉（2026-12-02）。
+
+    与「文档不存在」区分开：``update_fields(..., expect=...)`` 未匹配时，
+    若文档确实存在则抛本异常（上层映射 409），不存在才返回 False（上层 404）。
+    没有这个区分，并发的第二次提升会伪装成 404，掩盖真实的状态机竞态。
+    """
+
+
 def _configured_refresh_days() -> int:
     """FR-15 staleness window, taken from configuration (falls back to default).
 
@@ -257,13 +266,28 @@ class MemoryStore:
         return _row_to_memory(doc)
 
     async def update_fields(
-        self, *, tenant_id: str, memory_id: str, **fields: Any
+        self,
+        *,
+        tenant_id: str,
+        memory_id: str,
+        expect: dict[str, Any] | None = None,
+        **fields: Any,
     ) -> bool:
         """D-6: incremental ``$set`` update, never a full-document replace.
 
         Used by promote (and any partial edit) so L0/L1/L2, provenance,
         ``archived`` and ``project_owner_id`` survive. The query is always
         tenant-scoped. Returns True when a document was matched.
+
+        ``expect``（2026-12-02）把查询变成一次 **CAS**：只有文档当前状态满足
+        这些字段等值条件时才写入，用来串行化状态机转换（promote 的
+        ``pending → approved``、request 的 ``none → pending``）。并发下输的那一方
+        不会覆盖赢家，也不会写出「approved 但 owner 已换」这类撕裂状态。
+
+        未匹配时的语义分三种，调用方据此给出不同状态码：
+        * ``expect`` 为空 → 返回 False（原语义：没这条）。
+        * ``expect`` 不满足且**文档存在** → 抛 :class:`MemoryStateConflict`（上层 409）。
+        * ``expect`` 不满足且**文档不存在** → 返回 False（上层 404）。
         """
         if not fields:
             return False
@@ -271,11 +295,24 @@ class MemoryStore:
         db = get_db()
         if db is None:
             return False
-        result = await db[COLLECTION].update_one(
-            {"memory_id": memory_id, "tenant_id": tenant_id},
-            {"$set": fields},
+        query: dict[str, Any] = {"memory_id": memory_id, "tenant_id": tenant_id}
+        if expect:
+            query.update(expect)
+        result = await db[COLLECTION].update_one(query, {"$set": fields})
+        if bool(getattr(result, "matched_count", 0)):
+            return True
+        if not expect:
+            return False
+        # CAS 未命中：先判断是「状态变了」还是「真没这条」，别把竞态伪装成 404。
+        existing = await db[COLLECTION].count_documents(
+            {"memory_id": memory_id, "tenant_id": tenant_id}, limit=1
         )
-        return bool(getattr(result, "matched_count", 0))
+        if existing:
+            raise MemoryStateConflict(
+                f"memory {memory_id!r} state changed concurrently "
+                f"(expected {sorted(expect)})"
+            )
+        return False
 
     async def list_for_viewer(
         self,

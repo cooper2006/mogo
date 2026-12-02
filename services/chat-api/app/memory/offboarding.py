@@ -33,10 +33,27 @@ from app.memory.scope import (
 
 
 def _invalidation_set(now: float, *, reason: str) -> dict[str, Any]:
+    """失效一条记忆时要写入的字段集合。
+
+    ``pending_department_id`` / ``promotion_status`` 一并处理（2026-12-02）：
+    失效（离职 / 项目归档）意味着这条记忆已退出活跃检索与管理端默认可见，
+    它的**待审批提升请求也随之作废**。此前只置 ``invalidated``，导致
+    ``promotion_status`` 仍停在 ``pending``，admin 的待审批队列继续展示一条
+    批了也不会生效的「僵尸」记录（``visible_to`` 对 invalidated 是 fail-closed）。
+
+    这里把状态收敛到 ``rejected`` 而不是新造 ``cancelled``：``promotion_status``
+    是封闭枚举（``scope.PROMOTION_STATUSES``），新增值会让前端与既有统计漏判；
+    真正的「因失效而终止」由 ``promotion_resolved_reason`` 表达，审计可区分
+    人工驳回与失效终止。恢复（``revalidate``）只清 ``invalidated``，不会把
+    提升请求自动退回 pending —— 要提升须重新发起。
+    """
     return {
         "invalidated": True,
         "invalidated_at": now,
         "invalidated_reason": reason,
+        "pending_department_id": "",
+        "promotion_status": PROMOTION_STATUS_REJECTED,
+        "promotion_resolved_reason": f"invalidated:{reason}",
     }
 
 
@@ -57,10 +74,13 @@ async def invalidate_user_memories(
         return 0
     tenant_id = resolve_tenant_id(tenant_id)
     now = time.time()
-    # Scope the two legs to their own scopes (N1): a *personal* memory is owned by
+    # Scope the legs to their own scopes (N1): a *personal* memory is owned by
     # ``owner_id``; a *project* memory is owned by ``project_owner_id`` (the pair
     # ``(project_id, project_owner_id)`` disambiguates duplicate project rows). A
     # departing member's contribution to someone else's project therefore survives.
+    # A *department* memory promoted from a project keeps its project_owner_id
+    # (G-2 promotion only swaps scope/department_id), so it must be invalidated
+    # by that retained owner too — otherwise offboarding misses promoted memories.
     result = await db[COLLECTION].update_many(
         {
             "tenant_id": tenant_id,
@@ -69,6 +89,7 @@ async def invalidate_user_memories(
             "$or": [
                 {"scope": "personal", "owner_id": user_id},
                 {"scope": "project", "project_owner_id": user_id},
+                {"scope": "department", "project_owner_id": user_id},
             ],
         },
         {"$set": _invalidation_set(now, reason=reason)},

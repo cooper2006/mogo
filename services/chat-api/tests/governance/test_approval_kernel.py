@@ -354,8 +354,46 @@ async def test_tenant_isolation(env):
     assert todos_b == []
 
 
-# ── US2 验收：并发决策/取消 0 双重生效 ─────────────────────────────
 @pytest.mark.asyncio
+async def test_decide_replay_is_idempotent(env):
+    """同一决策方向重复调用 → 幂等返回赢家结果，不产生第二次转换（2026-12-02）。
+
+    网关/前端超时重发、用户双击都会触发重放。此前第二次会抛
+    ``ApprovalNotFoundError``（locator 带 decidable state），客户端无法区分
+    「票已批完」和「票不存在」，只能盲目重试。
+    """
+    ticket = await _issue(env)
+    first = await env.kernel.decide(
+        source=ApprovalSource.TOOL, source_id="act-1", tenant_id="t-1",
+        token=ticket.token, actor_id="approver-1", approved=True,
+    )
+    assert first.ok and first.state is ApprovalState.APPROVED
+    again = await env.kernel.decide(
+        source=ApprovalSource.TOOL, source_id="act-1", tenant_id="t-1",
+        token=ticket.token, actor_id="approver-1", approved=True,
+    )
+    assert again.ok is True
+    assert again.state is ApprovalState.APPROVED
+    assert again.revision == first.revision  # 未推进 revision
+    assert again.detail.get("idempotent_replay") is True
+
+
+@pytest.mark.asyncio
+async def test_decide_opposite_direction_after_decision_conflicts(env):
+    """已批准后再拒绝 → 冲突，不是幂等成功，也不是 NotFound。"""
+    ticket = await _issue(env)
+    await env.kernel.decide(
+        source=ApprovalSource.TOOL, source_id="act-1", tenant_id="t-1",
+        token=ticket.token, actor_id="approver-1", approved=True,
+    )
+    with pytest.raises(ApprovalConflictError):
+        await env.kernel.decide(
+            source=ApprovalSource.TOOL, source_id="act-1", tenant_id="t-1",
+            token=ticket.token, actor_id="approver-1", approved=False,
+        )
+
+
+# ── US2 验收：并发决策/取消 0 双重生效 ─────────────────────────────@pytest.mark.asyncio
 async def test_concurrent_cancel_and_decide_no_double_effect(env):
     """100 次并发（50 decide + 50 cancel）作用于同一票据，最终仅一个状态转换生效。"""
     import asyncio
@@ -377,8 +415,22 @@ async def test_concurrent_cancel_and_decide_no_double_effect(env):
             return None  # 幂等拒绝 / revision 冲突，属预期
 
     results = await asyncio.gather(*(attempt(i) for i in range(100)))
-    settled = [r for r in results if r is not None and r.ok]
+    # 「双重生效」= 产生了**新的状态转换**。decide 现在对同一决策方向的重复调用
+    # 做幂等重放（2026-12-02）：``ok=True`` 但 ``idempotent_replay=True``，
+    # revision 不变、state 不变，不构成第二次生效。因此这里必须把重放排除在
+    # settled 之外，否则会把「50 个并发重试都拿到同一个已批结果」误判成双重生效。
+    replays = [
+        r for r in results
+        if r is not None and r.ok and r.detail.get("idempotent_replay")
+    ]
+    settled = [
+        r for r in results
+        if r is not None and r.ok and not r.detail.get("idempotent_replay")
+    ]
     assert len(settled) == 1, f"双重生效：{len(settled)} 个状态转换成功"
+    # 重放必须返回赢家那一次的结果（同一 revision / state），不能各说各话
+    assert all(r.revision == settled[0].revision for r in replays)
+    assert all(r.state is settled[0].state for r in replays)
 
     doc = await env.tickets.find_one({"ticket_id": ticket.ticket_id})
     assert doc["state"] in ("approved", "cancelled", "denied")

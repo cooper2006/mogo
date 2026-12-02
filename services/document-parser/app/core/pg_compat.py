@@ -81,13 +81,32 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Iterator, Mapping, Sequence
+
+from pymongo.errors import OperationFailure
 
 from app.core.column_map import column_type, mapped_columns
 
 logger = logging.getLogger(__name__)
+
+
+def _as_operation_failure(exc: Exception) -> OperationFailure:
+    """把 psycopg 的 DDL 异常映射成 Mongo 的 ``OperationFailure``。
+
+    兼容层用 ``CREATE INDEX`` 实现 Mongo 的 ``create_index``；调用方普遍用
+    ``except OperationFailure`` 对索引创建失败做降级（例如唯一序号索引因历史
+    重复数据建不起来时只告警、不让服务起不来）。psycopg 原生异常会穿透该
+    catch，导致进程启动失败——因此在此统一映射，保留原始信息便于诊断。
+    """
+    code = getattr(exc, "sqlstate", None)
+    detail = getattr(exc, "diag", None)
+    hint = getattr(detail, "message_detail", None) if detail else None
+    message = f"{type(exc).__name__}: {exc}"
+    if hint:
+        message = f"{message} | {hint}"
+    return OperationFailure(message, code=code)
 
 SUPPORTED_AGGREGATION_STAGES: frozenset[str] = frozenset({
     "match", "sort", "limit", "skip", "count", "group", "project",
@@ -468,6 +487,25 @@ def _column_param_sql(column: str) -> str:
     if column_type(column) == "JSONB":
         return "%s::jsonb"
     return f"%s::{column_type(column).lower()}"
+
+
+def _column_param_value(column: str, value: Any) -> Any:
+    """映射列绑定值归一化：JSONB 走 JSON 文本，epoch 数字的时间列转 aware datetime。
+
+    ``store.py`` 把 ``created_at`` / ``last_accessed_at`` / ``archived_at`` 等
+    时间字段以 epoch float 写进 doc。这些键在 ``column_map`` 里映射到
+    TIMESTAMPTZ 列，而 ``_column_param_sql`` 生成 ``%s::timestamptz``：psycopg3
+    把 float 适配成 double precision，openGauss/PanWeiDB 不允许
+    ``double precision → timestamptz`` 直接 cast（``CannotCoerce``），导致
+    新写入记忆整条失败。这里按列类型把数字 epoch 转成 UTC aware datetime，
+    与 datetime/ISO 字符串输入统一为 psycopg3 可绑定的形态。
+    """
+    col_type = column_type(column)
+    if col_type == "JSONB":
+        return to_json_text(value) if value is not None else None
+    if col_type == "TIMESTAMPTZ" and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+    return value
 
 
 def _column_value_to_doc(value: Any) -> Any:
@@ -1155,13 +1193,33 @@ class _AggregationCompiler:
         （PanWeiDB）对空路径提取一律返回 NULL —— 数字、字符串、时间戳取出来全是
         NULL，``$sum``/``$avg`` 因此恒 0（token 统计整列归零的根因）。``jsonb::text``
         对 number 给出规范数字文本（不带引号），配合前面的 ``jsonb_typeof`` 已足够。
+
+        **显式精度是防御性写法，不是已知必现故障**（2026-11-30 引入，2026-12-02 复核）：
+        当时 dashboard overview 500 的修复记录称「裸 ``::numeric`` 在 openGauss 默认
+        ``numeric(10,0)``，毫秒时间戳溢出」。**2026-12-02 在当前 PanWeiDB 实例逐条实测
+        未能复现**：``CASE ... THEN (text)::numeric END``、``sum()``、``avg()``、
+        ``jsonb #> path → ::numeric`` 在 1.8e12 量级全部正常，``pg_typeof`` 返回裸
+        ``numeric``（无精度上限）而非 ``numeric(10,0)``。真正修掉 500 的是同批提交里的
+        ``doc::text`` 取回 + ``_loads_jsonb_lenient`` 容错。
+
+        仍保留 ``numeric(38,10)``：① 显式精度严格不比裸 numeric 弱，且保留成本计算
+        所需小数；② 不依赖具体 openGauss 版本的默认精度推断；③ 三份副本需字节一致
+        （守卫 ``deploy/tests/test_pg_compat_parity.py``）。**不要据此注释断言
+        「不加就必 500」** —— 那是未复现的旧结论。
+
+        改动本函数后请跑 ``python scripts/pg/sync_pg_compat.py`` 同步三份副本。
         """
         first = self._expr_json(node)
         second = self._expr_json(node)
-        return f"CASE WHEN jsonb_typeof({first}) = 'number' THEN (({second})::text)::numeric END"
+        return f"CASE WHEN jsonb_typeof({first}) = 'number' THEN (({second})::text)::numeric(38,10) END"
 
     def _json_number(self, sql: str) -> str:
-        """把 SQL 数值表达式包成 jsonb（``jsonb_set`` 的第三个参数必须是 jsonb）。"""
+        """把 SQL 数值表达式包成 jsonb（``jsonb_set`` 的第三个参数必须是 jsonb）。
+
+        openGauss 的 ``sum(numeric)`` 偶发产出 ``-0`` 等非法 JSON 数值，统一由
+        读路径 ``_loads_jsonb_lenient`` 兜底清洗，SQL 层不再做 CASE 归一
+        （CASE 的 ELSE 分支本身也会产出损坏文本，2026-11-30 实测）。
+        """
         return f"to_jsonb({sql})"
 
     # -- 入口 ------------------------------------------------------------
@@ -1194,8 +1252,11 @@ class _AggregationCompiler:
                 )
             handler(spec)
         order = f" ORDER BY {self._order_sql()}" if self._order else ""
-        # 最终只取 doc 一列：`_fetch()` 读的是第 0 列（与 find 的 SELECT doc 一致）。
-        return f"WITH {', '.join(self._ctes)} SELECT doc FROM {self._src}{order}"
+        # 最终只取 doc 一列，但显式转 text：PanWeiDB 的 sum(numeric) 偶尔产出
+        # 非法 jsonb 数值文本（-0 / -000… / :267000…），psycopg 的 jsonb loader
+        # 会在 fetchall 阶段直接 JSONDecodeError。以 text 取回后由
+        # _decode() 的容错解析清洗，避免整页 500（2026-11-30 实测）。
+        return f"WITH {', '.join(self._ctes)} SELECT doc::text FROM {self._src}{order}"
 
     # -- 阶段 ------------------------------------------------------------
     def _stage_match(self, spec: Any) -> None:
@@ -1662,10 +1723,48 @@ class PgCollection:
         """本表的 ``[(doc_key, column)]``（1:1，顺序即 SELECT 列顺序）。"""
         return list(self._columns.items())
 
+    #: 匹配 JSON 对象里「值位置」的非法数值 token（openGauss 的 -0 / -000… /
+    #: :267000… / 纯 000… 等损坏文本），供容错解析兜底。合法数值先经
+    #: 匹配 JSON 值位置（``:`` / ``,`` / ``[`` 之后）的数值 token，含 openGauss
+    #: 损坏形态（``-0`` / ``-000…`` / ``:267000…``）。合法数值验证后原样保留。
+    _BAD_JSON_NUMBER = re.compile(r"((?::|,|\[)\s*)(-?(?:[0-9:.*]+))(\s*[,}\]])")
+    #: JSON 非标准常量（openGauss 偶发产出），先归一为 0 再做数值清洗。
+    _JSON_CONSTANT = re.compile(r"(?<![A-Za-z0-9_])(?:NaN|-?Infinity)(?![A-Za-z0-9_])")
+
     @staticmethod
-    def _decode(doc: Any) -> dict[str, Any]:
+    def _reject_constant(value: str) -> Any:
+        """拒绝 JSON 非标准常量（Python json 默认把 NaN/Infinity 解析成 float）。"""
+        raise ValueError(f"非法 JSON 常量：{value}")
+
+    @classmethod
+    def _loads_jsonb_lenient(cls, text: str) -> Any:
+        """解析 jsonb 文本；非法数值 token 归一为 0（PanWeiDB 兼容兜底）。
+
+        openGauss 3.2 的 ``sum(numeric)`` 在全零/边界分组上偶发产出非法 JSON
+        数值（``-0``、``-000000…``、``:267000…``）或 ``NaN``；psycopg 的严格
+        jsonb loader 会抛 ``JSONDecodeError``，而 Python json 又把 ``NaN``
+        静默解析成 float（下游 ``int()`` 报 "cannot convert float NaN"）。
+        因此先用 ``parse_constant`` 严格解析；失败才把值位置的损坏数值 token
+        清洗为 0。正常数据不受影响。
+        """
+        try:
+            return json.loads(text, parse_constant=cls._reject_constant)
+        except (json.JSONDecodeError, ValueError):
+            text = cls._JSON_CONSTANT.sub("0", text)
+
+            def repl(m: re.Match[str]) -> str:
+                token = m.group(2)
+                try:
+                    json.loads(token, parse_constant=cls._reject_constant)
+                    return m.group(0)
+                except (json.JSONDecodeError, ValueError):
+                    return f"{m.group(1)}0{m.group(3)}"
+            return json.loads(cls._BAD_JSON_NUMBER.sub(repl, text), parse_constant=cls._reject_constant)
+
+    @classmethod
+    def _decode(cls, doc: Any) -> dict[str, Any]:
         if isinstance(doc, str):
-            doc = json.loads(doc)
+            doc = cls._loads_jsonb_lenient(doc)
         return dict(doc or {})
 
     def _fetch(self, sql: str, params: Sequence[Any]) -> list[dict[str, Any]]:
@@ -1829,11 +1928,7 @@ class PgCollection:
                 value = doc.get(key)
                 # JSONB 列的 None 也落 SQL NULL（与 _update 的 CASE 防护一致），
                 # 避免 insert 写进 jsonb 'null' 而 update 写 SQL NULL 的两套语义。
-                params.append(
-                    to_json_text(value)
-                    if column_type(col) == "JSONB" and value is not None
-                    else value
-                )
+                params.append(_column_param_value(col, value))
         else:
             sql = (
                 f"INSERT INTO {self._qualified} (id, tenant_id, doc) "
@@ -1879,7 +1974,7 @@ class PgCollection:
         for key, col in self._column_entries():
             assignments.append(f'"{col}" = {_column_param_sql(col)}')
             value = doc.get(key)
-            params.append(to_json_text(value) if column_type(col) == "JSONB" else value)
+            params.append(_column_param_value(col, value))
         params.append(existing)
         self._execute(
             f"UPDATE {self._qualified} SET {', '.join(assignments)} WHERE id = %s",
@@ -2076,7 +2171,14 @@ class PgCollection:
             partialFilterExpression=partialFilterExpression,
             column_map=self._columns,
         )
-        self._execute(sql, [])
+        try:
+            self._execute(sql, [])
+        except Exception as exc:
+            # 见 _as_operation_failure：让调用方的 except OperationFailure 降级生效。
+            import psycopg
+            if isinstance(exc, psycopg.DatabaseError):
+                raise _as_operation_failure(exc) from exc
+            raise
         return index_name
 
     def create_indexes(self, indexes: Iterable[Any]) -> list[str]:

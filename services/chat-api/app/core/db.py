@@ -142,6 +142,17 @@ def get_db() -> Any:
 
             asyncio.get_running_loop()
         except RuntimeError:
+            # Not a fail-open: every db-None consumer below is fail-closed
+            # (returns None/False/[] or the unexpanded direct scope). This is
+            # the intentional sync-caller (unit test / CLI) compatibility path.
+            # Log it so a production misconfiguration (mongo backend + a sync
+            # call site) is visible instead of silently returning empty data.
+            logger.warning(
+                "get_db() called without a running event loop on the MongoDB "
+                "backend; returning None (callers take the fail-closed "
+                "db-None path). Production should use PanWeiDB or await "
+                "init_backend() before sync access."
+            )
             return None
         init_db()
     if _db is None:

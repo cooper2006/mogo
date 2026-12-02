@@ -149,6 +149,31 @@ def test_no_functions_unavailable_in_panweidb_a_mode(service: str) -> None:
 
 
 @pytest.mark.parametrize("service", SERVICES)
+def test_numeric_accumulator_has_explicit_precision(service: str) -> None:
+    """``_num()`` 必须产出 ``numeric(38,10)``，不能退化成裸 ``::numeric``。
+
+    背景（2026-12-02）：admin-api 于 2026-11-30 把 ``_num()`` 的裸 ``::numeric``
+    改成 ``numeric(38,10)``（dashboard overview 500 的修复批次），但同属一份
+    副本架构的 chat-api / document-parser 没跟上，三份漂移了三周才被发现。
+
+    注：2026-12-02 在当前 PanWeiDB 实例上**未能复现**裸 ``numeric`` 的 overflow
+    （``CASE``/``sum``/``avg``/jsonb 提取在 1.8e12 量级均正常，``pg_typeof`` 返回
+    无精度上限的 ``numeric``）。因此本守卫的目的不是「防必现 500」，而是：
+    ① 三份副本对同一函数保持同一写法（漂移本身即缺陷）；
+    ② 显式精度保留小数且不依赖具体 openGauss 版本的默认精度推断。
+    """
+    source = _read(service, "pg_compat.py")
+    assert "numeric(38,10)" in source, (
+        f"services/{service}/app/core/pg_compat.py 的 _num() 缺少显式精度 "
+        "numeric(38,10)；三份副本必须一致，且不要退化成裸 ::numeric。"
+    )
+    assert "::text)::numeric END" not in source, (
+        f"services/{service}/app/core/pg_compat.py 的 _num() 又退回裸 ::numeric 了；"
+        "请改为 ::numeric(38,10) 后运行 scripts/pg/sync_pg_compat.py。"
+    )
+
+
+@pytest.mark.parametrize("service", SERVICES)
 def test_cursor_exposes_mongo_index_hint(service: str) -> None:
     """三份副本的 PgCursor 都必须提供 ``hint()``。
 

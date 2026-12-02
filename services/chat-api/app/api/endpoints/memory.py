@@ -24,11 +24,13 @@ from app.memory.scope import (
     MemoryAccessError,
     MemoryScope,
     PROMOTION_STATUS_APPROVED,
+    PROMOTION_STATUS_NONE,
+    PROMOTION_STATUS_REJECTED,
     promote_to_department,
     visible_to,
 )
 from app.memory import promotion as promotion_sm
-from app.memory.store import MemoryTooLargeError
+from app.memory.store import MemoryStateConflict, MemoryTooLargeError
 from app.memory.tiering import NoopSummarizer, tier_content
 
 router = APIRouter(prefix="/api/v1/memories", tags=["memory"])
@@ -455,16 +457,29 @@ async def promote_memory(
     except MemoryAccessError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
-    updated = await store.update_fields(
-        tenant_id=viewer.tenant_id,
-        memory_id=promoted.memory_id,
-        scope=promoted.scope,
-        department_id=promoted.department_id,
-        promotion_status=PROMOTION_STATUS_APPROVED,
-        promotion_resolved_by=viewer.user_id,
-        promotion_resolved_at=time.time(),
-        updated_at=time.time(),
-    )
+    # CAS（2026-12-02）：``/promote`` 可从 none / pending / rejected 任一状态
+    # 直接提升，所以不能把前置条件写死成 pending。这里防三件事：
+    # ① 并发重复提升 —— 赢家已把状态写成 approved，输家 ``$ne approved`` 不满足；
+    # ② 对已失效（离职 / 项目归档）记录提升 —— 提了也 visible_to 不可见；
+    # ③ 对已归档记录提升。
+    try:
+        updated = await store.update_fields(
+            tenant_id=viewer.tenant_id,
+            memory_id=promoted.memory_id,
+            expect={
+                "promotion_status": {"$ne": PROMOTION_STATUS_APPROVED},
+                "invalidated": {"$ne": True},
+                "archived": {"$ne": True},
+            },
+            scope=promoted.scope,
+            department_id=promoted.department_id,
+            promotion_status=PROMOTION_STATUS_APPROVED,
+            promotion_resolved_by=viewer.user_id,
+            promotion_resolved_at=time.time(),
+            updated_at=time.time(),
+        )
+    except MemoryStateConflict:
+        raise HTTPException(status_code=409, detail="promotion_conflict")
     if not updated:
         raise HTTPException(status_code=404, detail="memory_not_found")
     return {"code": 0, "message": "promoted", "data": {
@@ -516,16 +531,28 @@ async def request_promote_memory(
     except MemoryAccessError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
-    updated = await store.update_fields(
-        tenant_id=viewer.tenant_id,
-        memory_id=memory.memory_id,
-        promotion_status=memory.promotion_status,
-        pending_department_id=memory.pending_department_id,
-        promotion_requested_by=memory.promotion_requested_by,
-        promotion_requested_at=memory.promotion_requested_at,
-        promotion_reason=memory.promotion_reason,
-        updated_at=time.time(),
-    )
+    # CAS（2026-12-02）：状态机只允许从 none / rejected 发起请求，把这条规则
+    # 也写进写条件，避免两个并发请求都基于同一份「none」快照各自成功，
+    # 或对已 approved 的记录重新开出 pending。
+    try:
+        updated = await store.update_fields(
+            tenant_id=viewer.tenant_id,
+            memory_id=memory.memory_id,
+            expect={
+                "promotion_status": {
+                    "$in": [PROMOTION_STATUS_NONE, PROMOTION_STATUS_REJECTED]
+                },
+                "invalidated": {"$ne": True},
+            },
+            promotion_status=memory.promotion_status,
+            pending_department_id=memory.pending_department_id,
+            promotion_requested_by=memory.promotion_requested_by,
+            promotion_requested_at=memory.promotion_requested_at,
+            promotion_reason=memory.promotion_reason,
+            updated_at=time.time(),
+        )
+    except MemoryStateConflict:
+        raise HTTPException(status_code=409, detail="promotion_conflict")
     if not updated:
         raise HTTPException(status_code=404, detail="memory_not_found")
 

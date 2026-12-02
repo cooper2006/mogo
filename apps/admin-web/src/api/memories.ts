@@ -19,14 +19,11 @@
  *  · 响应 { code, message, data }；错误遵循 025 ErrorResponse（含 trace_id / detail）。
  *  · admin 分页 PageParams：page / page_size / total（user 侧用 cursor / limit）。
  *
- * ── TODO(backend) 治理端点缺口 ──────────────────────────────────────
- *  下列 admin-api 治理端点为 design §9.1「017 新增」目标契约，当前后端可能尚未
- *  提供（跨租户列表 / 审批 / 策略 / stats / 归档）。前端已按 §9.1 契约定义函数，
- *  待后端上线即可直接工作；不要在前端伪造数据，也不要改后端 Python 文件。
- *  检索过的关键词（均无命中，确认缺口）：
- *    "memories/admin/list"、"memories/admin/stats"、"memories/admin/approvals"、
- *    "memories/admin/policies"、"memories/admin/{id}/archive"、
- *    "get_current_admin_user" + "memory:read" / "memory:manage" / "memory:approve"。
+ * ── 治理端点状态（2026-12-01 实测已上线）────────────────────────────
+ *  design §9.1 的 admin-api 治理端点（跨租户列表 / stats / approvals /
+ *  policies / archive / restore / governance/*）均已可用，经网关前缀
+ *  `/admin-api` 转发。2026-12-01 T043 演练实测 governance/project-archive
+ *  返回 200；2026-12-02 复审实测 list / stats / approvals / policies 均 200。
  *  治理动作由后端 feature_audit_bridge 落 feature="017" 的 memory.* 审计
  *  （§9.4），前端只调用约定端点，不重写审计桥逻辑。
  */
@@ -301,8 +298,10 @@ export async function updateMemoryPolicies(payload: MemoryPolicies): Promise<Mem
 /**
  * 管理端项目列表（§9.1「049 已修复，017 只做回归」）——仅用于 project_id +
  * project_owner_id 消歧回显项目名，不做成员编辑（归 049）。
- * TODO(backend): 响应结构待与 traffic-allocations/projects-with-usage 对齐；
- * 这里做防御性映射，只取项目名 / owner / member_user_ids。
+ * 响应结构（2026-12-02）：`{items:[{id,name,ownerId,memberUserIds,...}]}`；
+ * `ownerId` 为项目创建者（017 消歧用，与 memberUserIds 口径不同）。这里保留
+ * 防御性映射（兼容 name/title、ownerId/user_id/owner_id、
+ * memberUserIds/member_user_ids），只取项目名 / owner / member_user_ids。
  */
 export async function listAdminProjects(): Promise<MemoryProjectView[]> {
   const { data } = await apiClient.get('/api/v1/traffic-allocations/projects-with-usage');
@@ -311,7 +310,11 @@ export async function listAdminProjects(): Promise<MemoryProjectView[]> {
   return (Array.isArray(list) ? list : []).map((p: any) => ({
     id: String(p.id ?? p.project_id ?? ''),
     title: String(p.title ?? p.name ?? p.project_name ?? ''),
-    user_id: p.user_id ?? p.owner_id,
-    member_user_ids: Array.isArray(p.member_user_ids) ? p.member_user_ids : [],
+    user_id: p.ownerId ?? p.user_id ?? p.owner_id,
+    member_user_ids: Array.isArray(p.memberUserIds)
+      ? p.memberUserIds
+      : Array.isArray(p.member_user_ids)
+        ? p.member_user_ids
+        : [],
   }));
 }

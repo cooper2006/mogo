@@ -650,10 +650,29 @@ class SessionPersistenceService:
                     flush=True,
                 )
         except Exception as exc:
+            failures = [str(exc)]
             log_print(
                 f"[session_persistence] SessionEnd sedimentation skipped: {exc}",
                 flush=True,
             )
+
+        # 沉淀失败不能永久吞掉会话：上面已先把 ended_at 落地，若就此返回，
+        # idle_sediment（只扫 ended_at:None）永不重试，该会话的记忆永久丢失。
+        # 失败时把 ended_at 清回 None 让 idle sweep 能重新拾取，并用
+        # sediment_retry_count 留痕（供排障 / 限制次数），幂等语义不变：
+        # 只有真正写出记忆后 subscriber 才落库，重试不会重复写记忆。
+        if failures:
+            retry_count = int(session_doc.get("sediment_retry_count") or 0) + 1
+            await db.chat_sessions.update_one(
+                add_tenant_scope({"_id": oid, "user_id": str(user_id)}, mid),
+                {"$set": {
+                    "ended_at": None,
+                    "sediment_retry_count": retry_count,
+                    "sediment_last_error": str(failures)[:500],
+                }},
+            )
+            session_doc["ended_at"] = None
+            session_doc["sediment_retry_count"] = retry_count
         return session_doc
 
 

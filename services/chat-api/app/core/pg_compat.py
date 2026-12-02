@@ -497,9 +497,8 @@ def _column_param_value(column: str, value: Any) -> Any:
     TIMESTAMPTZ 列，而 ``_column_param_sql`` 生成 ``%s::timestamptz``：psycopg3
     把 float 适配成 double precision，openGauss/PanWeiDB 不允许
     ``double precision → timestamptz`` 直接 cast（``CannotCoerce``），导致
-    `store.save` 新写入记忆整条失败——017 沉淀链路因此停摆（2026-12-02 实测）。
-    这里按列类型把数字 epoch 转成 UTC aware datetime，与 datetime/ISO 字符串
-    输入统一为 psycopg3 可绑定的形态；非数字的既有输入保持原样。
+    新写入记忆整条失败。这里按列类型把数字 epoch 转成 UTC aware datetime，
+    与 datetime/ISO 字符串输入统一为 psycopg3 可绑定的形态。
     """
     col_type = column_type(column)
     if col_type == "JSONB":
@@ -1194,13 +1193,33 @@ class _AggregationCompiler:
         （PanWeiDB）对空路径提取一律返回 NULL —— 数字、字符串、时间戳取出来全是
         NULL，``$sum``/``$avg`` 因此恒 0（token 统计整列归零的根因）。``jsonb::text``
         对 number 给出规范数字文本（不带引号），配合前面的 ``jsonb_typeof`` 已足够。
+
+        **显式精度是防御性写法，不是已知必现故障**（2026-11-30 引入，2026-12-02 复核）：
+        当时 dashboard overview 500 的修复记录称「裸 ``::numeric`` 在 openGauss 默认
+        ``numeric(10,0)``，毫秒时间戳溢出」。**2026-12-02 在当前 PanWeiDB 实例逐条实测
+        未能复现**：``CASE ... THEN (text)::numeric END``、``sum()``、``avg()``、
+        ``jsonb #> path → ::numeric`` 在 1.8e12 量级全部正常，``pg_typeof`` 返回裸
+        ``numeric``（无精度上限）而非 ``numeric(10,0)``。真正修掉 500 的是同批提交里的
+        ``doc::text`` 取回 + ``_loads_jsonb_lenient`` 容错。
+
+        仍保留 ``numeric(38,10)``：① 显式精度严格不比裸 numeric 弱，且保留成本计算
+        所需小数；② 不依赖具体 openGauss 版本的默认精度推断；③ 三份副本需字节一致
+        （守卫 ``deploy/tests/test_pg_compat_parity.py``）。**不要据此注释断言
+        「不加就必 500」** —— 那是未复现的旧结论。
+
+        改动本函数后请跑 ``python scripts/pg/sync_pg_compat.py`` 同步三份副本。
         """
         first = self._expr_json(node)
         second = self._expr_json(node)
-        return f"CASE WHEN jsonb_typeof({first}) = 'number' THEN (({second})::text)::numeric END"
+        return f"CASE WHEN jsonb_typeof({first}) = 'number' THEN (({second})::text)::numeric(38,10) END"
 
     def _json_number(self, sql: str) -> str:
-        """把 SQL 数值表达式包成 jsonb（``jsonb_set`` 的第三个参数必须是 jsonb）。"""
+        """把 SQL 数值表达式包成 jsonb（``jsonb_set`` 的第三个参数必须是 jsonb）。
+
+        openGauss 的 ``sum(numeric)`` 偶发产出 ``-0`` 等非法 JSON 数值，统一由
+        读路径 ``_loads_jsonb_lenient`` 兜底清洗，SQL 层不再做 CASE 归一
+        （CASE 的 ELSE 分支本身也会产出损坏文本，2026-11-30 实测）。
+        """
         return f"to_jsonb({sql})"
 
     # -- 入口 ------------------------------------------------------------
@@ -1236,7 +1255,7 @@ class _AggregationCompiler:
         # 最终只取 doc 一列，但显式转 text：PanWeiDB 的 sum(numeric) 偶尔产出
         # 非法 jsonb 数值文本（-0 / -000… / :267000…），psycopg 的 jsonb loader
         # 会在 fetchall 阶段直接 JSONDecodeError。以 text 取回后由
-        # _decode() 的容错解析清洗，避免整页 500（2026-11-30 实测，admin 侧 9751e59d）。
+        # _decode() 的容错解析清洗，避免整页 500（2026-11-30 实测）。
         return f"WITH {', '.join(self._ctes)} SELECT doc::text FROM {self._src}{order}"
 
     # -- 阶段 ------------------------------------------------------------
@@ -1746,7 +1765,7 @@ class PgCollection:
         jsonb loader 会抛 ``JSONDecodeError``，而 Python json 又把 ``NaN``
         静默解析成 float（下游 ``int()`` 报 "cannot convert float NaN"）。
         因此先用 ``parse_constant`` 严格解析；失败才把值位置的损坏数值 token
-        清洗为 0。正常数据不受影响。（与 admin-api pg_compat 同步，9751e59d）
+        清洗为 0。正常数据不受影响。
         """
         try:
             return json.loads(text, parse_constant=cls._reject_constant)

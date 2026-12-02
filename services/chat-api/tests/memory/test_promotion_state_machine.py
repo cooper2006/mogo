@@ -206,6 +206,71 @@ def test_invalidate_user_memories_offboards_owner_personal_and_project():
     assert rows[3]["invalidated"] is False  # archived untouched
 
 
+def test_invalidate_user_memories_covers_promoted_department_memories():
+    """G-2 promotion keeps project_owner_id on the department row. Offboarding
+    must still invalidate such memories — otherwise promoted content escapes
+    the owner's offboarding (the original $or only matched personal/project).
+    """
+    rows = [
+        # promoted from u1's project: department scope but retained owner key
+        {"tenant_id": "t1", "scope": "department", "owner_id": "u1", "project_owner_id": "u1", "department_id": "d1", "archived": False, "invalidated": False},
+        # a department memory promoted from someone else's project: untouched
+        {"tenant_id": "t1", "scope": "department", "owner_id": "x", "project_owner_id": "other", "department_id": "d1", "archived": False, "invalidated": False},
+        # promoted then already invalidated: skip
+        {"tenant_id": "t1", "scope": "department", "owner_id": "u1", "project_owner_id": "u1", "department_id": "d1", "archived": False, "invalidated": True},
+    ]
+    db = _FakeDB(rows)
+    count = await_if_needed(invalidate_user_memories("t1", "u1", reason="left", db=db))
+    assert count == 1
+    assert rows[0]["invalidated"] is True and rows[0]["invalidated_reason"] == "left"
+    assert rows[1]["invalidated"] is False
+    assert rows[2]["invalidated"] is True  # pre-existing, unchanged
+
+
+def test_invalidate_user_memories_cancels_pending_promotion():
+    """失效必须同时终止待审批的提升请求（2026-12-02）。
+
+    此前只置 ``invalidated``，``promotion_status`` 仍停在 ``pending``，
+    admin 待审批队列会展示一条「批了也不生效」的僵尸记录（``visible_to`` 对
+    invalidated 是 fail-closed）。这里断言失效同时清 ``pending_department_id``
+    并把状态收敛到 ``rejected``，原因写进 ``promotion_resolved_reason``。
+    """
+    rows = [
+        {
+            "tenant_id": "t1", "scope": "project", "owner_id": "u1",
+            "project_owner_id": "u1", "project_id": "p1", "archived": False,
+            "invalidated": False, "promotion_status": "pending",
+            "pending_department_id": "d9",
+        },
+    ]
+    db = _FakeDB(rows)
+    count = await_if_needed(invalidate_user_memories("t1", "u1", reason="left", db=db))
+    assert count == 1
+    row = rows[0]
+    assert row["invalidated"] is True
+    assert row["pending_department_id"] == ""
+    assert row["promotion_status"] == PROMOTION_STATUS_REJECTED
+    assert row["promotion_resolved_reason"] == "invalidated:left"
+
+
+def test_invalidate_project_memories_cancels_pending_promotion():
+    """项目归档同样要终止该项目的待审批提升请求。"""
+    rows = [
+        {
+            "tenant_id": "t1", "scope": "project", "project_id": "p1",
+            "project_owner_id": "ownerA", "archived": False, "invalidated": False,
+            "promotion_status": "pending", "pending_department_id": "d9",
+        },
+    ]
+    db = _FakeDB(rows)
+    count = await_if_needed(
+        invalidate_project_memories("t1", "p1", "ownerA", reason="project_archived", db=db)
+    )
+    assert count == 1
+    assert rows[0]["promotion_status"] == PROMOTION_STATUS_REJECTED
+    assert rows[0]["pending_department_id"] == ""
+
+
 def test_invalidate_user_memories_noop_without_db(monkeypatch):
     # get_db() is unusable in this env (no real Mongo) → function must no-op safely.
     import app.memory.offboarding as offboarding_mod
