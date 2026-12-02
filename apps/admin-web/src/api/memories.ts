@@ -52,8 +52,12 @@ export interface MemoryItem {
   resolved_from?: MemoryResolvedFrom;
   project_id?: string;
   project_owner_id?: string;
+  /** project scope 的项目名（后端按 (project_id, project_owner_id) 消歧回显）。 */
+  project_name?: string;
   department_id?: string;
   owner_id?: string;
+  /** personal 记忆的归属人显示名（后端 join end_users 回显）。 */
+  owner_name?: string;
   tenant_id?: string;
   content?: string;
   l0_summary?: string;

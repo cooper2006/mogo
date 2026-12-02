@@ -57,6 +57,9 @@ router = APIRouter()
 MEMORIES_COLLECTION = "memories"
 # 049 quota_projects.py: PROJECT_COLLECTION = "projects"（_id = workspace_id / str）。
 PROJECTS_COLLECTION = "projects"
+# personal 记忆的归属人解析目标：end_users（_id = 用户 id，name 为显示名）。
+# 与 directory 路由同一集合；记忆只存 owner_id，展示名需 join 一次。
+END_USERS_COLLECTION = "end_users"
 # 策略 / 配额配置：按 tenant_id 一份文档，GET 未配置时回前端默认契约。
 POLICIES_COLLECTION = "memory_policies"
 
@@ -204,7 +207,11 @@ def _resolved_from(doc: dict[str, Any]) -> str:
     return "explicit"
 
 
-def _serialize(doc: dict[str, Any], project_name: str | None = None) -> dict[str, Any]:
+def _serialize(
+    doc: dict[str, Any],
+    project_name: str | None = None,
+    owner_name: str | None = None,
+) -> dict[str, Any]:
     """DB 行 → 前端 MemoryItem（apps/admin-web/src/api/memories.ts）。
 
     只回显 ``store.py`` 真实持久化的字段 + 前端契约里声明的可选字段；
@@ -255,6 +262,10 @@ def _serialize(doc: dict[str, Any], project_name: str | None = None) -> dict[str
     if project_name is not None:
         # project_id + project_owner_id 消歧回显；查不到 → 「已归档 / 已删除」。
         item["project_name"] = project_name
+    if owner_name:
+        # personal 记忆的真实归属：这个人。前端「项目 / 部门归属」列据此显示姓名，
+        # 而不是因为 project_id/department_id 为空就整列显示「-」。
+        item["owner_name"] = owner_name
     return item
 
 
@@ -265,6 +276,38 @@ async def _project_names(db: Any, tenant_id: str) -> dict[tuple[str, str], str]:
     for row in rows:
         key = (str(row.get("_id") or ""), str(row.get("user_id") or ""))
         mapping[key] = str(row.get("title") or row.get("name") or "")
+    return mapping
+
+
+async def _owner_names(db: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
+    """``owner_id -> 显示名`` 批量映射（personal 记忆的「归属」就是这个人）。
+
+    为什么需要：personal 记忆的 ``department_id`` 恒为空、``project_id`` 多数也
+    为空（2026-12-02 实测 318 条里 313/318 空），治理页「项目 / 部门归属」列于是
+    整列显示 ``-``。但记忆本身带 ``owner_id``，能解析到真实用户（如「朱军峰」），
+    只是此前没有任何一列展示它。这里一次 ``$in`` 批量取名，避免逐行查。
+
+    取名优先级 ``name → display_name → login_name → email``，都取不到则回落到空
+    （前端再退到 owner_id 尾号，而不是 ``-``）。
+    """
+    owner_ids = sorted({str(row.get("owner_id") or "").strip() for row in rows} - {""})
+    if not owner_ids:
+        return {}
+    found = await db[END_USERS_COLLECTION].find({"_id": {"$in": owner_ids}}).to_list(length=None)
+    mapping: dict[str, str] = {}
+    for user in found:
+        user_id = str(user.get("_id") or "").strip()
+        if not user_id:
+            continue
+        name = str(
+            user.get("name")
+            or user.get("display_name")
+            or user.get("login_name")
+            or user.get("email")
+            or ""
+        ).strip()
+        if name:
+            mapping[user_id] = name
     return mapping
 
 
@@ -481,13 +524,15 @@ async def list_admin_memories(
     page_rows = visible[skip : skip + page_size]
 
     proj_map = await _project_names(db, tenant)
+    owner_map = await _owner_names(db, page_rows)
     items: list[dict[str, Any]] = []
     for row in page_rows:
         project_name = None
         if str(row.get("scope") or "") == "project" and str(row.get("project_id") or ""):
             key = (str(row.get("project_id") or ""), str(row.get("project_owner_id") or ""))
             project_name = proj_map.get(key) or ARCHIVED_PROJECT_LABEL
-        items.append(_serialize(row, project_name=project_name))
+        owner_name = owner_map.get(str(row.get("owner_id") or "").strip())
+        items.append(_serialize(row, project_name=project_name, owner_name=owner_name))
 
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 

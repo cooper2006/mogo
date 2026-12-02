@@ -547,3 +547,31 @@ def test_list_and_detail_echo_resolved_from_actual_scope(api):
     detail = client.get(f"{BASE}/p0").json()
     assert detail["actual_scope"] == "personal"
     assert detail["resolved_from"] == "sediment"  # fixture 默认 source_type=session
+
+
+def test_list_echoes_owner_name_for_personal_memories(api):
+    """personal 记忆的「归属」是 owner_id 对应的人，列表要回显其姓名。
+
+    回归：治理页「项目 / 部门归属」列原先只查 project_id/department_id，而
+    personal 记忆这两个字段恒空（实测 318 条里 department_id 全空、
+    project_id 313/318 空），整列显示「-」。真正能回答「这个人是谁」的是
+    owner_id → end_users.name。
+    """
+    client, db = api
+    # fixture 的记忆默认 owner_id="u1"，这里补上对应的用户显示名。
+    db["end_users"].docs.append({"_id": "u1", "name": "朱军峰", "tenant_id": TENANT})
+
+    body = client.get(BASE).json()
+    items = body["items"]
+    assert items
+    matched = [i for i in items if i.get("owner_id") == "u1"]
+    assert matched, "fixture 里应有 owner_id=u1 的记忆"
+    assert matched[0]["owner_name"] == "朱军峰"
+
+
+def test_owner_name_absent_when_user_not_found(api):
+    """查不到用户时不编造姓名，字段缺省（前端退到 owner_id 尾号）。"""
+    client, _db = api
+    body = client.get(BASE).json()
+    for item in body["items"]:
+        assert item.get("owner_name") in (None, "")

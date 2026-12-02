@@ -91,10 +91,27 @@ const columns: DataTableColumns<MemoryItem> = [
   {
     title: t('项目 / 部门归属'), key: 'project', width: 180, ellipsis: { tooltip: true },
     render: (row) => {
+      // 按 scope 分派这一列的语义（2026-12-02 修）：三类记忆的真实归属不同，
+      // 统一只查 project_id/department_id 会让 personal 整列显示「-」——
+      // 实测 318 条 personal 里 department_id 全空、project_id 313/318 空，
+      // 但每条都带 owner_id（能解析到真人）。personal 的归属就是「这个人」。
+      if (row.scope === 'personal') {
+        // personal 不应带 project/department 归属；带 project_owner_id 说明数据破损。
+        if (row.owner_name) return row.owner_name;
+        // 名字查不到时退到 owner_id 尾号，仍比「-」有信息量。
+        if (row.owner_id) return `…${String(row.owner_id).slice(-6)}`;
+        return '-';
+      }
       if (row.scope === 'project' && !row.project_owner_id) {
         return h(NTag, { bordered: false, size: 'small', type: 'error' }, { default: () => t('缺少 project_owner_id') });
       }
-      return row.project_id ? `${row.project_id}${row.project_owner_id ? ` (${row.project_owner_id})` : ''}` : (row.department_id || '-');
+      if (row.scope === 'project') {
+        // 项目名优先（后端按 (project_id, project_owner_id) 消歧回显）。
+        const projectLabel = row.project_name || row.project_id;
+        return projectLabel ? `${projectLabel}${row.project_owner_id ? ` (${row.project_owner_id})` : ''}` : '-';
+      }
+      // department scope：显示部门。
+      return row.department_id || '-';
     },
   },
   { title: t('来源'), key: 'source_type', width: 110, render: (row) => row.source_type || (row.source_session_id ? t('会话沉淀') : t('手动')) },
