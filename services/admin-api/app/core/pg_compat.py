@@ -752,7 +752,7 @@ class _FilterCompiler:
             return f'"{column}" IS NULL'
         if column_type(column) == "JSONB":
             return self._jsonb_eq_or_contains(f'"{column}"', value)
-        return f'"{column}" = {self._p(value)}::{column_type(column).lower()}'
+        return f'"{column}" = {self._p(_column_param_value(column, value))}::{column_type(column).lower()}'
 
     def compile(self, filt: Mapping[str, Any] | None) -> str:
         if not filt:
@@ -825,7 +825,7 @@ class _FilterCompiler:
                     )
                 return (
                     f'("{col}" IS NULL OR "{col}" <> '
-                    f"{self._p(operand)}::{column_type(col).lower()})"
+                    f"{self._p(_column_param_value(col, operand))}::{column_type(col).lower()})"
                 )
             # openGauss A 模式缺陷：NOT (jsonb @> ...) 求值错误（实测），改用
             # IS NOT TRUE 谓词正确表达「不等于/不含」；缺失字段 NULL IS NOT TRUE
@@ -838,7 +838,8 @@ class _FilterCompiler:
             if col is not None:
                 typ = column_type(col)
                 cast = "::numeric" if typ in {"INTEGER", "BIGINT"} else f"::{typ.lower()}"
-                return f'"{col}" {symbol} {self._p(operand)}{cast}'
+                bound = _column_param_value(col, operand) if typ == "TIMESTAMPTZ" else operand
+                return f'"{col}" {symbol} {self._p(bound)}{cast}'
             num = _numeric_literal(operand)
             if num is not None:
                 return (
@@ -903,7 +904,13 @@ class _FilterCompiler:
         if col is not None and column_type(col) != "JSONB":
             typ = column_type(col)
             cast = "::numeric" if typ in {"INTEGER", "BIGINT"} else f"::{typ.lower()}"
-            rendered = ", ".join(f"{self._p(item)}{cast}" for item in items)
+            rendered = (
+                ", ".join(
+                    f"{self._p(_column_param_value(col, item))}{cast}" for item in items
+                )
+                if typ == "TIMESTAMPTZ"
+                else ", ".join(f"{self._p(item)}{cast}" for item in items)
+            )
             if negate:
                 return f'("{col}" IS NULL OR "{col}" NOT IN ({rendered}))'
             return f'"{col}" IN ({rendered})'
