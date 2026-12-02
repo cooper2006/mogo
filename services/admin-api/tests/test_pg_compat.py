@@ -710,8 +710,8 @@ def _flat_filter_compiler(table: str) -> _FilterCompiler:
 
 
 def test_column_map_invariants():
-    """单一数据源不变量：78 表、列都有类型、doc_key↔column 1:1、基础列不入表。"""
-    assert len(COLUMN_MAP) == 78
+    """单一数据源不变量：87 表、列都有类型、doc_key↔column 1:1、基础列不入表。"""
+    assert len(COLUMN_MAP) == 87
     base = {"id", "tenant_id", "created_at", "updated_at"}
     for table, entries in COLUMN_MAP.items():
         seen: dict[str, str] = {}
@@ -1085,19 +1085,20 @@ async def test_read_path_merges_columns_over_doc():
     # 行值顺序 = chat_sessions 的 entries 顺序（doc_key 排序，见 COLUMN_MAP）
     rows = [(
         doc_json,
-        "creator-1",                                        # created_by
-        datetime(2026, 10, 16, 8, 0, tzinfo=timezone.utc),  # deleted_at
-        None,                                               # last_message_at
-        "m-1",                                              # last_message_id
+        "creator-1",                                         # created_by
+        datetime(2026, 10, 16, 8, 0, tzinfo=timezone.utc),   # deleted_at
+        datetime(2026, 10, 16, 9, 30, tzinfo=timezone.utc),  # ended_at（批次 E 新增）
+        None,                                                # last_message_at
+        "m-1",                                               # last_message_id
         "预览",                                              # last_message_preview
-        7,                                                  # message_count（批次 C 新增）
-        8,                                                  # next_message_seq（批次 C 新增）
-        ["u1", "u2"],                                       # participant_ids (JSONB)
-        "active",                                           # status
+        7,                                                   # message_count（批次 C 新增）
+        8,                                                   # next_message_seq（批次 C 新增）
+        ["u1", "u2"],                                        # participant_ids (JSONB)
+        "active",                                            # status
         "标题",                                              # title
-        "p2p",                                              # type
-        None,                                               # updated_by
-        "u2",                                               # user_id -> owner_user_id
+        "p2p",                                               # type
+        None,                                                # updated_by
+        "u2",                                                # user_id -> owner_user_id
     )]
     coll = PgCollection(_RowsPool(rows=rows), "chat_sessions", "s")
     # 用真实 _fetch_merged 走一遍
@@ -1106,6 +1107,7 @@ async def test_read_path_merges_columns_over_doc():
     assert docs[0]["title"] == "标题"             # 列覆盖 doc 旧值
     assert docs[0]["user_id"] == "u2"             # doc 键被别名列值覆盖（列优先）
     assert docs[0]["deleted_at"] == "2026-10-16T08:00:00+00:00"  # datetime 保形
+    assert docs[0]["ended_at"] == "2026-10-16T09:30:00+00:00"    # 批次 E 新增时间列
     assert "last_message_at" not in docs[0]       # 列 NULL 且 doc 无键 → 不新增
     assert docs[0]["participant_ids"] == ["u1", "u2"]
     assert docs[0]["created_by"] == "creator-1"
