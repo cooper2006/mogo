@@ -178,7 +178,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
     if (!result || !presentationEditorMsg.value) return
     const msg = presentationEditorMsg.value
     if (!msg.documents) msg.documents = []
-    const exists = msg.documents.some((item) =>
+    const exists = msg.documents.some((item: DocumentInfo) =>
       (result.object_path && item.object_path === result.object_path) ||
       (result.url && item.url === result.url)
     )

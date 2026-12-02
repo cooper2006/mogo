@@ -6,6 +6,8 @@ export interface AdminProfile {
   name: string;
   roleName: string;
   orgName: string;
+  /** 后端用户文档字段 ``group_code``（system_admin 等分组）；``/auth/me`` 当前未回传，故为可选。 */
+  groupCode?: string;
   username?: string;
   email?: string;
   phone?: string;
@@ -113,6 +115,7 @@ export const useAuthStore = defineStore('auth', {
           name: profile.name,
           roleName: profile.roleName,
           orgName: profile.orgName,
+          groupCode: profile.groupCode,
           username: profile.username,
           email: profile.email,
           phone: profile.phone,

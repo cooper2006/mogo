@@ -108,7 +108,7 @@ async function load() {
       sortField: 'updatedAt', sortOrder: 'descend',
     });
     if (current !== requestId) return;
-    items.value = result.items;
+    items.value = result.data;
     total.value = result.total;
   } catch {
     if (current !== requestId) return;

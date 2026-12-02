@@ -19,9 +19,12 @@ const roles = ref<PositionRole[]>([]);
 const editorVisible = ref(false);
 const editing = ref<PositionRole | null>(null);
 
+// 工具/技能授权目前没有编辑 UI，后端 PositionRolePayload 默认 selected + 空列表：
+// 新建时沿用该默认值，编辑时在 openEdit 里原样带回，避免 PATCH 掉已有授权。
 const emptyDraft = (): PositionRoleDraft => ({
   name: '', description: '', status: 'active',
   capabilities: { content_generation: true, image_generation: false, code_generation: false, browser_automation: false, internal_knowledge: true },
+  toolAccessMode: 'selected', toolIds: [], skillAccessMode: 'selected', skillIds: [],
 });
 const draft = ref<PositionRoleDraft>(emptyDraft());
 
@@ -37,7 +40,11 @@ async function load() {
 function openCreate() { editing.value = null; draft.value = emptyDraft(); editorVisible.value = true; }
 function openEdit(role: PositionRole) {
   editing.value = role;
-  draft.value = { name: role.name, description: role.description, status: role.status, capabilities: { ...role.capabilities } };
+  draft.value = {
+    name: role.name, description: role.description, status: role.status, capabilities: { ...role.capabilities },
+    toolAccessMode: role.toolAccessMode, toolIds: [...role.toolIds],
+    skillAccessMode: role.skillAccessMode, skillIds: [...role.skillIds],
+  };
   editorVisible.value = true;
 }
 async function save() {

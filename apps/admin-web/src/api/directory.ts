@@ -275,3 +275,136 @@ export async function fetchAuditLogs(page = 1, pageSize = 20) {
   }>('/api/v1/directory/audit-logs', { params: { page, pageSize } });
   return data;
 }
+
+/* ---------------------------------------------------------------------------
+ * 部门批量导入（backend: app/api/routes/directory_import.py，prefix /directory）
+ * ------------------------------------------------------------------------- */
+
+export interface DepartmentImportPreviewItem {
+  row: number;
+  path: string;
+  action: 'create' | 'skip';
+}
+
+export interface DepartmentImportPreviewError {
+  row: number;
+  path: string;
+  code: string;
+}
+
+/** 与 department_import_service.plan_import 的返回体一一对应（另加路由附加的 digest）。 */
+export interface DepartmentImportPreview {
+  items: DepartmentImportPreviewItem[];
+  errors: DepartmentImportPreviewError[];
+  createCount: number;
+  skipCount: number;
+  digest: string;
+}
+
+export interface DepartmentImportResult {
+  created: number;
+  skipped: number;
+}
+
+/** GET /directory/departments/import-template → xlsx 二进制（Content-Disposition: attachment）。 */
+export async function downloadDepartmentImportTemplate() {
+  const { data } = await apiClient.get<Blob>('/api/v1/directory/departments/import-template', {
+    responseType: 'blob',
+    timeout: 60000,
+  });
+  return data;
+}
+
+/** POST /directory/departments/import-preview（multipart，字段名 file）。 */
+export async function previewDepartmentImport(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await apiClient.post<DepartmentImportPreview>(
+    '/api/v1/directory/departments/import-preview',
+    form,
+    { timeout: 120000 },
+  );
+  return data;
+}
+
+/** POST /directory/departments/import-commit（multipart，字段名 file + digest）。 */
+export async function commitDepartmentImport(file: File, digest: string) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('digest', digest);
+  const { data } = await apiClient.post<DepartmentImportResult>(
+    '/api/v1/directory/departments/import-commit',
+    form,
+    { timeout: 120000 },
+  );
+  return data;
+}
+
+/* ---------------------------------------------------------------------------
+ * 邀请链接记录与成员（backend: invite_history.py / invite_members.py，prefix /directory）
+ * ------------------------------------------------------------------------- */
+
+export type InviteHistoryStatus = 'active' | 'expired' | 'revoked' | 'used';
+
+export interface InviteHistoryItem {
+  id: string;
+  token: string;
+  inviteUrl: string;
+  status: InviteHistoryStatus;
+  createdAt: string;
+  expiresAt: string;
+  acceptedCount: number;
+  defaultDepartmentId: string | null;
+  primaryRoleId: string | null;
+  roleIds: string[];
+}
+
+export interface InviteHistoryPage {
+  items: InviteHistoryItem[];
+  total: number;
+}
+
+export interface InviteMemberItem {
+  userId: string;
+  name: string;
+  loginName: string;
+  email: string;
+  status: string;
+  joinedAt: string;
+}
+
+export interface InviteMemberPage {
+  items: InviteMemberItem[];
+  total: number;
+  unattributedCount: number;
+}
+
+/** GET /directory/invites?page&pageSize&departmentId&statusFilter */
+export async function fetchOrgInviteHistory(
+  page = 1,
+  pageSize = 20,
+  departmentId?: string,
+  statusFilter?: string,
+) {
+  const { data } = await apiClient.get<InviteHistoryPage>('/api/v1/directory/invites', {
+    params: { page, pageSize, departmentId, statusFilter },
+  });
+  return data;
+}
+
+/** POST /directory/invites/{invite_id}/revoke */
+export async function revokeOrgInvite(inviteId: string) {
+  const { data } = await apiClient.post<{ success: boolean }>(
+    `/api/v1/directory/invites/${inviteId}/revoke`,
+  );
+  return data;
+}
+
+/** GET /directory/invites/{invite_id}/members?page&pageSize */
+export async function fetchInviteMembers(inviteId: string, page = 1, pageSize = 25) {
+  const { data } = await apiClient.get<InviteMemberPage>(
+    `/api/v1/directory/invites/${inviteId}/members`,
+    { params: { page, pageSize } },
+  );
+  return data;
+}

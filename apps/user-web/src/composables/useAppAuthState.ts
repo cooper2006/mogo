@@ -38,7 +38,7 @@ export function useAppAuthState() {
   }
 
   function getMainId() {
-    return String(userProfile.value?.mainId || 'default')
+    return String(userProfile.value?.tenantId || 'default')
   }
 
   function isEnterpriseTenant(tenant: Pick<TenantCandidate, 'spaceType' | 'orgName'>) {

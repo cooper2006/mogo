@@ -76,7 +76,7 @@ function normalizeUserContent(content: string): string {
       :alt="img.filename || 'uploaded-image'"
       class="h-24 w-auto max-w-[220px] cursor-zoom-in rounded-lg border border-gray-200 object-cover"
       loading="lazy"
-      @click="emit('image-preview', img.signed_url || img.url, img.filename || 'uploaded-image')"
+      @click="emit('image-preview', img.signed_url || img.url || '', img.filename || 'uploaded-image')"
     />
     </div>
     <div v-if="message.documents?.length" class="mt-3 space-y-2">

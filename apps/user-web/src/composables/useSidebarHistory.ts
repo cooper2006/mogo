@@ -27,7 +27,7 @@ export function useSidebarHistory(options: {
   const collapsedProjectHistory = ref<Record<string, boolean>>(saved.projects || {})
   const pinnedStorageKey = computed(() => {
     const userId = options.profile.value?.userId
-    return userId == null ? '' : `askai.pinned-sessions.${String(options.profile.value?.mainId || 'default')}.${String(userId)}`
+    return userId == null ? '' : `askai.pinned-sessions.${String(options.profile.value?.tenantId || 'default')}.${String(userId)}`
   })
 
   function isSessionPinned(id: string): boolean { return pinnedSessionIds.value.includes(id) }

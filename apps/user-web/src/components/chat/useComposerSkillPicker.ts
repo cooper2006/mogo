@@ -73,7 +73,7 @@ export function useComposerSkillPicker(options: Options) {
     try {
       const [native, plugin, commands] = await Promise.allSettled([
         options.allowSkills() !== false && (reset || hasMore.value) ? fetchSelectableSkills({
-          userId, mainId: options.mainId() || 'default', scope: scope.value,
+          userId, tenantId: options.mainId() || 'default', scope: scope.value,
           keyword: keyword.value, cursor: reset ? '' : cursor.value, limit: 20,
         }) : Promise.resolve(null),
         options.allowPluginEntries() && (reset || pluginHasMore.value) ? fetchSelectablePluginSkills({
@@ -175,7 +175,7 @@ export function useComposerSkillPicker(options: Options) {
     const userId = options.userId()
     if (!userId || options.allowSkills() === false || options.running()) return false
     const page = await fetchSelectableSkills({
-      userId, mainId: options.mainId() || 'default', keyword: label, limit: 50,
+      userId, tenantId: options.mainId() || 'default', keyword: label, limit: 50,
     })
     const normalize = (value: string) => value.startsWith('org_skill:') ? value.slice('org_skill:'.length) : value
     const skill = page.items.find(item => normalize(item.id) === normalize(skillId))

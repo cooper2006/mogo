@@ -35,10 +35,11 @@ export function useSkillManagement(options: SkillManagementOptions) {
   // can keep the same draft and selected skill across view changes.
 
   async function loadSkills() {
-    if (!getUserId()) return
+    const userId = getUserId()
+    if (!userId) return
     skillsLoading.value = true
     try {
-      skills.value = await listSkills(getUserId(), getMainId())
+      skills.value = await listSkills(userId, getMainId())
     } catch {
       skills.value = []
     } finally {
@@ -55,12 +56,13 @@ export function useSkillManagement(options: SkillManagementOptions) {
   }
 
   async function handleSkillFileUpload(event: Event, kind: 'knowledge' | 'templates' | 'tools') {
-    if (!getUserId()) return
+    const userId = getUserId()
+    if (!userId) return
     const input = event.target as HTMLInputElement
     if (!input.files || input.files.length === 0) return
     const files = Array.from(input.files)
     for (const file of files) {
-      const uploaded = await uploadSkillSource(getUserId(), file)
+      const uploaded = await uploadSkillSource(userId, file)
       if (uploaded?.object_path) {
         if (kind === 'knowledge') skillKnowledge.value.push(uploaded)
         if (kind === 'templates') skillTemplates.value.push(uploaded)
@@ -71,12 +73,13 @@ export function useSkillManagement(options: SkillManagementOptions) {
   }
 
   async function handleSkillResourceUpload(event: Event, kind: 'knowledge' | 'templates' | 'tools') {
-    if (!getUserId() || !selectedSkill.value) return
+    const userId = getUserId()
+    if (!userId || !selectedSkill.value) return
     const input = event.target as HTMLInputElement
     if (!input.files || input.files.length === 0) return
     const files = Array.from(input.files)
     for (const file of files) {
-      const uploaded = await uploadSkillSource(getUserId(), file)
+      const uploaded = await uploadSkillSource(userId, file)
       if (uploaded?.object_path) {
         const updated = { ...selectedSkill.value }
         const resources = { ...(updated.resources || {}) }
@@ -256,8 +259,9 @@ export function useSkillManagement(options: SkillManagementOptions) {
   }
 
   async function removeSkill(skill: any) {
-    if (!getUserId() || !skill?.id) return
-    await deleteSkill(skill.id, getUserId())
+    const userId = getUserId()
+    if (!userId || !skill?.id) return
+    await deleteSkill(skill.id, userId)
     skills.value = skills.value.filter((s) => s.id !== skill.id)
     if (selectedSkill.value?.id === skill.id) {
       selectedSkill.value = null

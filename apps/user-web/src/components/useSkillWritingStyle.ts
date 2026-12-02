@@ -128,7 +128,7 @@ async function enrichWritingStyle() {
   try {
     const result = await enrichWritingStyleDraft({
       userId: props.userId || '',
-      mainId: props.mainId,
+      tenantId: props.mainId,
       name: skill.value.name,
       description: skill.value.description,
       scenario: skill.value.scenario,

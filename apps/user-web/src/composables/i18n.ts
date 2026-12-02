@@ -24,7 +24,7 @@ const sourceTextKeys = new Map<string, string>()
 function rebuildSourceTextKeys() {
   sourceTextKeys.clear()
   for (const [key, value] of Object.entries({ ...messages, ...productMessages })) {
-    if (value.zh && !sourceTextKeys.has(value.zh)) sourceTextKeys.set(value.zh, key)
+    if (typeof value.zh === 'string' && value.zh && !sourceTextKeys.has(value.zh)) sourceTextKeys.set(value.zh, key)
   }
 }
 

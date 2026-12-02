@@ -587,12 +587,6 @@
                     </n-form-item>
                   </n-grid-item>
                   <n-grid-item>
-                    <n-form-item :label="t('每个文档最多取几个片段')">
-                      <n-input-number v-model:value="knowledgeForm.retrieval.maxChunksPerDocument" :min="1" :max="50" style="width: 100%" />
-                      <div class="field-help">{{ t('问答检索时使用，避免同一篇文档占用太多上下文；不影响文档上传后的实际切段。') }}</div>
-                    </n-form-item>
-                  </n-grid-item>
-                  <n-grid-item>
                     <n-form-item :label="t('启用元数据过滤')">
                       <n-switch v-model:value="knowledgeForm.retrieval.metadataFiltersEnabled" />
                     </n-form-item>
@@ -916,8 +910,6 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
       candidateTopK: 50,
       scoreThreshold: 0,
       metadataFiltersEnabled: true,
-      maxChunksPerDocument: 5,
-      dedupByDocument: true,
       hybrid: {
         vectorWeight: 0.7,
         keywordWeight: 0.3,

@@ -226,6 +226,8 @@ type RuntimeCallbacks = {
 export type ExternalTurnHandle = {
   pane: ChatRuntimePane
   assistant: RuntimeMessage
+  /** 把渲染端拿到的服务端消息 id 绑到本轮的 assistant 行，供会话执行帧按 id 归位。 */
+  bindMessageId(messageId: string): void
   apply(event: ExecutionEventV3): boolean
   finish(): void
   setCodeChanges(changes: DshTaskChangeSet): void
@@ -1558,6 +1560,9 @@ export function useChatRuntimeStore(callbacks: RuntimeCallbacks = {}) {
     return {
       pane,
       assistant,
+      bindMessageId(messageId: string) {
+        assistant.message_id = messageId
+      },
       apply(event: ExecutionEventV3) {
         if (!isExecutionEventV3(event)) return false
         const store = ensureExecV3(assistant)

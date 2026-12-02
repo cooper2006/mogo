@@ -3,7 +3,7 @@
     <header class="panel-header">
       <div>
         <div class="panel-title">{{ t('PPT 生成设置') }}</div>
-        <div class="panel-subtitle">{{ t('配置内容规划、整页视觉生成与可编辑重建所使用的模型。') }}</div>
+        <div class="panel-subtitle">{{ t('配置内容规划与整页视觉生成所使用的模型。') }}</div>
       </div>
       <n-button type="primary" :loading="saving" :disabled="loading" @click="save">
         {{ t('保存配置') }}
@@ -11,14 +11,22 @@
     </header>
 
     <n-spin :show="loading">
+      <section class="settings-section">
+        <n-space justify="space-between" align="center">
+          <div class="section-title">{{ t('presentation.enable') }}</div>
+          <n-switch v-model:value="form.enabled" :disabled="!modelsReady && !form.enabled" />
+        </n-space>
+        <div class="section-help">{{ t(modelsReady ? 'presentation.help' : 'presentation.unavailable') }}</div>
+      </section>
       <section class="settings-section model-section" aria-labelledby="presentation-model-title">
         <div id="presentation-model-title" class="section-title">{{ t('PPT 模型配置') }}</div>
-        <div class="section-help">{{ t('PPT 生成需要内容、图片生成和视觉理解三类模型，保存时会逐项校验。') }}</div>
+        <div class="section-help">{{ t('PPT 生成只需内容与图片生成两类模型，保存时会逐项校验。') }}</div>
 
         <n-form label-placement="top" :show-feedback="false">
           <n-form-item :label="t('内容与布局模型')" required>
             <ModelCapabilitySelect
               v-model="form.llmModelId"
+              @availability="modelAvailability.llm = $event"
               capability="chat"
               :placeholder="t('选择支持对话能力的模型')"
             />
@@ -28,25 +36,17 @@
           <n-form-item :label="t('图片生成模型')" required>
             <ModelCapabilitySelect
               v-model="form.imageModelId"
+              @availability="modelAvailability.image = $event"
               capability="image_generation"
               :placeholder="t('选择支持图片生成能力的模型')"
             />
             <div class="field-help">{{ t('负责生成每页完整视觉稿和必要的图片素材。') }}</div>
           </n-form-item>
-
-          <n-form-item :label="t('视觉重建模型')" required>
-            <ModelCapabilitySelect
-              v-model="form.visionModelId"
-              capability="vision"
-              :placeholder="t('选择支持视觉理解能力的模型')"
-            />
-            <div class="field-help">{{ t('负责理解视觉稿并重建为可编辑的文字、图形和图片元素。') }}</div>
-          </n-form-item>
         </n-form>
       </section>
 
       <n-alert v-if="!configured" type="info" :bordered="false" class="status-alert">
-        {{ t('尚未完成企业 PPT 模型配置。请配置三类模型后再生成 PPT。') }}
+        {{ t('尚未完成企业 PPT 模型配置。请配置两类模型后再生成 PPT。') }}
       </n-alert>
       <n-alert v-else type="success" :bordered="false" class="status-alert">
         {{ t('当前配置已生效。模型被禁用或删除后，PPT 生成会停止并提示管理员修复配置。') }}
@@ -56,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import axios from 'axios';
 import { useMessage } from 'naive-ui';
 import ModelCapabilitySelect from '@/components/models/ModelCapabilitySelect.vue';
@@ -70,17 +70,19 @@ const message = useMessage();
 const loading = ref(false);
 const saving = ref(false);
 const configured = ref(false);
+const modelAvailability = reactive({ llm: false, image: false });
+const modelsReady = computed(() => Object.values(modelAvailability).every(Boolean));
 const form = reactive({
+  enabled: false,
   llmModelId: '',
   imageModelId: '',
-  visionModelId: '',
 });
 
 function applySettings(settings: Awaited<ReturnType<typeof fetchPresentationSettings>>) {
   configured.value = settings.configured;
+  form.enabled = settings.enabled;
   form.llmModelId = settings.llmModelId;
   form.imageModelId = settings.imageModelId;
-  form.visionModelId = settings.visionModelId;
 }
 
 function errorText(error: unknown): string {
@@ -102,12 +104,12 @@ async function load() {
 }
 
 async function save() {
-  if (!form.llmModelId) {
+  if (form.enabled && !form.llmModelId) {
     message.error(t('请选择内容与布局模型'));
     return;
   }
-  if (!form.imageModelId || !form.visionModelId) {
-    message.error(t('请选择图片生成模型和视觉重建模型'));
+  if (form.enabled && !form.imageModelId) {
+    message.error(t('请选择图片生成模型'));
     return;
   }
   saving.value = true;

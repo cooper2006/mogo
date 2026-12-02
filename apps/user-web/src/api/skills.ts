@@ -115,9 +115,18 @@ export interface SkillPayload {
   enabled: boolean
 }
 
-export interface SelectableSkillItem {
+/** DSH 插件 selectable 接口（/dsh-plugins/personal/*）附带的可用性与来源字段。 */
+export interface SelectableEntryMeta {
+  available?: boolean
+  unavailableReason?: string
+  entryKind?: 'skill' | 'command'
+  pluginName?: string
+}
+
+export interface SelectableSkillItem extends SelectableEntryMeta {
   id: string
-  tenantId: string
+  /** /skills/selectable 返回 tenantId；插件项以 mainId 标识租户，故此处可缺省。 */
+  tenantId?: string
   name: string
   description: string
   scenario: string
@@ -129,6 +138,25 @@ export interface SelectableSkillItem {
 
 export interface SelectableSkillPage {
   items: SelectableSkillItem[]
+  nextCursor: string
+  hasMore: boolean
+}
+
+/** 插件技能/命令项：后端（dsh_plugins.selectable_*）用 mainId 标识租户。 */
+export interface SelectablePluginItem extends SelectableEntryMeta {
+  id: string
+  mainId: string
+  name: string
+  description: string
+  scenario: string
+  type: SkillType
+  sourceScope: 'user' | 'organization'
+  enabled: boolean
+  updatedAt?: string
+}
+
+export interface SelectablePluginPage {
+  items: SelectablePluginItem[]
   nextCursor: string
   hasMore: boolean
 }
@@ -592,7 +620,7 @@ export async function fetchSelectablePluginSkills(payload: {
   keyword?: string
   cursor?: string
   limit?: number
-}): Promise<SelectableSkillPage> {
+}): Promise<SelectablePluginPage> {
   const res = await api.get('/dsh-plugins/personal/selectable-skills', {
     params: {
       scope: payload.scope || 'all',
@@ -602,7 +630,7 @@ export async function fetchSelectablePluginSkills(payload: {
     },
     timeout: 15000,
   })
-  const data = dataOf<SelectableSkillPage>(res) || { items: [], nextCursor: '', hasMore: false }
+  const data = dataOf<SelectablePluginPage>(res) || { items: [], nextCursor: '', hasMore: false }
   return {
     items: Array.isArray(data.items) ? data.items : [],
     nextCursor: String(data.nextCursor || ''),
@@ -616,7 +644,7 @@ export async function fetchSelectablePluginCommands(payload: {
   keyword?: string
   cursor?: string
   limit?: number
-}): Promise<SelectableSkillPage> {
+}): Promise<SelectablePluginPage> {
   const res = await api.get('/dsh-plugins/personal/selectable-commands', {
     params: {
       scope: payload.scope || 'all',
@@ -626,7 +654,7 @@ export async function fetchSelectablePluginCommands(payload: {
     },
     timeout: 15000,
   })
-  const data = dataOf<SelectableSkillPage>(res) || { items: [], nextCursor: '', hasMore: false }
+  const data = dataOf<SelectablePluginPage>(res) || { items: [], nextCursor: '', hasMore: false }
   return {
     items: Array.isArray(data.items) ? data.items : [],
     nextCursor: String(data.nextCursor || ''),

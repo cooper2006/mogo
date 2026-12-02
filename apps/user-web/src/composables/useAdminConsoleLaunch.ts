@@ -5,7 +5,7 @@ import {
   selectEmbeddedBrowserSession,
 } from '../platform'
 import { t } from './i18n'
-import { buildAdminSsoUrl } from '../utils/adminUrl'
+import { buildAdminSsoUrl, ssoWindowState } from '../utils/adminUrl'
 
 type Options = {
   authToken: Ref<string>
@@ -29,7 +29,7 @@ type Options = {
 export function useAdminConsoleLaunch(options: Options) {
   async function openAdminConsole(mainId = options.getMainId()) {
     if (!options.authToken.value || options.adminSsoStarting.value) return
-    const target = options.availableTenants.value.find(tenant => tenant.mainId === mainId)
+    const target = options.availableTenants.value.find(tenant => tenant.tenantId === mainId)
     if (target && !options.canAccessAdmin(target)) return
     if (target && !options.isEnterpriseTenant(target)) return
     if (!target && options.userProfile.value?.canAccessAdmin !== true) return
@@ -49,7 +49,7 @@ export function useAdminConsoleLaunch(options: Options) {
         window.alert(result.message || t('api.auth.auth_failed'))
         return
       }
-      const adminUrl = buildAdminSsoUrl(result.ssoToken)
+      const adminUrl = buildAdminSsoUrl()
       if (capabilities.embeddedBrowser) {
         if (options.activeChatKey.value) options.navigateToChat()
         else options.startLocalSession()
@@ -63,10 +63,12 @@ export function useAdminConsoleLaunch(options: Options) {
         await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
         await openResource(adminUrl, 'internal')
       } else if (adminWindow) {
+        adminWindow.history.replaceState({ ssoToken: result.ssoToken }, '')
         adminWindow.location.href = adminUrl
       } else {
-        window.open(adminUrl, '_blank')
+        window.open(adminUrl, '_blank', ssoWindowState(result.ssoToken))
       }
+
       options.closeUserMenu()
     } catch (error: any) {
       adminWindow?.close()

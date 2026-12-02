@@ -52,9 +52,15 @@ async function save() {
   if (!reason.value.trim()) return message.warning(t('legacy.enter_a_reason_for_the_authorization'));
   saving.value = true;
   try {
+    // 后端 CapabilityOverridePayload 的 allow/denyToolIds、allow/denySkillIds 默认空数组；
+    // 本弹窗只做能力维度的临时授权，故显式传空数组（与省略字段等价，不改变既有行为）。
     await createCapabilityOverride(props.userId, {
       allowCapabilities: allowCapabilities.value,
       denyCapabilities: denyCapabilities.value,
+      allowToolIds: [],
+      denyToolIds: [],
+      allowSkillIds: [],
+      denySkillIds: [],
       effectiveAt: new Date().toISOString(),
       expiresAt: new Date(expiresAt.value).toISOString(),
       reason: reason.value.trim(),

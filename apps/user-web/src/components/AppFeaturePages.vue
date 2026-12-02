@@ -50,7 +50,7 @@ const emit = defineEmits<{
   <div v-if="currentView === 'skills'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
     <SkillsPage
       :userId="userId"
-      :mainId="mainId"
+      :tenant-id="mainId"
       :pendingShareCount="pendingSkillShareActionCount"
       :pendingFeedbackCount="pendingSkillFeedbackCount"
       @configure="emit('configure', $event)"
@@ -60,7 +60,7 @@ const emit = defineEmits<{
   </div>
   <div v-else-if="currentView === 'plugins'" class="flex-1 min-w-0 min-h-0 overflow-hidden"><PluginsPage :user-id="userId" :main-id="mainId" @open-session="emit('openSession', $event)" /></div>
   <div v-else-if="currentView === 'tools'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
-    <ToolsPage :userId="userId" :mainId="mainId" />
+    <ToolsPage :userId="userId" :tenant-id="mainId" />
   </div>
   <div v-else-if="currentView === 'knowledge'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
     <KnowledgePage
@@ -71,7 +71,7 @@ const emit = defineEmits<{
   </div>
   <div v-else-if="currentView === 'skill-config'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
     <SkillConfigPage
-      :skill="selectedSkill" :userId="userId" :mainId="mainId"
+      :skill="selectedSkill" :userId="userId" :tenant-id="mainId"
       @back="emit('skillBack')" @saved="emit('skillSaved', $event)"
     />
   </div>
@@ -93,7 +93,7 @@ const emit = defineEmits<{
   </div>
   <div v-else-if="currentView === 'token-usage'" class="flex-1 min-w-0 min-h-0 overflow-hidden">
     <TokenUsagePage
-      :user-id="userId" :main-id="mainId" :token="authToken"
+      :user-id="userId" :tenant-id="mainId" :token="authToken"
       @back="emit('usageBack')"
     />
   </div>

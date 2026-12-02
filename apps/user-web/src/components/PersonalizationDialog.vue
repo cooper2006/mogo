@@ -132,7 +132,7 @@ watch(() => props.open, (open) => {
       </div>
       </div>
       <div v-if="section === 'shortcuts'" class="mt-5">
-        <ShortcutPreferencesPanel :user-id="userId" :main-id="mainId" />
+        <ShortcutPreferencesPanel :user-id="userId" :tenant-id="mainId" />
       </div>
         </main>
       </div>

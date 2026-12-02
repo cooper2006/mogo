@@ -121,17 +121,17 @@ function formatTokenCount(value: number, locale: Locale) {
              <div v-if="availableTenants.length" class="space-y-1 max-h-40 overflow-auto pr-1">
                <div
                  v-for="tenant in availableTenants"
-                 :key="tenant.mainId"
+                 :key="tenant.tenantId"
                  class="flex min-h-[48px] w-full items-center gap-1 rounded-xl px-2 transition-colors"
-                 :class="tenant.mainId === mainId ? 'bg-blue-50 text-blue-700' : 'hover:bg-gray-50 text-gray-700'"
+                 :class="tenant.tenantId === mainId ? 'bg-blue-50 text-blue-700' : 'hover:bg-gray-50 text-gray-700'"
                >
                  <button
                    type="button"
                    class="min-w-0 flex-1 px-1 py-2 text-left leading-5 disabled:cursor-wait disabled:opacity-60"
                    :disabled="switchingTenant || adminSsoStarting"
-                   @click="emit('switch-tenant', tenant.mainId)"
+                   @click="emit('switch-tenant', tenant.tenantId)"
                  >
-                   <span class="block whitespace-normal break-words font-medium">{{ tenant.orgName || tenant.mainId }}</span>
+                   <span class="block whitespace-normal break-words font-medium">{{ tenant.orgName || tenant.tenantId }}</span>
                    <span v-if="isEnterpriseTenant(tenant)" class="mt-0.5 block text-[11px] font-normal text-slate-400">
                      {{ t('ui.enterprise_space') }}
                    </span>
@@ -140,10 +140,10 @@ function formatTokenCount(value: number, locale: Locale) {
                    v-if="canAccessAdmin(tenant)"
                    type="button"
                    class="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-blue-600 disabled:cursor-wait disabled:opacity-50"
-                   :aria-label="t('ui.enter_tenant_admin', { org: tenant.orgName || tenant.mainId })"
-                   :title="t('ui.enter_tenant_admin', { org: tenant.orgName || tenant.mainId })"
+                   :aria-label="t('ui.enter_tenant_admin', { org: tenant.orgName || tenant.tenantId })"
+                   :title="t('ui.enter_tenant_admin', { org: tenant.orgName || tenant.tenantId })"
                    :disabled="switchingTenant || adminSsoStarting"
-                   @click.stop="emit('admin', tenant.mainId)"
+                   @click.stop="emit('admin', tenant.tenantId)"
                  >
                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                      <rect x="3" y="4" width="18" height="14" rx="2"/>

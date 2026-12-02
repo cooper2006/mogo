@@ -60,8 +60,8 @@ export function useChatFilePreview(getSessionId: () => string | undefined, getUs
           draft.uploadPromise = uploadChatDocument(getUserId() || '', draft.file, getToken())
         }
         const uploaded = draft.uploaded || await draft.uploadPromise
+        if (!uploaded?.object_path) throw new Error('Upload did not return a file path')
         draft.uploaded = uploaded
-        if (!uploaded.object_path) throw new Error('Upload did not return a file path')
         const result = await prepareDraftFilePreview(uploaded.object_path, retry)
         if (current !== generation) return
         state.value = result

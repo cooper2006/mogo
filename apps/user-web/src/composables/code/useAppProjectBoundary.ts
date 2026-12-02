@@ -31,7 +31,7 @@ export function useAppProjectBoundary({ projects, codeRuntime, canUseCode }: Opt
     const nextCodeAllowed = nextProfile.agentPolicy?.capabilities.code_generation !== false
     const nextIdentity = nextProfile.userId === undefined || nextProfile.userId === null
       ? ''
-      : `${String(nextProfile.mainId || 'default')}:${String(nextProfile.userId)}`
+      : `${String(nextProfile.tenantId || 'default')}:${String(nextProfile.userId)}`
     if (previousIdentity !== nextIdentity || previousCodeAllowed !== nextCodeAllowed) {
       clearUserBoundProjectState(previousIdentity !== nextIdentity || !nextCodeAllowed)
     }

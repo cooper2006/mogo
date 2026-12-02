@@ -45,8 +45,8 @@ watch(page, () => { if (props.open) void load(); });
 function departmentName(id: string | null) {
   return props.departments.find(option => option.value === id)?.label || t('inviteHistory.rootDepartment');
 }
-function roleName(id: string) {
-  return props.roleNames[id] || id || t('inviteHistory.role');
+function roleName(id: string | null) {
+  return (id ? props.roleNames[id] : '') || id || t('inviteHistory.role');
 }
 function handleVisibility(value: boolean) {
   if (!value) emit('close');
