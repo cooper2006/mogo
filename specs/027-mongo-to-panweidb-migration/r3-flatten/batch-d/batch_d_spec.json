@@ -1,0 +1,269 @@
+{
+  "schema": "public",
+  "generated_by": "build_batch_d.py",
+  "source_scan": "next-round-scan-3.json",
+  "tables": {
+    "admin_sessions": [
+      {
+        "doc_key": "ip",
+        "column": "ip",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "last_activity_at",
+        "column": "last_activity_at",
+        "type": "TIMESTAMPTZ"
+      },
+      {
+        "doc_key": "user_agent",
+        "column": "user_agent",
+        "type": "TEXT"
+      }
+    ],
+    "agent_kernel_bindings": [
+      {
+        "doc_key": "model_instance_id",
+        "column": "model_instance_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "preset_id",
+        "column": "preset_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "profile_version",
+        "column": "profile_version",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "replaces_binding_id",
+        "column": "replaces_binding_id",
+        "type": "TEXT"
+      }
+    ],
+    "enterprise_action_receipts": [
+      {
+        "doc_key": "profile_version",
+        "column": "profile_version",
+        "type": "TEXT"
+      }
+    ],
+    "gate_events": [
+      {
+        "doc_key": "reason",
+        "column": "reason",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "risk_level",
+        "column": "risk_level",
+        "type": "TEXT"
+      }
+    ],
+    "kernel_event_inbox": [
+      {
+        "doc_key": "message_id",
+        "column": "message_id",
+        "type": "TEXT"
+      }
+    ],
+    "kernel_event_projections": [
+      {
+        "doc_key": "item_id",
+        "column": "item_id",
+        "type": "TEXT"
+      }
+    ],
+    "memories": [
+      {
+        "doc_key": "l0_summary",
+        "column": "l0_summary",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "source_session_id",
+        "column": "source_session_id",
+        "type": "TEXT"
+      }
+    ],
+    "token_usage_logs": [
+      {
+        "doc_key": "intent",
+        "column": "intent",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "model_id",
+        "column": "model_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "project_id",
+        "column": "project_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "request_title_en",
+        "column": "request_title_en",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "request_title_zh",
+        "column": "request_title_zh",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "stage",
+        "column": "stage",
+        "type": "TEXT"
+      }
+    ]
+  },
+  "indexes": [
+    {
+      "name": "bd_as_ip",
+      "table": "admin_sessions",
+      "columns": [
+        "tenant_id",
+        "ip"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_as_last_activity_at",
+      "table": "admin_sessions",
+      "columns": [
+        "last_activity_at"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_akb_model_instance_id",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "tenant_id",
+        "model_instance_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_akb_preset_id",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "tenant_id",
+        "preset_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_akb_profile_version",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "tenant_id",
+        "profile_version"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_akb_replaces_binding_id",
+      "table": "agent_kernel_bindings",
+      "columns": [
+        "tenant_id",
+        "replaces_binding_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_ear_profile_version",
+      "table": "enterprise_action_receipts",
+      "columns": [
+        "tenant_id",
+        "profile_version"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_ge_reason",
+      "table": "gate_events",
+      "columns": [
+        "tenant_id",
+        "reason"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_ge_risk_level",
+      "table": "gate_events",
+      "columns": [
+        "tenant_id",
+        "risk_level"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_kei_message_id",
+      "table": "kernel_event_inbox",
+      "columns": [
+        "tenant_id",
+        "message_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_kep_item_id",
+      "table": "kernel_event_projections",
+      "columns": [
+        "tenant_id",
+        "item_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_m_source_session_id",
+      "table": "memories",
+      "columns": [
+        "tenant_id",
+        "source_session_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_tul_intent",
+      "table": "token_usage_logs",
+      "columns": [
+        "tenant_id",
+        "intent"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_tul_model_id",
+      "table": "token_usage_logs",
+      "columns": [
+        "tenant_id",
+        "model_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_tul_project_id",
+      "table": "token_usage_logs",
+      "columns": [
+        "tenant_id",
+        "project_id"
+      ],
+      "unique": false
+    },
+    {
+      "name": "bd_tul_stage",
+      "table": "token_usage_logs",
+      "columns": [
+        "tenant_id",
+        "stage"
+      ],
+      "unique": false
+    }
+  ],
+  "skipped": []
+}

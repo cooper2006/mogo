@@ -28,8 +28,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 PLAN = REPO / "docs/027-r3-relational-four-tables-plan.md"
-OUT_MD = Path(__file__).resolve().parent / "next-round-report.md"
-OUT_JSON = Path(__file__).resolve().parent / "next-round-scan.json"
+OUT_DIR = Path(os.environ.get("R3_SCAN_OUT_DIR", str(Path(__file__).resolve().parent)))
+OUT_MD = OUT_DIR / "next-round-report.md"
+OUT_JSON = OUT_DIR / "next-round-scan.json"
 
 PSQL = "/Applications/ServBay/bin/psql"
 CONN = ["-h", "127.0.0.1", "-p", "5432", "-U", "cooper", "-d", "cooper"]
