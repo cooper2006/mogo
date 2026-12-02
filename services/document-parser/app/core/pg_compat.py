@@ -476,6 +476,13 @@ def _text_path(field: str, source: str | None = None) -> str:
     return f"({prefix}doc #>> '{path_literal(field)}')"
 
 
+#: epoch 数字写进 TIMESTAMPTZ 列的合法窗口（1970–2100，UTC 秒）。窗口外视为
+#: 脏值（被错误放大/缩小、或 doc 与列单位不同步），写 NULL 而非写出会让
+#: psycopg 读路径崩溃的超范围 timestamptz。见 ``_column_param_value``。
+_EPOCH_MIN_SECONDS = 0.0
+_EPOCH_MAX_SECONDS = datetime(2100, 1, 1, tzinfo=timezone.utc).timestamp()
+
+
 def _column_param_sql(column: str) -> str:
     """映射列写入占位符的 SQL：JSONB 列 ``::jsonb``，其余按列类型强转。
 
@@ -499,12 +506,29 @@ def _column_param_value(column: str, value: Any) -> Any:
     ``double precision → timestamptz`` 直接 cast（``CannotCoerce``），导致
     新写入记忆整条失败。这里按列类型把数字 epoch 转成 UTC aware datetime，
     与 datetime/ISO 字符串输入统一为 psycopg3 可绑定的形态。
+
+    **超范围 epoch 兜底（2026-12-02 真实事故）**：一旦某个 epoch 值被错误放大
+    （如把秒当成微秒、或 doc 与列不同步时写进 ``179620`` 年这种 timestamptz），
+    直接写进列会让后续**任何**读到该列的查询在 psycopg 解码阶段抛
+    ``DataError: timestamp too large (after year 10K)``，而该列若被鉴权路径
+    （``find_session`` → ``find_one`` 拉全部映射列）读取，会连带整个 admin API
+    返回 500（admin_sessions.last_activity_at 即如此，词元统计页 500 的根因）。
+    因此把合法窗口限定在 1970–2100，窗口外写 ``NULL`` 而不是写出脏 timestamptz。
     """
     col_type = column_type(column)
     if col_type == "JSONB":
         return to_json_text(value) if value is not None else None
     if col_type == "TIMESTAMPTZ" and isinstance(value, (int, float)) and not isinstance(value, bool):
-        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        ts = float(value)
+        # 1970-01-01 到 2100-01-01（UTC）的秒区间；正常业务时间都落在其中。
+        if not (_EPOCH_MIN_SECONDS <= ts <= _EPOCH_MAX_SECONDS):
+            # 不写脏值：NULL 比 179620 年安全——读路径不会因此崩溃，业务端
+            # 对「活动时间为空」的容错远好于「整站 500」。
+            return None
+        try:
+            return datetime.fromtimestamp(ts, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
     return value
 
 
