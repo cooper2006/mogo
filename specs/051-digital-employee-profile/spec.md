@@ -8,7 +8,7 @@
 
 **Input**: 整合方案 §4.2：新增"数字员工"实体——面向业务用户的 agent 组装单元：员工 = 岗位档案（能力边界）+ 知识库挂载 + 记忆 scope + 模型配置 + Harness profile + 绑定 SOP/编排 + 定时任务归属。B1 实体与绑定、B2 分发与路由两阶段；门户从"申领应用"升级为"认领员工"。
 
-> **设计来源**：本规约来自 `docs/MOGO-StaffDeck整合方案.md` §4.2（2026-11-09 代码级勘察结论）。StaffDeck 为 AGPL-3.0，**仅借鉴产品设计，不拷贝代码**。
+> **设计来源**：本规约来自 `MOGO-StaffDeck整合方案.md` §4.2（2026-11-09 代码级勘察结论）。StaffDeck 为 AGPL-3.0，**仅借鉴产品设计，不拷贝代码**。
 >
 > **性质说明**：**B1 已实现（2026-11-09，tasks 19/30）**——员工实体 + 会话绑定注入 + 资产中心类型 + 用户端点 + 成本归因接线落地；前端（admin-web 管理页 / user-web 门户 + 会话选择器）已交付，双端 vue-tsc 0 错误；**B2 大部分落地（2026-11-09，T008/T020/T021/T022/T025/T026/T027/T030 已勾，29/30）**——IM 渠道-员工意图路由（确定性关键词匹配 + 默认兜底，`im_gateway/routing.py` + `binding_store.py` + 审计事件）13 测试全绿 + 员工级 API Key（`app/employees/api_keys.py` 双服务同源 + `api_key_auth.py` X-API-Key 认证 + admin 端点 + chat `/employees/me/by-key`，19 测试全绿）+ 员工模板上架经 053（T022 已接线）+ B2 测试/回归/生产接线（IM+门户+员工 121 项全绿、`check_production_wiring.py` 9 模块通过）+ E2E 行为验证（`_bind_session_employee` 5 项集成测试：档案/知识库/记忆/模型注入 + 404/409/422）；**T028（前端手工验收）待人工执行**。OQ-1~OQ-4 已按 spec 已定默认值消解并回填。
 >

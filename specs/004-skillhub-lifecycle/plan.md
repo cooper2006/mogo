@@ -34,7 +34,7 @@
   - `releases` → 最近 20 条，时间倒序，回看不改当前已发布态
   - `_next` 自动递增版本；`_version` 归一化
 - 路由（`api/routes/skill_lifecycle.py`）：`POST /{skill_id}/publish`、`GET /{skill_id}/releases`、`GET /{skill_id}/feedback`
-- 反馈：`services/organization_skill_feedback.py`
+- 反馈：`services/admin-api/app/services/organization_skill_feedback.py`
 
 ### ZIP 安装与包校验（chat-api）
 - 校验器：`services/chat-api/app/services/skill_packages/validator.py`

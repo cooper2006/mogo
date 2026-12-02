@@ -77,7 +77,7 @@ services/admin-api/
 ├── app/api/dashboard_usage.py          # 【复用】cost_estimate_usd 汇总口径参照（L55）——零改动
 └── tests/test_dashboard_routes.py      # 【改动】_cost_section 五段 + 空维度不伪造 + reconciles 用例（更新 149-193 既有断言场景）
 
-docs/MOGO-AgentOS整合方案.md             # 【不在本特性更新】§4.4 的对照结论随本特性落地由仓库维护流程处理
+MOGO-AgentOS整合方案.md             # 【不在本特性更新】§4.4 的对照结论随本特性落地由仓库维护流程处理
 specs/INDEX.md                          # 【不在本特性更新】按任务约束保持原状
 ```
 

@@ -2,7 +2,7 @@
 
 **Branch**: `030-ontology-data-permission` | **Date**: 2026-10-16 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/030-ontology-data-permission/spec.md`（设计闭环于 `docs/ontology-permission-merge-plan.md` + `docs/MOGO-Web应用集成方案.md` §5.4–§5.9）
+**Input**: Feature specification from `/specs/030-ontology-data-permission/spec.md`（设计闭环于 `docs/ontology-permission-merge-plan.md` + `MOGO-Web应用集成方案.md` §5.4–§5.9）
 
 ## Summary
 
@@ -48,7 +48,7 @@ specs/030-ontology-data-permission/
 └── tasks.md             # 任务拆分（6 阶段 + 测试）
 ```
 
-> 权威设计见 `docs/ontology-permission-merge-plan.md`（合并方案，5 项决策已拍板）与 `docs/MOGO-Web应用集成方案.md` §5.4–§5.9。本特性为回溯补规格，不另出 research / data-model / contracts 独立产出（接口契约已在 spec FR-019–FR-024 固化）。
+> 权威设计见 `docs/ontology-permission-merge-plan.md`（合并方案，5 项决策已拍板）与 `MOGO-Web应用集成方案.md` §5.4–§5.9。本特性为回溯补规格，不另出 research / data-model / contracts 独立产出（接口契约已在 spec FR-019–FR-024 固化）。
 
 ### Source Code (repository root)
 

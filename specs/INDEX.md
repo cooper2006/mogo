@@ -18,11 +18,11 @@
 > （含 028/029 会话轨迹与 SSO 接收方、030 本体数据权限、031 模型供应商发现与多协议接入）。
 > **2026-10-18 补充**：新增 **031（模型供应商发现与多协议接入）**，属**回溯补规格**（后端 discover 五协议 + 三协议种子 + 前端「获取列表」弹窗与首次向导字段提示先于 spec 落地，本轮补 spec/plan/tasks，详见「四（补 5）」）。
 >
-> **2026-10-23 补充（AgentOS 整合批次）**：依据《企业 Agent OS 产品落地方案》与 mogo 的代码级对照评估（`docs/MOGO-AgentOS整合方案.md`，2026-10-23），新增 **032–044 共 13 个缺口特性**的 spec/plan/tasks 三件套。本批次按 SDD 正向推进（spec/plan/tasks 先于实现）；形态边界遵循 `Decisions/ADR-7-触达层边界-移动端以IM入口覆盖.md`（移动端以 013 IM 入口覆盖，不单独做移动端、不做桌面端）。详见「四（补 6）」。**后续实现已完整落地**（见 §262–§266）。
+> **2026-10-23 补充（AgentOS 整合批次）**：依据《企业 Agent OS 产品落地方案》与 mogo 的代码级对照评估（`MOGO-AgentOS整合方案.md`，2026-10-23），新增 **032–044 共 13 个缺口特性**的 spec/plan/tasks 三件套。本批次按 SDD 正向推进（spec/plan/tasks 先于实现）；形态边界遵循 `Decisions/ADR-7-触达层边界-移动端以IM入口覆盖.md`（移动端以 013 IM 入口覆盖，不单独做移动端、不做桌面端）。详见「四（补 6）」。**后续实现已完整落地**（见 §262–§266）。
 >
 > **2026-10-31 补充（035/042 口径收敛落地）**：依据 `specs/035-cost-attribution/review-2026-10-30-dimension-source-audit.md`（业务线取消、空间→项目、企业→租户、042 整改批次 A/B/C）新增 **046–048 三个特性**（项目维度统一 / 配额可发现性 / 业务线维度删除），各含 spec + plan + tasks + checklist 四件套。**代码已落地（2026-11-01）**。046 34/34、047 30/30、048 13/13（tasks 全勾，与 CHANGELOG 一致）。详见「四（补 7）」。
 >
-> **2026-11-09 补充（StaffDeck 整合批次）**：依据 StaffDeck（AGPL-3.0 数字员工平台）与 mogo 的代码级对照评估（`docs/MOGO-StaffDeck整合方案.md`，2026-11-09），新增 **050–053 共 4 个全新特性**的 spec/plan/tasks/checklist 四件套（共 16 份文档）。**2026-11-09 已按三波次实现**：050 27/27、051 29/30（B1 + B2 全链路 + E2E 行为验证）、052 22/22、053 29/29 勾选（余 051 前端手工验收，如实留空，按 SDD 正向推进）。**2026-11-10 收尾**：四份 checklist 由 4 位 reviewer agent 代审完毕，050 16/16、051 17/17、052 17/17、053 17/17 全部达标（reviewer-owned，生成时不预勾，勾选由 reviewer 完成），并在各 spec「Non-Goals」前追加「判定口径补充（2026-11-10 /speckit-checklist 回填）」节逐条消解 CHK；051 B2 与 053 US3 P2 代码/端点契约已复核，052 T015 按「接管 = 050 跨模式挂起，P2 预留」定清首期软依赖边界。详见「四（补 9）」。**许可证红线**：StaffDeck 为 AGPL-3.0，与 mogo 社区许可不兼容——只借鉴设计思想，禁止拷贝任何代码。详见「四（补 9）」。
+> **2026-11-09 补充（StaffDeck 整合批次）**：依据 StaffDeck（AGPL-3.0 数字员工平台）与 mogo 的代码级对照评估（`MOGO-StaffDeck整合方案.md`，2026-11-09），新增 **050–053 共 4 个全新特性**的 spec/plan/tasks/checklist 四件套（共 16 份文档）。**2026-11-09 已按三波次实现**：050 27/27、051 29/30（B1 + B2 全链路 + E2E 行为验证）、052 22/22、053 29/29 勾选（余 051 前端手工验收，如实留空，按 SDD 正向推进）。**2026-11-10 收尾**：四份 checklist 由 4 位 reviewer agent 代审完毕，050 16/16、051 17/17、052 17/17、053 17/17 全部达标（reviewer-owned，生成时不预勾，勾选由 reviewer 完成），并在各 spec「Non-Goals」前追加「判定口径补充（2026-11-10 /speckit-checklist 回填）」节逐条消解 CHK；051 B2 与 053 US3 P2 代码/端点契约已复核，052 T015 按「接管 = 050 跨模式挂起，P2 预留」定清首期软依赖边界。详见「四（补 9）」。**许可证红线**：StaffDeck 为 AGPL-3.0，与 mogo 社区许可不兼容——只借鉴设计思想，禁止拷贝任何代码。详见「四（补 9）」。
 >
 > **2026-11-10 补充（055 菜单管理）**：新增 `specs/055-menu-management/`（spec / plan / tasks / checklist 四件套，tasks 25/25 全勾）。**代码同轮落地**：admin-api `app/menu_settings/` + `GET|PUT|DELETE /api/v1/settings/menus`（租户级覆盖层）、admin-web `menuCatalog.ts` / `menuConfig.ts` / `useMenuOptions.ts` / `views/settings/MenuManagePage.vue`；入口挂在「权限中心」下。验收：admin-api 新增 27 项单测全通过、前端 `vue-tsc` + `vite build` 通过、路由/合并层 14 项断言 + 构建产物 15 项浏览器场景通过。**注**：054（资源中心）由其它会话在途，本条不重扫目录计数，待 054 落地后按发布流程统一重扫 specs 计数与 tasks 勾选数。
 >
@@ -32,7 +32,7 @@
 >
 > **2026-11-12 补充三（056-059 验收项诚实勾选 + 058-224 缺口修复）**：对 056-059 四个 spec 的验收标准逐条机检核实，结果：
 > - **056**：7 项验收全部满足——`ApprovalSource` 三值枚举（tool/portal/sop）统一入口；`test_concurrent_cancel_and_decide_no_double_effect` 100 次并发 0 双重生效；`list_todos()` 返回 `source_type`；审计事件前缀 `approval.{source.value}.{action}`；`ApprovalRegistry.validate_and_consume` grep 验证 0 生产引用（仅定义处与测试引用）；`test_approval_kernel.py` 15 项全绿；`tests/orchestration/` 205 passed / 2 skipped / 0 failed。
-> - **057**：3 项满足——`check_pg_compat_pipeline_stages.py` exit 0；`test_pg_compat.py` 存在；`docs/pg-compat-capability-baseline.md` 存在。pre-commit hook 与 CI quality-gate 两项待后续验证。
+> - **057**：3 项满足——`check_pg_compat_pipeline_stages.py` exit 0；`test_pg_compat.py` 存在；`pg-compat-capability-baseline.md` 存在。pre-commit hook 与 CI quality-gate 两项待后续验证。
 > - **058**：5 项满足——`test_token_usage_dlq.py` 三态覆盖；`metric_token_usage_queue_full_total` Counter.inc() 修正；`MODEL_PRICES` 单一权威源（`services/common/shared_constants.py:10`）+ vendored 副本逐字节一致；`test_quota_consistency.py` 10 项核心测试全绿；**`billing.py` 不带 tenant_id 的请求返回 400**（本轮修复，详见下）。`uuid.uuid4().hex` 全量替换与 pre-commit 接入两项待后续阶段。
 > - **059**：5 项满足——四处漏洞修复 + 对应单测全绿；`check_fail_open_patterns.py --full` exit 0；`docs/error-codes.md` 唯一权威源；`test_api_version_header.py` 3 项全绿。`specs/INDEX.md` 勾选同步待发布流程。
 > **本轮唯一真实缺口修复（058-224）**：`services/chat-api/app/core/error_handler.py` 原本只注册了 `RequestValidationError`（422）与 `Exception`（500）两个 handler，`TenantIdRequiredError`（定义于 `app.core.billing`，继承 `ValueError`）落入通用 Exception handler 返回 500，与验收项「不带 tenant_id 的请求返回 400 而非 200」矛盾。修复：在 `register_error_handlers()` 中新增 `TenantIdRequiredError → 400` 处理器（惰性导入避免初始化顺序耦合），返回 `code=tenant_id_required` / `http_status=400`。新增 `tests/test_tenant_id_required_400.py`（3 项全绿）验证端到端 HTTP 形状。**同时纠正前序 summary 的一个误判**：056 验收项 268 要求的是「旧 `ApprovalRegistry.validate_and_consume` 路径 0 生产引用」，而非「所有 `ApprovalRegistry` 引用」——`gatekeeper_internal.py:203,205` 的 `ApprovalRegistry().decide()` 属旧路径的正常迁移期保留（spec 明确「旧路径保留到下一个版本」），`validate_and_consume` grep 确认 0 生产引用，该项实际已满足。
@@ -48,7 +48,7 @@
 > - **⑤ checklist 留白口径**：056/057/058/059 四份 `checklists/requirements.md` 的 CHK 项按其自身规约是 **reviewer-owned 的需求质量评审**（056 文件明确「`[x]` 表示需求质量已审阅且达标，不表示实现完成」「条目不得预先标 `[x]`；`/speckit-implement` 不得修改标记」），保持 `[ ]` 是**合规状态，不是实现缺口**，也不计入验收勾选率；与 2026-10-24「落地口径更正」段同口径。代勾会违反规约，故本轮不勾，只在此说明。
 > - **① 058 R-3「假导入」修复（2026-11-13，本轮唯一代码改动）**：两个 `quota_policy.py` 顶部虽 `from app.common.shared_constants import utc_now`，却各自定义 `def utc_now()` 覆盖了 import（chat-api 版返回 **naive** UTC），使 058 验收场景 3「两处同为 timezone-aware UTC」不成立。已删除两个本地定义并加禁止重定义注释；`test_shared_constants_sync.py` 由「源码字符串断言」改为**运行时对象身份断言**（各服务独立子进程断言 `q.utc_now is s.utc_now` + `__module__` + tzinfo/UTC），另加静态兜底禁止重新定义。验证：该文件 4/4、chat-api quota 回归 26 项、admin-api quota 回归 36 项全绿；两服务运行时均 `utc_now.__module__ == app.common.shared_constants`。同步修正 058 验收场景 3 的导入路径（`app.core.*` → 实际 `app.common.*`）。
 > - **对补充三的更正**：补充三称 057「pre-commit hook 与 CI quality-gate 两项待后续验证」、058「pre-commit 接入待后续阶段」，经本轮实测前两项**均已落地**（见上），以补充四为准；补充三其余结论不变。
-> - **本轮新发现、留待下一轮决定（未擅自处理）**：① `057/tasks.md` T007/T010 已勾但对应测试文件不存在，需补测或回退勾选；② `.githooks/pre-commit` 文件已就位但仓库未配置 `core.hooksPath`，需决定是否在 CI/初始化脚本中强制启用；③ `docs/pg-compat-capability-baseline.md:131` 的端点验收项仍为 `[ ]`，与 spec 口径一致。
+> - **本轮新发现、留待下一轮决定（未擅自处理）**：① `057/tasks.md` T007/T010 已勾但对应测试文件不存在，需补测或回退勾选；② `.githooks/pre-commit` 文件已就位但仓库未配置 `core.hooksPath`，需决定是否在 CI/初始化脚本中强制启用；③ `pg-compat-capability-baseline.md:131` 的端点验收项仍为 `[ ]`，与 spec 口径一致。
 >
 > **2026-11-04 三服务全量实测（OrbStack，镜像 `4abce5be`）**：admin-api 1519 passed / 1 skipped、
 > document-parser 72 passed / 6 skipped、chat-api 3103 passed / 3 skipped（marker 过滤
@@ -159,7 +159,7 @@
 | 编号 | 特性 | 说明 | 优先级 | spec | plan | quickstart | tasks |
 |---|---|---|---|---|---|---|---|
 | 028 | user-web-trajectory-tab（user-web 会话级「对话 / 轨迹」双 tab） | 按 `docs/user-web-复用dsh-web会话能力-方案.md` 的**路线 C** 落地：对话与轨迹本同源（同一批 V3 事件的两种投影），把 execution-v3 从「消息内联」提升为会话级「轨迹」tab；**不引入官方 React/cordis 前端、不绕过 chat-api 治理、后端零改动** | P2 | ✅ | ✅ | ✅ | ✅ 10/10 |
-| 029 | user-web-sso-receiver（user-web SSO 接收方） | 外部门户免二次登录进入 MOGO 用户工作台；设计闭环于 `docs/MOGO-Web应用集成方案.md` §1.3.2，落地 4 阶段 T001–T020 | P2 | ✅ | ✅ | — | ✅ 20/20（已实现） |
+| 029 | user-web-sso-receiver（user-web SSO 接收方） | 外部门户免二次登录进入 MOGO 用户工作台；设计闭环于 `MOGO-Web应用集成方案.md` §1.3.2，落地 4 阶段 T001–T020 | P2 | ✅ | ✅ | — | ✅ 20/20（已实现） |
 
 > **028 的实现要点**：tab 状态挂 pane（会话级，多会话不串味），对话/轨迹用 `v-show` 而非 `v-if`
 > 切换——避免卸载 ChatWindow 中断 `useChatStream` 流式读取与丢失滚动状态（FR-007）；
@@ -176,7 +176,7 @@
 > 管理端 API/前端均已实现，spec/plan/tasks 于本轮补齐并把实现口径固化。
 >
 > **设计来源**：`docs/ontology-permission-merge-plan.md`（合并方案，5 项决策已拍板）+ `docs/ontology-permission-ddl.sql`
-> （原始三表设计稿）+ `docs/MOGO-Web应用集成方案.md` §5.4–§5.9（清单 / 接口 / 内部对接 / 前端设计）。
+> （原始三表设计稿）+ `MOGO-Web应用集成方案.md` §5.4–§5.9（清单 / 接口 / 内部对接 / 前端设计）。
 >
 > **关键决策**：① 新建通用 `sys_config`；② 本体层**独立可选**、不强制 `kg:read` 前置；
 > ③ `enforce=true` 时缺省固定 **deny**（fail-closed）；④ 后端走**原生 repository**（PG SQL / mongo motor，
@@ -211,7 +211,7 @@
 
 ## 四（补 6）、AgentOS 整合特性（2026-10-23 新增）
 
-> **来源**：《企业 Agent OS 产品落地方案》（2026-10-15）与 mogo 31 个特性的代码级对照评估，产出 `docs/MOGO-AgentOS整合方案.md`（§4 立项清单 13 项）。本批次把该清单落为 SDD 规约。
+> **来源**：《企业 Agent OS 产品落地方案》（2026-10-15）与 mogo 31 个特性的代码级对照评估，产出 `MOGO-AgentOS整合方案.md`（§4 立项清单 13 项）。本批次把该清单落为 SDD 规约。
 >
 > **性质**：**全新特性，spec/plan/tasks/checklist 先于代码落地**（与 027/030/031 的"回溯补规格"相反）。032–044 共 13 项已由并行会话在 2026-10-23 至 2026-10-29 间按 SDD 流程正向实现并逐一勾选；045 资产中心于 2026-10-29 单独落地。**零代码零开工特性**。checklist 13 份已于 2026-10-24 全部建成且 100% 勾选达标（见 §261）。
 >
@@ -259,7 +259,7 @@
 
 ## 四（补 9）、StaffDeck 整合特性（2026-11-09 新增，050/052 已交付最小闭环）
 
-> **来源**：`docs/MOGO-StaffDeck整合方案.md`（唯一正本，2026-11-09 代码级勘察，含 18 项逐项对照 / 四个立项项 / 三波次路线 / 附录 B 证据索引）。对照对象为 StaffDeck（面壁智能等开源的 AGPL-3.0 数字员工平台，同为 DSH 底座）——**许可证不兼容，只借鉴设计，禁止拷贝代码**（各 spec 已声明）。
+> **来源**：`MOGO-StaffDeck整合方案.md`（唯一正本，2026-11-09 代码级勘察，含 18 项逐项对照 / 四个立项项 / 三波次路线 / 附录 B 证据索引）。对照对象为 StaffDeck（面壁智能等开源的 AGPL-3.0 数字员工平台，同为 DSH 底座）——**许可证不兼容，只借鉴设计，禁止拷贝代码**（各 spec 已声明）。
 >
 > **性质**：050–053 为 StaffDeck 整合批次（2026-11-09 立项），**2026-11-09 本会话已按三波次实现**（050 27/27、051 29/30、052 22/22、053 29/29 勾选；余为 051 前端手工验收，如实留空）。与 032–044 AgentOS 批次同类正向 SDD：spec/plan/tasks/checklist 四件套先行；checklist 已于 2026-11-10 由 reviewer agent 代审并 100% 勾选（原生达标 5 项，其余经 spec「判定口径补充」R 条回填消解，无留空项）。形态边界遵循 ADR-7（移动端以 013 IM 入口覆盖）；不学 StaffDeck 的 admin/admin 默认口令等反模式。
 >
@@ -805,7 +805,7 @@
 - **实现状态（2026-11-26 完成，commit `c5f8593e` 提交；2026-11-27 补 `504b8c7e`）**：后端新增 `capability_preferences/turn_selection.py`（轮级选择规范化，空选择返回 `{}`），`dsh_chat.ChatRequest` 接受 `selectedPluginIds` / `ontology{scope,ids}` / `memoryScope`，compiler 支持多值并集并静默剔除不可见插件，`/business-index/search` 支持本体求交，记忆检索按轮级档位在可见集之后收窄。前端新增 `useComposerCapabilities.ts` + `ComposerCapabilityPanel.vue`，`ChatComposer.vue` 接线（⊕ 两组、面板 `w-80`、`toPayload()` 只带差异键、发送后 `restoreBaseline()` 回落）。
 - **验证证据**：`pytest tests/capability_preferences` → 111 passed；`vue-tsc` 48 个既有错误不变（新增/改动文件 0 错）；`vite build` 通过；本地栈实测「改选 2 插件 + 项目记忆 → 请求体带两键 → 下一轮两键消失」，未改选时请求体键集与改动前完全一致。
 - **2026-11-27 补齐（commit `504b8c7e`）**：T-014 换身份/切租户清空选择；**066 T-017b 客户端预填**——`ComposerCapabilitySelection` 增 `modelId` / `employeeId`，进入会话即 `hydrate`（不再等打开 ⊕ 面板），新会话按偏好预填模型（`lmd/deepseek-v4.1-flash`）、数字员工、内部知识开关与技能 chip，`modelPickedByUser` 后不再覆盖；请求体键集仍为 `modelId / knowledgeQaEnabled / timezone / messages / output_spec`。
-- **未完成项（已在 tasks.md 登记）**：T-008 记忆范围生效侧专项单测、T-012 chip 溢出折叠（`ComposerSelections.vue` 仍无引用）、T-003 的页面级结构化日志子项（剔除策略主体已落）。门户资产包仍为 Non-Goals（用户已确认暂缓）；本体（ontology）在对话链路仍无消费点，只有 `/business-index/search` 消费。
+- **未完成项**：067 原登记的三条未完成项已于 2026-12-01 前全部关闭（T-003 结构化日志 / T-008 记忆范围专项单测 / T-012 chip 溢出折叠，逐条证据见 `tasks.md`）。门户资产包仍为 Non-Goals（用户已确认暂缓）；本体（ontology）在对话链路仍无消费点，只有 `/business-index/search` 消费。
 
 - **SDD 资产计数（2026-11-27 复核，权威口径）**：磁盘 **67 个特性目录**（001–067，065/066/067 为本轮新增）；五件套 `spec.md` / `plan.md` / `tasks.md` / `checklists/requirements.md` / `quickstart.md` **67/67 齐备**（065/066/067 的 quickstart 于 2026-11-27 补齐，格式对齐 064）。`Status` 分布实测：**Draft 0 / Implemented 66 / Design Baseline 1**（017）；§十八/§十九 的「64 目录、63 Implemented」为 2026-11-25 快照，按惯例留档不回改，对外以本条为准。
-- **三特性 tasks 勾选（2026-11-27 复核）**：065 **37/37**、066 **20/21**（仅 T-014 口径已定的非阻塞项）、067 **18/20**（T-008 / T-012）；未勾项均在各自 `tasks.md` 逐条注明原因，属真实留白、非漏记。
+- **三特性 tasks 勾选（2026-12-01 复核）**：065 **37/37**、066 **20/21**（仅 T-014 口径已定的非阻塞项）、067 **20/20**（原 T-003/T-008/T-012 已关闭）；066 未勾项在 `tasks.md` 逐条注明原因，属真实留白、非漏记。全仓 67 特性 tasks 合计 **1975/1987（99.40%）**，12 项未勾分布：017 **43/47**（T031 浏览器 E2E、T042 切换演练、T045 对账清理、T046 全量回归，均需维护窗口/凭据）、024 **112/119**（7 项部署侧留白）、066 **20/21**（T-014）。

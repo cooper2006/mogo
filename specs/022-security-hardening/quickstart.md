@@ -20,7 +20,7 @@
 
 ## 2. 环境变量配置
 
-在 `deploy/docker-compose.yml` 或 `.env` 中配置：
+在 `docker-compose.yml` 或 `.env` 中配置：
 
 ```bash
 # 访问令牌 TTL（秒，≤ 3600）
@@ -307,7 +307,7 @@ docker compose exec admin-web id
 
 ### 5.2 服务身份最小权限
 
-**文件**: `services/admin-api/app/deps.py`
+**文件**: `services/admin-api/app/api/deps.py`
 
 ```python
 # gatekeeper 服务身份校验

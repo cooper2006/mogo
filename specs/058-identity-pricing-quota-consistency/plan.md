@@ -21,9 +21,9 @@
 |---|---|
 | `services/admin-api/app/core/ids.py` | 新增 `generate_hex32_id()` 函数（基于时间有序算法） |
 | `services/chat-api/app/employees/repository.py` | `uuid.uuid4().hex` → `generate_hex32_id()`（≥2 处） |
-| `services/admin-api/app/skill_lifecycle.py` | 同上（≥2 处） |
+| `services/admin-api/app/services/skill_lifecycle.py` | 同上（≥2 处） |
 | `services/admin-api/app/position_roles/repository.py` | 同上 |
-| `services/admin-api/app/tenant_registry.py` | 同上 |
+| `services/admin-api/app/services/tenant_registry.py` | 同上 |
 | `services/chat-api/app/token_usage/dispatcher.py` | queue full → dlq；persist failed → dlq + metric；新增 reconcile task |
 | `services/chat-api/app/core/quota_policy.py` | `utc_now()` 改 import shared_constants；删除 naive UTC 短路 |
 | `services/admin-api/app/core/quota_policy.py` | `utc_now()` 改 import shared_constants；对齐 points_unlimited 默认值 |

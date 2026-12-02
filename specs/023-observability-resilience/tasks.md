@@ -264,9 +264,9 @@
   · 交付 `scripts/drill/drill_recovery.sh`：恢复到独立演练库（拒绝与源库同名）+ `_id` 抽样比对，恢复阶段直接调 `restore_mongo.sh`（保证演练路径 = 真实恢复路径）。
 - [x] T100 创建 `scripts/drill/drill_recovery.sh`：记录演练结果（时间线、RTO/RPO 实测值、数据丢失窗口）
   · 同脚本写报告 `${MOGO_DRILL_REPORT_DIR}/<UTC>-drill.md`：时间线、RTO 实测（墙钟）、RPO 实测（演练开始 − 清单 `finished_at`）、数据丢失窗口、结论；预算 `MOGO_RTO_BUDGET_SECONDS=1800` / `MOGO_RPO_BUDGET_SECONDS=900`，超预算只标 `达标：no` 不判失败。
-- [x] T101 修改 `deploy/docker-compose.yml`：配置 MongoDB 备份卷挂载（加密卷）
-  · `deploy/docker-compose.yml`：mongo 挂 `mongo-backup:/backups`，新增 `mongo-backup` 服务（同镜像避免 mongodump 版本漂移、只读挂载 `./scripts`、等 mongo healthy、无 ports、healthcheck 基于 `.last-success` 2 小时窗口、`cpus 1.0 / memory 1G`）。卷必须落加密盘：AES 只保护文件内容，不保护元数据。
-- [x] T102 修改 `deploy/docker-compose.yml`：配置备份密钥管理（从环境变量或密钥管理系统读取，不进代码仓库）
+- [x] T101 修改 `docker-compose.yml`：配置 MongoDB 备份卷挂载（加密卷）
+  · `docker-compose.yml`：mongo 挂 `mongo-backup:/backups`，新增 `mongo-backup` 服务（同镜像避免 mongodump 版本漂移、只读挂载 `./scripts`、等 mongo healthy、无 ports、healthcheck 基于 `.last-success` 2 小时窗口、`cpus 1.0 / memory 1G`）。卷必须落加密盘：AES 只保护文件内容，不保护元数据。
+- [x] T102 修改 `docker-compose.yml`：配置备份密钥管理（从环境变量或密钥管理系统读取，不进代码仓库）
   · 口令走 compose `secrets`（`MOGO_BACKUP_PASSPHRASE_HOST_FILE` 可覆盖路径）+ `MOGO_BACKUP_PASSPHRASE_FILE=/run/secrets/mongo_backup_passphrase`；默认宿主机路径故意指向不会被误创建的位置。`deploy/tests/test_backup_compose_wiring.py`（17 项）断言 compose/`.env.example`/`lib.sh` 均无口令字面量。
 - [x] T103 创建 `deploy/docker-compose.prod.yml`：跨 AZ 部署配置（多副本 + 外部负载均衡/Keepalived）
   · 新建 `deploy/docker-compose.prod.yml`（覆盖文件，故意放 `deploy/` 而非根目录——Compose 只自动加载同目录的 `docker-compose.<profile>.yml`）；`name: mogo`，`docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml --profile prod up -d`。

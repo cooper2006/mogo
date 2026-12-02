@@ -11,7 +11,7 @@
 | 文件 | 变更 |
 |---|---|
 | `apps/admin-web/src/views/approvals/ApprovalCenterPage.vue` | 新增「申领审批」tab，承载 `fetchPortalApprovals` 真实可决策数据 |
-| `apps/admin-web/src/views/portal/PortalApprovalPanel.vue`（新增） | 资产审批功能组件化，审批中心与旧页复用 |
+| `apps/admin-web/src/views/approvals/PortalApprovalPanel.vue`（新增） | 资产审批功能组件化，审批中心与旧页复用 |
 | `apps/admin-web/src/views/portal/PortalApprovalPage.vue` | 改为重定向 `/approvals-center?tab=portal`（保留 `asset_type`/`asset_key` query，书签兼容） |
 | 资产中心 `AssetsPage` 申领按钮与 045 互链 | 改指审批中心 |
 | 055 菜单 | 收敛无孤儿节点 |

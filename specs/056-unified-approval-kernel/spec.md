@@ -270,7 +270,7 @@ approval.{source_type}.{action}
 - [x] `list_todos()` 返回的所有待办均由 `source_type` 标注来源，前端可筛选（`ApprovalTodo.source_type` 字段）
 - [x] 所有审批操作均产生一条 `gate_events` 审计事件，且事件前缀可正确区分来源（`approval.{source.value}.{action}` 命名）
 - [x] 旧 `ApprovalRegistry.validate_and_consume` 路径 0 生产引用（grep 验证：仅定义处与测试引用，无生产调用）
-- [x] `services/chat-api/tests/test_approval_kernel.py` 单测 15 项全绿（覆盖 issue/decide/cancel/list_todos/reassign/resolve_timeout/审计/多租户隔离）
+- [x] `services/chat-api/tests/governance/test_approval_kernel.py` 单测 15 项全绿（覆盖 issue/decide/cancel/list_todos/reassign/resolve_timeout/审计/多租户隔离）
 - [x] `tests/orchestration/` 全量回归通过，205 passed / 2 skipped / 0 failed
 - [x] 5 副本的 ID 生成口径一致：审批内核的 outbox/event/ticket 实体主键全部走 32-hex 生成器（2026-11-17，`4bc3aafb`）——chat-api `app/governance/approval_kernel.py`、chat-api `app/common/approval_kernel.py`、admin-api `app/common/approval_kernel.py`、document-parser `app/common/approval_kernel.py` 原用 `uuid.uuid4().hex` 作实体主键，现统一改用 `app.core.ids.generate_hex32_id`；document-parser 补齐 `generate_hex32_id` / `generate_id` 别名（与另两服务 vendored 副本对齐，不补则该服务导入即崩）。`check_uuid_hex_usage.py --full` exit 0（详见 058 spec「落地更正：审批内核 32-hex 收口」）
 

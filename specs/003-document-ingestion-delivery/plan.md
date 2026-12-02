@@ -6,7 +6,7 @@
 
 ## Summary
 
-本特性不新增模块，而是把 `services/document-parser`（解析 + 预览）与 `services/chat-api/enterprise_capabilities/content`（生成 + 装配）两条既有管线写成技术契约。交付物：data-model.md（解析产物与任务态字段）、contracts/parse-contract.md、contracts/delivery-contract.md、quickstart.md（启用与验证步骤）。
+本特性不新增模块，而是把 `services/document-parser`（解析 + 预览）与 `services/chat-api/app/enterprise_capabilities/content`（生成 + 装配）两条既有管线写成技术契约。交付物：data-model.md（解析产物与任务态字段）、contracts/parse-contract.md、contracts/delivery-contract.md、quickstart.md（启用与验证步骤）。
 
 ## Technical Context
 

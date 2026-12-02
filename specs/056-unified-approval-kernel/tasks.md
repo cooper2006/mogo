@@ -6,7 +6,7 @@
 
 **性质**: **架构治理类特性**——无新业务功能引入，属既有三套审批状态机的结构性合并。影响面为三个服务的调用方接口，API 契约零变化。
 
-**Tests**: `tests/test_approval_kernel.py`、`tests/test_approval_kernel_concurrency.py`、`tests/orchestration/` 全量回归（基准 207 passed）。
+**Tests**: `tests/governance/test_approval_kernel.py`、`tests/test_approval_kernel_concurrency.py`、`tests/orchestration/` 全量回归（基准 207 passed）。
 
 **Organization**: Phase 0 研究与澄清 → Phase 1 类型骨架 → Phase 2 核心实现 → Phase 3 审计汇接 → Phase 4 改派出口 → Phase 5 身份校验 → Phase 6 旧代码迁移 → Phase 7 验收与文档。任务编号 T001 起连续。
 

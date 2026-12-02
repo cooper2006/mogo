@@ -52,7 +52,7 @@
 - 测试：既有 5 副本哈希守卫 `test_approval_kernel_copies.py` 保持全绿；对账作业新增最小自测（喂入一致/不一致样例）。
 
 ### G3（P2）B1 断点恢复补 assistant_kind（OQ5=A）
-文件：`services/chat-api/app/enterprise_capabilities/browser/engine/turn_recovery.py:67-69`
+文件：`services/chat-api/app/dsh_runtime/turn_recovery.py:67-69`
 - 现状：恢复路径 `self._events.project(event, message_id=..., tool_presentations=...)` 未传 `assistant_kind`，与在线路径 `turn_runner.py:148-165`（经 `classified_turn_events`）不一致。
 - **改**：恢复路径按 event 派生 `assistant_kind` 后传入 `events.project(..., assistant_kind=...)`；历史无该字段的持久化记录以 `final_answer` 缺省（`projection.py:66` 已是该缺省），加注释说明 OQ5=A 决策。
 - 关键：`_assistant_text` 仅收集 `final_answer`，恢复路径若不带 kind 会被丢弃 → 断点续传文本丢失。

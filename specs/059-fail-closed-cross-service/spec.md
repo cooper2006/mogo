@@ -162,7 +162,7 @@ Pattern 4: mode == \"off\" → allowed = True
 
 - ~~**删除** `docs/api-specification.md` 中 §51-80（错误码部分）~~ → 实际：在 `docs/api-specification.md:47` 登记 DEPRECATED 权威指针，保留全部章节（该区间本就不是错误码表）
 - **强化** `docs/error-codes.md`，明确声明其为**唯一权威错误码字典**，并注明 schema version ✅（已落地：Schema v2 声明见 `:1-3`）
-- 新增 `docs/error-codes-v2.md` 作为过渡引用（指向 v1 权威版），原 v1 内容移入 archive ✅（文件已存在，为归档存根）
+- 新增 `error-codes-v2.md` 作为过渡引用（指向 v1 权威版），原 v1 内容移入 archive ✅（文件已存在，为归档存根）
 - 在 `specs/025-api-contract-hardening/spec.md` 中追加 R-18：「消费方必须按 error-codes.md 解析响应，不允许假设 `VALIDATION_ERROR` 等历史大写变体仍存在」
 
 ### R-4 API-Version 中间件补装

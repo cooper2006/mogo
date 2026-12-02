@@ -24,7 +24,7 @@
 - [x] T005 [P] 在 `services/admin-api/app/core/pg_compat.py` 顶部（头部注释区之后）新增 `SUPPORTED_AGGREGATION_STAGES: frozenset[str]` 常量，内容为当前 7 个处理器对应的阶段名
 - [x] T006 [P] 新增 `UNSUPPORTED_STAGE_EXPLANATIONS: dict[str, str]`，为 `$unwind` / `$facet` / `$lookup` / `$replaceRoot` 填写原因说明与推荐替代写法
 - [x] T007 写 `tests/test_pg_compat_manifest.py`：断言常量存在、大小与 processor 数量一致、每阶段均有 explanation
-- [x] T008 运行一次 `scripts/check_pg_compat_pipeline_stages.py --full --json > /tmp/baseline.json`，手动整理输出到 `docs/pg-compat-capability-baseline.md`
+- [x] T008 运行一次 `scripts/check_pg_compat_pipeline_stages.py --full --json > /tmp/baseline.json`，手动整理输出到 `pg-compat-capability-baseline.md`
 
 ## Phase 2: 静态扫描脚本
 
@@ -41,7 +41,7 @@
 
 ## Phase 4: Admin API 端点
 
-- [x] T016 [P] 新建 `services/admin-api/app/api/endpoints/compatibility.py`，注册到 `admin-api/app/main.py`
+- [x] T016 [P] 新建 `services/admin-api/app/api/routes/compatibility.py`，注册到 `admin-api/app/main.py`
 - [x] T017 [P] 实现 `GET /api/v1/admin/compatibility/pipeline-support`：import SUPPORTED_AGGREGATION_STAGES，调 scan script 的 internal function（不 spawn 子进程）得到 call_sites 清单，返回 JSON
 - [x] T018 [P] 给端点加 admin RBAC 守卫（需 `admin:compatibility:read` 权限）
 - [x] T019 写单测：mock 文件系统下的违规文件，断言响应 JSON 包含正确的 file/line/stages/status/recommended_fix 字段

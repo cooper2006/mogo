@@ -1,6 +1,6 @@
 # Tasks: 为 user-web 新增 SSO 接收方
 
-**Input**: Design documents from `/specs/029-user-web-sso-receiver/`（spec.md / plan.md），设计闭环于 `docs/MOGO-Web应用集成方案.md` §1.3.2
+**Input**: Design documents from `/specs/029-user-web-sso-receiver/`（spec.md / plan.md），设计闭环于 `MOGO-Web应用集成方案.md` §1.3.2
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories)
 
@@ -108,7 +108,7 @@
 
 **Purpose**: 安全对齐兜底与文档同步
 
-- [x] T018 [P] [US3] 在 `docs/MOGO-Web应用集成方案.md` §1.3.2 标注「已实现 / 规约号 029」，并同步 `specs/INDEX.md` 增加 029 行（spec/plan/tasks 完成度）
+- [x] T018 [P] [US3] 在 `MOGO-Web应用集成方案.md` §1.3.2 标注「已实现 / 规约号 029」，并同步 `specs/INDEX.md` 增加 029 行（spec/plan/tasks 完成度）
 - [x] T019 [P] [US3] 安全复盘：确认 `portal-ticket` 端点不裸暴露（走 `verify_service_call`）、密钥独立 `PORTAL_SSO_SECRET` 可轮换（FR-001/014）、票据不落 URL（FR-013）
 - [x] T020 [P] [US1] 运行 quickstart / 既有 auth 测试套件，确认未破坏 `admin_sso` / `_create_session` 现有行为
 

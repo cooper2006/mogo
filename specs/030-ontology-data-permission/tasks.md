@@ -2,7 +2,7 @@
 
 **Feature**: `030-ontology-data-permission` | **Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md)
 
-**Input**: 设计闭环于 `docs/ontology-permission-merge-plan.md`（5 项决策已拍板）+ `docs/MOGO-Web应用集成方案.md` §5.4–§5.9
+**Input**: 设计闭环于 `docs/ontology-permission-merge-plan.md`（5 项决策已拍板）+ `MOGO-Web应用集成方案.md` §5.4–§5.9
 
 > **说明**：本特性为**回溯补规格**（代码先于 spec 落地，与 027 同处理方式）。已完成的项标 `[x]`，
 > 未完成项标 `[ ]` 并注明阻塞原因。用户确认的落地范围为四项：**后端 API / 前端页面 / 建表入库 / 权限管理写入侧**。

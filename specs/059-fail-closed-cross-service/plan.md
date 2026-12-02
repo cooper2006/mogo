@@ -12,9 +12,9 @@
 |---|---|
 | `services/common/fail_open_guard.py` | 跨服务 fail-closed 工具函数（enforce_fail_closed / 豁免标记识别） |
 | `scripts/check_fail_open_patterns.py` | CI 静态扫描脚本（ast 级 fail-open 反模式检测） |
-| `docs/error-codes-v2.md` | 新格式错误码权威文档（承接 v1 的 deprecated 内容） |
+| `error-codes-v2.md` | 新格式错误码权威文档（承接 v1 的 deprecated 内容） |
 | `services/admin-api/tests/test_fail_open_guard.py` | guard 函数单测 |
-| `services/chat-api/tests/test_im_gateway_fail_closed.py` | im_gateway 修复验证 |
+| `services/chat-api/tests/test_im_gateway_bindings_fail_closed.py` | im_gateway 修复验证 |
 
 ### 修改文件（已知漏洞点逐处修复）
 
@@ -98,7 +98,7 @@
     - 补充缺失的错误码（`approval.actor_mismatch`、`approval.conflict`、`tenant_id_required`）
     - 明确列出 `fields[]`、`error_detail`、配额 429 的统一结构
 12. 修改 `docs/api-specification.md` 第 51-80 行：替换为指向 error-codes.md 的链接 + deprecated 说明
-13. 新建 `docs/error-codes-v2.md`：承载 v1 内容（历史归档，不再维护）
+13. 新建 `error-codes-v2.md`：承载 v1 内容（历史归档，不再维护）
 14. 在 `chat-api/app/main.py` 注册 `ApiVersionMiddleware(version="1.0.0")`
 15. 在 `document-parser/app/main.py` 注册同样中间件
 16. 写契约测试：三服务健康检查端点均返回 `API-Version: 1.0.0` 响应头

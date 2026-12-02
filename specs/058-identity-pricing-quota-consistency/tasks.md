@@ -25,9 +25,9 @@
 - [x] T06 [P] 根据 T003 清单逐一替换以下文件的 `uuid.uuid4().hex` 调用：
   - `services/chat-api/app/employees/repository.py:83`（employee_id）
   - `services/chat-api/app/employees/repository.py:167`（event_id）
-  - `services/admin-api/app/skill_lifecycle.py:58,93`
+  - `services/admin-api/app/services/skill_lifecycle.py:58,93`
   - `services/admin-api/app/position_roles/repository.py:170`
-  - `services/admin-api/app/tenant_registry.py:94`
+  - `services/admin-api/app/services/tenant_registry.py:94`
   - `services/admin-api/app/eval_gate/*.py`（逐文件核查）
   - `services/admin-api/app/knowledge_documents.py:810`
   - `services/admin-api/app/capability_assets/registry.py:356`

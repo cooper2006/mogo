@@ -32,7 +32,7 @@ pip install structlog>=24.1.0 \
 ### 新增依赖（Docker Compose 服务）
 
 ```yaml
-# deploy/docker-compose.yml 新增服务
+# docker-compose.yml 新增服务
 - prometheus:9090           # 指标抓取与存储
 - grafana:3000              # 可视化 + 排障看板
 - alertmanager:9093         # 告警路由
@@ -414,7 +414,7 @@ pip install -r services/chat-api/requirements.txt
 pip install -r services/document-parser/requirements.txt
 
 # 2. 启动可观测性基础设施
-docker compose -f deploy/docker-compose.yml up -d prometheus grafana alertmanager otel-collector jaeger
+docker compose -f docker-compose.yml up -d prometheus grafana alertmanager otel-collector jaeger
 
 # 3. 配置备份
 export MONGO_BACKUP_KEY=$(cat /secure/path/to/backup.key)
@@ -428,7 +428,7 @@ cron install scripts/backup/backup_mongo.sh
 # 编辑 deploy/alertmanager/alertmanager.yml，配置 IM webhook 与 SMTP
 
 # 5. 启动业务服务
-docker compose -f deploy/docker-compose.yml up -d admin-api chat-api document-parser
+docker compose -f docker-compose.yml up -d admin-api chat-api document-parser
 
 # 6. 验证全链路
 curl -s http://localhost:8000/health | jq .           # 存活检查

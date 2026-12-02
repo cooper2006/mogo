@@ -72,7 +72,7 @@
 - [x] T017 修改 `services/admin-api/app/middleware/timeout.py`：空闲 30min / 绝对 24h 超时判定，`last_activity_at` 读取判定（5h）
 - [x] T018 修改 `services/chat-api/app/api/routes/auth.py`：增加空闲 30min / 绝对 24h 超时判定（4h）
 - [x] T019 [P] 新增 `services/admin-api/app/security/service_token.py`：服务间独立凭证（每个服务独立 token，生命周期 ≤ 24h，支持轮换）（5h）
-- [x] T020 修改 `services/admin-api/app/deps.py` + `services/chat-api/app/deps.py`：gatekeeper 服务身份校验（token + tenantId/userId 双因子核对，跨租户拒绝）（6h）
+- [x] T020 修改 `services/admin-api/app/api/deps.py` + `services/chat-api/app/deps.py`：gatekeeper 服务身份校验（token + tenantId/userId 双因子核对，跨租户拒绝）（6h）
 - [x] T021 修改 `services/admin-api/app/api/routes/auth.py`：口令重置与管理端改密走一次性临时凭据 + 首次登录强制改密（QF-524）（5h）
 - [x] T022 US2 集成测试：TTL ≤ 1h / refresh 一次性轮换 / 空闲 30min 超时 / 服务间独立凭证 / 重置后强制改密（4h）
 

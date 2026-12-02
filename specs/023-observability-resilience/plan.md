@@ -171,7 +171,7 @@
 - `services/document-parser/app/main.py`：FastAPI 入口，需接入 structlog + OpenTelemetry + Prometheus
 - `services/chat-api/app/llm/resilience/`：007 已实现的 LLM 调用级韧性（failover/降级/退避），本特性不重复
 - `services/chat-api/app/config/`：配置目录（resilience.yaml 等），需扩展可观测性配置
-- `deploy/docker-compose.yml`：编排文件，需新增 Prometheus / Grafana / Alertmanager / OTel Collector 服务
+- `docker-compose.yml`：编排文件，需新增 Prometheus / Grafana / Alertmanager / OTel Collector 服务
 - `docs/`：文档目录，需新增 `runbooks/` 子目录
 
 ## Constitution Check

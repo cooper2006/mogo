@@ -2,7 +2,7 @@
 
 **Branch**: `029-user-web-sso-receiver` | **Date**: 2026-10-15 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/029-user-web-sso-receiver/spec.md`（设计闭环于 `docs/MOGO-Web应用集成方案.md` §1.3.2）
+**Input**: Feature specification from `/specs/029-user-web-sso-receiver/spec.md`（设计闭环于 `MOGO-Web应用集成方案.md` §1.3.2）
 
 ## Summary
 
@@ -47,7 +47,7 @@ specs/029-user-web-sso-receiver/
 └── tasks.md             # 任务拆分（4 阶段 + 测试）
 ```
 
-> 本特性为「既有设计回溯补规格」，无需 Phase 0 research / data-model / contracts 独立产出；权威设计见 `docs/MOGO-Web应用集成方案.md` §1.3.2。
+> 本特性为「既有设计回溯补规格」，无需 Phase 0 research / data-model / contracts 独立产出；权威设计见 `MOGO-Web应用集成方案.md` §1.3.2。
 
 ### Source Code (repository root)
 

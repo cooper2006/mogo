@@ -12,8 +12,8 @@
 |---|---|
 | `services/admin-api/app/core/pg_compat_manifest.py` | 能力清单常量（SUPPORTED_AGGREGATION_STAGES / UNSUPPORTED_STAGE_EXPLANATIONS） |
 | `scripts/check_pg_compat_pipeline_stages.py` | CI 静态扫描脚本（AST 级管道阶段提取） |
-| `docs/pg-compat-capability-baseline.md` | 全仓 aggregate 调用基线报告（首轮生成后手动维护） |
-| `services/admin-api/app/api/endpoints/compatibility.py` | `/api/v1/admin/compatibility/pipeline-support` 端点 |
+| `pg-compat-capability-baseline.md` | 全仓 aggregate 调用基线报告（首轮生成后手动维护） |
+| `services/admin-api/app/api/routes/compatibility.py` | `/api/v1/admin/compatibility/pipeline-support` 端点 |
 | `services/admin-api/tests/test_pg_compat_manifest.py` | 清单常量的单测 |
 
 ### 修改文件
@@ -36,7 +36,7 @@
 1. 在 `pg_compat.py` 顶部新增 `SUPPORTED_AGGREGATION_STAGES` frozenset 常量（当前 7 个：match/sort/limit/skip/count/group/project）
 2. 新增 `UNSUPPORTED_STAGE_EXPLANATIONS` dict，为已知 unsupported 阶段填写原因说明
 3. 写 `tests/test_pg_compat_manifest.py`：断言常量存在、内容正确、与处理器数一致
-4. 运行一次全仓扫描（不门禁），输出基线报告到 `docs/pg-compat-capability-baseline.md`
+4. 运行一次全仓扫描（不门禁），输出基线报告到 `pg-compat-capability-baseline.md`
 
 ### Phase 2：静态扫描脚本
 
@@ -55,7 +55,7 @@
 
 ### Phase 4：Admin API 端点
 
-10. 新建 `services/admin-api/app/api/endpoints/compatibility.py`，注册到 `admin-api/app/main.py`
+10. 新建 `services/admin-api/app/api/routes/compatibility.py`，注册到 `admin-api/app/main.py`
 11. 端点逻辑：import `SUPPORTED_AGGREGATION_STAGES`，调 `scripts/check_pg_compat_pipeline_stages.py --full --json`，返回 JSON
 12. 加 admin RBAC 守卫（需 `admin:compatibility:read` 权限）
 13. 写单测：mock 文件系统下的违规文件，断言响应 JSON 结构正确

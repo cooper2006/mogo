@@ -13,7 +13,7 @@ PanWeiDB 兼容层目前只实现了 7 个聚合阶段（match/sort/limit/skip/c
 | 能力清单常量 | `pg_compat.py:SUPPORTED_AGGREGATION_STAGES` | 唯一事实来源 |
 | 静态扫描脚本 | `scripts/check_pg_compat_pipeline_stages.py` | CI/pre-commit 门禁 |
 | Admin API 端点 | `GET /api/v1/admin/compatibility/pipeline-support` | 可视化覆盖率面板 |
-| 基线报告 | `docs/pg-compat-capability-baseline.md` | 存量违规盘点 |
+| 基线报告 | `pg-compat-capability-baseline.md` | 存量违规盘点 |
 
 ## 快速验证
 
@@ -54,7 +54,7 @@ curl http://localhost:8000/api/v1/admin/compatibility/pipeline-support \
 
 ## 增量补全指引
 
-1. 打开 `docs/pg-compat-capability-baseline.md`，找到 `has_unsupported_stage: true` 的条目
+1. 打开 `pg-compat-capability-baseline.md`，找到 `has_unsupported_stage: true` 的条目
 2. 按 `recommended_fix` 列的指引改造对应调用点
 3. 每修复一处，重新运行扫描器确认该条消失
 4. 高频调用点优先（按 call_site 频次排序）

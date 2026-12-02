@@ -11,7 +11,7 @@
 > **设计来源**：本规约把三份既有材料固化为 spec/plan/tasks ——
 > ① `docs/ontology-permission-ddl.sql`（原始 `mesc_*` 三表设计稿）；
 > ② `docs/ontology-permission-merge-plan.md`（合并方案，5 项决策已拍板）；
-> ③ `docs/MOGO-Web应用集成方案.md` §5.4–§5.9（清单 / 接口 / 内部对接 / 前端设计）。
+> ③ `MOGO-Web应用集成方案.md` §5.4–§5.9（清单 / 接口 / 内部对接 / 前端设计）。
 >
 > **性质说明**：与 027（数据后端迁移）同类的**回溯补规格** —— 代码先于 spec 落地，
 > 本文件把已实现的实现口径与剩余任务一并固化，后续按 tasks.md 收敛。

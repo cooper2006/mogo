@@ -58,7 +58,7 @@
 - [x] T025 前端验证：SFC 编译 + vue-tsc 0 错误 + 画布往返手工验收
   - 已通过：`npx vue-tsc --noEmit` 0 错误；两个改动的 .vue（NodePropertyPanel / OrchestrationCanvasPage）经 `@vue/compiler-sfc` 解析+编译通过；转换层（canvasSchema）画布↔YAML 往返脚本校验字段无损（approver/prompt/on_reject/timeout 均回读）。
   - 未执行：浏览器交互式"拖入节点→导出→再导入"人工验收（本会话无法操作浏览器）；建议按 US4 Acceptance Scenario 1 在开发环境补一次人工点击验收。
-- [x] T026 文档接线：010/001/002/013/039 spec 跨特性关系补记双向声明；`docs/MOGO-StaffDeck整合方案.md` §4.1 标注立项状态；INDEX 勾选状态更新
+- [x] T026 文档接线：010/001/002/013/039 spec 跨特性关系补记双向声明；`MOGO-StaffDeck整合方案.md` §4.1 标注立项状态；INDEX 勾选状态更新
 - [x] T027 生产接线检查：`services/chat-api/scripts/check_production_wiring.py` 通过（新模块有生产调用方，非 hollow）
 
 ---

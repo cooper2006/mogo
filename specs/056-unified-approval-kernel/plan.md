@@ -12,7 +12,7 @@
 |---|---|
 | `services/chat-api/app/governance/approval_kernel.py` | 统一状态机核心实现 |
 | `services/chat-api/app/governance/approval_kernel_types.py` | 类型定义（ApprovalState / ApprovalSource / ApprovalTicket 等 dataclass） |
-| `services/chat-api/tests/test_approval_kernel.py` | Kernel 单测（含并发竞态测试） |
+| `services/chat-api/tests/governance/test_approval_kernel.py` | Kernel 单测（含并发竞态测试） |
 | `services/chat-api/tests/test_approval_kernel_concurrency.py` | 并发压测用例（cancel vs decide race） |
 
 ### 修改文件（按影响面排序）
@@ -24,7 +24,7 @@
 | `services/chat-api/app/services/portal/requests.py` | `PortalRequestService.approve()` → 内部调 `ApprovalKernel.decide(source=PORTAL,...)` |
 | `services/chat-api/app/orchestration/run_store.py` | `cancel()`、`record_decision()`、`set_status()` 内部逻辑下沉至 Kernel；保留 `run_store` 的公开方法签名不变 |
 | `services/chat-api/app/api/endpoints/orchestration_runs.py` | `resolve_review` 端点增加 `reassign` 选项 |
-| `services/admin-api/app/api/endpoints/portal_admin.py` | 决策端增加 `actor == approver_id` 校验（R-5） |
+| `services/admin-api/app/api/routes/portal_admin.py` | 决策端增加 `actor == approver_id` 校验（R-5） |
 | `docs/error-codes.md` | 新增 `approval.actor_mismatch`、`approval.conflict` 两个错误码 |
 
 ### 不修改的文件
@@ -99,7 +99,7 @@ Phase 1 (types/skeleton) ──┬── Phase 2 (core impl) ──┬── Pha
 
 | 测试类型 | 位置 | 覆盖重点 |
 |---|---|---|
-| 单测 | `tests/test_approval_kernel.py` | issue / decide / cancel / list_todos / reassign 基础语义 |
+| 单测 | `tests/governance/test_approval_kernel.py` | issue / decide / cancel / list_todos / reassign 基础语义 |
 | 并发单测 | `tests/test_approval_kernel_concurrency.py` | cancel↔decide 竞态、同 node 双 approvals、超时后批准 |
 | 集成测试 | `tests/orchestration/test_run_store_integration.py` | run_store 方法与 Kernel 的对接 |
 | 回归测试 | `tests/orchestration/` 全量 | 无新增 failure |
