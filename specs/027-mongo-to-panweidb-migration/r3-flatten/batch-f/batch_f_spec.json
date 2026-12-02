@@ -1,0 +1,164 @@
+{
+  "schema": "public",
+  "generated_by": "build_batch_f.py",
+  "source_scan": "next-round-scan-3.json",
+  "groups": [
+    "待定（低频/低基数）"
+  ],
+  "tables": {
+    "admin_model_instances": [
+      {
+        "doc_key": "max_context_tokens",
+        "column": "max_context_tokens",
+        "type": "INTEGER"
+      }
+    ],
+    "capability_assets": [
+      {
+        "doc_key": "a2a_exposed",
+        "column": "a2a_exposed",
+        "type": "BOOLEAN"
+      },
+      {
+        "doc_key": "display_name",
+        "column": "display_name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "endpoint",
+        "column": "endpoint",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "kind",
+        "column": "kind",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "method",
+        "column": "method",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "name",
+        "column": "name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "state",
+        "column": "state",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "status",
+        "column": "status",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "version",
+        "column": "version",
+        "type": "TEXT"
+      }
+    ],
+    "document_jobs": [
+      {
+        "doc_key": "mainId",
+        "column": "main_id",
+        "type": "TEXT"
+      }
+    ],
+    "end_user_position_roles": [
+      {
+        "doc_key": "is_primary",
+        "column": "is_primary",
+        "type": "BOOLEAN"
+      }
+    ],
+    "end_users": [
+      {
+        "doc_key": "org_name",
+        "column": "org_name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "source",
+        "column": "source",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "space_type",
+        "column": "space_type",
+        "type": "TEXT"
+      }
+    ],
+    "kernel_event_projections": [
+      {
+        "doc_key": "v",
+        "column": "v",
+        "type": "INTEGER"
+      }
+    ],
+    "knowledge_directories": [
+      {
+        "doc_key": "_seed",
+        "column": "_seed",
+        "type": "TEXT"
+      }
+    ],
+    "memories": [
+      {
+        "doc_key": "summary_refresh_days",
+        "column": "summary_refresh_days",
+        "type": "INTEGER"
+      }
+    ],
+    "organizations": [
+      {
+        "doc_key": "org_name",
+        "column": "org_name",
+        "type": "TEXT"
+      }
+    ],
+    "runtime_profile_versions": [
+      {
+        "doc_key": "provider_id",
+        "column": "provider_id",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "provider_name",
+        "column": "provider_name",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "provider_type",
+        "column": "provider_type",
+        "type": "TEXT"
+      },
+      {
+        "doc_key": "schema_version",
+        "column": "schema_version",
+        "type": "TEXT"
+      }
+    ]
+  },
+  "indexes": [],
+  "manual": [
+    "organizations.org_name（人工补充：拆出被 org_name 别名占用的 name 列）"
+  ],
+  "skipped": [],
+  "retyped": [
+    "capability_assets.version：扫描推断 INTEGER，按已注册 TEXT 落列"
+  ],
+  "carried": {
+    "X:bw_probe:基础键": 4,
+    "X:bw_probe:待定": 3,
+    "X:bw_probe:档3": 4,
+    "不建议:empty": 73,
+    "不建议:large_text": 10,
+    "不建议:mixed": 2,
+    "不建议:nested": 107,
+    "待定:表≤8行": 133,
+    "待定:覆盖率<100%": 37
+  }
+}

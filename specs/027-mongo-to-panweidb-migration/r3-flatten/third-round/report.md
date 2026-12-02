@@ -190,10 +190,22 @@ epoch_seconds('2026-09-28 03:21:55.933000') = 0
 | `tenants` | `admin_username` | `name` |
 | `agent_kernel_bindings` | `replaces_binding_id` | `binding_id` |
 
-### 8.3 唯一遗留的「有列未映射」
+> **2026-12-02 批次 F 结案**：7 处逐条查库比对，全部为语义独立字段（`skills.skill_type` 与 `type`
+> 值 7/7 相同属同义双写，但两个 doc key 指向同一列会让整份替换报 `multiple assignments to same
+> column`，不能并映射）。结论：7 处全部保留新列，无 DROP。详见 `batch-f/README.md` §4。
 
-`organizations.name`：库内已有 `name` 列且 3/3 行有 doc 值，但不在 `COLUMN_MAP['organizations']` → 列恒 NULL、
-仍走 doc 路径。这属于**补映射**（无需加列），不在「继续扁平化」范围内，但应一并处理。
+### 8.3 「有列未映射」：`organizations.name`（**本节原判断有误，已订正**）
+
+原文写「`name` 列恒 NULL、仍走 doc 路径，属补映射（无需加列）」。实测不成立：
+
+- `name` 列并不 NULL，它被 `COLUMN_MAP['organizations']['org_name'] == "name"` 这条**语义别名**
+  填成了机构简称（`BOND`/`BONC`/`移动客户部`）；
+- doc 里真正的 `name` 是机构全名（`BONC 集团总部`/`华南区域分公司`/`海外业务事业部`），从未进列；
+- 读路径是「列覆盖 doc」，所以前端 3/5 行显示的是简称。
+
+只补一条 `"name": "name"` 会得到两个 doc key 指向同一列 → `multiple assignments`。
+批次 F 的修法是给 `organizations` 加独立 `org_name` 列、把 `name` 列按
+`COALESCE(doc.name, doc.org_name)` 修回，详见 `batch-f/README.md` §3。
 
 ## 9. P3 与不处理清单（93 个）
 
