@@ -34,9 +34,14 @@
 | 服务不就绪 | [service_not_ready.md](service_not_ready.md) | `MogoServiceNotReady`、`MogoServiceScrapeDown` |
 | 审批内核切换/回滚（061，运维操作非故障） | [approval-kernel-cutover.md](approval-kernel-cutover.md) | 无关联告警 |
 | **构建与发布**（离线包加速 / Harbor 命名 / 远端推送，运维操作非故障） | [build-release-cheatsheet.md](build-release-cheatsheet.md) | 无关联告警 |
+| **本地开发环境**（venv 路径失效 / OCR 依赖缺失，开发者本机、非线上故障） | [local-dev-env.md](local-dev-env.md) | 无关联告警 |
 
 > **构建/发布类问题不要按故障排**：镜像推不上去、构建异常慢、远端 `up` 拉不到镜像、两端密钥不一致导致模型 Key 解密失败 —— 这类看
 > [build-release-cheatsheet.md](build-release-cheatsheet.md)。它把「三条不变式 + 标准动作 + 排障速查」压缩在一页内。
+
+> **本地开发环境问题不要按故障排**：`bin/` 下脚本报 `bad interpreter`、`activate` 后
+> `$VIRTUAL_ENV` 还是旧目录、`document-parser` 测试缺 `numpy`/`rapidocr` —— 这类看
+> [local-dev-env.md](local-dev-env.md)。一条命令修复：`scripts/fix_venv_shebang.sh`。
 
 ## 2. 分级与响应时限（FR-17）
 
