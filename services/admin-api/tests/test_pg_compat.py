@@ -1415,3 +1415,32 @@ async def test_create_index_passes_through_non_psycopg_errors():
     coll._execute = _raise  # type: ignore[assignment]
     with pytest.raises(ValueError, match="bad input"):
         await coll.create_index([("a", 1)])
+
+
+def test_column_sync_sql_converts_epoch_numbers_for_timestamptz() -> None:
+    """Column sync must not cast a digit-only epoch straight to timestamptz.
+
+    openGauss/PanWeiDB parse ``'1796260603'::timestamptz`` as 179626-06-03, so
+    the column holds a year-179626 value and every later read raises
+    ``DataError: timestamp too large`` in the psycopg decoder (2026-12-03:
+    ``admin_sessions.last_activity_at`` broke ``/auth/me`` and every page).
+    """
+    from app.core.pg_compat import _column_sync_sql
+
+    sql = _column_sync_sql("s1.doc", "last_activity_at", "last_activity_at")
+
+    assert "timestamptz 'epoch'" in sql
+    assert "~ '^[0-9]+([.][0-9]+)?$'" in sql
+    assert "BETWEEN 0 AND" in sql
+    # Out-of-window epochs degrade to NULL instead of a bogus timestamp.
+    assert "THEN NULL" in sql
+    # ISO strings keep the previous wall-clock + offset handling.
+    assert "right(" in sql and "+00:00" in sql
+
+
+def test_column_sync_sql_leaves_jsonb_columns_raw() -> None:
+    from app.core.pg_compat import _column_sync_sql
+
+    sql = _column_sync_sql("s1.doc", "config", "config")
+
+    assert sql == "s1.doc #> '{config}'"

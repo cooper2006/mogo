@@ -605,7 +605,23 @@ def _column_sync_sql(source: str, key: str, column: str) -> str:
         # 改用不含 % 的 right() 判断，彻底避开占位符解析。
         utc_marked = f"right({raw}, 6) = '+00:00' OR right({raw}, 1) = 'Z'"
         offset = "(extract(timezone from now()) * interval '1 second')"
-        cast = f"(CASE WHEN {utc_marked} THEN {cast} + {offset} ELSE {cast} END)"
+        wall = f"(CASE WHEN {utc_marked} THEN {cast} + {offset} ELSE {cast} END)"
+        # Epoch numbers stored in doc must not go through a bare ::timestamptz
+        # cast: PostgreSQL/openGauss parse a 10-digit digit string as YYYYMMDD,
+        # so 1796260603 became 179626-06-03. Any later read of that column then
+        # fails in the psycopg decoder with "timestamp too large (after year
+        # 10K)", which took the whole admin API down (2026-12-03:
+        # admin_sessions.last_activity_at poisoned /auth/me). Mirror the
+        # numeric guard of _column_param_value: in-window epochs convert to a
+        # real timestamp, out-of-window ones degrade to NULL instead of a
+        # bogus timestamptz.
+        epoch_numeric = f"({raw}) ~ '^[0-9]+([.][0-9]+)?$'"
+        epoch_in_window = f"({raw})::double precision BETWEEN 0 AND {int(_EPOCH_MAX_SECONDS)}"
+        cast = (
+            f"(CASE WHEN {epoch_numeric} AND {epoch_in_window} "
+            f"THEN timestamptz 'epoch' + ({raw})::double precision * interval '1 second' "
+            f"WHEN {epoch_numeric} THEN NULL ELSE {wall} END)"
+        )
     return (
         f"(CASE WHEN ({source} #> '{path_literal(key)}') = 'null'::jsonb "
         f"THEN NULL ELSE {cast} END)"
