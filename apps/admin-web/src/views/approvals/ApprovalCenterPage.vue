@@ -276,7 +276,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="mg-page">
+  <div class="mg-page mg-page--wide">
     <PageIntro
       :title="t('审批中心')"
       :description="t('集中处理两类审批来源：申领审批为门户真实申领单，可批准 / 拒绝 / 回收，决策即时生效；统一待办为工具 / SOP 审批票据，可直接批准或拒绝（走管理端 JWT 决策入口，与内部票据原文路径互补）。两类来源分栏呈现，互不混排。')"

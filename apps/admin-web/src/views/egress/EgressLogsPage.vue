@@ -119,7 +119,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="page-container mg-page--wide">
     <PageIntro
       :title="t('出站审计日志')"
       description="运行时出站判定（egress.allowed / egress.denied）的审计轨迹：未命中白名单的出站调用被拒并落此记录。"

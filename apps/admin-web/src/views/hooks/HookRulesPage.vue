@@ -154,7 +154,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="page-container mg-page--wide">
     <PageIntro
       :title="t('钩子规则')"
       :description="t('PreToolUse 声明式拦截规则（deny_tool / require_field / observe）；编辑后下一次工具调用即时生效。')"

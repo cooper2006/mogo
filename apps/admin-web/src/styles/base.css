@@ -87,6 +87,12 @@ a:hover {
   max-width: 960px;
 }
 
+/* 列表 / 记录类页面：与本体授权等宽，去掉 1440 封顶与居中，撑满内容区 */
+.mg-page--wide {
+  max-width: none;
+  margin: 0;
+}
+
 /* 兼容旧类名：等价于 .mg-page，逐步收敛，勿在新页面使用 */
 .page-stack {
   display: flex;

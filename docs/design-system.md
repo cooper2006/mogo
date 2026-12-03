@@ -173,6 +173,7 @@ export function readToken(name: string, depth = 0): string {
 | `.mg-page` | 默认。居中、限宽 1440px、统一内边距 |
 | `.mg-page--flush` | 需要撑满内容区高度（表格页、看板），不加限宽 |
 | `.mg-page--narrow` | 表单 / 详情类窄版心（960px） |
+ | `.mg-page--wide` | 叠加在 `.mg-page` / `.page-container` 上，去掉 1440px 限宽与居中，撑满内容区（列表 / 记录 / 授权类宽版页，与本体授权同宽） |
 
 ### 5.2 语义类清单
 

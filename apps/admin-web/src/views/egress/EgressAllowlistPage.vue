@@ -233,7 +233,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="page-container mg-page--wide">
     <PageIntro
       :title="t('出站访问控制')"
       description="出站白名单（platform / tenant / tool 三层并集）：未命中任一层的出站调用一律拒绝（fail-closed），命中/拒绝均落审计。域名后缀匹配覆盖全部子域，可附加路径前缀。"

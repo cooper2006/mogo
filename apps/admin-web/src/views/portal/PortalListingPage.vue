@@ -270,7 +270,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
 </script>
 
 <template>
-  <div class="mg-page">
+  <div class="mg-page mg-page--wide">
     <PageIntro
       :title="t('资产上架')"
       :description="t('把本租户的技能 / 能力资产上架到用户侧资产门户，员工可自助申领。上架即时生效，下架不撤销存量授权。')"

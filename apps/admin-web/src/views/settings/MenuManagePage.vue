@@ -277,7 +277,7 @@ onBeforeRouteLeave(() => {
 </script>
 
 <template>
-  <div class="mg-page">
+  <div class="mg-page mg-page--wide">
     <PageIntro
       :title="t('菜单管理')"
       description="集中配置侧边栏菜单的显示、顺序、名称与图标；路由与 URL 保持不变。"
