@@ -25,6 +25,7 @@ image.
 - **PanWeiDB 时间列序列化修复**：时间列经 `pg_compat` 以 `::text` 读回为字符串，原先只认 `datetime` 的序列化全部输出空值——用户端「我的知识 / 知识详情」时间显示 `--`、「我的技能」不显示刚创建，管理端系统审计 / 模板 / token 统计页 500。现三副本统一改走 `utc_iso` / `parse_utc_datetime`；`_column_sync_sql` 增加 epoch 窗口分支，防 10 位秒值被误解析为 1796 年日期；`#>> '{}'` 对数字/字符串列恒 NULL 导致 `$sum`/`$avg` 为 0 的问题一并修复。
 - **部署状态「代码版本」不再退化成镜像摘要**：`apps/admin-web/src/views/deployment-status/DeploymentStatusPage.vue` 的版本取值链原为「revisions>1 → commit → version → admin-api 的 imageId」，最后一级会在部署记录缺失时把 `sha256:…` 这类镜像 ID 当成源码版本显示。现改为缺记录时显示「暂无记录」，完整镜像 ID 只保留在服务表「实际镜像 ID」列与该字段的悬停提示中。配套口径：本地构建镜像不带 OCI revision 标签（`GIT_SHA=unknown`），commit 只能来自 `./mogo up` 写入的 `.movo-runtime/deployment.json`；未走该入口的环境（直接 compose up / 离线包）需要补写该文件才能在页面上看到 commit。
 - **资产门户目录卡灰底归位**：`apps/user-web/src/components/portal/PortalCatalog.vue` 的 NCard 误带 `embedded` 属性，走 `Card.colorEmbedded`（`--mg-bg-subtle` #eef2f9）呈灰底，与兄弟页面白面卡片不一致；去掉后回落 `Card.color`（`--mg-bg-surface`）。
+- **会话级「对话 / 轨迹」tab 整体消失**：`4eb78bbb` 把对话面板重构为 `AppChatPanes` 时删掉了 `apps/user-web/src/App.vue` 的 `import ChatViewTabs`，而模板里的 `<ChatViewTabs>` 保留下来——Vue 把未注册的 PascalCase 标签当未知元素原样输出，页面上只剩 `<chatviewtabs view="chat">`，两个 tab 一起消失；`vue-tsc` 不报错，既有 `trajectory-view-tabs` 断言只查标签文本也测不出来。现已补回 import，并在 `trajectory-view-tabs` 增加通用断言：`App.vue` 模板里每个 PascalCase 标签都必须有 `import` 或 `defineAsyncComponent` 来源，去掉 import 即失败。
 
 ## v0.2.10 - 2026-11-27
 
