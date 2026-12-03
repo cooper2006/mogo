@@ -1,20 +1,25 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 import json
 import re
 
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from .constants import SYSTEM_AUDIT_COLLECTION
 
 
 def iso(value: Any) -> str:
-    if not isinstance(value, datetime):
-        return ""
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).isoformat()
+    """Return an UTC ISO8601 string, or "" when the value is unparseable.
+
+    PanWeiDB reads timestamptz columns back as text (for example
+    ``'2026-12-01T05:58:51.882874+00:00'`` or a naive space-separated form), so
+    the previous ``isinstance(value, datetime)`` check degraded every
+    ``occurredAt`` to an empty string: the page time column fell back to a
+    placeholder and exported workbooks lost their timestamps. Delegate to
+    :func:`app.api.time_utils.utc_iso`, which the other admin routes use.
+    """
+    return utc_iso(value)
 
 
 class SystemAuditQuery:

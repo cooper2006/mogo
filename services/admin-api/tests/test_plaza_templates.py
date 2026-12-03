@@ -524,3 +524,70 @@ def test_management_list_listed_comes_from_portal_listings(monkeypatch) -> None:
     items = {it["template_id"]: it for it in resp.json()["data"]["items"]}
     assert items[listed_tpl.template_id]["listed"] is True     # draft 但 listed
     assert items[published_tpl.template_id]["listed"] is False  # published 但未 listed
+
+
+def test_timestamp_text_from_panweidb_serializes_as_iso(monkeypatch) -> None:
+    """PanWeiDB reads timestamp columns back as text; serialization must not crash.
+
+    Before the fix ``updated_at.isoformat()`` raised ``AttributeError`` on a
+    ``str`` and the management list endpoint answered 500 (2026-12-02, trace
+    ``3d288c7a``), so the templates page stayed empty even with rows present.
+    """
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_current_admin_user
+    from app.api.routes import templates as template_routes
+    from app.services.templates.model import TemplateClone, UpgradeRecord
+
+    template = _make_employee_template(state="draft")
+    template.created_at = "2026-12-02 08:09:40.283000"  # type: ignore[assignment]
+    template.updated_at = "2026-12-02T08:09:40.283000+00:00"  # type: ignore[assignment]
+
+    class _StubRepo:
+        async def list_templates(self, *, tenant_id, asset_type=None, state=None):
+            return [template]
+
+    monkeypatch.setattr(template_routes, "_repo", lambda: _StubRepo())
+    monkeypatch.setattr(template_routes, "get_db", lambda: _FakeDB())
+    app = FastAPI()
+    app.include_router(template_routes.router, prefix="/api/v1/templates")
+    app.dependency_overrides[get_current_admin_user] = lambda: {
+        "tenant_id": template.tenant_id,
+        "username": "op-1",
+    }
+
+    resp = TestClient(app).get("/api/v1/templates")
+
+    assert resp.status_code == 200
+    assert resp.json()["data"]["items"][0]["updated_at"] == "2026-12-02T08:09:40.283000Z"
+    # Detail payload shares AssetTemplate.as_dict and must survive the same input.
+    detail = template.as_dict()
+    assert detail["created_at"] == "2026-12-02T08:09:40.283000Z"
+    assert detail["updated_at"] == "2026-12-02T08:09:40.283000Z"
+
+    clone = TemplateClone(
+        clone_id="clone_x",
+        template_id=template.template_id,
+        tenant_id=template.tenant_id,
+        template_type=template.asset_type,
+        template_version=1,
+        cloner_id="op-1",
+        target_type="employees",
+        target_key="emp-1",
+    )
+    clone.created_at = "2026-12-02 08:09:40.283000"  # type: ignore[assignment]
+    assert clone.as_dict()["created_at"] == "2026-12-02T08:09:40.283000Z"
+
+    upgrade = UpgradeRecord(
+        upgrade_id="upg-x",
+        tenant_id=template.tenant_id,
+        template_id=template.template_id,
+        target_type="employees",
+        target_key="emp-1",
+        old_version=1,
+        new_version=2,
+        operator_id="op-1",
+    )
+    upgrade.created_at = "2026-12-02T08:09:40.283000+00:00"  # type: ignore[assignment]
+    assert upgrade.as_dict()["created_at"] == "2026-12-02T08:09:40.283000Z"

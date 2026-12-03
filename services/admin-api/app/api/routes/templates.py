@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_admin_user
+from app.api.time_utils import utc_iso
 from app.core.db import get_db
 
 from app.services.skill_market import record_skill_call
@@ -142,7 +143,7 @@ async def list_templates(
             "owner_id": t.owner_id,
             "digest": t.digest(),
             "readonly": t.is_readonly,
-            "updated_at": t.updated_at.isoformat(),
+            "updated_at": utc_iso(t.updated_at),
         }
         for t in templates
     ]

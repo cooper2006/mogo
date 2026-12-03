@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from app.api.time_utils import utc_iso
+
 #: 资产类型扩展（045 坐标 + 四徽标沿用）。与 051 的 ``employee``（运行时实体）区分。
 EMPLOYEE_TEMPLATE = "employee_template"
 SOP_TEMPLATE = "sop_template"
@@ -146,8 +148,8 @@ class AssetTemplate:
             "category": self.category,
             "gate_report": dict(self.gate_report),
             "versions": list(self.versions),
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
+            "created_at": utc_iso(self.created_at),
+            "updated_at": utc_iso(self.updated_at),
             "digest": self.digest(),
             "readonly": self.is_readonly,
         }
@@ -198,7 +200,7 @@ class TemplateClone:
             "target_type": self.target_type,
             "target_key": self.target_key,
             "template_ref": dict(self.template_ref or self.ref),
-            "created_at": self.created_at.isoformat(),
+            "created_at": utc_iso(self.created_at),
         }
 
 
@@ -228,7 +230,7 @@ class UpgradeRecord:
             "old_version": self.old_version,
             "new_version": self.new_version,
             "operator_id": self.operator_id,
-            "created_at": self.created_at.isoformat(),
+            "created_at": utc_iso(self.created_at),
         }
 
 
