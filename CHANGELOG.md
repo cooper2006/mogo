@@ -6,7 +6,7 @@ image.
 
 ## Unreleased
 
-## v0.2.11 - 2026-12-03
+## v0.2.11 - 2026-12-05
 
 ### Added
 
@@ -16,11 +16,15 @@ image.
 ### Changed
 
 - **admin-web 列表页统一**：主内容卡片统一 `size="large"`、表面收敛到 `.list-card .shell-card`（14px 圆角 + 卡片阴影）并清除与根 flex gap 重复的内联边距；钩子规则 / 资产上架 / 模板管理 / 审批中心 / 菜单管理 / 出站访问控制 / 出站审计日志 / 沙箱执行记录 8 页改用 `.mg-page--wide` 宽版布局；user-web 我的知识 / 我的本体授权表格对齐 admin 端 NDataTable 口径。规范见 `docs/design-system.md` §5.1 / §5.3 / §6.4–6.6。
+- **设计令牌巡检 21 项清零**：`node scripts/check_design_tokens.mjs` 从 21 error / 2 warn 收敛到 0 / 0——19 个文件约 176 处 `<style>` 段硬编码色值迁移到 `var(--mg-*)` 语义令牌，`--mg-hover-bg`（未定义）改用既有 `--mg-bg-surface-hover`，并删除 `WindowsTitleBar` / `KnowledgeReferenceChips` 两处组件级 `theme-dark` 覆盖块（深浅翻转统一由 `tokens.css` 承接）。规范见 `docs/design-system.md` §6.6。
+- **资产门户与编排审批待办布局对齐「我的工具」**：资产门户整页包白卡壳、tab 改扁平、工具条口径对齐；审批待办把刷新收进卡内工具区。
+- **资产中心网格卡统一基准**：资产中心资产卡由 NCard 改为裸 `div` + `.mg-grid-card`，与 `/tools`、`/skills`、`/employees` 等网格卡同一留白与圆角基准。
 
 ### Fixed
 
 - **PanWeiDB 时间列序列化修复**：时间列经 `pg_compat` 以 `::text` 读回为字符串，原先只认 `datetime` 的序列化全部输出空值——用户端「我的知识 / 知识详情」时间显示 `--`、「我的技能」不显示刚创建，管理端系统审计 / 模板 / token 统计页 500。现三副本统一改走 `utc_iso` / `parse_utc_datetime`；`_column_sync_sql` 增加 epoch 窗口分支，防 10 位秒值被误解析为 1796 年日期；`#>> '{}'` 对数字/字符串列恒 NULL 导致 `$sum`/`$avg` 为 0 的问题一并修复。
 - **部署状态「代码版本」不再退化成镜像摘要**：`apps/admin-web/src/views/deployment-status/DeploymentStatusPage.vue` 的版本取值链原为「revisions>1 → commit → version → admin-api 的 imageId」，最后一级会在部署记录缺失时把 `sha256:…` 这类镜像 ID 当成源码版本显示。现改为缺记录时显示「暂无记录」，完整镜像 ID 只保留在服务表「实际镜像 ID」列与该字段的悬停提示中。配套口径：本地构建镜像不带 OCI revision 标签（`GIT_SHA=unknown`），commit 只能来自 `./mogo up` 写入的 `.movo-runtime/deployment.json`；未走该入口的环境（直接 compose up / 离线包）需要补写该文件才能在页面上看到 commit。
+- **资产门户目录卡灰底归位**：`apps/user-web/src/components/portal/PortalCatalog.vue` 的 NCard 误带 `embedded` 属性，走 `Card.colorEmbedded`（`--mg-bg-subtle` #eef2f9）呈灰底，与兄弟页面白面卡片不一致；去掉后回落 `Card.color`（`--mg-bg-surface`）。
 
 ## v0.2.10 - 2026-11-27
 
