@@ -170,7 +170,7 @@ onMounted(load);
       :title="t('模板管理')"
       description="员工 / SOP 模板发布（032 门禁）与克隆副本；上架/下架统一在「资产上架」菜单操作。"
     />
-    <NCard>
+    <NCard class="list-card shell-card" :bordered="false" size="large">
       <template #header>
         <div class="tpl-toolbar">
           <NSpace align="center" class="tpl-toolbar__left">
@@ -240,6 +240,20 @@ onMounted(load);
   </div>
 </template>
 <style scoped>
+.list-card {
+  width: 100%;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .tpl-toolbar {
   display: flex;
   align-items: center;

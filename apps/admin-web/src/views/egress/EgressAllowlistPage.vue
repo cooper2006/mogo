@@ -241,7 +241,7 @@ onMounted(load);
     />
     <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
 
-    <NCard size="small">
+    <NCard class="list-card shell-card" :bordered="false" size="large">
       <NSpace justify="space-between" align="center" style="margin-bottom: 12px">
         <span>允许列表（{{ rows.length }} 条）</span>
         <NSpace>
@@ -294,4 +294,18 @@ onMounted(load);
   height: 100%;
   min-height: 0;
 }
+.list-card {
+  width: 100%;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 </style>

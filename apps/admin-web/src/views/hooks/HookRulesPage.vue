@@ -160,7 +160,7 @@ onMounted(load);
       :description="t('PreToolUse 声明式拦截规则（deny_tool / require_field / observe）；编辑后下一次工具调用即时生效。')"
       :tags="[t('009 钩子拦截'), t('fail-closed')]"
     />
-    <NCard :title="t('新建规则')" size="small" style="margin-bottom: 16px">
+    <NCard class="shell-card" :title="t('新建规则')" :bordered="false" size="large">
       <div class="rule-toolbar">
         <NSpace align="center" :size="10" :wrap="true" class="rule-toolbar__fields">
           <NSelect v-model:value="form.scope" :options="scopeOptions" style="width: 160px" />
@@ -179,7 +179,7 @@ onMounted(load);
         </NSpace>
       </div>
     </NCard>
-    <NCard :title="t('规则列表')" size="small">
+    <NCard class="list-card shell-card" :title="t('规则列表')" :bordered="false" size="large">
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
       <NDataTable :columns="columns" :data="rows" :loading="loading" :pagination="{ pageSize: 20 }" size="small" />
     </NCard>
@@ -187,6 +187,20 @@ onMounted(load);
 </template>
 
 <style scoped>
+.list-card {
+  width: 100%;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .rule-toolbar {
   display: flex;
   align-items: center;

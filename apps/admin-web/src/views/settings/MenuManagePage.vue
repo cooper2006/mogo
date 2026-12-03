@@ -303,7 +303,7 @@ onBeforeRouteLeave(() => {
 
     <NAlert v-if="menuStore.loadFailed" type="error" :bordered="false" style="margin-bottom: 16px">{{ t('菜单配置接口暂不可用，当前展示的是系统默认菜单；此时保存可能失败，请稍后点「刷新」重试。') }}</NAlert>
 
-    <NCard>
+    <NCard class="shell-card" :bordered="false" size="large">
       <template #header>
         <div class="menu-toolbar">
           <NSpace align="center">
@@ -381,7 +381,7 @@ onBeforeRouteLeave(() => {
       </div>
     </NCard>
 
-    <NCard style="margin-top: 16px">
+    <NCard class="shell-card" :bordered="false" size="large">
       <template #header>
         <div class="menu-toolbar">
           <span class="menu-card-title">{{ t('只读路由') }}</span>

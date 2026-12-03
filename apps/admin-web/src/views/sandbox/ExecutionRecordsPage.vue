@@ -147,7 +147,7 @@ onMounted(load);
       description="运行时沙箱代码执行（每一步 call）的审计轨迹：agent、退出码、耗时、镜像与拒绝状态。"
       :tags="['③ 执行隔离', '审计']"
     />
-    <NCard size="small">
+    <NCard class="list-card shell-card" :bordered="false" size="large">
       <div class="toolbar-row">
         <NSpace align="center">
           <NInput
@@ -190,6 +190,20 @@ onMounted(load);
   height: 100%;
   min-height: 0;
 }
+.list-card {
+  width: 100%;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .toolbar-row {
   display: flex;
   align-items: center;

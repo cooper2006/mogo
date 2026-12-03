@@ -284,7 +284,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
       {{ errorMsg || catalog.error.value }}
     </NAlert>
 
-    <NCard :bordered="false" size="small" :title="t('上架资产')">
+    <NCard class="shell-card" :bordered="false" size="large" :title="t('上架资产')">
       <div class="publish-toolbar">
         <NSpace align="center" :size="12" wrap class="publish-toolbar__fields">
           <NSelect
@@ -324,7 +324,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
       </p>
     </NCard>
 
-    <NCard :bordered="false" size="small">
+    <NCard class="list-card shell-card" :bordered="false" size="large">
       <template #header>
         <NSpace align="center" justify="space-between">
           <span>{{ t('已上架资产') }}</span>
@@ -346,6 +346,20 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
 </template>
 
 <style scoped>
+.list-card {
+  width: 100%;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .form-hint {
   margin: var(--mg-space-2) 0 0;
 }
