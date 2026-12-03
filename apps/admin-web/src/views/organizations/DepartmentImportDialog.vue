@@ -106,10 +106,10 @@ async function commit() {
 </template>
 
 <style scoped>
-.import-help { margin: 0 0 16px; color: #64748b; }
-.file-picker { padding: 6px 12px; border: 1px solid #d5dbe5; border-radius: 4px; cursor: pointer; }
+.import-help { margin: 0 0 16px; color: var(--mg-text-3); }
+.file-picker { padding: 6px 12px; border: 1px solid var(--mg-border-strong); border-radius: 4px; cursor: pointer; }
 .file-picker input { display: none; }
 .preview-area { margin-top: 18px; }
 .preview-list { max-height: 320px; overflow: auto; margin-top: 10px; line-height: 2; }
-.preview-error { color: #d03050; }
+.preview-error { color: var(--mg-danger-text); }
 </style>

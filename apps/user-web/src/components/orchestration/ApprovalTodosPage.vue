@@ -232,6 +232,6 @@ onMounted(load)
 .todo-context {
   margin: 0 0 12px;
   font-size: 13px;
-  color: var(--n-text-color-3, #6b7280);
+  color: var(--mg-text-2);
 }
 </style>

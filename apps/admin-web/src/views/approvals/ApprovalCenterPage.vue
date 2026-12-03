@@ -337,6 +337,6 @@ onMounted(load);
 <style scoped>
 .ticket-focused-row {
   background-color: var(--n-color-target-warning, rgba(247, 186, 0, 0.12)) !important;
-  border-left: 3px solid var(--n-color-target-warning, #f0a020);
+  border-left: 3px solid var(--n-color-target-warning, var(--mg-warning-text));
 }
 </style>

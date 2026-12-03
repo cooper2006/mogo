@@ -31,7 +31,7 @@ onUnmounted(() => window.removeEventListener('message', onPluginMessage))
 </script>
 
 <style scoped>
-.plugin-frame { display: block; width: 100%; height: 100%; min-height: calc(100vh - 64px); border: 0; background: #fff; }
+.plugin-frame { display: block; width: 100%; height: 100%; min-height: calc(100vh - 64px); border: 0; background: var(--mg-bg-surface); }
 :global(html.platform-desktop .plugin-ui-drawer) { top: 48px; height: calc(100vh - 48px) !important; overflow: hidden; -webkit-app-region: no-drag; }
 :global(html.platform-desktop .plugin-ui-drawer .n-drawer-header__close) { -webkit-app-region: no-drag; }
 :global(html.platform-desktop .plugin-ui-drawer .plugin-frame) { min-height: 0; }

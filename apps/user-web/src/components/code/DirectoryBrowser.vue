@@ -265,7 +265,7 @@ watch(() => props.show, (visible) => {
 }
 
 .crumb:hover {
-  background: var(--mg-hover-bg);
+  background: var(--mg-bg-surface-hover);
   color: var(--mg-text-1);
 }
 
@@ -338,7 +338,7 @@ watch(() => props.show, (visible) => {
 }
 
 .new-folder-btn:hover:not(:disabled) {
-  background: var(--mg-hover-bg);
+  background: var(--mg-bg-surface-hover);
   color: var(--mg-text-1);
 }
 
@@ -396,7 +396,7 @@ watch(() => props.show, (visible) => {
 }
 
 .entry:hover {
-  background: var(--mg-hover-bg);
+  background: var(--mg-bg-surface-hover);
 }
 
 .entry-selected {

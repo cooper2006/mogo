@@ -675,7 +675,7 @@ onMounted(async () => {
 .cp-sub {
   margin: 4px 0 0;
   font-size: 13px;
-  color: var(--text-color-3, #666);
+  color: var(--mg-text-3);
 }
 .cp-head-actions {
   display: flex;
@@ -690,8 +690,8 @@ onMounted(async () => {
 }
 
 .cp-card {
-  background: var(--card-color, #fff);
-  border: 1px solid var(--border-color, #e5e7eb);
+  background: var(--mg-bg-surface);
+  border: 1px solid var(--mg-border);
   border-radius: 10px;
   padding: 14px 16px;
   display: flex;
@@ -714,18 +714,18 @@ onMounted(async () => {
   gap: 12px;
 }
 .cp-layer {
-  border-left: 3px solid var(--border-color, #e5e7eb);
+  border-left: 3px solid var(--mg-border);
   padding-left: 10px;
   font-size: 12px;
-  color: var(--text-color-2, #555);
+  color: var(--mg-text-2);
 }
 .cp-layer--current {
-  border-left-color: #18a058;
+  border-left-color: var(--mg-success-text);
 }
 .cp-layer-tag {
   font-weight: 600;
   font-size: 12px;
-  color: var(--text-color-1, #222);
+  color: var(--mg-text-1);
 }
 .cp-layer p {
   margin: 4px 0 0;
@@ -734,7 +734,7 @@ onMounted(async () => {
 .cp-hint {
   margin: 0;
   font-size: 12px;
-  color: var(--text-color-3, #888);
+  color: var(--mg-text-3);
 }
 .cp-options {
   display: flex;
@@ -750,12 +750,12 @@ onMounted(async () => {
 .cp-stale,
 .cp-note {
   font-size: 12px;
-  color: #d03050;
+  color: var(--mg-danger-text);
 }
 .cp-empty {
   margin: 0;
   font-size: 12px;
-  color: var(--text-color-3, #888);
+  color: var(--mg-text-3);
 }
 .cp-field-row {
   display: flex;
@@ -765,7 +765,7 @@ onMounted(async () => {
 }
 .cp-field-label {
   min-width: 84px;
-  color: var(--text-color-2, #555);
+  color: var(--mg-text-2);
 }
 .cp-select {
   width: 180px;

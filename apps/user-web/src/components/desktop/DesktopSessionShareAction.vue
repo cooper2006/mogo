@@ -102,9 +102,9 @@ async function revoke() {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #475569;
+  color: var(--mg-text-2);
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-.desktop-window-chrome__icon-button:hover { background: #eaf0f8; color: #2563eb; }
+.desktop-window-chrome__icon-button:hover { background: var(--mg-brand-soft); color: var(--mg-brand); }
 </style>

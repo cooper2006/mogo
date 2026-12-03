@@ -235,7 +235,7 @@ onMounted(() => {
 }
 
 .project-item:hover {
-  background: var(--mg-hover-bg);
+  background: var(--mg-bg-surface-hover);
 }
 
 .project-icon {
