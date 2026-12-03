@@ -99,3 +99,26 @@ test('trajectory copy exists in both locales', () => {
   assert.match(localeMessages, /'chat\.view\.chat': \{ zh: '对话', en: 'Chat' \}/)
   assert.match(localeMessages, /'chat\.view\.trajectory': \{ zh: '轨迹', en: 'Trajectory' \}/)
 })
+
+// ---- regression guard (2026-12-03): 标签未注册会静默渲染成裸元素 ----
+// 4eb78bbb 把 App.vue 重构为 AppChatPanes 时删掉了 `import ChatViewTabs`，
+// 但模板里的 `<ChatViewTabs>` 保留，于是浏览器 DOM 里只剩
+// `<chatviewtabs view="chat">`，「对话 / 轨迹」两个 tab 整体消失。
+// vue-tsc 不报错、上面的文本断言也测不出来，所以这里单独守一道。
+test('App resolves every PascalCase component it mounts', () => {
+  const template = app.slice(app.indexOf('<template>'))
+  const tags = [...new Set([...template.matchAll(/<([A-Z][A-Za-z0-9]+)/g)].map((m) => m[1]))]
+  const resolved = new Set<string>([
+    ...[...app.matchAll(/import\s+([A-Za-z0-9_]+)\s+from/g)].map((m) => m[1]),
+    ...[...app.matchAll(/import\s*\{([^}]+)\}\s*from/g)].flatMap((m) =>
+      m[1].split(',').map((s) => s.trim().split(/\s+as\s+/).pop() ?? ''),
+    ),
+    ...[...app.matchAll(/const\s+([A-Z][A-Za-z0-9]+)\s*=\s*defineAsyncComponent/g)].map((m) => m[1]),
+  ])
+  const unresolved = tags.filter((tag) => !resolved.has(tag))
+  assert.deepEqual(
+    unresolved,
+    [],
+    `App.vue 里每个 PascalCase 标签都要有 import 或 defineAsyncComponent 来源，否则会渲染成裸元素：${unresolved.join(', ')}`,
+  )
+})
