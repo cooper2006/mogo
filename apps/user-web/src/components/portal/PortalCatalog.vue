@@ -48,7 +48,6 @@
             <n-gi v-for="item in filteredItems" :key="`${item.asset_type}:${item.asset_key}`">
               <n-card
                 :bordered="false"
-                embedded
                 size="small"
                 class="mg-grid-card catalog-card"
                 hoverable
