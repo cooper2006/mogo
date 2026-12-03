@@ -1,19 +1,21 @@
 <template>
   <div class="mg-page approval-todos-page">
-    <header class="page-head">
-      <div class="head-text">
+    <header class="mg-page-head">
+      <div class="mg-page-head__text">
         <h1 class="mg-page-title">{{ t('orchestration.todos.title') }}</h1>
         <p class="mg-page-desc" :title="t('orchestration.todos.subtitle')">{{ t('orchestration.todos.subtitle') }}</p>
       </div>
-      <n-button quaternary :loading="loading" @click="load">
-        <template #icon>
-          <n-icon><RefreshOutline /></n-icon>
-        </template>
-        {{ t('orchestration.todos.refresh') }}
-      </n-button>
     </header>
 
-    <n-card :bordered="false" embedded>
+    <n-card class="shell-card" :bordered="false" size="large">
+      <div class="todos-toolbar">
+        <n-button quaternary :loading="loading" @click="load">
+          <template #icon>
+            <n-icon><RefreshOutline /></n-icon>
+          </template>
+          {{ t('orchestration.todos.refresh') }}
+        </n-button>
+      </div>
       <n-spin :show="loading">
         <n-data-table
           v-if="todos.length"
@@ -229,6 +231,15 @@ onMounted(load)
 </script>
 
 <style scoped>
+.todos-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mg-divider);
+}
 .todo-context {
   margin: 0 0 12px;
   font-size: 13px;

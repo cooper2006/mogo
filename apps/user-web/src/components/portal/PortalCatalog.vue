@@ -5,88 +5,76 @@
         <h1 class="mg-page-title">{{ t('portal.title') }}</h1>
         <p class="mg-page-desc" :title="t('portal.subtitle')">{{ t('portal.subtitle') }}</p>
       </div>
-      <n-space :size="8">
-        <n-button quaternary :loading="loading" @click="load">{{ t('ui.refresh') }}</n-button>
-      </n-space>
     </header>
 
-    <n-tabs v-model:value="tab" type="segment" animated>
-      <n-tab-pane name="catalog" :tab="t('portal.tab.catalog')">
-        <div class="catalog-filters">
-          <div class="catalog-filters__fields">
-            <n-input
-              v-model:value="keyword"
-              :placeholder="t('portal.search_placeholder')"
-              clearable
-              style="max-width: 320px"
-              @keyup.enter="load"
-              @clear="load"
-            />
-            <n-select
-              v-model:value="category"
-              :options="categoryOptions"
-              :placeholder="t('portal.filter.category')"
-              clearable
-              style="width: 180px"
-              @update:value="load"
-            />
-            <n-select
-              v-model:value="assetType"
-              :options="assetTypeOptions"
-              :placeholder="t('portal.filter.type')"
-              clearable
-              style="width: 160px"
-            />
+    <n-card class="list-card shell-card" :bordered="false" size="large">
+      <div class="view-tabs">
+        <button type="button" :class="{ active: tab === 'catalog' }" @click="tab = 'catalog'">{{ t('portal.tab.catalog') }}</button>
+        <button type="button" :class="{ active: tab === 'mine' }" @click="tab = 'mine'">{{ t('portal.tab.mine') }}</button>
+      </div>
+
+      <template v-if="tab === 'catalog'">
+        <div class="list-filter-row">
+          <div class="filter-toolbar">
+            <n-space align="center" :size="10" class="filter-left">
+              <n-input v-model:value="keyword" :placeholder="t('portal.search_placeholder')" clearable class="keyword-input" @keyup.enter="load" @clear="load" />
+              <n-select v-model:value="category" :options="categoryOptions" :placeholder="t('portal.filter.category')" clearable style="width: 180px" @update:value="load" />
+              <n-select v-model:value="assetType" :options="assetTypeOptions" :placeholder="t('portal.filter.type')" clearable style="width: 160px" />
+            </n-space>
+            <n-space :size="10" class="filter-right">
+              <n-button quaternary :loading="loading" @click="load">{{ t('ui.refresh') }}</n-button>
+              <n-button type="primary" @click="load">{{ t('portal.search') }}</n-button>
+            </n-space>
           </div>
-          <n-button type="primary" secondary @click="load">{{ t('portal.search') }}</n-button>
         </div>
 
         <n-alert v-if="error" type="error" :bordered="false">{{ error }}</n-alert>
 
-        <n-spin :show="loading">
-          <n-grid v-if="filteredItems.length" :cols="gridCols" :x-gap="12" :y-gap="12" responsive="screen">
-            <n-gi v-for="item in filteredItems" :key="`${item.asset_type}:${item.asset_key}`">
-              <n-card
-                :bordered="false"
-                size="small"
-                class="mg-grid-card catalog-card"
-                hoverable
-                @click="openDetail(item)"
-              >
-                <div class="card-head">
-                  <strong>{{ item.name }}</strong>
-                  <n-tag size="tiny" :bordered="false">
-                    {{ catalogTypeLabel(item.asset_type) }}
-                  </n-tag>
-                </div>
-                <p class="card-desc mg-text-3">{{ item.description || t('portal.no_description') }}</p>
-                <div class="card-meta">
-                  <n-tag size="tiny" :bordered="false">{{ item.category === 'uncategorized' ? t('portal.category.uncategorized') : item.category }}</n-tag>
-                  <n-tag v-if="item.rating" size="tiny" type="info" :bordered="false">
-                    {{ t('portal.rating', { level: item.rating.level }) }}
-                  </n-tag>
-                  <n-tag v-if="item.is_low_quality" size="tiny" type="warning" :bordered="false">{{ t('portal.low_quality') }}</n-tag>
-                  <span v-if="item.owner" class="mg-text-3">{{ t('portal.owner', { name: item.owner }) }}</span>
-                </div>
-                <div v-if="item.effect?.effect_score != null" class="card-effect mg-text-3">
-                  {{ t('portal.effect_score', { score: Number(item.effect.effect_score).toFixed(2) }) }}
-                  <template v-if="item.effect.samples">{{ t('portal.effect_samples', { count: item.effect.samples }) }}</template>
-                </div>
-              </n-card>
-            </n-gi>
-          </n-grid>
-          <n-empty v-else-if="!loading && !error" :description="t('portal.empty')" />
-        </n-spin>
+        <div class="list-body">
+          <n-spin :show="loading">
+            <n-grid v-if="filteredItems.length" :cols="gridCols" :x-gap="12" :y-gap="12" responsive="screen">
+              <n-gi v-for="item in filteredItems" :key="`${item.asset_type}:${item.asset_key}`">
+                <n-card
+                  :bordered="false"
+                  size="small"
+                  class="mg-grid-card catalog-card"
+                  hoverable
+                  @click="openDetail(item)"
+                >
+                  <div class="card-head">
+                    <strong>{{ item.name }}</strong>
+                    <n-tag size="tiny" :bordered="false">
+                      {{ catalogTypeLabel(item.asset_type) }}
+                    </n-tag>
+                  </div>
+                  <p class="card-desc mg-text-3">{{ item.description || t('portal.no_description') }}</p>
+                  <div class="card-meta">
+                    <n-tag size="tiny" :bordered="false">{{ item.category === 'uncategorized' ? t('portal.category.uncategorized') : item.category }}</n-tag>
+                    <n-tag v-if="item.rating" size="tiny" type="info" :bordered="false">
+                      {{ t('portal.rating', { level: item.rating.level }) }}
+                    </n-tag>
+                    <n-tag v-if="item.is_low_quality" size="tiny" type="warning" :bordered="false">{{ t('portal.low_quality') }}</n-tag>
+                    <span v-if="item.owner" class="mg-text-3">{{ t('portal.owner', { name: item.owner }) }}</span>
+                  </div>
+                  <div v-if="item.effect?.effect_score != null" class="card-effect mg-text-3">
+                    {{ t('portal.effect_score', { score: Number(item.effect.effect_score).toFixed(2) }) }}
+                    <template v-if="item.effect.samples">{{ t('portal.effect_samples', { count: item.effect.samples }) }}</template>
+                  </div>
+                </n-card>
+              </n-gi>
+            </n-grid>
+            <n-empty v-else-if="!loading && !error" :description="t('portal.empty')" />
+          </n-spin>
+          <p v-if="total > pageSize" class="footnote mg-caption">
+            {{ t('portal.page_total', { total, pageSize }) }}
+          </p>
+        </div>
+      </template>
 
-        <p v-if="total > pageSize" class="footnote mg-caption">
-          {{ t('portal.page_total', { total, pageSize }) }}
-        </p>
-      </n-tab-pane>
-
-      <n-tab-pane name="mine" :tab="t('portal.tab.mine')">
+      <div v-else class="list-body mine-body">
         <MyRequests @open="openDetailByKey" @changed="markDirty" />
-      </n-tab-pane>
-    </n-tabs>
+      </div>
+    </n-card>
 
     <n-modal
       v-model:show="detailVisible"
@@ -108,7 +96,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { NAlert, NButton, NCard, NEmpty, NGi, NGrid, NInput, NModal, NSelect, NSpace, NSpin, NTabPane, NTabs, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NEmpty, NGi, NGrid, NInput, NModal, NSelect, NSpace, NSpin, NTag } from 'naive-ui'
 import { useI18n } from '@/composables/i18n'
 import { fetchPortalCatalog, fetchPortalCategories, type PortalAssetType, type PortalCatalogItem, type PortalCategory } from '../../api/portal'
 import PortalDetail from './PortalDetail.vue'
@@ -207,35 +195,99 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
 </script>
 
 <style scoped>
-/* 页面骨架 / 文本层级 / 卡片表面均由 src/styles/base.css 的语义类提供，
-   此处只保留目录页特有的布局与交互，颜色一律引用设计令牌。 */
+/* 页面骨架 / 文本层级 / 卡片表面均由 src/styles/base.css 的语义类提供；
+   布局复刻 MyToolsPage 的「白卡壳 + 扁平 tab + 工具条」范式，颜色一律引用设计令牌。 */
 .portal-page {
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 白卡壳：撑满页面高度，卡内 list-body 内部滚动（对齐 MyToolsPage .list-card） */
+.list-card {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card__content) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 扁平 tab（对齐 MyToolsPage .view-tabs） */
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--mg-border);
+}
+
+.view-tabs button {
+  position: relative;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--mg-text-2);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.view-tabs button:hover {
+  color: var(--mg-text-1);
+  background: var(--mg-bg-subtle);
+}
+
+.view-tabs button.active {
+  color: var(--mg-brand);
+  background: var(--mg-brand-soft);
+}
+
+/* 工具条：筛选靠左、动作靠右（对齐 MyToolsPage .filter-toolbar） */
+.list-filter-row {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--mg-divider);
+}
+
+.filter-toolbar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filter-left {
+  flex-wrap: wrap;
+}
+
+.filter-right {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.keyword-input {
+  width: 320px;
+}
+
+/* 卡内滚动区（对齐 MyToolsPage .list-body） */
+.list-body {
+  flex: 1;
   min-height: 0;
   overflow: auto;
 }
 
-.catalog-filters {
+.mine-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mg-space-2);
-  margin-bottom: var(--mg-space-3);
+  flex-direction: column;
 }
 
-.catalog-filters__fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mg-space-2);
-}
-
-.catalog-filters > :last-child {
-  margin-left: auto;
-}
-
-/* 表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；
+/* 卡片表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；
    留白基准与 MySkillsPage .skill-card 同源（padding 14、min-height 188、hover 上浮）。 */
 .catalog-card {
   min-height: 188px;
@@ -287,5 +339,16 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
 .footnote {
   margin-top: var(--mg-space-3);
   font-size: var(--mg-font-size-xs);
+}
+
+@media (max-width: 768px) {
+  .filter-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .keyword-input {
+    width: 100%;
+  }
 }
 </style>
