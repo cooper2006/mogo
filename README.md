@@ -51,7 +51,7 @@ MOGO is an enterprise Agent platform built on top of the open-source MOGO platfo
 
 <br>
 
-This repository contains the self-hosted MOGO Open-Source Edition, currently at release **0.2.10**. The complete change history is in [`CHANGELOG.md`](CHANGELOG.md).
+This repository contains the self-hosted MOGO Open-Source Edition, currently at release **0.2.11**. The complete change history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Relationship to open-source MOGO
 

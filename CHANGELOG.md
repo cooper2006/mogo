@@ -6,12 +6,20 @@ image.
 
 ## Unreleased
 
+## v0.2.11 - 2026-12-03
+
 ### Added
 
 - **017 会话闲置自动沉淀**：chat-api 新增后台 sweep（`app/memory/idle_sediment.py`），把闲置超过 `MEMORY_IDLE_END_HOURS`（默认 24 小时）的会话按 `idle_timeout` 结束，经 002 `SessionEnd` 触发 017 沉淀，写入一条 `source_type=session` 的记忆。起因是审计发现 002 `SessionEnd` 全仓没有调用方——会话永远 `ended_at` 为空，`memories` 自 2026-11-04 起停更（0/53 会话有 `ended_at`）。幂等靠 `end_session` 自身的 `ended_at` 判据（已结束的会话不会重复沉淀），单会话失败只记日志、不打断整轮；`MEMORY_IDLE_END_MAX_PER_RUN`（默认 10）限制每轮条数、`MEMORY_IDLE_END_INTERVAL_SECONDS`（默认 1800）决定扫描间隔，积压按「30 分钟 / 10 条」渐进消化；`MEMORY_IDLE_END_MAX_AGE_DAYS`（默认 7）只回补最近 7 天仍有动静的会话，更早的会话不复活（置 0 才回补全部历史）；`MEMORY_IDLE_END_ENABLED` 可整体关闭。
+- **PanWeiDB 关系化扁平化（027-r3 批次 A–F）**：admin-api / chat-api / document-parser 三副本的 `COLUMN_MAP` 统一为 87 表 / 827 键 / 377 类型，共落地 375 个新扁平列（A/B 101 + C 103 + D 20 + E 128 + F 23）；经授权的 4 张 `bw_probe*` 调试表已 DROP（基表 176 → 172）。产物见 `specs/027-mongo-to-panweidb-migration/r3-flatten/`。
+
+### Changed
+
+- **admin-web 列表页统一**：主内容卡片统一 `size="large"`、表面收敛到 `.list-card .shell-card`（14px 圆角 + 卡片阴影）并清除与根 flex gap 重复的内联边距；钩子规则 / 资产上架 / 模板管理 / 审批中心 / 菜单管理 / 出站访问控制 / 出站审计日志 / 沙箱执行记录 8 页改用 `.mg-page--wide` 宽版布局；user-web 我的知识 / 我的本体授权表格对齐 admin 端 NDataTable 口径。规范见 `docs/design-system.md` §5.1 / §5.3 / §6.4–6.6。
 
 ### Fixed
 
+- **PanWeiDB 时间列序列化修复**：时间列经 `pg_compat` 以 `::text` 读回为字符串，原先只认 `datetime` 的序列化全部输出空值——用户端「我的知识 / 知识详情」时间显示 `--`、「我的技能」不显示刚创建，管理端系统审计 / 模板 / token 统计页 500。现三副本统一改走 `utc_iso` / `parse_utc_datetime`；`_column_sync_sql` 增加 epoch 窗口分支，防 10 位秒值被误解析为 1796 年日期；`#>> '{}'` 对数字/字符串列恒 NULL 导致 `$sum`/`$avg` 为 0 的问题一并修复。
 - **部署状态「代码版本」不再退化成镜像摘要**：`apps/admin-web/src/views/deployment-status/DeploymentStatusPage.vue` 的版本取值链原为「revisions>1 → commit → version → admin-api 的 imageId」，最后一级会在部署记录缺失时把 `sha256:…` 这类镜像 ID 当成源码版本显示。现改为缺记录时显示「暂无记录」，完整镜像 ID 只保留在服务表「实际镜像 ID」列与该字段的悬停提示中。配套口径：本地构建镜像不带 OCI revision 标签（`GIT_SHA=unknown`），commit 只能来自 `./mogo up` 写入的 `.movo-runtime/deployment.json`；未走该入口的环境（直接 compose up / 离线包）需要补写该文件才能在页面上看到 commit。
 
 ## v0.2.10 - 2026-11-27
