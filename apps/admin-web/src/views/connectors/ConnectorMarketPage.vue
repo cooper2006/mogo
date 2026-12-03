@@ -24,7 +24,7 @@
             style="width: 220px"
             @keyup.enter="load"
           />
-          <n-button secondary :loading="loading" @click="load">{{ t('刷新') }}</n-button>
+          <n-button secondary :loading="loading || installsLoading" @click="refreshCurrent">{{ t('刷新') }}</n-button>
         </div>
       </template>
       <n-tab-pane name="catalog" :tab="t('模板目录')">
@@ -86,33 +86,22 @@
       </n-tab-pane>
 
       <n-tab-pane name="installs" :tab="t('已安装连接器')">
-        <n-spin :show="installsLoading">
+        <n-card>
+          <template #header>
+            <div class="installs-toolbar">
+              <span>{{ t('已安装连接器') }}</span>
+              <span class="mg-caption">{{ t('共 {n} 个', { n: installs.length }) }}</span>
+            </div>
+          </template>
           <n-empty v-if="!installs.length && !installsLoading" :description="t('暂无已安装连接器')" />
-          <n-table v-else :single-line="false" size="small">
-            <thead>
-              <tr>
-                <th>{{ t('名称') }}</th>
-                <th>{{ t('来源') }}</th>
-                <th>{{ t('状态') }}</th>
-                <th>{{ t('最近测试') }}</th>
-                <th>{{ t('安装时间') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in installs" :key="item.toolId">
-                <td>{{ item.name || item.toolId }}</td>
-                <td>
-                  <n-tag size="small" :bordered="false" :type="item.source === 'template' ? 'info' : 'default'">
-                    {{ item.source === 'template' ? (item.templateId || t('模板')) : t('手工创建') }}
-                  </n-tag>
-                </td>
-                <td>{{ item.status === 'active' ? t('启用') : t('停用') }}</td>
-                <td>{{ item.lastTestStatus || '—' }}</td>
-                <td>{{ formatAdminDateTime(item.installedAt, '—') }}</td>
-              </tr>
-            </tbody>
-          </n-table>
-        </n-spin>
+          <n-data-table
+            v-else
+            :columns="installColumns"
+            :data="installs"
+            :loading="installsLoading"
+            :row-key="(row: ConnectorInstallDto) => row.toolId"
+          />
+        </n-card>
       </n-tab-pane>
     </n-tabs>
 
@@ -163,10 +152,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref } from 'vue';
 import {
-  NAlert, NButton, NCard, NEmpty, NForm, NFormItem, NInput, NModal,
-  NSpin, NSwitch, NTable, NTabPane, NTabs, NTag, useMessage,
+  NAlert, NButton, NCard, NDataTable, NEmpty, NForm, NFormItem, NInput, NModal,
+  NSpin, NSwitch, NTabPane, NTabs, NTag, useMessage,
+  type DataTableColumns,
 } from 'naive-ui';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
@@ -191,6 +181,42 @@ const catalog = ref<{ templates: ConnectorTemplateDto[]; categories: string[]; l
   loadIssues: [],
 });
 const installs = ref<ConnectorInstallDto[]>([]);
+
+// 已安装连接器表格列：与模板管理页（NDataTable 默认样式）保持一致。
+const installColumns: DataTableColumns<ConnectorInstallDto> = [
+  {
+    title: t('名称'),
+    key: 'name',
+    render: (row) => row.name || row.toolId,
+  },
+  {
+    title: t('来源'),
+    key: 'source',
+    width: 160,
+    render: (row) => h(
+      NTag,
+      { size: 'small', bordered: false, type: row.source === 'template' ? 'info' : 'default' },
+      { default: () => (row.source === 'template' ? (row.templateId || t('模板')) : t('手工创建')) },
+    ),
+  },
+  {
+    title: t('状态'),
+    key: 'status',
+    width: 100,
+    render: (row) => h(
+      NTag,
+      { size: 'small', bordered: false, type: row.status === 'active' ? 'success' : 'default' },
+      { default: () => (row.status === 'active' ? t('启用') : t('停用')) },
+    ),
+  },
+  { title: t('最近测试'), key: 'lastTestStatus', width: 140, render: (row) => row.lastTestStatus || '—' },
+  {
+    title: t('安装时间'),
+    key: 'installedAt',
+    width: 180,
+    render: (row) => formatAdminDateTime(row.installedAt, '—'),
+  },
+];
 
 const installVisible = ref(false);
 const installTemplate = ref<ConnectorTemplateDto | null>(null);
@@ -260,6 +286,15 @@ async function loadInstalls() {
   }
 }
 
+/** suffix 刷新按钮：按当前标签页刷新，避免「已安装」页点刷新无响应。 */
+async function refreshCurrent() {
+  if (tab.value === 'installs') {
+    await loadInstalls();
+    return;
+  }
+  await load();
+}
+
 function detailOf(error: any): string {
   const detail = error?.response?.data?.detail;
   if (Array.isArray(detail)) return detail.join('；');
@@ -316,6 +351,14 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.installs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
 }
 .notice {
   margin-bottom: 12px;
