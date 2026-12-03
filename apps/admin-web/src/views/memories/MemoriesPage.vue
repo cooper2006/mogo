@@ -271,7 +271,7 @@ function batchArchive() {
 .memories-content { display: grid; gap: 12px; min-width: 0; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.metric-card { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--mg-border); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-xs); }
+.metric-card { display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--mg-border); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-xs); }
 .metric-card span, .metric-card small, .pager-row { color: var(--mg-text-2); }
 .metric-card strong { color: var(--mg-text-1); font-size: 24px; line-height: 1.2; }
 .metric-card strong.danger { color: var(--mg-danger-text); }

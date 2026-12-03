@@ -1,6 +1,6 @@
-.deployment-page { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; height: calc(100dvh - 70px); min-height: 0; min-width: 0; overflow: hidden; padding: 18px; color: var(--mg-text-1); }
+.deployment-page { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; height: calc(100dvh - 70px); min-height: 0; min-width: 0; overflow: hidden; padding: var(--mg-page-padding-y) var(--mg-page-padding-x); color: var(--mg-text-1); }
 .page-actions { display: flex; align-items: center; gap: 10px; }
-.summary-card, .inventory-card { border: 1px solid var(--mg-border); border-radius: 16px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
+.summary-card, .inventory-card { border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
 .summary-card { flex: none; padding: 20px 24px; background: var(--mg-gradient-accent); }
 .summary-state { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; }
 .summary-icon { display: inline-grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 10px; }
@@ -60,5 +60,5 @@
 .manual-copy-card textarea { width: 100%; height: min(50vh, 400px); padding: 12px; border: 1px solid var(--mg-border); border-radius: 8px; background: var(--mg-bg-subtle); color: var(--mg-text-1); font: 12px/1.5 var(--mg-font-mono); resize: vertical; }
 .manual-copy-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 .load-error { margin-top: 4px; }
-.loading-panel { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 260px; border: 1px solid var(--mg-border); border-radius: 16px; background: var(--mg-bg-surface); color: var(--mg-text-3); }
+.loading-panel { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 260px; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); color: var(--mg-text-3); }
 @media (max-width: 900px) { .deployment-page { padding: 12px; } .summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-state { flex-wrap: wrap; } .checked-at { margin-left: 0; } }

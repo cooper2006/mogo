@@ -1135,14 +1135,14 @@ onMounted(reload);
 .model-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .model-config-card {
   min-height: 220px;
-  padding: 16px;
+  padding: 14px;
   border: 1px solid rgba(28, 45, 82, 0.1);
-  border-radius: 8px;
+  border-radius: var(--mg-radius-md);
   background: var(--mg-bg-surface);
   color: inherit;
   text-align: left;

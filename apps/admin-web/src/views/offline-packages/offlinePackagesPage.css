@@ -1,6 +1,6 @@
-.offline-page { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; height: calc(100dvh - 70px); min-height: 0; overflow: hidden; padding: 24px; background: var(--mg-bg-app); color: var(--mg-text-1); }
+.offline-page { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; height: calc(100dvh - 70px); min-height: 0; overflow: hidden; padding: var(--mg-page-padding-y) var(--mg-page-padding-x); background: var(--mg-bg-app); color: var(--mg-text-1); }
 /* 页面标题由布局顶部头部统一渲染：工具栏只保留一行说明 + 操作，避免重复占位 */
-.offline-toolbar { display: flex; flex: none; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 20px; border: 1px solid var(--mg-border); border-radius: 16px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
+.offline-toolbar { display: flex; flex: none; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 20px; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
 .offline-intro { min-width: 0; }
 .offline-toolbar p { margin: 0; color: var(--mg-text-3); font-size: 12px; line-height: 1.5; }
 .offline-toolbar p + p { margin-top: 2px; }
@@ -10,7 +10,7 @@
 .mode-control :deep(.n-switch) { margin-left: 4px; }
 .offline-content { flex: 1; min-height: 0; }
 .offline-content :deep(.n-spin-content) { display: flex; height: 100%; min-height: 0; }
-.offline-card { border: 1px solid var(--mg-border); border-radius: 16px; background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
+.offline-card { border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-card); }
 .tab-card { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .offline-tabs { display: flex; flex: none; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--mg-divider); }
 .offline-tabs button { position: relative; display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 16px 2px; background: none; color: var(--mg-text-3); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
