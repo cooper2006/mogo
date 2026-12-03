@@ -50,7 +50,7 @@
                 :bordered="false"
                 embedded
                 size="small"
-                class="catalog-card"
+                class="mg-grid-card catalog-card"
                 hoverable
                 @click="openDetail(item)"
               >
@@ -236,15 +236,23 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
   margin-left: auto;
 }
 
+/* 表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；
+   留白基准与 MySkillsPage .skill-card 同源（padding 14、min-height 188、hover 上浮）。 */
 .catalog-card {
+  min-height: 188px;
   cursor: pointer;
   height: 100%;
-  transition: box-shadow var(--mg-transition-base), border-color var(--mg-transition-base);
+  transition: border-color var(--mg-transition-base), box-shadow var(--mg-transition-base), transform var(--mg-transition-base);
+}
+
+.catalog-card :deep(.n-card-content) {
+  padding: 14px;
 }
 
 .catalog-card:hover {
-  border-color: var(--mg-brand-soft-border);
-  box-shadow: var(--mg-shadow-md);
+  border-color: var(--mg-brand);
+  box-shadow: var(--mg-shadow-lg);
+  transform: translateY(-2px);
 }
 
 .card-head {

@@ -25,7 +25,7 @@
       {{ t('ontology_grant.disabled_hint', { count: disabledCount }) }}
     </n-alert>
 
-    <n-card :bordered="false" embedded>
+    <n-card class="list-card shell-card" :bordered="false" size="large">
         <n-data-table
           v-if="grants.length"
           :columns="columns"
@@ -137,6 +137,18 @@ onMounted(load)
 </script>
 
 <style scoped>
+/* 卡片表面（圆角 / 描边 / 阴影）由 base.css 的 .shell-card 统一提供 */
+.list-card {
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.list-card :deep(.n-card-content) {
+  display: flex;
+  flex-direction: column;
+}
+
 .ontology-page {
   display: grid;
   gap: var(--mg-space-4);
