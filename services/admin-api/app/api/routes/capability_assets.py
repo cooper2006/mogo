@@ -7,6 +7,7 @@ and are shareable across replicas.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,6 +31,24 @@ _registry = PersistedCapabilityRegistry()
 
 def _get_registry() -> PersistedCapabilityRegistry:
     return _registry
+
+
+logger = logging.getLogger(__name__)
+
+
+async def _audit_write(db: Any, payload: dict[str, Any]) -> None:
+    """Best-effort audit write for capability changes.
+
+    A failed audit insert must not fail the caller, but it must be visible in
+    the logs: a silent gap here hides who registered or changed a capability.
+    """
+    from app.core.ids import generate_hex32_id
+    from app.position_roles.constants import AUDIT_COLLECTION
+
+    try:
+        await db[AUDIT_COLLECTION].insert_one({"_id": generate_hex32_id(), **payload})
+    except Exception as exc:  # noqa: BLE001 - audit sink is a soft dependency
+        logger.warning("capability audit write failed: %s", exc)
 
 
 @router.post("/discover")
@@ -331,7 +350,6 @@ async def register_capability(
     from app.core.ids import generate_hex32_id
     from datetime import datetime, timezone
     from app.services.capability_assets.contract import normalize_contract
-    from app.position_roles.constants import AUDIT_COLLECTION
 
     endpoint = str(payload.get("endpoint") or "").strip()
     method = str(payload.get("method") or "POST").upper().strip()
@@ -386,19 +404,15 @@ async def register_capability(
     )
 
     # audit log
-    try:
-        await db[AUDIT_COLLECTION].insert_one({
-            "_id": generate_hex32_id(),
-            "tenant_id": tenant_id,
-            "actor": actor,
-            "action": "capability.register",
-            "target_type": "capability_asset",
-            "target_id": asset.asset_id,
-            "details": {"name": name, "kind": kind, "endpoint": endpoint, "method": method},
-            "created_at": datetime.now(timezone.utc),
-        })
-    except Exception:
-        pass
+    await _audit_write(db, {
+        "tenant_id": tenant_id,
+        "actor": actor,
+        "action": "capability.register",
+        "target_type": "capability_asset",
+        "target_id": asset.asset_id,
+        "details": {"name": name, "kind": kind, "endpoint": endpoint, "method": method},
+        "created_at": datetime.now(timezone.utc),
+    })
 
     return {"code": 0, "message": "registered", "data": asset.as_dict()}
 
@@ -411,10 +425,8 @@ async def edit_capability(
 ) -> dict[str, Any]:
     """Edit an existing capability asset (FR-5 / FR-6)."""
     from app.core.db import get_db
-    from app.core.ids import generate_hex32_id
     from datetime import datetime, timezone
     from app.services.capability_assets.contract import normalize_contract
-    from app.position_roles.constants import AUDIT_COLLECTION
 
     db = get_db()
     tenant_id = str(current_user.get("tenant_id") or "default")
@@ -497,19 +509,15 @@ async def edit_capability(
         })
 
     # audit
-    try:
-        await db[AUDIT_COLLECTION].insert_one({
-            "_id": generate_hex32_id(),
-            "tenant_id": tenant_id,
-            "actor": actor,
-            "action": "capability.edit",
-            "target_type": "capability_asset",
-            "target_id": asset.asset_id,
-            "details": changes,
-            "created_at": datetime.now(timezone.utc),
-        })
-    except Exception:
-        pass
+    await _audit_write(db, {
+        "tenant_id": tenant_id,
+        "actor": actor,
+        "action": "capability.edit",
+        "target_type": "capability_asset",
+        "target_id": asset.asset_id,
+        "details": changes,
+        "created_at": datetime.now(timezone.utc),
+    })
 
     return {"code": 0, "message": "updated", "data": asset.as_dict()}
 

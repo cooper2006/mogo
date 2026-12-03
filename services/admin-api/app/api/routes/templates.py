@@ -17,6 +17,7 @@ GET 无副作用；跨租户 fail-closed（FR-008）。
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -47,6 +48,8 @@ from app.services.templates import (
 from app.services.templates.model import make_template_id, utcnow
 
 router = APIRouter(tags=["templates"])
+
+logger = logging.getLogger(__name__)
 
 
 class TemplatePayload(BaseModel):
@@ -271,8 +274,8 @@ async def clone_endpoint(
         await record_skill_call(
             get_db(), tenant_id=tenant_id, skill_key=template.template_id, adopted=1
         )
-    except Exception:  # noqa: BLE001 - 016 监控面写入失败不阻断克隆（软依赖）
-        pass
+    except Exception as exc:  # noqa: BLE001 - 016 监控面写入失败不阻断克隆（软依赖）
+        logger.warning("clone quality signal write failed (template=%s): %s", template.template_id, exc)
 
     return {
         "code": 0,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -14,6 +15,8 @@ from app.system_audit.repository import SystemAuditRepository
 
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 
 async def _skill_build_digests(skill_id: str, current_user: dict) -> list[str]:
@@ -53,7 +56,7 @@ async def skill_dependency_record(skill_id: str, record_id: str, current_user: d
                 "target": skill_id, "result": "success", "status_code": 200,
                 "preparation_id": record_id,
             })
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - audit sink must not break the read
+            logger.warning("preparation-record audit write failed: %s", exc)
         return record
     raise HTTPException(status_code=404, detail="preparation_record_not_found")

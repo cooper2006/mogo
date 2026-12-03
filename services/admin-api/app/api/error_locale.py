@@ -137,7 +137,6 @@ _ENGLISH_DETAILS = {
     "请先在 HTTP 工具中声明文本入参，并选择用户问题传入字段": "Declare a text input in the HTTP tool and select the field for the user's question",
     "请先选择本企业已启用的工具": "Select an enabled tool from this organization first",
     "请填写姓名": "Enter a name",
-    "请填写登录名": "Enter a login name",
     "请选择有效的向量模型": "Choose a valid embedding model",
     "请选择有效的重排模型": "Choose a valid rerank model",
     "请选择此 MCP 服务中已启用的检索工具": "Choose an enabled retrieval tool from this MCP service",
