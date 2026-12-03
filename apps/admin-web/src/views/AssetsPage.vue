@@ -3,7 +3,7 @@ import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { NCard, NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
+import { NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
 import PageIntro from '../components/PageIntro.vue';
 import { fetchCapabilities, fetchEmployeeAssets, fetchDagAssets, type CapabilityAsset, type EmployeeAsset, type DagAsset } from '../api/capabilities';
 import { fetchTemplates, type TemplateSummary } from '../api/templates';
@@ -243,7 +243,7 @@ onMounted(loadAll);
     />
 
     <div v-else class="asset-grid">
-      <NCard v-for="row in filteredRows" :key="row.key" size="small" hoverable class="asset-card">
+      <div v-for="row in filteredRows" :key="row.key" class="asset-card mg-grid-card">
         <div class="asset-row">
           <div class="asset-main">
             <div class="asset-name">{{ row.name }}</div>
@@ -269,7 +269,7 @@ onMounted(loadAll);
           <NButton size="tiny" quaternary @click="goPortalListing(row)">{{ t('上架') }}</NButton>
           <NButton size="tiny" quaternary @click="goPortalApproval(row)">{{ t('申领') }}</NButton>
         </div>
-      </NCard>
+      </div>
     </div>
   </div>
   <RegisterCapabilityDialog v-model:show="showRegister" @registered="loadAll" />
@@ -334,13 +334,22 @@ onMounted(loadAll);
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
 }
 
+/* 网格卡表面统一走 base.css 的 .mg-grid-card（10px 圆角 + shadow-sm），
+ * 此处只补网格卡基准留白（14px / gap 10 / min-height 188）与 hover 抬升。 */
 .asset-card {
-  transition: box-shadow var(--mg-transition-fast), border-color var(--mg-transition-fast);
+  min-height: 188px;
+  padding: 14px;
+  gap: 10px;
+  transition:
+    border-color var(--mg-transition-fast),
+    box-shadow var(--mg-transition-fast),
+    transform var(--mg-transition-fast);
 }
 
 .asset-card:hover {
   border-color: var(--mg-brand-soft-border);
-  box-shadow: var(--mg-shadow-md);
+  box-shadow: var(--mg-shadow-raised-hover);
+  transform: translateY(-2px);
 }
 
 .asset-row {
@@ -390,7 +399,7 @@ onMounted(loadAll);
   display: flex;
   align-items: center;
   gap: var(--mg-space-2);
-  margin-top: var(--mg-space-3);
+  margin-top: auto;
   padding-top: var(--mg-space-3);
   border-top: 1px solid var(--mg-divider);
 }
