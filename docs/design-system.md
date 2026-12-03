@@ -159,14 +159,14 @@ export function readToken(name: string, depth = 0): string {
       </template>
     </PageIntro>
 
-    <n-card :bordered="false" size="small" :title="t('列表')">
+    <n-card class="list-card shell-card" :bordered="false" size="large" :title="t('列表')">
       <!-- 内容 -->
     </n-card>
   </div>
 </template>
 ```
 
-容器三选一：
+ 容器三选一；主内容卡统一 `size="large"`（内容区 padding 32px / 24px，带标题时由卡头提供上留白），`size="small"` 只允许用于网格 / 表格内的紧凑卡（如 `.mg-grid-card` 申领卡）：
 
 | 类 | 场景 |
 | --- | --- |

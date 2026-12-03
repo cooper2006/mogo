@@ -348,7 +348,7 @@ defineExpose({ reload: load });
       </NSpace>
     </NAlert>
 
-    <NCard class="shell-card" :bordered="false" size="small">
+    <NCard class="shell-card" :bordered="false" size="large">
       <template #header>
         <NSpace align="center" justify="space-between">
           <span>{{ t('审批队列') }}</span>
