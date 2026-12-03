@@ -165,7 +165,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div>
+  <div class="mg-page">
     <PageIntro
       :title="t('模板管理')"
       description="员工 / SOP 模板发布（032 门禁）与克隆副本；上架/下架统一在「资产上架」菜单操作。"
