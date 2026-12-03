@@ -26,18 +26,14 @@
     </n-alert>
 
     <n-card :bordered="false" embedded>
-      <n-spin :show="loading">
         <n-data-table
           v-if="grants.length"
           :columns="columns"
           :data="grants"
-          :bordered="false"
-          size="small"
-          :paginate-single-page="false"
-          :pagination="pagination"
+          :loading="loading"
+          :row-key="rowKey"
         />
         <n-empty v-else-if="!loading && !degraded" :description="t('ontology_grant.empty')" />
-      </n-spin>
     </n-card>
 
     <p class="footnote muted">
@@ -49,7 +45,7 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
 import { formatAppDateTime } from '../composables/appTimezone'
-import { NAlert, NButton, NCard, NDataTable, NEmpty, NIcon, NSpin, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NAlert, NButton, NCard, NDataTable, NEmpty, NIcon, NTag, useMessage, type DataTableColumns } from 'naive-ui'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../composables/i18n'
 import {
@@ -67,7 +63,6 @@ const grants = ref<MyOntologyGrant[]>([])
 const degraded = ref(false)
 const disabledCount = ref(0)
 
-const pagination = { pageSize: 20, showSizePicker: true, pageSizes: [10, 20, 50] }
 
 const modeLabel = (mode: OntologyAccessMode) => {
   if (mode === 'write') return t('ontology_grant.mode_write')
@@ -81,11 +76,13 @@ const modeTagType = (mode: OntologyAccessMode) => {
   return 'default'
 }
 
+const rowKey = (row: MyOntologyGrant) => `${row.ontologyId}:${row.subjectType}:${row.priority}`
+
 const columns: DataTableColumns<MyOntologyGrant> = [
   {
     title: t('ontology_grant.column_ontology'),
     key: 'ontologyId',
-    render: row => h('strong', row.ontologyId),
+    ellipsis: { tooltip: true },
   },
   {
     title: t('ontology_grant.column_mode'),
