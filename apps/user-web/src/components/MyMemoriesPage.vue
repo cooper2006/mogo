@@ -340,7 +340,7 @@ async function requestPromote(row: MemoryItem) {
 </script>
 
 <style scoped>
-.memories-page { display: grid; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; }
+.memories-page { display: grid; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; align-content: start; }
 .metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .metric-card { border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); box-shadow: var(--mg-shadow-xs); }
 .metric-label { color: var(--mg-text-2); font-size: 12px; line-height: 1.3; }
