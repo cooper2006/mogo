@@ -94,6 +94,7 @@ export const orchestrationMessages = {
   },
   // 属性面板占位符（此前直接写英文 "node_id" 等，未跟随语言）
   'orchestration.prop.node_id_placeholder': { zh: '请输入节点 ID', en: 'Node ID' },
+  'orchestration.prop.node_select_placeholder': { zh: '选择节点', en: 'Select Node' },
   'orchestration.prop.condition_placeholder': {
     zh: '如 completed_children_count < 3',
     en: 'e.g. completed_children_count < 3',

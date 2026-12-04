@@ -52,6 +52,12 @@ const declaredMode = computed<MultiAgentMode | undefined>(() =>
   props.node ? declaredMultiAgentMode(props.node) : undefined,
 )
 
+/** 044 debate：排除当前节点，避免把辩论节点自身选成正反方或裁决方。 */
+const debateNodeOptions = computed(() => {
+  const currentId = props.node?.id
+  return currentId ? props.nodeOptions.filter((option) => option.value !== currentId) : props.nodeOptions
+})
+
 const unknownKeys = computed(() => {
   if (!props.node) return []
   return Object.keys(props.node.data).filter((key) => !KNOWN_FIELDS.has(key) && key !== 'unknown')
@@ -150,29 +156,38 @@ const multiAgentOptions: Array<{ label: string; value: MultiAgentMode }> = [
     <template v-if="declaredMode === 'debate'">
       <div class="field">
         <span class="label">{{ t('orchestration.prop.debate_pro') }}</span>
-        <n-input
-          :value="node.data.pro"
+        <n-select
+          :value="node.data.pro || null"
+          :options="debateNodeOptions"
+          clearable
+          filterable
           size="small"
-          :placeholder="t('orchestration.prop.node_id_placeholder')"
-          @update:value="(v: string) => apply({ pro: v || undefined })"
+          :placeholder="t('orchestration.prop.node_select_placeholder')"
+          @update:value="(v: string | null) => apply({ pro: v || undefined })"
         />
       </div>
       <div class="field">
         <span class="label">{{ t('orchestration.prop.debate_con') }}</span>
-        <n-input
-          :value="node.data.con"
+        <n-select
+          :value="node.data.con || null"
+          :options="debateNodeOptions"
+          clearable
+          filterable
           size="small"
-          :placeholder="t('orchestration.prop.node_id_placeholder')"
-          @update:value="(v: string) => apply({ con: v || undefined })"
+          :placeholder="t('orchestration.prop.node_select_placeholder')"
+          @update:value="(v: string | null) => apply({ con: v || undefined })"
         />
       </div>
       <div class="field">
         <span class="label">{{ t('orchestration.prop.debate_arbiter') }}</span>
-        <n-input
-          :value="node.data.arbiter"
+        <n-select
+          :value="node.data.arbiter || null"
+          :options="debateNodeOptions"
+          clearable
+          filterable
           size="small"
-          :placeholder="t('orchestration.prop.node_id_placeholder')"
-          @update:value="(v: string) => apply({ arbiter: v || undefined })"
+          :placeholder="t('orchestration.prop.node_select_placeholder')"
+          @update:value="(v: string | null) => apply({ arbiter: v || undefined })"
         />
       </div>
     </template>
