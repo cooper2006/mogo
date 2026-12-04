@@ -330,6 +330,8 @@ onMounted(loadAll);
 
 .asset-grid {
   display: grid;
+  padding-top: 2px;
+  margin-top: -2px;
   gap: var(--mg-space-3);
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
 }

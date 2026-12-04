@@ -94,6 +94,7 @@ const filtered = computed(() => {
 .filter-toolbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .list-body{flex:1;min-height:0;overflow:auto}
 .plugin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.plugin-grid{padding-top:2px;margin-top:-2px}
 .plugin-card{min-height:188px;padding:14px;border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-sm);display:flex;flex-direction:column;gap:10px;transition:border-color .2s,box-shadow .2s,transform .2s}
 .plugin-card:hover{border-color:var(--mg-brand);box-shadow:var(--mg-shadow-lg);transform:translateY(-2px)}
 .plugin-card-disabled{background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-subtle))}

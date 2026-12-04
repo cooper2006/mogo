@@ -32,7 +32,7 @@
 
         <div class="list-body">
           <n-spin :show="loading">
-            <n-grid v-if="filteredItems.length" :cols="gridCols" :x-gap="12" :y-gap="12" responsive="screen">
+            <n-grid v-if="filteredItems.length" class="catalog-grid" :cols="gridCols" :x-gap="12" :y-gap="12" responsive="screen">
               <n-gi v-for="item in filteredItems" :key="`${item.asset_type}:${item.asset_key}`">
                 <n-card
                   :bordered="false"
@@ -285,6 +285,11 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
 .mine-body {
   display: flex;
   flex-direction: column;
+}
+
+.catalog-grid {
+  padding-top: 2px;
+  margin-top: -2px;
 }
 
 /* 卡片表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；
