@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { VueFlow, useVueFlow, type Node, type Edge, type Connection, MarkerType } from '@vue-flow/core'
+import { VueFlow, useVueFlow, Handle, Position, type Node, type Edge, type Connection, MarkerType } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
@@ -484,6 +484,8 @@ onMounted(async () => {
                 class="flow-node"
                 :class="[`flow-node--${nodeKind(nodeProps)}`, { 'flow-node--selected': nodeProps.selected }]"
               >
+                <Handle type="target" :position="Position.Left" class="canvas-handle canvas-handle--target" />
+                <Handle type="source" :position="Position.Right" class="canvas-handle canvas-handle--source" />
                 <span class="flow-node__label">{{ nodeLabel(nodeProps) }}</span>
                 <span v-if="nodeKind(nodeProps) === 'condition'" class="flow-node__expr">
                   {{ nodeCondition(nodeProps) }}
@@ -658,6 +660,7 @@ onMounted(async () => {
   min-width: 96px;
   font-size: var(--mg-font-size-xs);
   box-shadow: var(--mg-shadow-xs);
+  position: relative;
 }
 
 .flow-node--selected {
@@ -716,6 +719,22 @@ onMounted(async () => {
 .side-panel {
   padding: var(--mg-space-3);
   overflow: auto;
+}
+
+.canvas-host :deep(.flow-node .vue-flow__handle.canvas-handle) {
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--mg-bg-surface);
+  background: var(--mg-brand);
+}
+
+.canvas-host :deep(.flow-node .vue-flow__handle.canvas-handle--target) {
+  background: var(--mg-accent-violet-text);
+}
+
+.canvas-host :deep(.flow-node .vue-flow__handle.canvas-handle:hover) {
+  box-shadow: 0 0 0 3px var(--mg-brand-soft);
 }
 
 .side-panel__actions {
