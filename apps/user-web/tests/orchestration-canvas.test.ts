@@ -74,6 +74,17 @@ function engineNodeIds(doc: EngineDocument): string[] {
   assert.equal(back.nodes[1].data.timeout, 60)
   console.log('  ok  T028-1 画布 → 引擎 → 画布 拓扑与节点属性零丢失')
 }
+{
+  const source = canvas([node('approval', 'humanApproval', { approver: 'u-1', approverName: '周婷' })], [])
+  const engine = canvasToEngineDocument(source)
+  assert.equal(engine.nodes[0].payload?.['approver'], 'u-1')
+  assert.equal(engine.nodes[0].payload?.['approverName'], undefined, '审批人展示名不得进入引擎 payload')
+
+  const back = engineDocumentToCanvas(engine)
+  assert.equal(back.nodes[0].data.approver, 'u-1')
+  assert.equal(back.nodes[0].data.approverName, '周婷', '重新打开节点必须从 x_canvas 还原审批人展示名')
+  console.log('  ok  050 转人工节点审批人展示名经 x_canvas 往返保留')
+}
 
 // ------------------------------------------------------------------ T028-2 手写 YAML（competitor_deep_dive 形状）
 

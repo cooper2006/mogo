@@ -80,6 +80,8 @@ export interface CanvasNodeData {
   outputKey?: string;
   /** 050 转人工节点：审批人 user_id（必填，loader 加载期 fail-closed 校验存在）。 */
   approver?: string;
+  /** 050 转人工节点：审批人展示名（仅画布投影，避免重新选中后回退为 user_id）。 */
+  approverName?: string;
   /** 050 转人工节点：审批说明（进待办与审计，可选）。 */
   prompt?: string;
   /** 050 转人工节点：驳回分支节点 id（可选，须为本节点的直接依赖）。 */
@@ -307,7 +309,14 @@ export function canvasToEngineDocument(canvas: CanvasDocument): EngineDocument {
       depends_on: incoming.length ? incoming : undefined,
       payload: {
         ...enginePayload(node),
-        x_canvas: { kind: node.kind, label: node.data.label, multiAgentMode: declaredMultiAgentMode(node) },
+        x_canvas: {
+          kind: node.kind,
+          label: node.data.label,
+          multiAgentMode: declaredMultiAgentMode(node),
+          ...(node.kind === 'humanApproval' && node.data.approverName
+            ? { approverName: node.data.approverName }
+            : {}),
+        },
       },
     };
     // 044：协议声明必须落在**节点顶层**——010 loader 只从 `raw["mode"]` 读，
@@ -413,6 +422,7 @@ function nodeDataFrom(
     con: pickString('con'),
     arbiter: pickString('arbiter'),
     approver: pickString('approver'),
+    approverName: canvas?.approverName,
     prompt: pickString('prompt'),
     onReject: pickString('on_reject'),
   };

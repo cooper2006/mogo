@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import type { PropType } from 'vue'
 import { NInput, NInputNumber, NSelect, NDivider, NTag, NAlert, NButton } from 'naive-ui'
 import { t } from '../../composables/i18n'
@@ -43,6 +43,7 @@ const KNOWN_FIELDS = new Set([
   'con',
   'arbiter',
   'approver',
+  'approverName',
   'prompt',
   'onReject',
 ])
@@ -67,35 +68,26 @@ function apply(patch: Record<string, unknown>) {
   emit('patch', patch)
 }
 
-// 050 转人工节点：审批人由选择器写入（不再手输 user_id），仅 UI 态保留展示名。
+// 050 转人工节点：审批人由选择器写入；展示名随画布元数据保存，重新选中仍可回显。
 const showApproverPicker = ref(false)
-const selectedApproverName = ref('')
 
 const approverId = computed<string>(() => props.node?.data.approver || '')
+const approverName = computed<string>(() => props.node?.data.approverName || '')
 const approverDisplay = computed<string>(() => {
   if (!approverId.value) return ''
-  return selectedApproverName.value || approverId.value
+  return approverName.value || approverId.value
 })
-
-watch(
-  () => props.node?.id,
-  () => {
-    selectedApproverName.value = ''
-  },
-)
 
 function openApproverPicker(): void {
   showApproverPicker.value = true
 }
 
 function onApproverSelected(payload: { id: string; name: string }): void {
-  apply({ approver: payload.id })
-  selectedApproverName.value = payload.name
+  apply({ approver: payload.id, approverName: payload.name })
 }
 
 function clearApprover(): void {
-  apply({ approver: undefined })
-  selectedApproverName.value = ''
+  apply({ approver: undefined, approverName: undefined })
 }
 
 const multiAgentOptions: Array<{ label: string; value: MultiAgentMode }> = [

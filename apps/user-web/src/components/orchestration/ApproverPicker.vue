@@ -17,7 +17,7 @@ import { t } from '../../composables/i18n'
  * 子树过滤 + 关键字搜索)，但改为「单选一个 user_id」用于审批人，不再走项目成员
  * 保存逻辑。鉴权 token 取自 localStorage('auth_token')，与 App.vue 写入口径一致。
  *
- * emit select 携带 { id, name }；调用方只把 id 写回 node.data.approver，name 仅 UI 态。
+ * emit select 携带 { id, name }；调用方把 id 写入 node.data.approver，name 存入画布元数据用于回显。
  */
 const props = defineProps<{
   show: boolean
