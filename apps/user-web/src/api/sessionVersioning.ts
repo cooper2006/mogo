@@ -52,7 +52,7 @@ export interface PresenceView {
 }
 
 export function sessionVersionUrl(sessionId: string) {
-  return `/askai-api/api/sessions/${encodeURIComponent(sessionId)}`
+  return `/askai-api/api/v1/sessions/${encodeURIComponent(sessionId)}`
 }
 
 export async function commitSession(

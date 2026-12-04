@@ -68,7 +68,7 @@ export function useBrowserWorkspace(options: BrowserWorkspaceOptions) {
     const url = intervention?.url || ''
     if (!domain && !url) return
     const purpose = intervention?.category.toLowerCase() === 'login' ? 'login' : 'user_interaction'
-    void browserCommand('/askai-api/api/browser/show', { domain, url, purpose })
+    void browserCommand('/askai-api/api/v1/browser/show', { domain, url, purpose })
     isPreviewExpanded.value = true
   }
 

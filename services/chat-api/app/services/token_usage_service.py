@@ -9,6 +9,7 @@ from typing import Any, Dict
 from app.core.db import get_db
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
 from app.token_usage.status import REQUEST_STATUS_VALUES, normalize_request_status
+from app.api.time_utils import parse_utc_datetime
 
 
 class TokenUsageService:
@@ -25,20 +26,9 @@ class TokenUsageService:
     ) -> Dict[str, Any]:
         db = get_db()
         coll = db.token_usage_logs
-        session_ids = await self._load_visible_session_ids(user_id=user_id, tenant_id=tenant_id)
-        if not session_ids:
-            return {
-                "summary": self._summary_defaults(),
-                "items": [],
-                "offset": max(int(offset or 0), 0),
-                "limit": max(min(int(limit or 20), 100), 1),
-                "total": 0,
-                "has_more": False,
-            }
         match = self._build_match(
             user_id=user_id,
             tenant_id=tenant_id,
-            session_ids=session_ids,
             query=query,
             stage=stage,
             status=status,
@@ -113,15 +103,14 @@ class TokenUsageService:
         *,
         user_id: str,
         tenant_id: str | None,
-        session_ids: list[str],
         query: str,
         stage: str,
         status: str,
     ) -> Dict[str, Any]:
-        base: Dict[str, Any] = {
-            "user_id": str(user_id or "").strip(),
-            "session_id": {"$in": session_ids},
-        }
+        # 可见性边界只取 user_id + tenant：DSH 会话的 session_id 是运行时 id
+        # （dsh-<uuid>），与 chat_sessions._id 不同源，拿它做白名单会把 DSH
+        # 会话的全部用量过滤掉（实测 2026-12-03 /usage 恒 0，库里该用户 90 条）。
+        base: Dict[str, Any] = {"user_id": str(user_id or "").strip()}
         if str(stage or "").strip():
             base["stage"] = str(stage).strip()
         match = add_tenant_scope(base, resolve_tenant_id(tenant_id))
@@ -314,13 +303,16 @@ class TokenUsageService:
             row_completion = int(row.get("completion_tokens") or 0)
             row_calls = int(row.get("calls") or 0)
             created_at = row.get("created_at")
+            # PanWeiDB 的时间列以 ISO 字符串读回，只判 isinstance(datetime) 会让
+            # 「近 24h」恒 0（实测 2026-12-03 用户端 /usage 已有 88 条记录仍显示 0）。
+            row_time = parse_utc_datetime(created_at)
             total_tokens += row_total
             prompt_tokens += row_prompt
             completion_tokens += row_completion
             internal_calls += row_calls
-            if created_at and (last_called_at is None or created_at > last_called_at):
-                last_called_at = created_at
-            if isinstance(created_at, datetime) and created_at >= recent_threshold:
+            if row_time and (last_called_at is None or row_time > last_called_at):
+                last_called_at = row_time
+            if row_time and row_time >= recent_threshold:
                 recent_calls += 1
                 recent_tokens += row_total
                 recent_internal_calls += row_calls

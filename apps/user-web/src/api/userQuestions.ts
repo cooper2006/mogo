@@ -1,7 +1,7 @@
 import type { DshPendingQuestion, DshQuestionAnswer } from '../platform/types'
 
 function endpoint(conversationId: string, suffix = ''): string {
-  return `/askai-api/api/dsh/conversations/${encodeURIComponent(conversationId)}/questions${suffix}`
+  return `/askai-api/api/v1/dsh/conversations/${encodeURIComponent(conversationId)}/questions${suffix}`
 }
 
 export async function listUserQuestions(conversationId: string, token: string): Promise<DshPendingQuestion[]> {

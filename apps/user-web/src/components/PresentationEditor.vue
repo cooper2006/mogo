@@ -1890,7 +1890,7 @@ function addIconToCanvas(
   const canvas = fc
   const ocW = Math.max(Math.round(width), 8) * 2
   const ocH = Math.max(Math.round(height), 8) * 2
-  const svgUrl = `/askai-api/api/icons/${encodeURIComponent(iconName)}.svg?color=${colorHex}`
+  const svgUrl = `/askai-api/api/v1/icons/${encodeURIComponent(iconName)}.svg?color=${colorHex}`
   const img = new Image()
   img.crossOrigin = 'anonymous'
   img.onload = () => {
@@ -1943,7 +1943,7 @@ function addChartToCanvas(
     page_background: theme.page_background || '#ffffff',
   }
   if (chartType) {
-    fetch('/askai-api/api/documents/render-chart-svg', {
+    fetch('/askai-api/api/v1/documents/render-chart-svg', {
       method: 'POST',
       headers: authenticatedJsonHeaders(),
       body: JSON.stringify({

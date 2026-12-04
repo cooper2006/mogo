@@ -124,7 +124,7 @@ export async function listTokenUsage(
   options: TokenUsageListOptions = {}
 ): Promise<TokenUsagePage> {
   const query = buildTokenUsageQuery(userId, options)
-  const response = await client.get(`/askai-api/api/token-usage?${query.toString()}`, {
+  const response = await client.get(`/askai-api/api/v1/token-usage?${query.toString()}`, {
     headers: tokenUsageHeaders(options),
   })
   return normalizeUsagePage(response.data?.data, options)

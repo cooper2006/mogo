@@ -1,7 +1,7 @@
 import { createApiClient } from './client'
 import { installAuthExpiryInterceptor } from './authExpiry'
 
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 120000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 120000 })
 installAuthExpiryInterceptor(api)
 
 function dataOf<T>(res: { data?: any }): T {

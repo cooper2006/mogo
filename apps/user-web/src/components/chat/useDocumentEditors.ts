@@ -67,7 +67,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
         if (debugEnabled) {
           console.log('[doc-editor] fetching markdown', mdDoc.object_path)
         }
-        const resp = await fetch('/askai-api/api/documents/fetch', {
+        const resp = await fetch('/askai-api/api/v1/documents/fetch', {
           method: 'POST',
           headers: authenticatedJsonHeaders(),
           body: JSON.stringify({
@@ -106,7 +106,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
     }
     if (documentEditorContent.value) {
       try {
-        const renewResp = await fetch('/askai-api/api/documents/refresh-markdown-urls', {
+        const renewResp = await fetch('/askai-api/api/v1/documents/refresh-markdown-urls', {
           method: 'POST',
           headers: authenticatedJsonHeaders(),
           body: JSON.stringify({
@@ -142,7 +142,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
       return
     }
     try {
-      const resp = await fetch('/askai-api/api/documents/fetch', {
+      const resp = await fetch('/askai-api/api/v1/documents/fetch', {
         method: 'POST',
         headers: authenticatedJsonHeaders(),
         body: JSON.stringify({
@@ -238,7 +238,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
     const filename = doc.filename || doc.title || 'document'
     if (doc.object_path) {
       try {
-        const resp = await fetch('/askai-api/api/documents/fetch', {
+        const resp = await fetch('/askai-api/api/v1/documents/fetch', {
           method: 'POST',
           headers: authenticatedJsonHeaders(),
           body: JSON.stringify({

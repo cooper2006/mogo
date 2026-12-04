@@ -20,7 +20,7 @@ export type UploadedDocument = {
 }
 
 const client = axios.create({
-  baseURL: '/askai-api/api',
+  baseURL: '/askai-api/api/v1',
   timeout: 120000,
 })
 installAuthExpiryInterceptor(client)

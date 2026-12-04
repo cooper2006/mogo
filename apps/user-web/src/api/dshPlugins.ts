@@ -46,7 +46,7 @@ export interface PluginPreflight {
 }
 
 type Response<T> = { code: number; data: T }
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 330000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 330000 })
 const path = '/dsh-plugins/personal'
 
 export async function getPluginExecutionAccess(): Promise<boolean> {

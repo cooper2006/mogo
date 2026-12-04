@@ -1,6 +1,6 @@
 import { createApiClient } from './client'
 
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 120000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 120000 })
 const dataOf = <T>(res: { data?: any }): T => res.data?.data ?? res.data
 
 export interface KnowledgeDirectory { id: string; name: string; parentId: string; count: number; children: KnowledgeDirectory[] }

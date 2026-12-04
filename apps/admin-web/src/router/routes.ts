@@ -474,7 +474,7 @@ export const appRoutes: RouteRecordRaw[] = [
         path: '/settings/external-search',
         name: 'ExternalSearchSettings',
         component: () => import('@/views/settings/ExternalSearchSettingsPage.vue'),
-        meta: { title: '设置', hideInMenu: true },
+        meta: { title: '外部搜索', hideInMenu: true },
       },
       {
         path: '/settings/knowledge',

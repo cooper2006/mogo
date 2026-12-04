@@ -1444,3 +1444,28 @@ def test_column_sync_sql_leaves_jsonb_columns_raw() -> None:
     sql = _column_sync_sql("s1.doc", "config", "config")
 
     assert sql == "s1.doc #> '{config}'"
+
+
+@pytest.mark.asyncio
+async def test_insert_one_maps_unique_violation_to_duplicate_key_error():
+    """Business unique-index races must surface as pymongo DuplicateKeyError.
+
+    Scheduled-task idempotency relies on ``except DuplicateKeyError``. PanWeiDB
+    raises ``psycopg.errors.UniqueViolation`` for the same race, so without the
+    mapping the dispatcher loop treats a harmless duplicate as a fatal error
+    and every scheduled run is reported as failed.
+    """
+    from psycopg.errors import UniqueViolation
+    from pymongo.errors import DuplicateKeyError
+
+    from app.core.pg_compat import PgCollection
+
+    coll = PgCollection(_FakePool(), "scheduled_job_runs", "public")
+
+    async def _raise(sql, params):
+        raise UniqueViolation('duplicate key value violates unique constraint "scheduled_runs_idempotency"')
+
+    coll._execute = _raise  # type: ignore[assignment]
+    with pytest.raises(DuplicateKeyError) as exc_info:
+        await coll.insert_one({"job_id": "j1", "scheduled_for": "2026-12-03T00:00:00Z"})
+    assert "scheduled_runs_idempotency" in str(exc_info.value)

@@ -1,4 +1,4 @@
-// Fetch-based SSE client for GET /askai-api/api/sessions/{id}/live.
+// Fetch-based SSE client for GET /askai-api/api/v1/sessions/{id}/live.
 //
 // Protocol rules implemented here (fixed by the session-sharing plan Scope):
 // - bearer token only in the Authorization header, never in the URL
@@ -105,7 +105,7 @@ export const SESSION_LIVE_RECONNECT_SCHEDULE_MS = [1000, 2000, 4000, 8000, 15_00
 /** Control-frame responses a pane may reopen past immediately. */
 export const SESSION_LIVE_CONTROL_FRAME_CAP = 3
 const RECONNECT_JITTER_RATIO = 0.2
-const LIVE_PATH = '/askai-api/api/sessions'
+const LIVE_PATH = '/askai-api/api/v1/sessions'
 const RETRYABLE_STATUS_FLOOR = 500
 const THREAD_CHANGED_REASONS: readonly SessionLiveThreadChangedReason[] = [
   'cursor_gap',

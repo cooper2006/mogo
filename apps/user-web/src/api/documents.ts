@@ -21,7 +21,7 @@ const client = createApiClient({
 })
 
 export async function renderDocument(payload: RenderDocumentRequest): Promise<RenderDocumentResponse> {
-  const response = await client.post('/askai-api/api/documents/render', payload)
+  const response = await client.post('/askai-api/api/v1/documents/render', payload)
   return response.data?.data
 }
 
@@ -33,12 +33,12 @@ export type RenderPresentationPptxRequest = {
 }
 
 export async function renderPresentationPptx(payload: RenderPresentationPptxRequest): Promise<RenderDocumentResponse> {
-  const response = await client.post('/askai-api/api/documents/render-presentation-pptx', payload)
+  const response = await client.post('/askai-api/api/v1/documents/render-presentation-pptx', payload)
   return response.data?.data
 }
 
 export async function fetchBlueprintJson(userId: string, objectPath: string): Promise<any> {
-  const response = await client.post('/askai-api/api/documents/fetch', {
+  const response = await client.post('/askai-api/api/v1/documents/fetch', {
     user_id: userId,
     object_path: objectPath,
   })
@@ -46,7 +46,7 @@ export async function fetchBlueprintJson(userId: string, objectPath: string): Pr
 }
 
 export async function fetchDocxEditSource(userId: string, objectPath: string): Promise<string> {
-  const response = await client.post('/askai-api/api/documents/edit-source', {
+  const response = await client.post('/askai-api/api/v1/documents/edit-source', {
     user_id: userId,
     object_path: objectPath,
   })
@@ -58,11 +58,11 @@ export async function saveBlueprint(payload: {
   blueprint_object_path: string
   blueprint: any
 }): Promise<{ object_path: string; url: string }> {
-  const response = await client.post('/askai-api/api/documents/save-blueprint', payload)
+  const response = await client.post('/askai-api/api/v1/documents/save-blueprint', payload)
   return response.data?.data
 }
 
 export async function signDocument(payload: { user_id: string; object_path: string; expires?: number }): Promise<{ url: string }> {
-  const response = await client.post('/askai-api/api/documents/sign', payload)
+  const response = await client.post('/askai-api/api/v1/documents/sign', payload)
   return response.data?.data
 }

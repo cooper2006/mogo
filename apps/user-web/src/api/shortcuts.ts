@@ -1,6 +1,6 @@
 import { createApiClient } from './client'
 
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 30000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 30000 })
 
 export type ShortcutEntryType = 'prompt' | 'skill'
 

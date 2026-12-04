@@ -16,7 +16,7 @@
 
     <n-card class="list-card shell-card" :bordered="false" size="large">
       <n-alert
-        v-if="orgQuota === 0 && instances.length > 0"
+        v-if="orgQuota === 0 && !orgQuotaUnlimited && instances.length > 0"
         type="warning"
         closable
         class="quota-warning-alert"
@@ -415,6 +415,7 @@ const defaultForm = (): ModelForm => ({
 
 const form = ref<ModelForm>(defaultForm());
 const orgQuota = ref<number | null>(null);
+const orgQuotaUnlimited = ref(false);
 
 
 const statusOptions = computed(() => [
@@ -942,6 +943,7 @@ async function reload() {
     groups.value = groupRows;
     if (allocationOverview) {
       orgQuota.value = allocationOverview.orgPolicy.totalTokens;
+      orgQuotaUnlimited.value = Boolean(allocationOverview.orgPolicy.unlimited);
     }
   } catch (error) {
     window.alert(readError(error, t('模型配置加载失败')));

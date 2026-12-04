@@ -1,6 +1,6 @@
 /**
  * /research 调研服务层 —— 门禁 001 端到端验收已通过，改为走真接口
- * /askai-api/api/chat/completions（前端登录态 auth_token）。返回结构与 mock 层一致，
+ * /askai-api/api/v1/chat/completions（前端登录态 auth_token）。返回结构与 mock 层一致，
  * 页面与四章渲染不感知差异。数据源由 researchConfig 控制，切换时无需改代码重构。
  */
 
@@ -32,7 +32,7 @@ export interface ResearchConfig {
 
 export const researchConfig: ResearchConfig = {
     useMock: false,
-    endpoint: '/askai-api/api/chat/completions',
+    endpoint: '/askai-api/api/v1/chat/completions',
     version: '1.0.0'
 }
 
@@ -144,7 +144,7 @@ async function mockReport(subject: string, selected?: ChapterKey[]): Promise<Res
 /**
  * 统一入口：竞品名 → ResearchReport。
  * opts.chapter 可按需指定生成哪些章节（不传则全量四章）。
- * researchConfig.useMock 为 false 时走真接口 /askai-api/api/chat/completions。
+ * researchConfig.useMock 为 false 时走真接口 /askai-api/api/v1/chat/completions。
  */
 export async function generateResearch(
     subject: string,
@@ -154,7 +154,7 @@ export async function generateResearch(
     return realReport(subject, opts?.chapter)
 }
 
-/** 真接口：POST /askai-api/api/chat/completions，用前端登录态 auth_token */
+/** 真接口：POST /askai-api/api/v1/chat/completions，用前端登录态 auth_token */
 async function realReport(subject: string, selected?: ChapterKey[]): Promise<ResearchReport> {
     const token = typeof window !== 'undefined' ? window.localStorage.getItem('auth_token') : null
     if (!token) throw new Error('未登录，请先登录再使用调研')

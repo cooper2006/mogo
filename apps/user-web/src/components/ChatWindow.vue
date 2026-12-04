@@ -856,7 +856,7 @@ async function fetchMarkdownDocumentContent(objectPath: string): Promise<string>
     if (debugEnabled) {
       console.log('[doc-editor] fetching markdown', objectPath)
     }
-    const resp = await fetch('/askai-api/api/documents/fetch', {
+    const resp = await fetch('/askai-api/api/v1/documents/fetch', {
       method: 'POST',
       headers: authenticatedJsonHeaders(),
       body: JSON.stringify({
@@ -882,7 +882,7 @@ async function fetchMarkdownDocumentContent(objectPath: string): Promise<string>
 /** 刷新 markdown 内容里的文档链接；失败时保留原文。 */
 async function refreshDocumentEditorUrls(content: string): Promise<string> {
   try {
-    const renewResp = await fetch('/askai-api/api/documents/refresh-markdown-urls', {
+    const renewResp = await fetch('/askai-api/api/v1/documents/refresh-markdown-urls', {
       method: 'POST',
       headers: authenticatedJsonHeaders(),
       body: JSON.stringify({
@@ -946,7 +946,7 @@ async function openPresentationEditor(doc: DocumentInfo, msg: Message) {
     return
   }
   try {
-    const resp = await fetch('/askai-api/api/documents/fetch', {
+    const resp = await fetch('/askai-api/api/v1/documents/fetch', {
       method: 'POST',
       headers: authenticatedJsonHeaders(),
       body: JSON.stringify({
@@ -1036,7 +1036,7 @@ async function downloadDocument(doc: DocumentInfo) {
   const filename = doc.filename || doc.title || 'document'
   if (doc.object_path) {
     try {
-      const resp = await fetch('/askai-api/api/documents/fetch', {
+      const resp = await fetch('/askai-api/api/v1/documents/fetch', {
         method: 'POST',
         headers: authenticatedJsonHeaders(),
         body: JSON.stringify({

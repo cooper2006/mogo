@@ -41,19 +41,19 @@ async function readJson<T>(url: string, token?: string | null): Promise<T> {
 }
 
 export function knowledgeSourcePreviewUrl(documentId: string): string {
-  return `/askai-api/api/knowledge/sources/documents/${encodeURIComponent(documentId)}/preview`
+  return `/askai-api/api/v1/knowledge/sources/documents/${encodeURIComponent(documentId)}/preview`
 }
 
 export async function fetchKnowledgeSourceDocument(documentId: string, token?: string | null) {
   return readJson<KnowledgeSourceDocument>(
-    `/askai-api/api/knowledge/sources/documents/${encodeURIComponent(documentId)}`,
+    `/askai-api/api/v1/knowledge/sources/documents/${encodeURIComponent(documentId)}`,
     token,
   )
 }
 
 export async function fetchKnowledgeSourceChunk(documentId: string, chunkId: string, token?: string | null) {
   return readJson<KnowledgeSourceChunk>(
-    `/askai-api/api/knowledge/sources/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`,
+    `/askai-api/api/v1/knowledge/sources/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`,
     token,
   )
 }

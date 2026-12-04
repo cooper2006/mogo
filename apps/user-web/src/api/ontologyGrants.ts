@@ -8,7 +8,7 @@ import { createApiClient } from './client'
  * 「本体清单」页维护，用户侧只查看「我」被授予了哪些本体。
  */
 
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 30000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 30000 })
 const dataOf = <T>(res: { data?: any }): T => res.data?.data ?? res.data
 
 export type OntologyAccessMode = 'none' | 'read' | 'write'

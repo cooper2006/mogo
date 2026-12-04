@@ -240,7 +240,7 @@ export function startChatStream(
 
   handle.done = (async () => {
     try {
-      const resp = await fetch('/askai-api/api/chat/completions', {
+      const resp = await fetch('/askai-api/api/v1/chat/completions', {
         method: 'POST',
         headers: buildChatStreamHeaders(opts),
         body: JSON.stringify(body),
@@ -277,7 +277,7 @@ export function startChatStream(
 export async function cancelChat(sessionId: string, authToken?: string | null): Promise<boolean> {
   if (!sessionId) return false
   try {
-    const resp = await fetch('/askai-api/api/chat/cancel', {
+    const resp = await fetch('/askai-api/api/v1/chat/cancel', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -308,7 +308,7 @@ export async function fetchChatMessageEvents(
   const headers: Record<string, string> = {}
   if (opts.authToken) headers.Authorization = `Bearer ${opts.authToken}`
   const query = new URLSearchParams({ after_cursor: String(Math.max(0, after || 0)) })
-  const resp = await fetch(`/askai-api/api/chat/messages/${encodeURIComponent(messageId)}/events?${query.toString()}`, {
+  const resp = await fetch(`/askai-api/api/v1/chat/messages/${encodeURIComponent(messageId)}/events?${query.toString()}`, {
     method: 'GET',
     headers,
   })
@@ -333,7 +333,7 @@ export async function resolvePermission(
   decision: 'allow' | 'deny' | 'always_allow',
   extras: { reason?: string; updated_args?: Record<string, any> } = {},
 ): Promise<void> {
-  await fetch('/askai-api/api/chat/permission', {
+  await fetch('/askai-api/api/v1/chat/permission', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

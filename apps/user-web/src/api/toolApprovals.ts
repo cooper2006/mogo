@@ -19,7 +19,7 @@ export async function listPendingToolApprovals(
 ): Promise<PendingToolApproval[]> {
   const query = new URLSearchParams()
   if (conversationId) query.set('conversation_id', conversationId)
-  const response = await fetch(`/askai-api/api/dsh/tool-approvals${query.size ? `?${query}` : ''}`, {
+  const response = await fetch(`/askai-api/api/v1/dsh/tool-approvals${query.size ? `?${query}` : ''}`, {
     headers: { Authorization: `Bearer ${authToken}` },
   })
   if (!response.ok) throw new Error(`Approval recovery failed: ${response.status}`)
@@ -34,7 +34,7 @@ export async function decideToolApproval(
   grantScope: ToolApprovalGrantScope = 'once',
 ): Promise<void> {
   const response = await fetch(
-    `/askai-api/api/dsh/tool-approvals/${encodeURIComponent(actionId)}/decision`,
+    `/askai-api/api/v1/dsh/tool-approvals/${encodeURIComponent(actionId)}/decision`,
     {
       method: 'POST',
       headers: {

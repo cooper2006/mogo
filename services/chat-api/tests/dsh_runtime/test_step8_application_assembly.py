@@ -19,7 +19,9 @@ def test_every_formal_frontend_chat_turn_uses_the_dsh_endpoint() -> None:
     source = (
         REPOSITORY_ROOT / "apps" / "user-web" / "src" / "composables" / "useChatStream.ts"
     ).read_text(encoding="utf-8")
-    assert "'/askai-api/api/chat/completions'" in source
+    # 025：前端统一写 /api/v1，旧 /api/* 只靠 legacy 中间件重定向，不该再由前端主动命中。
+    assert "'/askai-api/api/v1/chat/completions'" in source
+    assert "'/askai-api/api/chat/completions'" not in source
     assert "/legacy" not in source
     assert "/execution-v3/run" not in source
 

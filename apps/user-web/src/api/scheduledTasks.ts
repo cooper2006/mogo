@@ -32,7 +32,7 @@ export type ScheduledJobDraft = Pick<
   'session_mode' | 'session_id' | 'session_title_template' | 'enabled' | 'output_spec'
 >
 
-const client = axios.create({ baseURL: '/askai-api/api', timeout: 20000 })
+const client = axios.create({ baseURL: '/askai-api/api/v1', timeout: 20000 })
 installAuthExpiryInterceptor(client)
 
 function config(token: string) {

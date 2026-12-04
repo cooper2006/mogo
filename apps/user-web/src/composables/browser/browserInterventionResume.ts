@@ -19,7 +19,7 @@ export async function waitForBrowserInterventionReady(input: {
     manualSignal = consumeBrowserAgentReturnSignal(input.sessionId) || manualSignal
     if (manualSignal) {
       const response = await fetch(
-        `/askai-api/api/tasks/suspensions/${encodeURIComponent(input.suspensionId)}/manual-ready`,
+        `/askai-api/api/v1/tasks/suspensions/${encodeURIComponent(input.suspensionId)}/manual-ready`,
         {
           method: 'POST',
           headers: {

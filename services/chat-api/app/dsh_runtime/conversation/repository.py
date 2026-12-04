@@ -286,7 +286,10 @@ class ConversationRepository:
         }
         if after_seq is not None:
             query["seq"] = {"$gt": after_seq}
-        cursor = self._messages.find(query, sort=[("seq", 1)])
+        # 排序走游标 ``sort()``：pg_compat 的 ``find()`` 只收 filter/projection，
+        # 传 ``sort=`` 会抛 TypeError（实测 2026-12-05 会话实时流零帧，
+        # 日志每 3 分钟 48 次 ``find() got an unexpected keyword argument 'sort'``）。
+        cursor = self._messages.find(query).sort("seq", 1)
         return await cursor.to_list(length=None)
 
     async def update_assistant_projection(

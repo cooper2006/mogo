@@ -171,12 +171,12 @@ export async function createDesktopProject(
   payload: Pick<DesktopProject, 'workspace_id' | 'title' | 'worktree'>,
   authToken?: string | null,
 ): Promise<DesktopProject> {
-  const response = await client.post('/askai-api/api/projects', payload, { headers: authHeaders(authToken) })
+  const response = await client.post('/askai-api/api/v1/projects', payload, { headers: authHeaders(authToken) })
   return response.data?.data
 }
 
 export async function listDesktopProjects(authToken?: string | null): Promise<DesktopProject[]> {
-  const response = await client.get('/askai-api/api/projects', { headers: authHeaders(authToken) })
+  const response = await client.get('/askai-api/api/v1/projects', { headers: authHeaders(authToken) })
   return Array.isArray(response.data?.data) ? response.data.data : []
 }
 
@@ -186,7 +186,7 @@ export async function updateDesktopProjectStatus(
   status: 'active' | 'archived',
   authToken?: string | null,
 ): Promise<void> {
-  await client.patch(`/askai-api/api/projects/${encodeURIComponent(projectId)}`, { status }, { headers: authHeaders(authToken) })
+  await client.patch(`/askai-api/api/v1/projects/${encodeURIComponent(projectId)}`, { status }, { headers: authHeaders(authToken) })
 }
 
 /** 侧边栏扩展项：重命名项目标题（Web 端经 PATCH /projects/{id}）。 */
@@ -196,7 +196,7 @@ export async function updateDesktopProjectTitle(
   authToken?: string | null,
 ): Promise<DesktopProject> {
   const response = await client.patch(
-    `/askai-api/api/projects/${encodeURIComponent(projectId)}`,
+    `/askai-api/api/v1/projects/${encodeURIComponent(projectId)}`,
     { title },
     { headers: authHeaders(authToken) },
   )
@@ -210,7 +210,7 @@ export async function updateDesktopProjectMembers(
   authToken?: string | null,
 ): Promise<DesktopProject> {
   const response = await client.patch(
-    `/askai-api/api/projects/${encodeURIComponent(projectId)}`,
+    `/askai-api/api/v1/projects/${encodeURIComponent(projectId)}`,
     { member_user_ids: memberUserIds },
     { headers: authHeaders(authToken) },
   )
@@ -223,7 +223,7 @@ export async function listProjectMemberCandidates(
   keyword: string,
   authToken?: string | null,
 ): Promise<ProjectMemberCandidate[]> {
-  const response = await client.get('/askai-api/api/projects/member-candidates', {
+  const response = await client.get('/askai-api/api/v1/projects/member-candidates', {
     params: { department_id: departmentId || '', keyword: keyword || '' },
     headers: authHeaders(authToken),
   })
@@ -232,7 +232,7 @@ export async function listProjectMemberCandidates(
 
 /** 049 FR-004: 成员弹窗部门树（本租户 active 部门）。 */
 export async function listProjectDepartments(authToken?: string | null): Promise<ProjectDepartmentNode[]> {
-  const response = await client.get('/askai-api/api/projects/departments', { headers: authHeaders(authToken) })
+  const response = await client.get('/askai-api/api/v1/projects/departments', { headers: authHeaders(authToken) })
   return Array.isArray(response.data?.data?.departments) ? response.data.data.departments : []
 }
 
@@ -244,7 +244,7 @@ export async function pinSession(
   pinned: boolean,
   authToken?: string | null,
 ): Promise<SessionSummary> {
-  const response = await client.patch(`/askai-api/api/sessions/${sessionId}/pin`, {
+  const response = await client.patch(`/askai-api/api/v1/sessions/${sessionId}/pin`, {
     user_id: userId,
     tenant_id: tenantId,
     pinned,
@@ -260,7 +260,7 @@ export async function archiveSession(
   archived: boolean,
   authToken?: string | null,
 ): Promise<SessionSummary> {
-  const response = await client.patch(`/askai-api/api/sessions/${sessionId}/archive`, {
+  const response = await client.patch(`/askai-api/api/v1/sessions/${sessionId}/archive`, {
     user_id: userId,
     tenant_id: tenantId,
     archived,
@@ -276,7 +276,7 @@ export async function forkSession(
   title: string | undefined,
   authToken?: string | null,
 ): Promise<SessionSummary> {
-  const response = await client.post(`/askai-api/api/sessions/${sessionId}/fork`, {
+  const response = await client.post(`/askai-api/api/v1/sessions/${sessionId}/fork`, {
     user_id: userId,
     tenant_id: tenantId,
     title,
@@ -287,7 +287,7 @@ export async function forkSession(
 export async function listSessions(userId: string, tenantId?: string, authToken?: string | null): Promise<SessionSummary[]> {
   const query = new URLSearchParams({ userId })
   if (tenantId) query.set('tenantId', tenantId)
-  const response = await client.get(`/askai-api/api/sessions?${query.toString()}`, {
+  const response = await client.get(`/askai-api/api/v1/sessions?${query.toString()}`, {
     timeout: 15000, headers: authHeaders(authToken),
   })
   return response.data?.data || []
@@ -310,7 +310,7 @@ export async function listSessionsPaged(
   if (tenantId) query.set('tenantId', tenantId)
   // P3 三期-a：scope=shared 列出分享给我（参与）的会话；后端 list_sessions 支持。
   if (options.scope) query.set('scope', options.scope)
-  const response = await client.get(`/askai-api/api/sessions?${query.toString()}`, {
+  const response = await client.get(`/askai-api/api/v1/sessions?${query.toString()}`, {
     timeout: 15000, headers: authHeaders(authToken),
   })
   const data = response.data?.data || {}
@@ -338,7 +338,7 @@ export async function searchSessions(
     offset: String(offset),
   })
   if (tenantId) query.set('tenantId', tenantId)
-  const response = await client.get(`/askai-api/api/sessions/search?${query.toString()}`, {
+  const response = await client.get(`/askai-api/api/v1/sessions/search?${query.toString()}`, {
     timeout: 15000, headers: authHeaders(authToken),
   })
   const data = response.data?.data || {}
@@ -358,7 +358,7 @@ export async function createSession(
   authToken?: string | null,
   employeeId?: string,
 ): Promise<SessionSummary> {
-  const response = await client.post('/askai-api/api/sessions', {
+  const response = await client.post('/askai-api/api/v1/sessions', {
     user_id: userId,
     tenant_id: tenantId,
     title: title || 'New Chat',
@@ -372,7 +372,7 @@ export async function getSession(sessionId: string, userId: string, tenantId?: s
   // 022 FR-15（T032）：GET 保持只读；已读标记由打开会话的宿主显式调用 markSessionRead。
   const query = new URLSearchParams({ userId })
   if (tenantId) query.set('tenantId', tenantId)
-  const response = await client.get(`/askai-api/api/sessions/${sessionId}?${query.toString()}`, { headers: authHeaders(authToken) })
+  const response = await client.get(`/askai-api/api/v1/sessions/${sessionId}?${query.toString()}`, { headers: authHeaders(authToken) })
   return response.data?.data
 }
 
@@ -389,7 +389,7 @@ export async function markSessionRead(
   const query = new URLSearchParams({ userId })
   if (tenantId) query.set('tenantId', tenantId)
   const response = await client.post(
-    `/askai-api/api/sessions/${encodeURIComponent(sessionId)}/read?${query.toString()}`,
+    `/askai-api/api/v1/sessions/${encodeURIComponent(sessionId)}/read?${query.toString()}`,
     undefined,
     { headers: authHeaders(authToken) },
   )
@@ -399,7 +399,7 @@ export async function markSessionRead(
 export async function deleteSession(sessionId: string, userId: string, tenantId?: string, authToken?: string | null): Promise<{ id: string }> {
   const query = new URLSearchParams({ userId })
   if (tenantId) query.set('tenantId', tenantId)
-  const response = await client.delete(`/askai-api/api/sessions/${sessionId}?${query.toString()}`, { headers: authHeaders(authToken) })
+  const response = await client.delete(`/askai-api/api/v1/sessions/${sessionId}?${query.toString()}`, { headers: authHeaders(authToken) })
   return response.data?.data
 }
 
@@ -410,7 +410,7 @@ export async function updateSessionTitle(
   title: string,
   authToken?: string | null,
 ): Promise<SessionSummary> {
-  const response = await client.patch(`/askai-api/api/sessions/${sessionId}`, {
+  const response = await client.patch(`/askai-api/api/v1/sessions/${sessionId}`, {
     user_id: userId,
     tenant_id: tenantId,
     title,
@@ -419,7 +419,7 @@ export async function updateSessionTitle(
 }
 
 export async function appendMessages(sessionId: string, userId: string, tenantId: string | undefined, messages: ChatMessage[], authToken?: string | null): Promise<SessionSummary> {
-  const response = await client.post(`/askai-api/api/sessions/${sessionId}/messages`, {
+  const response = await client.post(`/askai-api/api/v1/sessions/${sessionId}/messages`, {
     user_id: userId,
     tenant_id: tenantId,
     messages,

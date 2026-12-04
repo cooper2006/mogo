@@ -85,7 +85,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, AsyncIterator, Iterable, Mapping, Sequence
 
-from pymongo.errors import OperationFailure
+from pymongo.errors import DuplicateKeyError, OperationFailure
 
 from app.core.column_map import column_type, mapped_columns
 
@@ -2004,7 +2004,18 @@ class PgCollection:
             params = [
                 str(doc_id), None if tenant_id is None else str(tenant_id), to_json_text(doc)
             ]
-        await self._execute(sql, params)
+        try:
+            await self._execute(sql, params)
+        except Exception as exc:
+            # 业务唯一索引冲突：PG 抛 psycopg.errors.UniqueViolation，而调用点按
+            # pymongo 语义 ``except DuplicateKeyError`` 做幂等跳过（定时任务
+            # scheduled_runs_idempotency、会话 binding 竞争、参与者唯一性等）。
+            # 不映射则异常冒泡到调度/请求循环（实测 2026-12-05 调度每轮失败）。
+            # 主键冲突已被 ON CONFLICT (id) DO NOTHING 吞掉，能到这里的都是业务唯一索引。
+            import psycopg
+            if isinstance(exc, psycopg.errors.UniqueViolation):
+                raise DuplicateKeyError(str(exc)) from exc
+            raise
         return InsertOneResult(doc_id)
 
     async def insert_many(

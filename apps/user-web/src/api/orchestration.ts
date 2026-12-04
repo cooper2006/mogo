@@ -10,7 +10,7 @@ import type { EngineDocument } from '../components/orchestration/canvasSchema'
  * `orchestration:publish` 权限码门禁（画布不绕过 gatekeeper）。
  */
 
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 60000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 60000 })
 const dataOf = <T>(res: { data?: any }): T => res.data?.data ?? res.data
 
 export type OrchestrationStatus = 'draft' | 'published'

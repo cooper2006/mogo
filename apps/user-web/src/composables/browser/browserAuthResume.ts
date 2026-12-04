@@ -25,7 +25,7 @@ export async function waitForBrowserAuthReady(input: {
       }, input.authToken).catch(() => null)
     }
     const query = new URLSearchParams({ user_id: input.userId, session_id: input.sessionId })
-    const response = await fetch(`/askai-api/api/tasks/browser-auth/status?${query}`, {
+    const response = await fetch(`/askai-api/api/v1/tasks/browser-auth/status?${query}`, {
       headers: { Authorization: `Bearer ${input.authToken}` },
       signal: input.signal,
     }).catch(() => null)
@@ -40,7 +40,7 @@ export async function waitForBrowserAuthReady(input: {
 }
 
 async function post(path: string, body: Record<string, unknown>, authToken: string): Promise<Response> {
-  return await fetch(`/askai-api/api${path}`, {
+  return await fetch(`/askai-api/api/v1${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
     body: JSON.stringify(body),

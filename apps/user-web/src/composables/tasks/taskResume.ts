@@ -26,7 +26,7 @@ export function startTaskResumeStream(input: {
   }
   handle.done = (async () => {
     try {
-      const response = await fetch(`/askai-api/api/tasks/${encodeURIComponent(input.runId)}/resume`, {
+      const response = await fetch(`/askai-api/api/v1/tasks/${encodeURIComponent(input.runId)}/resume`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

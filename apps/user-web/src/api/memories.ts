@@ -12,7 +12,7 @@
  *  无额外 prefix）。user-web 经 vite 代理 /askai-api → localhost:8000 且去掉该
  *  前缀（vite.config.ts:83-88），故前端写 /askai-api/api/v1/memories；与既有
  *  api/directories.ts 的 /askai-api/api/v1/directories、api/sessions.ts 的
- *  /askai-api/api/projects 同款代理转发。049 项目端点为 §9.1 的
+ *  /askai-api/api/v1/projects 同款代理转发。049 项目端点为 §9.1 的
  *  GET /api/v1/projects、GET /api/v1/projects/departments。
  *
  * ── 鉴权（§7.3）────────────────────────────────────────────────────

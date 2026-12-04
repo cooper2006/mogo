@@ -6,7 +6,7 @@ import { createApiClient } from './client'
 import { t } from '../composables/i18n'
 import type { CompositeStep, Locator } from './compositeSkill'
 
-const api = createApiClient({ baseURL: '/askai-api/api', timeout: 15000 })
+const api = createApiClient({ baseURL: '/askai-api/api/v1', timeout: 15000 })
 
 export type RecordingTarget = {
   selector?: string
@@ -112,7 +112,7 @@ export function streamRecording(
   ;(async () => {
     try {
       const resp = await fetch(
-        `/askai-api/api/browser/recording/stream?user_id=${encodeURIComponent(user_id)}`,
+        `/askai-api/api/v1/browser/recording/stream?user_id=${encodeURIComponent(user_id)}`,
         { signal: ctrl.signal, headers: { 'Accept': 'application/x-ndjson' } },
       )
       if (!resp.body) return

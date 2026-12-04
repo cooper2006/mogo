@@ -3,7 +3,7 @@ import { createApiClient } from './client'
 
 // 走统一的 createApiClient：请求拦截器注入 Bearer、响应拦截器统一处理 401 会话失效。
 const client = createApiClient({
-  baseURL: '/askai-api/api',
+  baseURL: '/askai-api/api/v1',
   timeout: 15000,
 })
 

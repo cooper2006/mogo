@@ -10,7 +10,7 @@ export type ChatFilePreviewState = {
 }
 
 export async function prepareChatFilePreview(sessionId: string, objectPath: string, retry = false): Promise<ChatFilePreviewState> {
-  const response = await fetch('/askai-api/api/chat/file-previews', {
+  const response = await fetch('/askai-api/api/v1/chat/file-previews', {
     method: 'POST',
     headers: authenticatedJsonHeaders(),
     body: JSON.stringify({ session_id: sessionId, object_path: objectPath, retry }),
@@ -20,7 +20,7 @@ export async function prepareChatFilePreview(sessionId: string, objectPath: stri
 }
 
 export async function prepareDraftFilePreview(objectPath: string, retry = false): Promise<ChatFilePreviewState> {
-  const response = await fetch('/askai-api/api/chat/file-previews/drafts', {
+  const response = await fetch('/askai-api/api/v1/chat/file-previews/drafts', {
     method: 'POST', headers: authenticatedJsonHeaders(),
     body: JSON.stringify({ object_path: objectPath, retry }),
   })
