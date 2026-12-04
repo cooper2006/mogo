@@ -181,7 +181,13 @@
 
   <SkillZipInstaller ref="zipInstallerRef" v-model:show="installVisible" @installed="loadRows" />
 
-  <n-modal v-model:show="detailsVisible" preset="card" :title="selectedPackage?.name || '技能'" style="width: 620px">
+  <n-modal
+    v-model:show="detailsVisible"
+    preset="card"
+    :title="selectedPackage?.name || '技能'"
+    style="width: 620px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px)"
+    content-style="max-height: calc(100vh - 120px); overflow-y: auto"
+  >
     <SkillPackageDetails v-if="selectedPackage" :skill="selectedPackage" />
     <SkillVersionHistory v-if="selectedPackage" ref="versionHistoryRef" :skill-id="selectedPackage.id" />
   </n-modal>
