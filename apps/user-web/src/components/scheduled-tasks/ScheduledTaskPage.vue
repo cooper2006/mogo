@@ -488,7 +488,6 @@ watch(
 .task-grid {
   display: grid;
   padding-top: 2px;
-  margin-top: -2px;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px;
 }

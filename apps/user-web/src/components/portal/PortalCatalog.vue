@@ -289,7 +289,6 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
 
 .catalog-grid {
   padding-top: 2px;
-  margin-top: -2px;
 }
 
 /* 卡片表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；

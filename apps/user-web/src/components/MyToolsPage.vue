@@ -2055,7 +2055,6 @@ watch(() => orgFilters.value.keyword, () => {
 .tool-grid {
   display: grid;
   padding-top: 2px;
-  margin-top: -2px;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
 }
