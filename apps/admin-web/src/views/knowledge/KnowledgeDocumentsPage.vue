@@ -1160,7 +1160,7 @@ async function closeFloatPanel() {
 }
 
 function openDetail(row: KnowledgeDocumentItem) {
-  void router.push({ name: 'KnowledgeDocumentDetail', params: { id: row.id } });
+  void router.push({ name: 'ResourceKnowledgeDocumentDetail', params: { id: row.id } });
 }
 
 function confirmDelete(row: KnowledgeDocumentItem) {
