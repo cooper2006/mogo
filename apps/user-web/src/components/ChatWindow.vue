@@ -426,7 +426,6 @@ const promptGuideNotice = ref<{
   description: string
   target: PromptGuideConfigTarget
 } | null>(null)
-let promptGuideCloseTimer: ReturnType<typeof setTimeout> | null = null
 
 const visiblePromptGuideCategories = computed(() => (effectivePromptGuideCategories.value ?? [])
   .map((category) => category.key === 'favorites'
@@ -446,7 +445,6 @@ const activePromptGuideCategory = computed(() => (
 ))
 
 function selectPromptGuideCategory(key: string) {
-  cancelPromptGuideClose()
   activePromptGuideKey.value = key
   const category = visiblePromptGuideCategories.value.find((item) => item.key === key)
   if (!category) return
@@ -460,25 +458,8 @@ function selectPromptGuideCategory(key: string) {
 }
 
 function closePromptGuide() {
-  cancelPromptGuideClose()
   activePromptGuideKey.value = null
   promptGuideNotice.value = null
-}
-
-function cancelPromptGuideClose() {
-  if (promptGuideCloseTimer) {
-    clearTimeout(promptGuideCloseTimer)
-    promptGuideCloseTimer = null
-  }
-}
-
-function schedulePromptGuideClose() {
-  cancelPromptGuideClose()
-  promptGuideCloseTimer = setTimeout(() => {
-    activePromptGuideKey.value = null
-    promptGuideNotice.value = null
-    promptGuideCloseTimer = null
-  }, 220)
 }
 
 /** 提示尚未完成配置的能力项。 */
@@ -539,23 +520,15 @@ function openPromptGuideConfig(target: PromptGuideConfigTarget) {
   else emit('open-tools')
 }
 
-/** 首屏快捷卡复用现有引导项，避免复制 prompt 发送链路。 */
+/** 首屏快捷卡展开/收起对应分类任务，具体 prompt 仍由任务项写入。 */
 function handleLandingCategory(key: string) {
   const category = visiblePromptGuideCategories.value.find(item => item.key === key)
   if (!category) return
-  selectPromptGuideCategory(key)
-  const item = category.items?.[0]
-  if (item) {
-    void usePromptGuideItem(item)
+  if (activePromptGuideKey.value === key) {
+    closePromptGuide()
     return
   }
-  if (category.requiresConfig) {
-    promptGuideNotice.value = {
-      title: t(category.configTitle || '需要先配置'),
-      description: t(category.configDescription || '配置完成后才能使用这类能力。'),
-      target: category.configTarget || 'tools',
-    }
-  }
+  selectPromptGuideCategory(key)
 }
 
 async function loadPromptGuideShortcuts() {
@@ -1460,8 +1433,11 @@ watch(() => props.tenantId, () => {
 
 watch(() => props.authToken, () => void loadPromptGuideShortcuts())
 
+watch(isNewSessionView, (isNew) => {
+  if (isNew) closePromptGuide()
+})
+
 onBeforeUnmount(() => {
-  cancelPromptGuideClose()
   window.removeEventListener('resize', recomputeStickyTurnMinHeight)
   window.removeEventListener('shortcut-preferences-updated', handleShortcutPreferencesUpdated)
   if (layoutObserver) {
@@ -2253,6 +2229,7 @@ function formatErrorMessage(raw: string): string {
         v-if="isNewSessionView"
         :display-name="props.userDisplayName || ''"
         :recent-sessions="props.recentSessions || []"
+        :active-category="activePromptGuideKey"
         @select-category="handleLandingCategory"
         @open-session="emit('open-recent-session', $event)"
       >
@@ -2260,28 +2237,8 @@ function formatErrorMessage(raw: string): string {
         <div
           v-if="isNewSessionView"
           class="prompt-guide"
-          @mouseenter="cancelPromptGuideClose"
-          @mouseleave="schedulePromptGuideClose"
+          :class="{ 'is-empty': !activePromptGuideCategory }"
         >
-          <div class="prompt-guide-tabs" role="tablist" :aria-label="t('任务引导')">
-            <button
-              v-for="category in visiblePromptGuideCategories"
-              :key="category.key"
-              type="button"
-              class="prompt-guide-tab"
-              :class="[category.tone, { 'is-active': activePromptGuideKey === category.key }]"
-              role="tab"
-              :aria-selected="activePromptGuideKey === category.key"
-              @mouseenter="selectPromptGuideCategory(category.key)"
-              @focus="selectPromptGuideCategory(category.key)"
-              @click="selectPromptGuideCategory(category.key)"
-            >
-              <span class="prompt-guide-tab-icon">
-                <span v-html="category.icon"></span>
-              </span>
-              <span>{{ t(category.label) }}</span>
-            </button>
-          </div>
           <transition
             enter-active-class="transition duration-200 ease-out"
             enter-from-class="opacity-0 translate-y-2"
@@ -2294,8 +2251,6 @@ function formatErrorMessage(raw: string): string {
               v-if="activePromptGuideCategory"
               :key="activePromptGuideCategory.key"
               class="prompt-guide-panel"
-              @mouseenter="cancelPromptGuideClose"
-              @mouseleave="schedulePromptGuideClose"
             >
               <div class="prompt-guide-arc">
                 <button
@@ -2743,49 +2698,15 @@ function formatErrorMessage(raw: string): string {
   align-items: center;
   z-index: 20;
 }
-.prompt-guide-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
+.prompt-guide.is-empty {
+  margin-top: 0;
 }
-.prompt-guide-tab {
-  display: inline-flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 7px;
-  border-radius: 999px;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-glass);
-  padding: 0 12px;
-  color: var(--mg-text-2);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: var(--mg-shadow-panel);
-  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
-}
-.prompt-guide-tab:hover,
-.prompt-guide-tab:focus-visible,
-.prompt-guide-tab.is-active {
-  border-color: var(--mg-info-border);
-  background: var(--mg-info-bg);
-  color: var(--mg-brand);
-  box-shadow: var(--mg-shadow-brand-glow-lg);
-  outline: none;
-}
-.prompt-guide-tab-icon,
 .prompt-guide-item-icon,
 .prompt-guide-notice-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-}
-.prompt-guide-tab-icon :deep(svg) {
-  display: block;
-  width: 16px;
-  height: 16px;
 }
 .prompt-guide-panel {
   position: static;
@@ -2798,20 +2719,6 @@ function formatErrorMessage(raw: string): string {
   gap: 10px;
   margin-top: 12px;
   transform: none;
-}
-.prompt-guide-panel::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  height: 14px;
-  width: 34px;
-  transform: translateX(-50%);
-  border: 1px solid var(--mg-info-border);
-  border-bottom: 0;
-  border-radius: 18px 18px 0 0;
-  background: var(--mg-bg-glass-strong);
-  box-shadow: var(--mg-shadow-sticky-up);
 }
 .prompt-guide-arc {
   position: relative;
@@ -2966,7 +2873,6 @@ function formatErrorMessage(raw: string): string {
   outline: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .prompt-guide-tab,
   .prompt-guide-item,
   .prompt-guide-config-btn {
     transition: none;
@@ -2976,16 +2882,8 @@ function formatErrorMessage(raw: string): string {
   .prompt-guide {
     margin-top: 12px;
   }
-  .prompt-guide-tabs {
-    gap: 6px;
-  }
   .prompt-guide-panel {
     width: 100%;
-  }
-  .prompt-guide-tab {
-    min-height: 36px;
-    padding: 0 10px;
-    font-size: 12px;
   }
   .prompt-guide-arc {
     grid-template-columns: repeat(2, minmax(0, 1fr));

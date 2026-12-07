@@ -12,6 +12,7 @@ type ChatLandingSession = {
 const props = defineProps<{
   displayName: string
   recentSessions: ChatLandingSession[]
+  activeCategory?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -60,7 +61,7 @@ const quickCards = computed(() => [
 </script>
 
 <template>
-  <div class="chat-landing">
+  <div class="chat-landing" :class="{ 'chat-landing--guide-open': Boolean(props.activeCategory) }">
     <section class="chat-landing__hello">
       <h1 class="chat-landing__title">{{ greeting }}</h1>
       <p class="chat-landing__subtitle">{{ t('chat.landing.subtitle') }}</p>
@@ -73,6 +74,8 @@ const quickCards = computed(() => [
           :key="card.key"
           type="button"
           class="chat-landing__quick-card"
+          :class="{ 'is-active': props.activeCategory === card.key }"
+          :aria-pressed="props.activeCategory === card.key"
           @click="emit('select-category', card.key)"
         >
           <span class="chat-landing__quick-icon" v-html="card.icon"></span>
@@ -152,6 +155,9 @@ const quickCards = computed(() => [
 .chat-landing__quick {
   margin: var(--mg-space-6) 0 var(--mg-space-8);
 }
+.chat-landing--guide-open .chat-landing__quick {
+  margin-bottom: var(--mg-space-3);
+}
 
 .chat-landing__quick-grid {
   display: grid;
@@ -184,6 +190,11 @@ const quickCards = computed(() => [
   box-shadow: var(--mg-shadow-raised-hover);
   transform: translateY(-2px);
   outline: none;
+}
+.chat-landing__quick-card.is-active {
+  border-color: var(--mg-info-border);
+  background: var(--mg-info-bg);
+  box-shadow: var(--mg-shadow-brand-glow-lg);
 }
 
 .chat-landing__quick-icon {
