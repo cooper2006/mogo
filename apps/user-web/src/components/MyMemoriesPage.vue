@@ -38,9 +38,9 @@
               <n-tag size="small" :bordered="false" :type="row.scope === 'department' ? 'warning' : row.scope === 'project' ? 'info' : 'default'">
                 {{ scopeLabel(row.scope) }}
               </n-tag>
-              <n-tag size="small" :bordered="false" :type="isArchived(row) ? 'default' : 'success'">
+              <span class="mg-status" :class="isArchived(row) ? 'mg-status--neutral' : 'mg-status--success'">
                 {{ isArchived(row) ? t('已归档') : t('正常') }}
-              </n-tag>
+              </span>
               <n-tag v-if="row.resolved_from" size="small" :bordered="false" type="default">{{ row.resolved_from }}</n-tag>
             </div>
             <div class="card-title">{{ row.l0_summary || row.content || t('（无摘要）') }}</div>
@@ -59,7 +59,12 @@
             </div>
           </div>
         </div>
-        <n-empty v-else :description="loading ? t('加载中') : t('暂无记忆')" class="empty" />
+        <div v-else-if="!loading" class="mg-empty-state">
+          <h3>{{ t('还没有记忆') }}</h3>
+          <p>{{ t('助手会在对话中逐步记住你的偏好与项目事实，也可以在这里手动添加。') }}</p>
+          <n-button type="primary" size="small" @click="openCreate">{{ t('添加第一条记忆') }}</n-button>
+        </div>
+        <n-empty v-else :description="t('加载中')" class="empty" />
       </n-spin>
 
       <div v-if="hasMore" class="load-more">

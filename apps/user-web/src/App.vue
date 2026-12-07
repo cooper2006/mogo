@@ -2714,7 +2714,7 @@ const chatPaneActions: AppChatPaneActions = {
       @back="closeSkillsPage"
     />
     <!-- SIDEBAR -->
-    <aside class="app-sidebar w-[260px] bg-[#f8fafc] flex flex-col border-r border-gray-200 shadow-[1px_0_0_rgba(0,0,0,0.02)]">
+    <aside class="app-sidebar w-[260px] flex flex-col border-r" style="background:var(--mg-bg-app);border-color:var(--mg-border)">
       <div v-if="!capabilities.isDesktop" class="flex h-14 items-center gap-2.5 px-5" :aria-label="t('墨攻')">
         <img src="/mogo-logo.png" alt="" class="h-8 w-10 object-contain" />
         <span class="text-[15px] font-extrabold tracking-[0.14em] text-slate-800">{{ t('墨攻') }}</span>
@@ -2885,7 +2885,7 @@ const chatPaneActions: AppChatPaneActions = {
             v-for="session in (group.id === '__flat__' || projectHistoryExpanded(group.id) ? group.sessions : [])"
             :key="session.id"
             class="group w-full text-left pl-5 pr-2.5 py-1.5 rounded-lg transition-all border border-transparent"
-            :class="session.id === currentSessionId && currentView === 'chat' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-600 hover:bg-gray-200/50 hover:text-gray-900'"
+            :class="session.id === currentSessionId && currentView === 'chat' ? 'mg-nav--active' : 'mg-nav'"
             @click="editingSessionId !== session.id && selectSession(session.id)"
             @keydown.enter.prevent="editingSessionId !== session.id && selectSession(session.id)"
             @keydown.space.prevent="editingSessionId !== session.id && selectSession(session.id)"
@@ -3014,8 +3014,8 @@ const chatPaneActions: AppChatPaneActions = {
             :key="session.id"
             class="group w-full text-left px-2.5 py-1.5 rounded-lg transition-all border border-transparent"
             :class="session.id === currentSessionId && currentView === 'chat'
-              ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold'
-              : 'text-gray-600 hover:bg-gray-200/50 hover:text-gray-900'"
+              ? 'mg-nav--active'
+              : 'mg-nav'"
             @click="selectSession(session.id)"
             @keydown.enter.prevent="selectSession(session.id)"
             @keydown.space.prevent="selectSession(session.id)"
@@ -3068,8 +3068,8 @@ const chatPaneActions: AppChatPaneActions = {
             v-if="canUseSkills"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
           :class="currentView === 'skills' 
-            ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' 
-            : 'text-gray-700 hover:bg-gray-200/50'"
+            ? 'mg-nav--active' 
+            : 'mg-nav'"
           @click="openSkillsPage"
         >
           <span class="text-gray-500">
@@ -3078,7 +3078,7 @@ const chatPaneActions: AppChatPaneActions = {
           <span>{{ t('app.sidebar.marketplace') }}</span>
           <span
             v-if="pendingSkillShareCount > 0"
-            class="ml-auto inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm"
+            class="ml-auto inline-flex min-w-[18px] items-center justify-center rounded-full mg-badge px-1.5 py-0.5 text-[10px] font-bold leading-none shadow-sm"
             :title="t('skills.share.pending_nav', { count: pendingSkillShareCount })"
             :aria-label="t('skills.share.pending_nav', { count: pendingSkillShareCount })"
           >{{ pendingSkillShareCount > 99 ? '99+' : pendingSkillShareCount }}</span>
@@ -3087,8 +3087,8 @@ const chatPaneActions: AppChatPaneActions = {
           v-if="canUseTools"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
           :class="currentView === 'tools' 
-            ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' 
-            : 'text-gray-700 hover:bg-gray-200/50'"
+            ? 'mg-nav--active' 
+            : 'mg-nav'"
           @click="openToolsPage"
         >
           <span class="text-gray-500">
@@ -3100,8 +3100,8 @@ const chatPaneActions: AppChatPaneActions = {
           v-if="canUseTools"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
           :class="currentView === 'plugins' 
-            ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' 
-            : 'text-gray-700 hover:bg-gray-200/50'"
+            ? 'mg-nav--active' 
+            : 'mg-nav'"
           @click="openPluginsPage"
         >
           <span class="text-gray-500">
@@ -3112,19 +3112,19 @@ const chatPaneActions: AppChatPaneActions = {
         <button
           v-if="canUseTools"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'knowledge' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'knowledge' ? 'mg-nav--active' : 'mg-nav'"
           @click="openKnowledgePage"
         >
           <span class="text-gray-500">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
           </span>
           <span>{{ t('knowledge.sidebar') }}</span>
-          <span v-if="personalKnowledgeUnreadCount > 0" class="ml-auto inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ personalKnowledgeUnreadCount > 99 ? '99+' : personalKnowledgeUnreadCount }}</span>
+          <span v-if="personalKnowledgeUnreadCount > 0" class="ml-auto inline-flex min-w-[18px] items-center justify-center rounded-full mg-badge px-1.5 py-0.5 text-[10px] font-bold leading-none">{{ personalKnowledgeUnreadCount > 99 ? '99+' : personalKnowledgeUnreadCount }}</span>
         </button>
         <button
           v-if="isLoggedIn"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'ontology-grants' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'ontology-grants' ? 'mg-nav--active' : 'mg-nav'"
           @click="openOntologyGrantsPage"
         >
           <span class="text-gray-500">
@@ -3135,7 +3135,7 @@ const chatPaneActions: AppChatPaneActions = {
         <button
           v-if="isLoggedIn"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'orchestration' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'orchestration' ? 'mg-nav--active' : 'mg-nav'"
           @click="openOrchestrationPage"
         >
           <span class="text-gray-500">
@@ -3146,7 +3146,7 @@ const chatPaneActions: AppChatPaneActions = {
         <button
           v-if="isLoggedIn"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'approval-todos' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'approval-todos' ? 'mg-nav--active' : 'mg-nav'"
           @click="openApprovalTodosPage"
         >
           <span class="text-gray-500">
@@ -3156,7 +3156,7 @@ const chatPaneActions: AppChatPaneActions = {
         </button>
         <button
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'scheduled-tasks' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'scheduled-tasks' ? 'mg-nav--active' : 'mg-nav'"
           @click="openScheduledTasks()"
         >
           <span class="text-gray-500">
@@ -3167,7 +3167,7 @@ const chatPaneActions: AppChatPaneActions = {
         <button
           v-if="isLoggedIn"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'portal' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'portal' ? 'mg-nav--active' : 'mg-nav'"
           @click="openPortalPage"
         >
           <span class="text-gray-500">
@@ -3179,7 +3179,7 @@ const chatPaneActions: AppChatPaneActions = {
         <button
           v-if="isLoggedIn"
           class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
-          :class="currentView === 'memories' ? 'bg-white text-blue-700 shadow-sm border-gray-200 font-semibold' : 'text-gray-700 hover:bg-gray-200/50'"
+          :class="currentView === 'memories' ? 'mg-nav--active' : 'mg-nav'"
           @click="navigateTo('memories')"
         >
           <span class="text-gray-500">
@@ -3784,7 +3784,7 @@ const chatPaneActions: AppChatPaneActions = {
           </button>
           <button
             type="button"
-            class="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+            class="rounded-xl mg-danger-btn px-4 py-2.5 text-sm font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             :disabled="deletingSessionId === pendingDeleteSession.id"
             @click="confirmDeleteSession"
           >
@@ -4044,6 +4044,39 @@ const chatPaneActions: AppChatPaneActions = {
 </template>
 
 <style>
+/* ===== 侧栏导航语义类（界面重设计方案 §4.2）=====
+ * 取代散落的 Tailwind 硬编码色（bg-white / text-blue-700 / text-gray-700）。
+ * 全部走 mg-* 令牌，深浅主题自动跟随，不需在 style.css 兼容层逐个补类。 */
+.mg-nav {
+  color: var(--mg-text-2);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.mg-nav:hover {
+  background-color: var(--mg-bg-surface-hover);
+  color: var(--mg-text-1);
+}
+.mg-nav--active {
+  background-color: var(--mg-bg-surface);
+  color: var(--mg-brand-text);
+  border-color: var(--mg-border);
+  box-shadow: var(--mg-shadow-xs);
+  font-weight: var(--mg-weight-semibold, 600);
+}
+/* 待处理徽标：用 info 而非 danger，避免把「有新消息」误读为错误 */
+.mg-badge {
+  background-color: var(--mg-info-bg);
+  color: var(--mg-info-text);
+  border: 1px solid var(--mg-info-border);
+}
+/* 危险按钮：所有状态色走令牌，深色下自动调整 */
+.mg-danger-btn {
+  background-color: var(--mg-danger-text);
+  color: var(--mg-text-on-brand);
+}
+.mg-danger-btn:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--mg-danger-text) 85%, var(--mg-bg-surface));
+}
+
 .skip-link {
   position: absolute;
   top: -40px;

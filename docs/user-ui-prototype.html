@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOGO 用户工作台 · 界面重设计原型</title>
+<style>
+/* 令牌：与 apps/user-web/src/styles/tokens.css 同源（含已落地的 text-3 修正） */
+:root{
+  --mg-palette-blue-50:#eef3ff;--mg-palette-blue-100:#dbe6ff;--mg-palette-blue-200:#c0d2ff;
+  --mg-palette-blue-500:#366aff;--mg-palette-blue-600:#2757e6;--mg-palette-blue-700:#2248b8;
+  --mg-palette-slate-0:#fff;--mg-palette-slate-25:#fafbfe;--mg-palette-slate-50:#f5f7fc;
+  --mg-palette-slate-100:#eef2f9;--mg-palette-slate-200:#e3e9f4;--mg-palette-slate-300:#cfd9ea;
+  --mg-palette-slate-500:#8a94a8;--mg-palette-slate-600:#6b7688;--mg-palette-slate-700:#4a5773;
+  --mg-palette-slate-900:#101c3d;--mg-palette-navy-900:#0e1420;--mg-palette-navy-800:#161e2e;
+  --mg-palette-navy-700:#1b2436;--mg-palette-navy-600:#263044;
+  --mg-bg-app:var(--mg-palette-slate-50);--mg-bg-surface:var(--mg-palette-slate-0);
+  --mg-bg-surface-hover:var(--mg-palette-slate-25);--mg-bg-subtle:var(--mg-palette-slate-100);
+  --mg-bg-inset:#edf1f8;--mg-bg-overlay:rgba(16,28,61,.42);--mg-bg-inverse:var(--mg-palette-slate-900);
+  --mg-text-1:var(--mg-palette-slate-900);--mg-text-2:var(--mg-palette-slate-700);
+  --mg-text-3:#626d82;--mg-text-4:#8a94a8;--mg-text-disabled:#b3bccb;
+  --mg-text-on-brand:#fff;--mg-text-link:var(--mg-palette-blue-700);
+  --mg-border:var(--mg-palette-slate-200);--mg-border-strong:var(--mg-palette-slate-300);--mg-divider:#edf1f8;
+  --mg-brand:var(--mg-palette-blue-500);--mg-brand-hover:#5580ff;--mg-brand-pressed:var(--mg-palette-blue-600);
+  --mg-brand-soft:var(--mg-palette-blue-50);--mg-brand-soft-border:var(--mg-palette-blue-100);
+  --mg-brand-text:var(--mg-palette-blue-700);
+  --mg-success-text:#127a44;--mg-success-bg:#eafaf1;--mg-success-border:#c7efdb;
+  --mg-warning-text:#a35a06;--mg-warning-bg:#fff7e8;--mg-warning-border:#fbe0b8;
+  --mg-danger-text:#c0293f;--mg-danger-bg:#fff0f3;--mg-danger-border:#ffd3dd;
+  --mg-info-text:var(--mg-palette-blue-700);--mg-info-bg:var(--mg-palette-blue-50);--mg-info-border:var(--mg-palette-blue-100);
+  --mg-neutral-text:var(--mg-palette-slate-600);--mg-neutral-bg:#f2f5fa;--mg-neutral-border:#e1e7f1;
+  --mg-shadow-xs:0 1px 2px rgba(16,38,84,.05);--mg-shadow-sm:0 2px 8px rgba(16,38,84,.06);
+  --mg-shadow-md:0 6px 20px rgba(16,38,84,.07);--mg-shadow-lg:0 16px 40px rgba(16,38,84,.1);
+  --mg-shadow-raised:var(--mg-shadow-sm);--mg-shadow-raised-hover:0 14px 34px rgba(16,38,84,.12);
+  --mg-shadow-panel:0 8px 22px rgba(16,38,84,.06);--mg-shadow-floating:0 14px 34px rgba(16,38,84,.14);
+  --mg-shadow-dialog:0 24px 64px rgba(16,38,84,.18);--mg-shadow-brand-glow:0 8px 20px var(--mg-brand-soft);
+  --mg-radius-xs:4px;--mg-radius-sm:6px;--mg-radius-md:10px;--mg-radius-lg:14px;--mg-radius-pill:999px;
+  --mg-space-1:4px;--mg-space-2:8px;--mg-space-3:12px;--mg-space-4:16px;--mg-space-5:20px;
+  --mg-space-6:24px;--mg-space-8:32px;--mg-space-10:40px;
+  --sidebar-w:260px;--ease-out:cubic-bezier(.22,1,.36,1);
+}
+html[data-theme="dark"]{
+  --mg-bg-app:var(--mg-palette-navy-900);--mg-bg-surface:var(--mg-palette-navy-800);
+  --mg-bg-surface-hover:var(--mg-palette-navy-700);--mg-bg-subtle:var(--mg-palette-navy-700);
+  --mg-bg-inset:var(--mg-palette-navy-800);--mg-bg-overlay:rgba(0,0,0,.6);--mg-bg-inverse:var(--mg-palette-slate-50);
+  --mg-text-1:#eaf0fb;--mg-text-2:#b9c4d6;--mg-text-3:#7c879b;--mg-text-4:#687489;--mg-text-disabled:#58637a;
+  --mg-text-on-brand:#fff;--mg-text-link:#8fb0ff;
+  --mg-border:#2b364b;--mg-border-strong:#3b4760;--mg-divider:#283248;
+  --mg-brand:#6b93ff;--mg-brand-hover:#8aa9ff;--mg-brand-pressed:#5a83f5;
+  --mg-brand-soft:#1c2c50;--mg-brand-soft-border:#2e4473;--mg-brand-text:#a9c3ff;
+  --mg-success-text:#5fd6a0;--mg-success-bg:#12372a;--mg-success-border:#1e5842;
+  --mg-warning-text:#f2bd74;--mg-warning-bg:#3b2b14;--mg-warning-border:#5c421e;
+  --mg-danger-text:#ff8fa3;--mg-danger-bg:#3d1d29;--mg-danger-border:#642f41;
+  --mg-info-text:#a9c3ff;--mg-info-bg:#1c2c50;--mg-info-border:#2e4473;
+  --mg-neutral-text:#aeb9cc;--mg-neutral-bg:#232d40;--mg-neutral-border:#35415a;
+  --mg-shadow-xs:0 1px 2px rgba(0,0,0,.28);--mg-shadow-sm:0 2px 8px rgba(0,0,0,.32);
+  --mg-shadow-md:0 6px 20px rgba(0,0,0,.36);--mg-shadow-lg:0 16px 40px rgba(0,0,0,.44);
+  --mg-shadow-raised:var(--mg-shadow-sm);--mg-shadow-raised-hover:0 14px 34px rgba(0,0,0,.5);
+  --mg-shadow-panel:0 8px 22px rgba(0,0,0,.34);--mg-shadow-floating:0 14px 34px rgba(0,0,0,.5);
+  --mg-shadow-dialog:0 24px 64px rgba(0,0,0,.6);--mg-shadow-brand-glow:0 8px 20px var(--mg-brand-soft);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:22px;color:var(--mg-text-1);background:var(--mg-bg-app);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--mg-brand);outline-offset:2px;border-radius:var(--mg-radius-xs)}
+svg{display:block;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.ic{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ic-sm{width:15px;height:15px}
+
+/* ============ 外壳 ============ */
+.shell{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:var(--sidebar-w);flex:none;background:var(--mg-bg-app);border-right:1px solid var(--mg-border);
+  display:flex;flex-direction:column;overflow:hidden;transition:width .2s var(--ease-out)}
+body.collapsed{--sidebar-w:64px}
+.brand{height:56px;display:flex;align-items:center;gap:10px;padding:0 18px;flex:none}
+.brand-mark{width:28px;height:28px;border-radius:8px;background:var(--mg-brand);color:#fff;display:grid;place-items:center;
+  font-weight:700;font-size:12px;box-shadow:var(--mg-shadow-brand-glow)}
+.brand-name{font-weight:700;font-size:15px;letter-spacing:.08em;white-space:nowrap}
+.side-actions{padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
+.new-chat{height:36px;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid var(--mg-brand);
+  border-radius:var(--mg-radius-sm);background:var(--mg-brand);color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+.new-chat:hover{background:var(--mg-brand-hover)}
+.side-search{height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--mg-border);
+  border-radius:var(--mg-radius-sm);background:var(--mg-bg-surface);color:var(--mg-text-3);font-size:12px;white-space:nowrap}
+.side-search kbd{margin-left:auto;font-size:10px;border:1px solid var(--mg-border);border-radius:3px;padding:0 4px;font-family:inherit}
+.nav-scroll{flex:1;overflow-y:auto;padding:0 10px 16px;scrollbar-width:thin;scrollbar-color:var(--mg-border-strong) transparent}
+.nav-group{margin-bottom:14px}
+.nav-title{display:flex;align-items:center;gap:6px;padding:0 10px;height:26px;font-size:11px;font-weight:700;
+  letter-spacing:.06em;color:var(--mg-text-3);white-space:nowrap;cursor:pointer}
+.nav-title .chev{margin-left:auto;transition:transform .15s}
+.nav-group.folded .chev{transform:rotate(-90deg)}
+.nav-group.folded .nav-items{display:none}
+.nav-item{width:100%;height:34px;display:flex;align-items:center;gap:10px;padding:0 10px;margin-bottom:2px;
+  border:0;border-radius:var(--mg-radius-sm);background:transparent;color:var(--mg-text-2);font-size:13px;
+  text-align:left;white-space:nowrap;position:relative;transition:background .12s,color .12s}
+.nav-item:hover{background:var(--mg-bg-surface-hover);color:var(--mg-text-1)}
+.nav-item.active{background:var(--mg-brand-soft);color:var(--mg-brand-text);font-weight:600}
+.nav-item.active::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--mg-brand)}
+.nav-item .label{flex:1;overflow:hidden;text-overflow:ellipsis}
+.nav-item .count{font-size:11px;min-width:18px;padding:0 5px;border-radius:var(--mg-radius-pill);text-align:center;
+  background:var(--mg-warning-bg);color:var(--mg-warning-text);font-weight:600;font-variant-numeric:tabular-nums}
+.nav-item.indent{padding-left:24px}
+.nav-item .dot{width:6px;height:6px;border-radius:50%;background:var(--mg-border-strong);margin-left:4px;margin-right:4px}
+.side-foot{padding:10px 12px;border-top:1px solid var(--mg-border);display:flex;align-items:center;gap:9px;white-space:nowrap}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--mg-brand);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.side-foot .meta{flex:1;min-width:0;line-height:15px}
+.side-foot .meta b{font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis}
+.side-foot .meta span{font-size:11px;color:var(--mg-text-3)}
+body.collapsed .brand-name,body.collapsed .new-chat span,body.collapsed .side-search,
+body.collapsed .nav-title span,body.collapsed .nav-title .chev,body.collapsed .nav-item .label,
+body.collapsed .nav-item .count,body.collapsed .nav-item .dot,body.collapsed .side-foot .meta{display:none}
+body.collapsed .brand,body.collapsed .nav-item,body.collapsed .side-foot{justify-content:center;padding-left:0;padding-right:0}
+body.collapsed .new-chat{width:36px;padding:0;justify-content:center}
+
+/* ============ 主内容 ============ */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 var(--mg-space-8);
+  background:var(--mg-bg-surface);border-bottom:1px solid var(--mg-border)}
+.crumb{font-size:12px;color:var(--mg-text-3);display:flex;align-items:center;gap:7px}
+.crumb b{color:var(--mg-text-1);font-weight:600}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:6px}
+.icon-btn{width:32px;height:32px;display:grid;place-items:center;border:0;background:transparent;border-radius:var(--mg-radius-sm);color:var(--mg-text-2)}
+.icon-btn:hover{background:var(--mg-bg-subtle);color:var(--mg-text-1)}
+.content{flex:1;overflow-y:auto;padding:var(--mg-space-6) var(--mg-space-8) var(--mg-space-10);scrollbar-width:thin}
+.page{display:none;max-width:1280px;margin:0 auto}
+.page.show{display:block;animation:in .22s var(--ease-out)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ============ 聊天视图 ============ */
+.chat-wrap{max-width:880px;margin:0 auto;display:flex;flex-direction:column;min-height:100%}
+.chat-hello{padding:44px 0 24px;text-align:center}
+.chat-hello h1{font-size:26px;line-height:36px;letter-spacing:-.03em;margin:0 0 8px;font-weight:650}
+.chat-hello p{color:var(--mg-text-3);font-size:14px;margin:0}
+.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0 32px}
+.quick-card{background:var(--mg-bg-surface);border:1px solid var(--mg-border);border-radius:var(--mg-radius-lg);
+  padding:16px;text-align:left;box-shadow:var(--mg-shadow-raised);transition:all .15s var(--ease-out)}
+.quick-card:hover{border-color:var(--mg-brand);box-shadow:var(--mg-shadow-brand-glow);transform:translateY(-2px)}
+.quick-ico{width:32px;height:32px;border-radius:9px;background:var(--mg-brand-soft);color:var(--mg-brand-text);
+  display:grid;place-items:center;margin-bottom:12px}
+.quick-card b{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+.quick-card span{font-size:11px;color:var(--mg-text-3);line-height:17px;display:block}
+.section-label{font-size:12px;font-weight:650;color:var(--mg-text-3);letter-spacing:.04em;margin:0 0 12px}
+.recent-list{display:flex;flex-direction:column;gap:2px;margin-bottom:28px}
+.recent-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--mg-radius-sm);cursor:pointer}
+.recent-item:hover{background:var(--mg-bg-surface-hover)}
+.recent-item .t{flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-item time{font-size:11px;color:var(--mg-text-3)}
+.composer{margin-top:auto;position:sticky;bottom:0;background:var(--mg-bg-app);padding-top:12px}
+.composer-box{background:var(--mg-bg-surface);border:1px solid var(--mg-border-strong);border-radius:var(--mg-radius-lg);
+  box-shadow:var(--mg-shadow-panel);padding:14px 16px}
+.composer-box:focus-within{border-color:var(--mg-brand);box-shadow:0 0 0 3px var(--mg-brand-soft)}
+.composer textarea{width:100%;border:0;outline:0;background:transparent;resize:none;min-height:52px;font-size:14px;color:var(--mg-text-1)}
+.composer textarea::placeholder{color:var(--mg-text-3)}
+.composer-foot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.attach{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--mg-border);
+  border-radius:var(--mg-radius-pill);background:var(--mg-bg-app);color:var(--mg-text-2);font-size:11px}
+.attach:hover{border-color:var(--mg-brand);color:var(--mg-brand-text)}
+.send{margin-left:auto;width:32px;height:32px;border:0;border-radius:var(--mg-radius-sm);background:var(--mg-brand);
+  color:#fff;display:grid;place-items:center}
+.send:hover{background:var(--mg-brand-hover)}
+.composer-hint{text-align:center;font-size:11px;color:var(--mg-text-3);margin-top:9px}
+
+/* ============ 通用列表范式 ============ */
+.page-head{display:flex;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.page-head h2{font-size:20px;font-weight:650;letter-spacing:-.015em;margin:0}
+.page-head p{font-size:13px;color:var(--mg-text-3);margin:3px 0 0}
+.page-head .actions{margin-left:auto;display:flex;gap:8px}
+.btn{height:34px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  border-radius:var(--mg-radius-sm);font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.btn-primary{background:var(--mg-brand);color:#fff}.btn-primary:hover{background:var(--mg-brand-hover)}
+.btn-secondary{background:var(--mg-bg-surface);color:var(--mg-text-1);border-color:var(--mg-border)}
+.btn-secondary:hover{border-color:var(--mg-border-strong)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:var(--mg-bg-surface);
+  border:1px solid var(--mg-border);border-radius:var(--mg-radius-lg);box-shadow:var(--mg-shadow-raised);
+  overflow:hidden;margin-bottom:18px}
+.stat{padding:16px 20px;border-right:1px solid var(--mg-divider)}
+.stat:last-child{border-right:0}
+.stat .l{font-size:12px;color:var(--mg-text-3)}
+.stat .v{font-size:26px;line-height:34px;font-weight:600;letter-spacing:-.03em;margin-top:2px}
+.stat .f{font-size:11px;color:var(--mg-text-3)}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.field{height:34px;display:flex;align-items:center;gap:7px;padding:0 10px;border:1px solid var(--mg-border);
+  border-radius:var(--mg-radius-sm);background:var(--mg-bg-surface);color:var(--mg-text-3);font-size:13px;min-width:160px}
+.field input{border:0;outline:0;background:transparent;min-width:0;width:100%;font-size:13px;color:var(--mg-text-1)}
+.field input::placeholder{color:var(--mg-text-3)}
+.toolbar .right{margin-left:auto;display:flex;gap:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.chip{height:24px;display:inline-flex;align-items:center;gap:5px;padding:0 6px 0 9px;border-radius:var(--mg-radius-pill);
+  background:var(--mg-brand-soft);border:1px solid var(--mg-brand-soft-border);color:var(--mg-brand-text);font-size:11px;font-weight:600}
+.chip button{border:0;background:transparent;color:inherit;cursor:pointer;padding:0;width:14px;height:14px;line-height:12px;border-radius:50%}
+.chip button:hover{background:var(--mg-brand-soft-border)}
+.batch{display:none;align-items:center;gap:10px;height:40px;padding:0 12px;margin-bottom:12px;
+  background:var(--mg-brand-soft);border:1px solid var(--mg-brand-soft-border);border-radius:var(--mg-radius-md);
+  color:var(--mg-brand-text);font-size:13px}
+.batch.show{display:flex;animation:in .16s var(--ease-out)}
+.batch .spacer{flex:1}
+.batch .btn{height:28px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:14px}
+.card{background:var(--mg-bg-surface);border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);
+  padding:14px;box-shadow:var(--mg-shadow-xs);min-height:160px;display:flex;flex-direction:column;
+  transition:all .15s var(--ease-out)}
+.card:hover{border-color:var(--mg-brand);box-shadow:var(--mg-shadow-brand-glow);transform:translateY(-2px)}
+.card-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.card-ico{width:32px;height:32px;border-radius:8px;background:var(--mg-bg-subtle);color:var(--mg-text-2);display:grid;place-items:center;flex:none}
+.card-head b{font-size:14px;font-weight:600;line-height:20px;flex:1}
+.card-desc{font-size:12px;color:var(--mg-text-3);line-height:19px;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-foot{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:11px;color:var(--mg-text-3)}
+.mg-status{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:var(--mg-radius-pill);
+  border:1px solid transparent;font-size:11px;font-weight:600;line-height:1;white-space:nowrap}
+.mg-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.s-success{background:var(--mg-success-bg);color:var(--mg-success-text);border-color:var(--mg-success-border)}
+.s-warning{background:var(--mg-warning-bg);color:var(--mg-warning-text);border-color:var(--mg-warning-border)}
+.s-danger{background:var(--mg-danger-bg);color:var(--mg-danger-text);border-color:var(--mg-danger-border)}
+.s-neutral{background:var(--mg-neutral-bg);color:var(--mg-neutral-text);border-color:var(--mg-neutral-border)}
+.s-info{background:var(--mg-info-bg);color:var(--mg-info-text);border-color:var(--mg-info-border)}
+.empty{text-align:center;padding:56px 20px;background:var(--mg-bg-surface);border:1px dashed var(--mg-border-strong);border-radius:var(--mg-radius-lg)}
+.empty h3{font-size:15px;margin:12px 0 6px}
+.empty p{font-size:13px;color:var(--mg-text-3);margin:0 0 16px}
+.empty-ico{width:46px;height:46px;margin:0 auto;border-radius:12px;background:var(--mg-brand-soft);
+  color:var(--mg-brand-text);display:grid;place-items:center}
+
+/* ============ 表格（工作管理） ============ */
+.table{background:var(--mg-bg-surface);border:1px solid var(--mg-border);border-radius:var(--mg-radius-lg);
+  box-shadow:var(--mg-shadow-raised);overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--mg-bg-subtle);text-align:left;font-size:11px;font-weight:650;letter-spacing:.03em;
+  color:var(--mg-text-3);height:38px;padding:0 14px;border-bottom:1px solid var(--mg-border)}
+td{height:48px;padding:12px 14px;border-bottom:1px solid var(--mg-divider);color:var(--mg-text-2)}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:var(--mg-bg-surface-hover)}
+td.num,th.num{text-align:right}
+td b{color:var(--mg-text-1);font-weight:600}
+.cb{width:15px;height:15px;accent-color:var(--mg-brand)}
+.why{border:0;background:transparent;color:inherit;font-size:11px;cursor:help;opacity:.8;padding:0 0 0 2px}
+
+/* ============ 命令面板 / Toast ============ */
+.overlay{position:fixed;inset:0;background:var(--mg-bg-overlay);opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
+.overlay.show{opacity:1;pointer-events:auto}
+.cmdk{position:fixed;top:14vh;left:50%;transform:translate(-50%,-8px);width:560px;max-width:calc(100vw - 32px);
+  background:var(--mg-bg-surface);border:1px solid var(--mg-border);border-radius:var(--mg-radius-lg);
+  box-shadow:var(--mg-shadow-dialog);z-index:70;opacity:0;pointer-events:none;transition:all .16s var(--ease-out);overflow:hidden}
+.cmdk.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.cmdk-in{height:50px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--mg-border)}
+.cmdk-in input{flex:1;border:0;outline:0;background:transparent;font-size:15px;color:var(--mg-text-1)}
+.cmdk-in input::placeholder{color:var(--mg-text-3)}
+.cmdk-list{padding:8px;max-height:320px;overflow:auto}
+.cmdk-item{height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:var(--mg-radius-sm);
+  font-size:13px;color:var(--mg-text-2);cursor:pointer}
+.cmdk-item:hover{background:var(--mg-brand-soft);color:var(--mg-brand-text)}
+.cmdk-item kbd{margin-left:auto;font-size:10px;color:var(--mg-text-3);font-family:inherit}
+.cmdk-foot{height:32px;border-top:1px solid var(--mg-border);display:flex;align-items:center;gap:14px;
+  padding:0 14px;font-size:11px;color:var(--mg-text-3)}
+.cmdk-foot kbd{border:1px solid var(--mg-border);border-radius:3px;padding:0 4px;font-family:inherit}
+.toasts{position:fixed;right:20px;bottom:20px;z-index:90;display:flex;flex-direction:column;gap:8px}
+.toast{min-width:260px;padding:11px 14px;background:var(--mg-bg-surface);border:1px solid var(--mg-border);
+  border-radius:var(--mg-radius-md);box-shadow:var(--mg-shadow-floating);font-size:13px;animation:in .16s var(--ease-out)}
+.toast b{display:block}.toast span{font-size:12px;color:var(--mg-text-3)}
+@media(max-width:1100px){.quick-grid{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){body{--sidebar-w:64px}.content,.topbar{padding-left:16px;padding-right:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand"><span class="brand-mark">M</span><span class="brand-name">墨攻</span></div>
+  <div class="side-actions">
+    <button class="new-chat" onclick="go('chat')"><svg class="ic ic-sm"><path d="M12 5v14M5 12h14"/></svg><span>新建对话</span></button>
+    <button class="side-search" onclick="openCmd()"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>搜索<kbd>⌘K</kbd></button>
+  </div>
+  <div class="nav-scroll">
+    <div class="nav-group" id="g-project">
+      <div class="nav-title" onclick="fold('g-project')"><span>项目</span><svg class="ic ic-sm chev"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="nav-items">
+        <button class="nav-item indent" onclick="go('chat')"><span class="dot"></span><span class="label">默认项目</span></button>
+        <button class="nav-item indent" onclick="go('chat')"><span class="dot" style="background:var(--mg-brand)"></span><span class="label">客户支持系统</span></button>
+        <button class="nav-item indent" onclick="go('chat')"><span class="dot" style="background:var(--mg-brand)"></span><span class="label">季度报告</span></button>
+      </div>
+    </div>
+    <div class="nav-group" id="g-history">
+      <div class="nav-title" onclick="fold('g-history')"><span>对话历史</span><svg class="ic ic-sm chev"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="nav-items">
+        <button class="nav-item" onclick="go('chat')"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="label">产品需求梳理</span></button>
+        <button class="nav-item" onclick="go('chat')"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="label">竞品分析草稿</span></button>
+        <button class="nav-item" onclick="go('chat')"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="label">周报生成</span></button>
+      </div>
+    </div>
+    <div class="nav-group" id="g-cap">
+      <div class="nav-title" onclick="fold('g-cap')"><span>能力中心</span><svg class="ic ic-sm chev"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="nav-items">
+        <button class="nav-item" data-nav="skills" onclick="go('skills')"><svg class="ic ic-sm"><path d="m14 6 4-4 4 4-4 4M2 12h12M2 18h8"/></svg><span class="label">我的技能</span><span class="count" id="skillBadge">2</span></button>
+        <button class="nav-item" data-nav="knowledge" onclick="go('knowledge')"><svg class="ic ic-sm"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5Z"/></svg><span class="label">知识库</span></button>
+        <button class="nav-item" data-nav="tools" onclick="go('tools')"><svg class="ic ic-sm"><path d="M14.7 6.3 17.7 3.3a2 2 0 0 1 2.8 2.8l-3 3"/><path d="M13.5 7.5 6 15l-2 5 5-2 7.5-7.5"/></svg><span class="label">工具与插件</span></button>
+        <button class="nav-item" data-nav="memories" onclick="go('memories')"><svg class="ic ic-sm"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">我的记忆</span></button>
+      </div>
+    </div>
+    <div class="nav-group" id="g-work">
+      <div class="nav-title" onclick="fold('g-work')"><span>工作管理</span><svg class="ic ic-sm chev"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="nav-items">
+        <button class="nav-item" data-nav="tasks" onclick="go('tasks')"><svg class="ic ic-sm"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg><span class="label">定时任务</span></button>
+        <button class="nav-item" data-nav="approvals" onclick="go('approvals')"><svg class="ic ic-sm"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="label">审批待办</span><span class="count">3</span></button>
+        <button class="nav-item" data-nav="orchestration" onclick="go('orchestration')"><svg class="ic ic-sm"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 7l4 9M17 7l-4 9"/></svg><span class="label">编排画布</span></button>
+      </div>
+    </div>
+  </div>
+  <div class="side-foot">
+    <span class="avatar">陈</span>
+    <span class="meta"><b>陈晓宇</b><span>企业空间</span></span>
+    <button class="icon-btn" onclick="toggleTheme()" title="切换主题"><svg class="ic ic-sm"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="crumb">墨攻 <span style="color:var(--mg-text-4)">/</span> <b id="crumb">对话</b></div>
+    <div class="top-actions">
+      <button class="icon-btn" onclick="toast('已刷新','演示环境','success')" title="刷新"><svg class="ic"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      <button class="icon-btn" title="通知"><svg class="ic"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/></svg></button>
+    </div>
+  </div>
+  <div class="content">
+
+  <!-- ===== 对话 ===== -->
+  <section class="page show" id="page-chat">
+    <div class="chat-wrap">
+      <div class="chat-hello">
+        <h1>下午好，晓宇</h1>
+        <p>今天想做点什么？从一个常用场景开始，或直接写下你的问题。</p>
+      </div>
+      <div class="quick-grid">
+        <button class="quick-card" onclick="toast('已打开','写作助手 · 演示','success')"><span class="quick-ico"><svg class="ic"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><b>写作助手</b><span>润色、改写、生成报告</span></button>
+        <button class="quick-card" onclick="toast('已打开','数据分析 · 演示','success')"><span class="quick-ico"><svg class="ic"><path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-2"/></svg></span><b>数据分析</b><span>解读表格与指标</span></button>
+        <button class="quick-card" onclick="toast('已打开','代码助手 · 演示','success')"><span class="quick-ico"><svg class="ic"><path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/></svg></span><b>代码助手</b><span>解释、调试与重构</span></button>
+        <button class="quick-card" onclick="toast('已打开','知识问答 · 演示','success')"><span class="quick-ico"><svg class="ic"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5Z"/></svg></span><b>知识问答</b><span>基于你的知识库回答</span></button>
+      </div>
+      <p class="section-label">最近任务</p>
+      <div class="recent-list">
+        <div class="recent-item" onclick="toast('已打开','产品需求梳理','success')"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="t">梳理 Q4 产品需求优先级</span><time>2 小时前</time></div>
+        <div class="recent-item" onclick="toast('已打开','竞品分析草稿','success')"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="t">对比三家竞品的核心能力</span><time>昨天</time></div>
+        <div class="recent-item" onclick="toast('已打开','周报生成','success')"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="t">生成本周工作周报</span><time>3 天前</time></div>
+      </div>
+      <div class="composer">
+        <div class="composer-box">
+          <textarea placeholder="写下你的问题，或 @ 调用技能与知识…"></textarea>
+          <div class="composer-foot">
+            <button class="attach" onclick="toast('附件','演示环境不上传真实文件','success')"><svg class="ic ic-sm"><path d="M21.4 11.6 12.3 20.7a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>附件</button>
+            <button class="attach" onclick="openCmd()">@ 技能</button>
+            <button class="attach" onclick="openCmd()">@ 知识</button>
+            <button class="send" onclick="toast('已发送','演示环境不调用模型','success')"><svg class="ic ic-sm"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+          </div>
+        </div>
+        <p class="composer-hint">Enter 发送 · Shift+Enter 换行 · ⌘K 搜索</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 我的技能 ===== -->
+  <section class="page" id="page-skills">
+    <div class="page-head"><div><h2>我的技能</h2><p>管理你创建的技能，或安装团队共享的能力。</p></div>
+      <div class="actions"><button class="btn btn-secondary" onclick="toast('已刷新','演示','success')">刷新</button><button class="btn btn-primary" onclick="toast('新建技能','演示','success')">新建技能</button></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">我的技能</div><div class="v num">12</div><div class="f">跨 3 个工作区</div></div>
+      <div class="stat"><div class="l">本月调用</div><div class="v num">1,284</div><div class="f">较上月 +18%</div></div>
+      <div class="stat"><div class="l">共享给我</div><div class="v num">5</div><div class="f">2 项待接受</div></div>
+      <div class="stat"><div class="l">失败调用</div><div class="v num">3</div><div class="f">近 7 日</div></div>
+    </div>
+    <div class="toolbar">
+      <label class="field"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="搜索技能名称或描述" id="skillSearch" oninput="searchCards('skills-grid',this.value)"></label>
+      <label class="field" style="min-width:130px"><select style="border:0;outline:0;background:transparent;width:100%;font-size:13px;color:var(--mg-text-1)"><option>全部来源</option><option>我创建的</option><option>团队共享</option></select></label>
+      <div class="right"><button class="btn btn-secondary" onclick="addChip('skills-chips','来源：团队共享')">添加筛选</button></div>
+    </div>
+    <div class="chips" id="skills-chips"><span class="chip">状态：已发布<button onclick="this.parentElement.remove()">×</button></span></div>
+    <div class="grid" id="skills-grid">
+      <div class="card" data-name="周报生成器"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><b>周报生成器</b><span class="mg-status s-success">已发布</span></div><p class="card-desc">根据项目进展与提交记录自动生成结构化周报。</p><div class="card-foot"><span>本月 428 次</span><span style="margin-left:auto">我创建的</span></div></div>
+      <div class="card" data-name="合同审查"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg></span><b>合同审查</b><span class="mg-status s-warning">草稿</span></div><p class="card-desc">识别合同风险条款并给出修改建议，需接入法律知识库。</p><div class="card-foot"><span>本月 —</span><span style="margin-left:auto">我创建的</span></div></div>
+      <div class="card" data-name="竞品调研"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><b>竞品调研</b><span class="mg-status s-success">已发布</span></div><p class="card-desc">自动检索竞品动态，输出对比矩阵与趋势摘要。</p><div class="card-foot"><span>本月 196 次</span><span style="margin-left:auto">团队共享</span></div></div>
+      <div class="card" data-name="邮件润色"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M4 4h16v16H4z"/><path d="m4 6 8 6 8-6"/></svg></span><b>邮件润色</b><span class="mg-status s-danger">调用异常<button class="why" title="连续 5 次鉴权失败，建议重新授权">?</button></span></div><p class="card-desc">按场景调整邮件语气与措辞，支持中英双语。</p><div class="card-foot"><span>本月 32 次</span><span style="margin-left:auto">团队共享</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===== 知识库 ===== -->
+  <section class="page" id="page-knowledge">
+    <div class="page-head"><div><h2>知识库</h2><p>上传文档，让对话基于你的资料回答。</p></div>
+      <div class="actions"><button class="btn btn-primary" onclick="toast('上传文档','演示环境不上传真实文件','success')">上传文档</button></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">文档总数</div><div class="v num">248</div><div class="f">共 1,284 个分块</div></div>
+      <div class="stat"><div class="l">学习成功</div><div class="v num">241</div><div class="f">97.2%</div></div>
+      <div class="stat"><div class="l">学习中</div><div class="v num">5</div><div class="f">预计 3 分钟完成</div></div>
+      <div class="stat"><div class="l">学习失败</div><div class="v num">2</div><div class="f">需人工处理</div></div>
+    </div>
+    <div class="toolbar">
+      <label class="field"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="搜索文档名称" id="docSearch" oninput="searchCards('docs-grid',this.value)"></label>
+      <div class="right"><button class="btn btn-secondary" onclick="addChip('docs-chips','类型：PDF')">添加筛选</button></div>
+    </div>
+    <div class="chips" id="docs-chips"><span class="chip">状态：学习成功<button onclick="this.parentElement.remove()">×</button></span></div>
+    <div class="grid" id="docs-grid">
+      <div class="card" data-name="产品手册"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg></span><b>产品手册.pdf</b><span class="mg-status s-success">学习成功</span></div><p class="card-desc">完整产品功能说明与操作指引，共 186 页。</p><div class="card-foot"><span>2.4 MB</span><span style="margin-left:auto">3 天前</span></div></div>
+      <div class="card" data-name="季度报告"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-2"/></svg></span><b>Q3 季度报告.xlsx</b><span class="mg-status s-info">学习中</span></div><p class="card-desc">各业务线季度指标与归因分析。</p><div class="card-foot"><span>860 KB</span><span style="margin-left:auto">刚刚</span></div></div>
+      <div class="card" data-name="会议纪要"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8"/></svg></span><b>需求评审纪要.docx</b><span class="mg-status s-danger">学习失败<button class="why" title="文件加密，无法解析内容">?</button></span></div><p class="card-desc">12 月 3 日需求评审会议记录。</p><div class="card-foot"><span>42 KB</span><span style="margin-left:auto">昨天</span></div></div>
+      <div class="card" data-name="API 文档"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="m8 9-4 3 4 3M16 9l4 3-4 3"/></svg></span><b>API 接口文档.md</b><span class="mg-status s-success">学习成功</span></div><p class="card-desc">对外开放接口清单与调用示例。</p><div class="card-foot"><span>128 KB</span><span style="margin-left:auto">5 天前</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===== 工具与插件 ===== -->
+  <section class="page" id="page-tools">
+    <div class="page-head"><div><h2>工具与插件</h2><p>扩展助手能调用的外部能力。</p></div><div class="actions"><button class="btn btn-primary" onclick="toast('添加工具','演示','success')">添加工具</button></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">已启用工具</div><div class="v num">18</div><div class="f">含 6 个 MCP 服务</div></div>
+      <div class="stat"><div class="l">本月调用</div><div class="v num">3,420</div><div class="f">较上月 +22%</div></div>
+      <div class="stat"><div class="l">可用插件</div><div class="v num">9</div><div class="f">市场可安装 42 个</div></div>
+      <div class="stat"><div class="l">异常</div><div class="v num">1</div><div class="f">需重新授权</div></div>
+    </div>
+    <div class="toolbar"><label class="field"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="搜索工具" id="toolSearch" oninput="searchCards('tools-grid',this.value)"></label></div>
+    <div class="grid" id="tools-grid">
+      <div class="card" data-name="网页搜索"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><b>网页搜索</b><span class="mg-status s-success">运行中</span></div><p class="card-desc">实时检索公开网页，返回摘要与来源链接。</p><div class="card-foot"><span>本月 1,204 次</span></div></div>
+      <div class="card" data-name="代码执行"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="m8 9-4 3 4 3M16 9l4 3-4 3"/></svg></span><b>代码执行</b><span class="mg-status s-success">运行中</span></div><p class="card-desc">在隔离沙箱中运行 Python 脚本。</p><div class="card-foot"><span>本月 892 次</span></div></div>
+      <div class="card" data-name="企业微信"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M4 4h16v16H4z"/></svg></span><b>企业微信</b><span class="mg-status s-danger">需授权<button class="why" title="授权令牌已过期，请重新连接">?</button></span></div><p class="card-desc">发送消息、读取日程与审批状态。</p><div class="card-foot"><span>本月 46 次</span></div></div>
+      <div class="card" data-name="数据库查询"><div class="card-head"><span class="card-ico"><svg class="ic"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/></svg></span><b>数据库查询</b><span class="mg-status s-neutral">未启用</span></div><p class="card-desc">只读查询配置的数据库连接。</p><div class="card-foot"><span>本月 —</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===== 我的记忆 ===== -->
+  <section class="page" id="page-memories">
+    <div class="page-head"><div><h2>我的记忆</h2><p>助手记住的偏好与事实，可随时查看与管理。</p></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">记忆总数</div><div class="v num">36</div><div class="f">个人 24 · 项目 12</div></div>
+      <div class="stat"><div class="l">本月新增</div><div class="v num">8</div><div class="f">自动沉淀</div></div>
+      <div class="stat"><div class="l">待确认</div><div class="v num">2</div><div class="f">需要你确认后生效</div></div>
+      <div class="stat"><div class="l">已归档</div><div class="v num">5</div><div class="f">不再参与回答</div></div>
+    </div>
+    <div class="toolbar"><label class="field"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="搜索记忆内容" id="memSearch" oninput="searchCards('mem-grid',this.value)"></label></div>
+    <div class="grid" id="mem-grid">
+      <div class="card" data-name="报告偏好"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><b>报告偏好</b><span class="mg-status s-success">已生效</span></div><p class="card-desc">生成报告时使用"结论先行 + 数据支撑"结构，长度控制在 800 字内。</p><div class="card-foot"><span>个人范围</span></div></div>
+      <div class="card" data-name="项目角色"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><b>项目角色</b><span class="mg-status s-success">已生效</span></div><p class="card-desc">你是「客户支持系统」项目的产品负责人。</p><div class="card-foot"><span>项目范围</span></div></div>
+      <div class="card" data-name="沟通风格"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><b>沟通风格</b><span class="mg-status s-warning">待确认<button class="why" title="从 12 月 5 日对话中推断，需你确认">?</button></span></div><p class="card-desc">偏好简洁直接的回复，避免过多铺垫语。</p><div class="card-foot"><span>12 月 5 日推断</span></div></div>
+      <div class="card" data-name="常用术语"><div class="card-head"><span class="card-ico"><svg class="ic"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h6"/></svg></span><b>常用术语</b><span class="mg-status s-success">已生效</span></div><p class="card-desc">"DSH" 指分布式沙箱宿主，不是数据处理中心。</p><div class="card-foot"><span>个人范围</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===== 定时任务 ===== -->
+  <section class="page" id="page-tasks">
+    <div class="page-head"><div><h2>定时任务</h2><p>让助手按计划自动执行重复工作。</p></div><div class="actions"><button class="btn btn-primary" onclick="toast('新建任务','演示','success')">新建任务</button></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">任务总数</div><div class="v num">7</div><div class="f">5 个运行中</div></div>
+      <div class="stat"><div class="l">今日执行</div><div class="v num">24</div><div class="f">成功率 95.8%</div></div>
+      <div class="stat"><div class="l">失败任务</div><div class="v num">1</div><div class="f">需检查配置</div></div>
+      <div class="stat"><div class="l">下次执行</div><div class="v" style="font-size:18px">09:00</div><div class="f">每日行业动态摘要</div></div>
+    </div>
+    <div class="toolbar">
+      <label class="field"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="搜索任务"></label>
+      <div class="right"><button class="btn btn-secondary" onclick="addChip('task-chips','状态：运行中')">添加筛选</button></div>
+    </div>
+    <div class="chips" id="task-chips"><span class="chip">周期：每日<button onclick="this.parentElement.remove()">×</button></span></div>
+    <div class="batch" id="taskBatch"><svg class="ic ic-sm"><path d="M20 6 9 17l-5-5"/></svg>已选择 <b class="num" id="batchCount">0</b> 项<span class="spacer"></span><button class="btn btn-secondary" onclick="toast('批量暂停','演示','success')">批量暂停</button><button class="btn btn-secondary" onclick="clearSelection()">取消选择</button></div>
+    <div class="table"><table>
+      <thead><tr><th style="width:44px"><input type="checkbox" class="cb" id="selectAll" onchange="toggleAll(this.checked)"></th><th>任务名称</th><th>周期</th><th>状态</th><th class="num">成功率</th><th>上次执行</th><th>下次执行</th></tr></thead>
+      <tbody>
+        <tr><td><input type="checkbox" class="cb rowcb" onchange="updateBatch()"></td><td><b>每日行业动态摘要</b></td><td>每天 09:00</td><td><span class="mg-status s-success">运行中</span></td><td class="num">100%</td><td>今天 09:00</td><td>明天 09:00</td></tr>
+        <tr><td><input type="checkbox" class="cb rowcb" onchange="updateBatch()"></td><td><b>周报数据汇总</b></td><td>每周五 17:00</td><td><span class="mg-status s-success">运行中</span></td><td class="num">92%</td><td>12 月 5 日</td><td>12 月 12 日</td></tr>
+        <tr><td><input type="checkbox" class="cb rowcb" onchange="updateBatch()"></td><td><b>竞品价格监控</b></td><td>每天 08:30</td><td><span class="mg-status s-danger">失败<button class="why" title="目标站点结构变更，解析规则失效">?</button></span></td><td class="num">43%</td><td>今天 08:30</td><td>明天 08:30</td></tr>
+        <tr><td><input type="checkbox" class="cb rowcb" onchange="updateBatch()"></td><td><b>知识库索引检查</b></td><td>每周一 02:00</td><td><span class="mg-status s-neutral">已暂停</span></td><td class="num">—</td><td>12 月 1 日</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ===== 审批待办 ===== -->
+  <section class="page" id="page-approvals">
+    <div class="page-head"><div><h2>审批待办</h2><p>需要你处理的技能共享、编排与资源申请。</p></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">待我审批</div><div class="v num">3</div><div class="f">1 项即将超时</div></div>
+      <div class="stat"><div class="l">本周已处理</div><div class="v num">12</div><div class="f">平均 2.4 小时</div></div>
+      <div class="stat"><div class="l">我发起的</div><div class="v num">5</div><div class="f">2 项审批中</div></div>
+      <div class="stat"><div class="l">超时</div><div class="v num">1</div><div class="f">超过 24 小时 SLA</div></div>
+    </div>
+    <div class="toolbar"><label class="field"><svg class="ic ic-sm"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="搜索审批事项"></label></div>
+    <div class="table"><table>
+      <thead><tr><th>事项</th><th>类型</th><th>发起人</th><th>提交时间</th><th>状态</th><th style="width:150px">操作</th></tr></thead>
+      <tbody>
+        <tr><td><b>「合同审查」技能共享申请</b></td><td>技能共享</td><td>王梓涵</td><td>2 小时前</td><td><span class="mg-status s-warning">待审批<button class="why" title="等待 26 小时，超过 24 小时 SLA">?</button></span></td><td><button class="btn btn-secondary" onclick="toast('已批准','演示','success')">批准</button> <button class="btn btn-secondary" onclick="toast('已驳回','演示','success')">驳回</button></td></tr>
+        <tr><td><b>「周报生成」工作流发布</b></td><td>编排发布</td><td>赵一鸣</td><td>5 小时前</td><td><span class="mg-status s-warning">待审批</span></td><td><button class="btn btn-secondary" onclick="toast('已批准','演示','success')">批准</button> <button class="btn btn-secondary" onclick="toast('已驳回','演示','success')">驳回</button></td></tr>
+        <tr><td><b>知识库「产品手册」访问权限</b></td><td>资源申请</td><td>孙可欣</td><td>昨天</td><td><span class="mg-status s-warning">待审批</span></td><td><button class="btn btn-secondary" onclick="toast('已批准','演示','success')">批准</button> <button class="btn btn-secondary" onclick="toast('已驳回','演示','success')">驳回</button></td></tr>
+        <tr><td><b>「邮件润色」技能更新</b></td><td>技能共享</td><td>周慕青</td><td>3 天前</td><td><span class="mg-status s-success">已批准</span></td><td><button class="btn btn-secondary" onclick="toast('查看','演示','success')">查看</button></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ===== 编排画布 ===== -->
+  <section class="page" id="page-orchestration">
+    <div class="page-head"><div><h2>编排画布</h2><p>用节点与连线组织多步骤任务。</p></div><div class="actions"><button class="btn btn-primary" onclick="toast('新建编排','演示','success')">新建编排</button></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">编排总数</div><div class="v num">4</div><div class="f">3 个已发布</div></div>
+      <div class="stat"><div class="l">本月运行</div><div class="v num">186</div><div class="f">成功率 94%</div></div>
+      <div class="stat"><div class="l">运行中</div><div class="v num">2</div><div class="f">预计 5 分钟完成</div></div>
+      <div class="stat"><div class="l">待人工介入</div><div class="v num">1</div><div class="f">human_approval 节点</div></div>
+    </div>
+    <div class="grid" id="orch-grid">
+      <div class="card" data-name="周报生成流程"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 7l4 9M17 7l-4 9"/></svg></span><b>周报生成流程</b><span class="mg-status s-success">已发布</span></div><p class="card-desc">汇总项目数据 → 生成草稿 → 人工确认 → 发送。</p><div class="card-foot"><span>5 个节点</span><span style="margin-left:auto">本月 82 次</span></div></div>
+      <div class="card" data-name="合同审查流程"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/></svg></span><b>合同审查流程</b><span class="mg-status s-warning">草稿</span></div><p class="card-desc">上传合同 → 风险识别 → 法务审批 → 归档。</p><div class="card-foot"><span>7 个节点</span><span style="margin-left:auto">未发布</span></div></div>
+      <div class="card" data-name="竞品调研流程"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/></svg></span><b>竞品调研流程</b><span class="mg-status s-danger">运行失败<button class="why" title="搜索节点超时，已重试 3 次">?</button></span></div><p class="card-desc">检索竞品 → 抓取页面 → 结构化对比 → 输出报告。</p><div class="card-foot"><span>6 个节点</span><span style="margin-left:auto">本月 24 次</span></div></div>
+      <div class="card" data-name="数据同步流程"><div class="card-head"><span class="card-ico"><svg class="ic"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/></svg></span><b>数据同步流程</b><span class="mg-status s-info">运行中</span></div><p class="card-desc">读取数据源 → 清洗 → 写入知识库 → 重建索引。</p><div class="card-foot"><span>4 个节点</span><span style="margin-left:auto">进行中</span></div></div>
+    </div>
+  </section>
+
+  </div>
+</main>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeCmd()"></div>
+<div class="cmdk" id="cmdk">
+  <div class="cmdk-in"><svg class="ic"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmdInput" placeholder="搜索对话、技能、知识或操作…" oninput="filterCmd()" autocomplete="off"><kbd>ESC</kbd></div>
+  <div class="cmdk-list" id="cmdList">
+    <div class="cmdk-item" data-go="chat"><svg class="ic ic-sm"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>新建对话<kbd>⌘ N</kbd></div>
+    <div class="cmdk-item" data-go="skills"><svg class="ic ic-sm"><path d="m14 6 4-4 4 4-4 4M2 12h12"/></svg>我的技能<kbd>⌘ 1</kbd></div>
+    <div class="cmdk-item" data-go="knowledge"><svg class="ic ic-sm"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5Z"/></svg>知识库<kbd>⌘ 2</kbd></div>
+    <div class="cmdk-item" data-go="tasks"><svg class="ic ic-sm"><rect x="3" y="4" width="18" height="16" rx="2"/></svg>定时任务<kbd>⌘ 3</kbd></div>
+    <div class="cmdk-item" data-go="approvals"><svg class="ic ic-sm"><path d="M9 11l3 3L22 4"/></svg>审批待办<kbd>⌘ 4</kbd></div>
+    <div class="cmdk-item" data-action="theme"><svg class="ic ic-sm"><circle cx="12" cy="12" r="4"/></svg>切换浅色 / 深色主题</div>
+  </div>
+  <div class="cmdk-foot"><span><kbd>↵</kbd> 打开</span><span><kbd>esc</kbd> 关闭</span></div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function(){
+  var pageNames={chat:'对话',skills:'我的技能',knowledge:'知识库',tools:'工具与插件',memories:'我的记忆',tasks:'定时任务',approvals:'审批待办',orchestration:'编排画布'};
+  window.go=function(id){
+    if(!pageNames[id])return;
+    document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('show',p.id==='page-'+id)});
+    document.querySelectorAll('.nav-item').forEach(function(n){n.classList.toggle('active',n.dataset.nav===id)});
+    document.getElementById('crumb').textContent=pageNames[id];
+    closeCmd();document.querySelector('.content').scrollTop=0;
+  };
+  window.fold=function(id){document.getElementById(id).classList.toggle('folded')};
+  window.toggleTheme=function(){
+    var h=document.documentElement,d=h.dataset.theme==='dark'?'light':'dark';
+    h.dataset.theme=d;toast('主题已切换',d==='dark'?'深色':'浅色','success');
+  };
+  window.addChip=function(boxId,label){
+    var box=document.getElementById(boxId),c=document.createElement('span');
+    c.className='chip';c.innerHTML=label+'<button onclick="this.parentElement.remove()">×</button>';
+    box.appendChild(c);toast('筛选已添加','结果实时更新','success');
+  };
+  window.searchCards=function(gridId,q){
+    q=(q||'').trim().toLowerCase();
+    document.querySelectorAll('#'+gridId+' .card').forEach(function(c){
+      c.style.display=(c.dataset.name||'').toLowerCase().indexOf(q)>-1?'':'none';
+    });
+  };
+  window.updateBatch=function(){
+    var n=Array.prototype.slice.call(document.querySelectorAll('.rowcb')).filter(function(c){return c.checked}).length;
+    document.getElementById('batchCount').textContent=n;
+    document.getElementById('taskBatch').classList.toggle('show',n>0);
+  };
+  window.toggleAll=function(on){
+    document.querySelectorAll('.rowcb').forEach(function(c){c.checked=on});updateBatch();
+  };
+  window.clearSelection=function(){toggleAll(false)};
+  function openCmd(){document.getElementById('cmdk').classList.add('show');document.getElementById('overlay').classList.add('show');setTimeout(function(){document.getElementById('cmdInput').focus()},30)}
+  function closeCmd(){document.getElementById('cmdk').classList.remove('show');document.getElementById('overlay').classList.remove('show')}
+  window.openCmd=openCmd;window.closeCmd=closeCmd;
+  window.filterCmd=function(){
+    var q=document.getElementById('cmdInput').value.trim().toLowerCase();
+    document.querySelectorAll('.cmdk-item').forEach(function(i){i.style.display=i.textContent.toLowerCase().indexOf(q)>-1?'flex':'none'});
+  };
+  document.querySelectorAll('.cmdk-item').forEach(function(i){
+    i.addEventListener('click',function(){
+      if(i.dataset.go)go(i.dataset.go);
+      if(i.dataset.action==='theme')toggleTheme();
+    });
+  });
+  document.addEventListener('keydown',function(e){
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('cmdk').classList.contains('show')?closeCmd():openCmd()}
+    if(e.key==='Escape')closeCmd();
+  });
+  window.toast=function(title,desc){
+    var t=document.createElement('div');t.className='toast';
+    t.innerHTML='<b>'+title+'</b><span>'+(desc||'')+'</span>';
+    document.getElementById('toasts').appendChild(t);
+    setTimeout(function(){t.remove()},3200);
+  };
+})();
+</script>
+</body>
+</html>

@@ -52,9 +52,9 @@
                     <n-tag :type="row.type === 'mcp' ? 'info' : 'success'" size="small" :bordered="false">
                       {{ row.type === 'mcp' ? t('MCP 服务') : t('HTTP 工具') }}
                     </n-tag>
-                    <n-tag :type="row.status === 'active' ? 'success' : 'default'" size="small" :bordered="false">
+                    <span class="mg-status" :class="row.status === 'active' ? 'mg-status--success' : 'mg-status--neutral'">
                       {{ row.status === 'active' ? t('已启用') : t('已禁用') }}
-                    </n-tag>
+                    </span>
                     <n-tag
                       :type="row.lastTestStatus === 'passed' ? 'success' : row.lastTestStatus === 'failed' ? 'error' : 'default'"
                       size="small"

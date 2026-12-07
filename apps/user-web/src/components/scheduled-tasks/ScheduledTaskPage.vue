@@ -266,13 +266,9 @@ watch(
             >
               <div class="card-head">
                 <div class="card-tags">
-                  <n-tag
-                    size="small"
-                    :bordered="false"
-                    :type="job.enabled ? 'success' : 'default'"
-                  >
+                  <span class="mg-status" :class="job.enabled ? 'mg-status--success' : 'mg-status--neutral'">
                     {{ job.enabled ? t('已启用') : t('已停用') }}
-                  </n-tag>
+                  </span>
                   <n-tag
                     v-if="job.last_run_status === 'running'"
                     size="small"

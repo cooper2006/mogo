@@ -67,12 +67,12 @@
                   <n-tag size="small" :bordered="false" :type="row.type === 'workflow' ? 'warning' : row.type === 'expert_package' ? 'success' : 'info'">
                     {{ typeText(row.type) }}
                   </n-tag>
-                  <n-tag size="small" :bordered="false" :type="row.enabled ? 'success' : 'default'">
+                  <span class="mg-status" :class="row.enabled ? 'mg-status--success' : 'mg-status--neutral'">
                     {{ row.enabled ? t('skills.enabled') : t('skills.disabled') }}
-                  </n-tag>
-                  <n-tag v-if="row.lifecycle?.authoringMode === 'platform'" size="small" :bordered="false" :type="row.lifecycle.publicationStatus === 'draft' ? 'warning' : row.lifecycle.hasUnpublishedChanges ? 'warning' : 'success'">
+                  </span>
+                  <span v-if="row.lifecycle?.authoringMode === 'platform'" class="mg-status" :class="row.lifecycle.publicationStatus === 'draft' || row.lifecycle.hasUnpublishedChanges ? 'mg-status--warning' : 'mg-status--success'">
                     {{ row.lifecycle.publicationStatus === 'draft' ? t('skills.publish.draft') : row.lifecycle.hasUnpublishedChanges ? t('skills.publish.changed') : `v${row.lifecycle.publishedVersion}` }}
-                  </n-tag>
+                  </span>
                   <n-tag v-else-if="row.package?.version" size="small" :bordered="false" type="default">v{{ row.package.version }}</n-tag>
                   <n-tag v-if="row.lifecycle?.authoringMode === 'package' && row.locallyModified" size="small" :bordered="false" type="warning">
                     {{ t('skills.package.local_changed') }}
