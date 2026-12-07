@@ -165,7 +165,7 @@ body {
 .mg-stat-grid,
 .mg-level-grid {
   display: grid;
-  gap: var(--mg-space-3);
+  gap: var(--mg-density-grid-gap);
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 

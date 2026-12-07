@@ -331,6 +331,10 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
 
 .catalog-grid {
   padding-top: 2px;
+  /* n-grid 把 columnGap/rowGap 写成 inline style，普通 CSS 规则盖不住，
+     这里用 !important 把间距拉回密度变量，紧凑档才能收紧。 */
+  column-gap: var(--mg-density-grid-gap) !important;
+  row-gap: var(--mg-density-grid-gap) !important;
 }
 
 /* 卡片表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；

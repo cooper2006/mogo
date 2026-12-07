@@ -209,7 +209,7 @@ a:hover {
  * -------------------------------------------------------------------------- */
 .mg-stat-grid {
   display: grid;
-  gap: var(--mg-space-3);
+  gap: var(--mg-density-grid-gap);
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
@@ -246,7 +246,7 @@ a:hover {
 /* 资产评级专用：L1–L4 分布块 */
 .mg-level-grid {
   display: grid;
-  gap: var(--mg-space-3);
+  gap: var(--mg-density-grid-gap);
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
