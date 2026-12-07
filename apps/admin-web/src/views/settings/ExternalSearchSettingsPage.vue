@@ -1412,6 +1412,11 @@ onMounted(() => {
   padding: 14px;
   text-align: left;
   cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.provider-row:not(.selected):hover {
+  border-color: var(--mg-brand);
 }
 
 .provider-row.selected {

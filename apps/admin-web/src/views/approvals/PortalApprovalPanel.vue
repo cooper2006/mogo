@@ -434,6 +434,7 @@ defineExpose({ reload: load });
 
 .applied-grid {
   display: grid;
+  padding-top: 2px;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px;
   margin-top: 8px;
@@ -441,6 +442,13 @@ defineExpose({ reload: load });
 
 .applied-card {
   cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.applied-card:hover {
+  border-color: var(--mg-brand);
+  box-shadow: var(--mg-shadow-lg);
+  transform: translateY(-2px);
 }
 
 .applied-head {
