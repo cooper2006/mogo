@@ -497,7 +497,7 @@ export const messages = {
   'app.skill_form.generating': { zh: '生成中...', en: 'Generating...' },
 
   // Skills page
-  'skills.title': { zh: '我的 Skills', en: 'My Skills' },
+  'skills.title': { zh: '我的技能', en: 'My Skills' },
   'skills.subtitle': { zh: '发现并管理你的专用 AI 能力', en: 'Discover and manage your specialized AI capabilities' },
   'skills.import_template': { zh: '导入模板', en: 'Import Template' },
   'skills.back_to_chat': { zh: '返回对话', en: 'Back to Chat' },
@@ -1181,7 +1181,7 @@ export const messages = {
   'skills.disabled': { zh: '已禁用', en: 'Disabled' },
   'skills.share.action': { zh: '分享 Skill', en: 'Share Skill' },
   'skills.share.title': { zh: '分享个人 Skill', en: 'Share Personal Skill' },
-  'skills.share.my_skills_tab': { zh: '我的 Skills', en: 'My Skills' },
+  'skills.share.my_skills_tab': { zh: '我的技能', en: 'My Skills' },
   'skills.share.inbox_tab': { zh: '分享给我', en: 'Shared with me' },
   'skills.share.pending_nav': { zh: '有 {count} 个待接收的 Skill', en: '{count} shared Skills awaiting review' },
   'skills.share.choose_members': { zh: '分享给企业成员', en: 'Share with organization members' },
@@ -1221,7 +1221,7 @@ export const messages = {
   'skills.share.create_failed': { zh: '生成分享链接失败', en: 'Failed to create share link' },
   'skills.share.revoke_failed': { zh: '撤销分享链接失败', en: 'Failed to revoke share link' },
   'skills.share.install_title': { zh: '安装分享的 Skill', en: 'Install Shared Skill' },
-  'skills.share.install_hint': { zh: '安装后该 Skill 将进入“我的 Skills”，可以独立启用、更新和卸载。', en: 'After installation, this Skill appears in My Skills and can be managed independently.' },
+  'skills.share.install_hint': { zh: '安装后该 Skill 将进入“我的技能”，可以独立启用、更新和卸载。', en: 'After installation, this Skill appears in My Skills and can be managed independently.' },
   'skills.share.already_installed': { zh: '当前版本已经安装', en: 'This version is already installed' },
   'skills.share.conflict_title': { zh: '存在同名 Skill', en: 'A Skill with this name exists' },
   'skills.share.conflict_hint': { zh: '继续安装会用分享版本替换现有同名 Skill，请确认后操作。', en: 'Continuing will replace the existing Skill with the shared version.' },
@@ -1230,7 +1230,7 @@ export const messages = {
   'skills.share.unavailable_hint': { zh: '链接可能已过期、被撤销，或不属于当前企业空间。', en: 'The link may be expired, revoked, or belong to another organization.' },
   'skills.share.login_required': { zh: '请先登录，再通过此链接安装 Skill。', en: 'Sign in before installing the Skill from this link.' },
   'skills.share.login_action': { zh: '先登录', en: 'Sign in' },
-  'skills.share.install_success': { zh: '分享的 Skill 已安装到“我的 Skills”', en: 'The shared Skill was installed in My Skills' },
+  'skills.share.install_success': { zh: '分享的 Skill 已安装到“我的技能”', en: 'The shared Skill was installed in My Skills' },
   'skills.share.install_failed': { zh: '安装分享的 Skill 失败', en: 'Failed to install the shared Skill' },
   'skills.share.error.skill_not_found': { zh: '未找到要分享的个人 Skill', en: 'The personal Skill was not found' },
   'skills.share.error.share_package_missing': { zh: '该 Skill 的安装包已不存在，无法创建分享', en: 'The Skill package is unavailable and cannot be shared' },
@@ -1249,9 +1249,9 @@ export const messages = {
   'skills.share.error.skill_publish_required': { zh: '请先发布 Skill，再进行分享', en: 'Publish the Skill before sharing it' },
 
   // 045 P2: 组织资源视图（organization resource catalog）
-  'skills.org_tab': { zh: '组织 Skills', en: 'Org Skills' },
+  'skills.org_tab': { zh: '组织技能', en: 'Org Skills' },
   'skills.org_empty': { zh: '暂无组织提供的 Skill，请联系管理员上架。', en: 'No organization-provided Skills available.' },
-  'skills.org_loading_failed': { zh: '加载组织 Skills 失败', en: 'Failed to load organization Skills' },
+  'skills.org_loading_failed': { zh: '加载组织技能失败', en: 'Failed to load organization Skills' },
   'skills.org_version': { zh: 'v{version}', en: 'v{version}' },
   'tools.org_tab': { zh: '组织工具', en: 'Org Tools' },
   'tools.org_empty': { zh: '暂无组织提供的工具，请联系管理员上架。', en: 'No organization-provided tools available.' },
