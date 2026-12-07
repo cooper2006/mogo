@@ -77,6 +77,14 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
         }]
       : []),
     { id: 'plugin-inventory', name: '@deepseek-ai/dsh-host-plugin-inventory' },
+    // dsh 0.2.3-alpha.2 起 `@deepseek-ai/dsh-tool-cordis/host` 入口被移除，Host 检查
+    // 提供方改由 `@deepseek-ai/dsh-cordis-host-runner` 注册。官方 web-app 层只在
+    // 插件运行时装配时才带该行；无插件运行时（纯对话/测试）必须由 overlay 自己
+    // 挂载，否则各 preset 里的 `dsh-tool-cordis` 行恒 pending（waiting for
+    // cordisInspect），启动直接判失败。
+    ...(browserSurface
+      ? []
+      : [{ id: 'cordis-host-runner', name: '@deepseek-ai/dsh-cordis-host-runner' }]),
   ]
 }
 

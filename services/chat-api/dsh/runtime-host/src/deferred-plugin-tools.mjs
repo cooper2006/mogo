@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import { deferredToolOwners } from './deferred-plugin-registry.mjs'
+import { visibleToolSchemas } from './official-host/tool-contract-inventory.mjs'
 
 export const DEFERRED_PLUGIN_PREFIX = 'deferred-plugin:'
 const REGISTER_TIMEOUT_MS = 180_000
@@ -15,7 +16,7 @@ const REGISTER_TIMEOUT_MS = 180_000
 export function registerDeferredTools(ctx, plugins, invoke) {
   if (!plugins?.length) return () => {}
   if (!invoke) throw new Error('Deferred plugin executor is unavailable')
-  const unregister = deferredToolOwners(plugins, ctx.tools.schemas().map(tool => tool.name)).map(({ plugin, tool }) =>
+  const unregister = deferredToolOwners(plugins, visibleToolSchemas(ctx.tools).map(tool => tool.name)).map(({ plugin, tool }) =>
     ctx.tools.register({
       name: tool.name,
       description: tool.description,

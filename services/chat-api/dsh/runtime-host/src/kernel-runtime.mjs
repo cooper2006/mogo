@@ -29,7 +29,7 @@ import {
   liveSessionEvents,
   sessionCreationLineage,
 } from './official-host/session-state.mjs'
-import { capabilityToolContracts, modelToolContracts } from './official-host/tool-contract-inventory.mjs'
+import { capabilityToolContracts, modelToolContracts, visibleToolSchemas } from './official-host/tool-contract-inventory.mjs'
 import { sessionPluginCapabilities } from './official-host/plugin-capability-snapshot.mjs'
 import { DshWorkspaceService } from './workspace-service.mjs'
 import { cancelSessionWork } from './session-cancellation.mjs'
@@ -366,7 +366,7 @@ export class KernelRuntime {
       workspaceId: workspace === undefined ? null : String(workspace.id),
       permissionPreset: currentPermissionPreset(this.#ctx.permissionPresets, agent.session),
       modelTools: assembly.tools.map(tool => tool.name),
-      capabilityTools: this.#ctx.tools.schemas(scopeOf(agent.ctx)).map(tool => tool.name),
+      capabilityTools: visibleToolSchemas(this.#ctx.tools, scopeOf(agent.ctx)).map(tool => tool.name),
     }
   }
 
@@ -415,7 +415,7 @@ export class KernelRuntime {
     const assembly = await this.#ctx.systemPrompt.assemble(assembleContextFor(agent))
     return {
       modelTools: modelToolContracts(assembly.tools),
-      capabilityTools: capabilityToolContracts(this.#ctx.tools.schemas(scopeOf(agent.ctx))),
+      capabilityTools: capabilityToolContracts(visibleToolSchemas(this.#ctx.tools, scopeOf(agent.ctx))),
     }
   }
 
@@ -471,7 +471,7 @@ export class KernelRuntime {
   async managedPluginList() {
     return {
       ...(await this.#managedPlugins.list()),
-      globalTools: this.#ctx.tools.schemas().map(tool => tool.name),
+      globalTools: visibleToolSchemas(this.#ctx.tools).map(tool => tool.name),
     }
   }
   managedPluginInspect(spec, registry) { return this.#managedPlugins.inspect(spec, registry) }

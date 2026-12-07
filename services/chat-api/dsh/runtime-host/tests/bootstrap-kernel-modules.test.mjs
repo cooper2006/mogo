@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { bootstrapKernelModules } from '../src/bootstrap-kernel-modules.mjs'
 
-const TRAIN = '0.2.2-rc.5'
+const TRAIN = '0.2.3-alpha.4'
 
 async function makeAppRoot(layout) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-kernel-bootstrap-'))
@@ -30,8 +30,8 @@ async function makeAppRoot(layout) {
 }
 
 const VIRTUAL = {
-  '@deepseek-ai+dsh-home-paths@0.2.2-rc.5_@deepseek-ai+cordis@4.1.0': ['dsh-home-paths', TRAIN],
-  '@deepseek-ai+dsh-base@0.2.2-rc.5_02892ebd1ea7c5c6b297735b31a7eb51': ['dsh-base', TRAIN],
+  [`@deepseek-ai+dsh-home-paths@${TRAIN}_@deepseek-ai+cordis@4.2.0-alpha.3`]: ['dsh-home-paths', TRAIN],
+  [`@deepseek-ai+dsh-base@${TRAIN}_02892ebd1ea7c5c6b297735b31a7eb51`]: ['dsh-base', TRAIN],
   '@deepseek-ai+dsh-legacy@0.2.1-rc.3_abc123': ['dsh-legacy', '0.2.1-rc.3'],
   '@deepseek-ai+schemastery@3.19.0_x': ['schemastery', '3.19.0'],
 }
@@ -46,7 +46,7 @@ test('exposes virtual-store kernel packages to isolate profiles', async t => {
 
   const target = join(root, 'host-profile-home', 'node_modules', '@deepseek-ai')
   const linked = await readlink(join(target, 'dsh-home-paths'))
-  assert.match(linked, /@deepseek-ai\+dsh-home-paths@0\.2\.2-rc\.5/)
+  assert.ok(linked.includes(`@deepseek-ai+dsh-home-paths@${TRAIN}`))
   // 非内核包各有自己的版本线，不受内核版本约束
   assert.match(await readlink(join(target, 'schemastery')), /schemastery@3\.19\.0/)
 })
@@ -86,5 +86,5 @@ test('keeps existing links and rebuilds stale ones', async t => {
   await symlink(stale, join(target, 'dsh-base'))
   const third = await bootstrapKernelModules({ appRoot: root })
   assert.equal(third.replaced, 1)
-  assert.match(await readlink(join(target, 'dsh-base')), /dsh-base@0\.2\.2-rc\.5/)
+  assert.ok((await readlink(join(target, 'dsh-base'))).includes(`dsh-base@${TRAIN}`))
 })

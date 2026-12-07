@@ -20,7 +20,10 @@ export async function prepareManagedProfile({ appBoot, installation, moduleHome,
     startedBundles: profile.layers.map(layer => layer.packageName),
     cwd: process.cwd(),
     home: moduleHome,
-    overlays,
+    // dsh-app-boot 0.2.3-alpha.4 起 readProfilePatches 只读 overlayPaths（磁盘
+    // 补丁文件路径）。本 Host 的 overlay 是内存中的补丁行（含 !!js 表达式），
+    // 无法无损落盘，故这里留空并由 prepareManagedProfile 自行追加。
+    overlayPaths: [],
     packageManager: {
       command: process.execPath,
       args: [PACKAGE_MANAGER],
@@ -36,7 +39,10 @@ export async function prepareManagedProfile({ appBoot, installation, moduleHome,
   return {
     context,
     resolution,
-    patches: appBoot.readProfilePatches('askai-dsh-host', context, profile),
+    patches: [
+      ...appBoot.readProfilePatches('askai-dsh-host', context, profile),
+      ...structuredClone(overlays),
+    ],
     basePatches: profile.layers.find(layer => layer.packageName === '@deepseek-ai/dsh-base')?.patches ?? [],
     root: join(dir, 'cordis.yml'),
   }

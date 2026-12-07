@@ -34,7 +34,9 @@ import { resolveDshInstallation } from '../src/official-host/installation.mjs'
 const installation = await resolveDshInstallation()
 
 const REQUIRED_HOST_MODULES = new Set([
-  '@deepseek-ai/dsh-session',
+  // 0.2.3-alpha.3 起 `@deepseek-ai/dsh-session` 不再是插件，会话由
+  // `@deepseek-ai/dsh-session-store` 承载（数据面另由 `dsh-session-data-persisted` 提供）。
+  '@deepseek-ai/dsh-session-store',
   '@deepseek-ai/dsh-session-persistence-jsonl',
   '@deepseek-ai/dsh-sandbox-local',
   '@deepseek-ai/dsh-sandbox-policy',
@@ -304,12 +306,15 @@ test('ordinary and code sessions use isolated official preset capability surface
 
       // 工具呈现/执行层的模块名随上游列车变化：0.2.1-rc.5 及更早由
       // `@deepseek-ai/dsh-agent-tool-presentation` 单独挂载；0.2.2-rc.1 起
-      // 上游把它拆成 native + ptc 两个 executor，host composition 不再挂载
-      // presentation 本身。契约意图是「Code preset 必须有工具呈现/执行层」，
-      // 因此按实际列车形态二选一校验，而不是放行「两层都缺失」。
+      // 拆成 native + ptc 两个 executor；0.2.3-alpha.2 起执行器改为「工具根注册表」，
+      // executor 改名为 `dsh-tool-registry-native` / `dsh-tool-registry-ptc`。
+      // 契约意图是「Code preset 必须有工具呈现/执行层」，按实际列车形态取一组校验，
+      // 而不是放行「两层都缺失」。
       const presentationLayer = mountedModules.has('@deepseek-ai/dsh-agent-tool-presentation')
         ? ['@deepseek-ai/dsh-agent-tool-presentation']
-        : ['@deepseek-ai/dsh-tool-executor-native', '@deepseek-ai/dsh-tool-executor-ptc']
+        : mountedModules.has('@deepseek-ai/dsh-tool-registry-native')
+          ? ['@deepseek-ai/dsh-tool-registry-native', '@deepseek-ai/dsh-tool-registry-ptc']
+          : ['@deepseek-ai/dsh-tool-executor-native', '@deepseek-ai/dsh-tool-executor-ptc']
       for (const moduleName of presentationLayer) assert.ok(mountedModules.has(moduleName), moduleName)
 
       assert.ok((await runtime.describeLiveSession('ordinary')).capabilityTools.includes('ask_user_question'))
@@ -355,14 +360,54 @@ test('official Code composition coexists with managed model and enterprise tools
       assert.ok(code.modelTools.includes(PLATFORM_SHELL_TOOL))
       assert.equal(code.modelTools.includes('run_code'), false)
       const capabilities = new Set(code.capabilityTools)
-      for (const name of ['askai_mcp_lookup', 'web_search', 'read', 'write', PLATFORM_SHELL_TOOL]) {
+      // 0.2.3-alpha.4 起 `web_search` 由 `dsh-tool-web` 按「搜索供应商对该 Agent 的模型路由
+      // 是否就绪」（`ctx.web.searchReady()`）动态注册：本用例没有配置外部搜索，
+      // 上游内置的搜索供应商未就绪，因此不再出现在能力面里（旧 train 是常驻注册）。
+      for (const name of ['askai_mcp_lookup', 'read', 'write', PLATFORM_SHELL_TOOL]) {
         assert.ok(capabilities.has(name), name)
       }
+      assert.equal(capabilities.has('web_search'), false)
       assert.equal(capabilities.has('code_task'), false)
     } finally {
       await runtime.dispose()
     }
     const persisted = await persistedText(root)
     assert.doesNotMatch(persisted, /EPHEMERAL_(MODEL|TOOL)_TOKEN_MUST_NOT_PERSIST/)
+  })
+})
+
+test('configured external search keeps the native web_search tool in the capability surface', async () => {
+  await withTempRoot(async root => {
+    // ASKAI 注册的 `askai-enterprise` 搜索供应商没有 `ready()`（上游按「视为就绪」处理），
+    // 因此配置了外部搜索的部署里 `web_search` 仍会进入能力面，行为与旧 train 一致。
+    const runtime = new KernelRuntime({
+      runtimeId: 'runtime-external-search',
+      isolationKey: 'tenant:external-search',
+      profileVersion: 'profile-external-search',
+      storageRoot: root,
+      modelProfile: {
+        profileVersion: 'profile-external-search',
+        modelInstanceId: 'managed-model-a',
+        modelName: 'managed-model',
+        displayName: 'Managed Model',
+        gatewayUrl: 'http://127.0.0.1:9/model',
+        accessToken: 'EPHEMERAL_MODEL_TOKEN_MUST_NOT_PERSIST',
+        toolProfile: {
+          gatewayUrl: 'http://127.0.0.1:9/tools',
+          accessToken: 'EPHEMERAL_TOOL_TOKEN_MUST_NOT_PERSIST',
+          tools: [],
+          nativeReplacements: ['external_search'],
+        },
+      },
+    })
+    try {
+      await runtime.start()
+      const session = await runtime.createSession({
+        sessionId: 'external-search', presetId: DSH_CODE_PRESET_ID, cwd: root,
+      })
+      assert.ok(session.capabilityTools.includes('web_search'))
+    } finally {
+      await runtime.dispose()
+    }
   })
 })

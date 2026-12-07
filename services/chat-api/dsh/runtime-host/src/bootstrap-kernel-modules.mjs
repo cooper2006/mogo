@@ -29,7 +29,7 @@ async function listDir(path) {
   }
 }
 
-// 虚拟仓库目录名形如 `@deepseek-ai+dsh-base@0.2.2-rc.5_<peer 上下文>`，
+// 虚拟仓库目录名形如 `@deepseek-ai+dsh-base@0.2.3-alpha.4_<peer 上下文>`，
 // peer 上下文可能是显式依赖链，也可能是 pnpm 计算出的哈希。
 const PNPM_ENTRY = /^@deepseek-ai\+([a-z0-9][a-z0-9-]*)@([^_]+)(?:_(.*))?$/
 

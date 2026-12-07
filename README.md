@@ -627,7 +627,7 @@ MOGO pins the DeepSeek Harness (DSH) Agent kernel to an exact release train rath
 
 | Item | Value |
 | --- | --- |
-| DSH release train | `0.2.2-rc.5` |
+| DSH release train | `0.2.3-alpha.4` |
 | Pinned packages | 39 `@deepseek-ai/dsh*` packages in `services/chat-api/dsh/runtime-host/package.json` |
 | Node runtime | `^22.19.0 \|\| >=24.0.0` |
 | Host protocol | `askai.dsh-host.v1` |

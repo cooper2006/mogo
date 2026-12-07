@@ -13,13 +13,15 @@ overrides:
   fast-uri: 3.1.6
   js-yaml: 4.3.2
   sharp: 0.35.4
-  # 统一 cordis 到 4.1.0：dsh 0.2.2-rc.5 各包的 peer 是 @deepseek-ai/cordis ~4.1.0。
-  # 历史教训：曾经 runtime-host 钉死 4.0.4 而各包 peer 为 ~4.0.5，pnpm 把每个带
-  # cordis peer 的 dsh 包 fork 成多份（dsh-tools 出现 3 份副本），多份各自导出
-  # 不同的 TOOL_RUNTIME_SCHEDULER Symbol 实例，使 ctx.tools[TOOL_RUNTIME_SCHEDULER]
-  # 为 undefined，turn 执行报 "Cannot read properties of undefined (reading
-  # 'prepare')" 并中断会话。升级列车时此 override 必须同步跟进。
-  '@deepseek-ai/cordis': 4.1.0
+  # 统一 cordis 到 4.2.0-alpha.3：dsh 0.2.3-alpha.4 各包的 peer 是
+  # @deepseek-ai/cordis ~4.2.0-alpha.3。历史教训：曾经 runtime-host 钉死 4.0.4
+  # 而各包 peer 为 ~4.0.5，pnpm 把每个带 cordis peer 的 dsh 包 fork 成多份
+  # （dsh-tools 出现 3 份副本），多份各自导出不同的 TOOL_RUNTIME_SCHEDULER
+  # Symbol 实例，使 ctx.tools[TOOL_RUNTIME_SCHEDULER] 为 undefined，turn 执行报
+  # "Cannot read properties of undefined (reading 'prepare')" 并中断会话。
+  # 升级列车时此 override 必须同步跟进；4.1.0 与 1.2.0-alpha.3 版 loader 不兼容
+  # （Service.resolveIntercept 缺失，include 条目恒 pending）。
+  '@deepseek-ai/cordis': 4.2.0-alpha.3
 minimumReleaseAgeExclude:
   - '@deepseek-ai/dsh@0.2.1-rc.3 || 0.2.2-rc.2 || 0.2.2-rc.5'
   - '@deepseek-ai/dsh-acp@0.2.1-rc.3 || 0.2.2-rc.2 || 0.2.2-rc.5'

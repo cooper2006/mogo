@@ -1,6 +1,6 @@
 schema_version: mogo.dsh-compatibility-matrix.v1
 active_release:
-  dsh_release_train: 0.2.2-rc.5
+  dsh_release_train: 0.2.3-alpha.4
   node_runtime: "^22.19.0 || >=24.0.0"
   host_protocol: askai.dsh-host.v1
   host_overlay: askai-dsh-host-v1
@@ -27,7 +27,7 @@ active_release:
   # `@deepseek-ai/dsh-agent-preset-registry` 提供。required_presets 保留
   # askai-enterprise + code 两个 ASKAI 直接消费预设；standard/ptc/minimal/cordis
   # 为 registry train 下的上游内置 preset，无需 ASKAI 在 required_presets 中声明。
-  # 0.2.2-rc.5 train 沿用同一 preset 机制，未再变更。
+  # 0.2.3-alpha.4 train 沿用同一 preset 机制，未再变更。
   required_presets: [askai-enterprise, code]
   code_model_tools: [read, write, edit, glob, grep, bash, skill, todo_write, subagent]
   code_capabilities:
@@ -43,14 +43,15 @@ active_release:
     - skill
     - todo_write
     - subagent
-    - web_search
+    - web_search  # 0.2.3-alpha.4 起由 tool-web 按 search provider 就绪状态动态注册
     - web_fetch
   # 0.1.7-rc.2：preset 条目类改由 `@deepseek-ai/dsh-agent-preset` 挂载，
   # agentPresets service 由 `@deepseek-ai/dsh-agent-preset-registry` 提供。
   # 旧 train（0.1.2–0.1.6）的 `@deepseek-ai/dsh-agent-presets` roster 包保留为
   # rollback 兼容性模块，但 active_release 下不再被 host overlay 挂载。
   required_host_modules:
-    - "@deepseek-ai/dsh-session"
+    # 0.2.3-alpha.4 起 session 内核不再是可挂载插件，改由 session-store 提供。
+    - "@deepseek-ai/dsh-session-store"
     - "@deepseek-ai/dsh-session-persistence-jsonl"
     - "@deepseek-ai/dsh-sandbox-local"
     - "@deepseek-ai/dsh-sandbox-policy"
@@ -61,17 +62,34 @@ active_release:
     - "@deepseek-ai/dsh-ptc-runtime-node"
     - "@deepseek-ai/dsh-workspace"
     - "@deepseek-ai/dsh-host-plugin-inventory"
+    # 0.2.3-alpha.4 起 cordis 工具由独立的 host runner 承载，headless host
+    # 必须由 overlay 显式挂载，否则各 preset 的 dsh-tool-cordis 行恒为 pending。
+    - "@deepseek-ai/dsh-cordis-host-runner"
 
 supported_releases:
+  - dsh_release_train: 0.2.3-alpha.4
+    # 当前 active 列车：session 层拆分为 session-store / session-data-persisted
+    # 等独立模块（@deepseek-ai/dsh-session 不再是可挂载插件），cordis 对齐到
+    # 4.2.0-alpha.3，tool-web 改为按 search provider 就绪状态动态注册 web_search。
+    source_ref: npm dist-tags.alpha
+    node_runtime: "^22.19.0 || >=24.0.0"
+    host_protocol: askai.dsh-host.v1
+    host_overlay: askai-dsh-host-v1
+    old_session_resume: verified
+    # 0.2.3-alpha.4 通过发布准入门禁（单一列车、供应链哈希、内核握手、
+    # SBOM 一致性、老会话恢复实测）后晋升为 production（active_release）；
+    # 回滚目标为上一 production 列车 0.2.2-rc.5。
+    status: production
+    rollback: 0.2.2-rc.5
   - dsh_release_train: 0.2.2-rc.5
     source_ref: npm dist-tags.latest / next
     node_runtime: "^22.19.0 || >=24.0.0"
     host_protocol: askai.dsh-host.v1
     host_overlay: askai-dsh-host-v1
     old_session_resume: verified
-    # 0.2.2-rc.5 通过发布准入门禁（单一列车、供应链哈希、内核握手、
-    # SBOM 一致性）后晋升为 production（active_release）；回滚目标为 0.2.2-rc.2。
-    status: production
+    # 0.2.3-alpha.4 晋升 active 后，0.2.2-rc.5 降级为 approved_rollback_target，
+    # 保留 0.2.3 列车出问题时的一键回滚链。
+    status: rollback
     rollback: 0.2.2-rc.2
   - dsh_release_train: 0.2.2-rc.2
     # 直接回滚目标必须给出 immutable MOGO ref：verify_dsh_rollback_resume.py
