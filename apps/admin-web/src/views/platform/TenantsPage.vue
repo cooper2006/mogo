@@ -50,7 +50,7 @@
                 <div class="tenant-id">{{ tenant.tenantId }}</div>
               </td>
               <td>
-                <n-tag :type="statusTagType(tenant.status)" size="small" round>{{ statusLabel(tenant.status) }}</n-tag>
+                <span class="mg-status" :class="`mg-status--${statusTone(tenant.status)}`">{{ statusLabel(tenant.status) }}</span>
               </td>
               <td>{{ memberLimitLabel(tenant) }}</td>
               <td>{{ formatDate(tenant.createdAt) }}</td>
@@ -179,7 +179,7 @@
         <n-descriptions-item :label="t('租户名')">{{ detailTenant.name }}</n-descriptions-item>
         <n-descriptions-item :label="t('租户标识')">{{ detailTenant.tenantId }}</n-descriptions-item>
         <n-descriptions-item :label="t('状态')">
-          <n-tag :type="statusTagType(detailTenant.status)" size="small" round>{{ statusLabel(detailTenant.status) }}</n-tag>
+          <span class="mg-status" :class="`mg-status--${statusTone(detailTenant.status)}`">{{ statusLabel(detailTenant.status) }}</span>
         </n-descriptions-item>
         <n-descriptions-item :label="t('成员上限')">{{ memberLimitLabel(detailTenant) }}</n-descriptions-item>
         <n-descriptions-item :label="t('管理员账号')">{{ detailTenant.adminUsername }}</n-descriptions-item>
@@ -293,6 +293,7 @@ import {
   type TenantStatus,
 } from '@/api/platform';
 import { t } from '@/composables/i18n';
+import type { MgStatusTone } from '@/composables/mgStatus';
 
 const message = useMessage();
 
@@ -360,12 +361,9 @@ function statusLabel(value: TenantStatus) {
   return { active: t('活跃'), disabled: t('已禁用'), archived: t('已归档'), purged: t('已清理') }[value] || value;
 }
 
-function statusTagType(value: TenantStatus) {
-  return { active: 'success', disabled: 'warning', archived: 'default', purged: 'error' }[value] as
-    | 'success'
-    | 'warning'
-    | 'default'
-    | 'error';
+/** 租户状态 → 语义档：活跃=success，已禁用=warning，已归档=neutral，已清理=danger。 */
+function statusTone(value: TenantStatus): MgStatusTone {
+  return { active: 'success', disabled: 'warning', archived: 'neutral', purged: 'danger' }[value] as MgStatusTone;
 }
 
 function memberLimitLabel(tenant: PlatformTenant) {

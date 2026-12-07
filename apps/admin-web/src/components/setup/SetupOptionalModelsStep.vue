@@ -13,9 +13,9 @@
           <div class="model-copy">
             <div class="model-title-row">
               <h3>{{ definitions[item.capability].name }}</h3>
-              <n-tag size="small" :type="item.enabled ? 'success' : 'default'">
+              <span class="mg-status" :class="item.enabled ? 'mg-status--success' : 'mg-status--neutral'">
                 {{ item.enabled ? t('已启用配置') : t('可选') }}
-              </n-tag>
+              </span>
             </div>
             <p>{{ definitions[item.capability].description }}</p>
             <span class="model-impact">{{ definitions[item.capability].impact }}</span>

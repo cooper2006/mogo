@@ -5,7 +5,7 @@ import { renderMgStatus } from '@/composables/mgStatus';
 // 发布（032 门禁）、克隆入口；上架/下架统一走「资产上架」菜单（portal_listings 单源）。
 import { computed, h, onMounted, ref } from 'vue';
 import {
-  NCard, NButton, NTag, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NTooltip, useMessage,
+  NCard, NButton, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NTooltip, useMessage,
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
 import PageIntro from '@/components/PageIntro.vue';

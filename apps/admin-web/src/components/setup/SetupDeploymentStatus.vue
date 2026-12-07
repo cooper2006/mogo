@@ -44,9 +44,9 @@ function serviceLabel(service: SetupServiceStatus) {
         <strong>{{ t('legacy.deployment_status') }}</strong>
         <span>{{ t('legacy.services_ready', { ready: readyCount, total: services.length }) }}</span>
       </div>
-      <n-tag size="small" :type="ready ? 'success' : 'warning'">
+      <span class="mg-status" :class="ready ? 'mg-status--success' : 'mg-status--warning'">
         {{ ready ? t('legacy.all_ready') : t('legacy.checking') }}
-      </n-tag>
+      </span>
       <button
         type="button"
         class="details-button"

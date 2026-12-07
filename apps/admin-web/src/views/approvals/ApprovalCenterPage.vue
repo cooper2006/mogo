@@ -328,11 +328,10 @@ onMounted(load);
               :bordered="false"
               :scroll-x="940"
             />
-            <NEmpty
-              v-if="!loading && items.length === 0"
-              description="暂无待办"
-              style="padding: 32px 0"
-            />
+            <div v-if="!loading && items.length === 0" class="mg-empty-state">
+              <h3>{{ t('暂无待办') }}</h3>
+              <p>{{ t('approvalCenter.emptyHint') }}</p>
+            </div>
           </NSpin>
           <p v-if="errorMsg" class="mg-error">{{ errorMsg }}</p>
         </NCard>

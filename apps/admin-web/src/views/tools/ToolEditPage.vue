@@ -333,7 +333,7 @@
                 <div class="aside-title">{{ t('调试测试') }}</div>
                 <div class="aside-desc">{{ testStatusText }}</div>
               </div>
-              <n-tag :type="testStatusTagType" round>{{ testStatusLabel }}</n-tag>
+              <span class="mg-status" :class="`mg-status--${testStatusTone}`">{{ testStatusLabel }}</span>
             </div>
 
             <div class="debug-overview">
@@ -460,6 +460,7 @@
 import { computed, defineComponent, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { t } from '@/composables/i18n';
+import type { MgStatusTone } from '@/composables/mgStatus';
 import type { FormInst, FormRules } from 'naive-ui';
 import {
   NAlert,
@@ -836,10 +837,10 @@ const testStatusText = computed(() => {
   if (!testResult.value) return t('可直接测试当前草稿');
   return String(testResult.value.message || '');
 });
-const testStatusTagType = computed(() => {
+const testStatusTone = computed<MgStatusTone>(() => {
   if (testConfigDirty.value) return 'warning';
-  if (!testResult.value) return 'default';
-  return testResult.value.success ? 'success' : 'error';
+  if (!testResult.value) return 'neutral';
+  return testResult.value.success ? 'success' : 'danger';
 });
 
 function uid() {

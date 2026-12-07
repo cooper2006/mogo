@@ -19,7 +19,7 @@ const detailRows = computed(() => Object.entries(props.record?.details || {}).fi
         <n-descriptions-item :label="t('legacy.actor')">{{ record.actor || '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('legacy.object')">{{ record.target || '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('legacy.result')">
-          <n-tag :type="record.result === 'success' ? 'success' : 'error'" :bordered="false">{{ record.result === 'success' ? t('legacy.success_51991a5') : t('legacy.failed') }}</n-tag>
+          <span class="mg-status" :class="record.result === 'success' ? 'mg-status--success' : 'mg-status--danger'">{{ record.result === 'success' ? t('legacy.success_51991a5') : t('legacy.failed') }}</span>
         </n-descriptions-item>
         <n-descriptions-item v-for="([key, value]) in detailRows" :key="key" :label="key">
           <span class="detail-value">{{ typeof value === 'object' ? JSON.stringify(value, null, 2) : value }}</span>

@@ -87,7 +87,7 @@ const columns: DataTableColumns<PositionRole> = [
   { title: t('legacy.position_role'), key: 'name', render: row => h('div', { class: 'role-name' }, [h('strong', row.name), row.protected ? renderMgStatus(t('legacy.system_protected'), 'info') : null, h('small', row.description || t('legacy.no_description_6dd28f4'))]) },
   { title: t('legacy.enabled_capabilities'), key: 'capabilities', render: row => h(NSpace, { size: 6 }, { default: () => Object.entries(row.capabilities).filter(([, enabled]) => enabled).map(([key]) => h(NTag, { size: 'small', bordered: false }, { default: () => labels[key] })) }) },
   { title: t('legacy.employees_9834f85'), key: 'memberCount', width: 80 },
-  { title: t('legacy.status'), key: 'status', width: 100, render: row => h(NTag, { type: row.status === 'active' ? 'success' : 'default', bordered: false }, { default: () => row.status === 'active' ? t('legacy.active') : t('legacy.disabled') }) },
+  { title: t('legacy.status'), key: 'status', width: 100, render: row => renderMgStatus(row.status === 'active' ? t('legacy.active') : t('legacy.disabled'), row.status === 'active' ? 'success' : 'neutral') },
   { title: t('legacy.actions'), key: 'actions', width: 360, render: row => actionSpace([
     { label: t('legacy.edit'), icon: 'edit', disabled: row.protected, onClick: () => openEdit(row) },
     { label: t('legacy.copy'), icon: 'clone', onClick: () => copyRole(row) },

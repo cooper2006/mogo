@@ -1,9 +1,9 @@
 <template>
   <span v-if="status" class="environment-badge" @click.stop>
-    <n-tag size="small" :bordered="false" :type="status === 'ready' ? 'success' : status === 'failed' ? 'error' : 'warning'">
+    <span class="mg-status" :class="`mg-status--${statusTone}`">
       <span v-if="status === 'preparing'" class="environment-spinner" aria-hidden="true" />
       {{ t(`skillDeps.status.${status}`) }}
-    </n-tag>
+    </span>
     <n-button v-if="status === 'failed' || status === 'unavailable'" size="tiny" text type="primary" :loading="busy" @click.stop="emit('retry')">
       {{ t('skillDeps.retry') }}
     </n-button>
@@ -11,11 +11,19 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NTag } from 'naive-ui'
+import { computed } from 'vue'
+import { NButton } from 'naive-ui'
 import { t } from '../../composables/i18n'
 
-defineProps<{ status?: string | null; busy?: boolean }>()
+const props = defineProps<{ status?: string | null; busy?: boolean }>()
 const emit = defineEmits<{ retry: [] }>()
+
+/** 环境状态 → 语义档：就绪=success，失败=danger，其余（准备中/不可用）=warning。 */
+const statusTone = computed(() => {
+  if (props.status === 'ready') return 'success'
+  if (props.status === 'failed') return 'danger'
+  return 'warning'
+})
 </script>
 
 <style scoped>

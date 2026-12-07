@@ -18,9 +18,9 @@
               </span>
               <n-space :size="8" align="center">
                 <n-tag v-if="service.core" size="small" round :bordered="false">{{ t('核心服务') }}</n-tag>
-                <n-tag :type="service.ok ? 'success' : 'error'" size="small" round>
+                <span class="mg-status" :class="service.ok ? 'mg-status--success' : 'mg-status--danger'">
                   {{ service.ok ? t('正常') : t('异常') }}
-                </n-tag>
+                </span>
               </n-space>
             </n-space>
           </n-list-item>

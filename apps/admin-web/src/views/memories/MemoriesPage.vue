@@ -108,7 +108,7 @@ const columns: DataTableColumns<MemoryItem> = [
         return '-';
       }
       if (row.scope === 'project' && !row.project_owner_id) {
-        return h(NTag, { bordered: false, size: 'small', type: 'error' }, { default: () => t('缺少 project_owner_id') });
+        return renderMgStatus(t('缺少 project_owner_id'), 'danger');
       }
       if (row.scope === 'project') {
         // 项目名优先（后端按 (project_id, project_owner_id) 消歧回显）。

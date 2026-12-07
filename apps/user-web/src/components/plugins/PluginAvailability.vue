@@ -3,7 +3,7 @@
     <span class="mg-status" :class="`mg-status--${toneOfStatus(displayStatus)}`">
       {{ t(`plugins.availability.${displayStatus}`) }}
     </span>
-    <n-tag v-if="['session_exposed', 'verified'].includes(status)" size="small" type="warning" :bordered="false">{{ t('plugins.uiBadge') }}</n-tag>
+    <span v-if="['session_exposed', 'verified'].includes(status)" class="mg-status mg-status--warning">{{ t('plugins.uiBadge') }}</span>
     <n-popover trigger="click" placement="bottom-start" style="max-width:340px">
       <template #trigger><n-button size="tiny" text type="primary">{{ t('plugins.diagnosis') }}</n-button></template>
       <div class="diagnosis">
@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NButton, NPopover, NTag } from 'naive-ui'
+import { NButton, NPopover } from 'naive-ui'
 import type { PluginAvailability as Assessment } from '../../api/dshPlugins'
 import { t } from '../../composables/i18n'
 import { toneOfStatus } from '../../composables/mgStatus'

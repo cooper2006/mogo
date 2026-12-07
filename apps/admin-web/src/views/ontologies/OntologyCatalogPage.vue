@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref } from 'vue';
 import { NAlert, NButton, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
@@ -151,7 +152,7 @@ const userSummaryColumns: DataTableColumns<UserOntologyGrantSummary> = [
     width: 110,
     render: row =>
       row.disabledCount
-        ? h(NTag, { size: 'small', type: 'warning', bordered: false }, { default: () => row.disabledCount })
+        ? renderMgStatus(String(row.disabledCount), 'warning')
         : h('span', { class: 'muted' }, '—'),
   },
 ];

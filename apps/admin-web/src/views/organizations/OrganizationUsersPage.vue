@@ -635,7 +635,7 @@ const columns = computed<DataTableColumns<DirectoryUserItem>>(() => {
     {
       title: t('岗位角色'), key: 'positionRoles', width: 220,
       render: row => row.pendingPositionRole
-        ? h(NTag, { type: 'warning', bordered: false, size: 'small' }, { default: () => t('待分配') })
+        ? renderMgStatus(t('待分配'), 'warning')
         : h('div', { class: 'role-tags' }, row.positionRoles.map(role => h(NTag, { type: role.isPrimary ? 'info' : 'default', bordered: false, size: 'small' }, { default: () => role.name }))),
     },
     {

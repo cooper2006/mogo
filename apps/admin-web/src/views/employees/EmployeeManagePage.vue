@@ -17,11 +17,11 @@
           <div v-if="filteredRows.length" class="employee-grid">
             <div v-for="row in filteredRows" :key="row.id" class="employee-card mg-grid-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
               <div class="card-head">
-                <n-tag :type="row.status === 'active' ? 'success' : row.status === 'disabled' ? 'warning' : 'default'" size="small" :bordered="false">
+                <span class="mg-status" :class="`mg-status--${statusTone(row.status)}`">
                   {{ statusLabel(row.status) }}
-                </n-tag>
+                </span>
                 <n-space align="center" :size="8">
-                  <n-tag v-if="isListed(row)" type="info" size="small" :bordered="false">{{ t('已上架') }}</n-tag>
+                  <span v-if="isListed(row)" class="mg-status mg-status--info">{{ t('已上架') }}</span>
                   <span class="status-switch-label">{{ row.status === 'active' ? t('启用') : t('停用') }}</span>
                   <n-switch
                     :value="row.status === 'active'"
@@ -94,6 +94,7 @@ import { useMessage } from 'naive-ui';
 import TableActionButtons from '@/components/TableActionButtons.vue';
 import type { TableAction } from '@/utils/tableActions';
 import { t } from '@/composables/i18n';
+import type { MgStatusTone } from '@/composables/mgStatus';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
   deleteEmployee,
@@ -161,6 +162,13 @@ function statusLabel(status: EmployeeStatus): string {
   if (status === 'active') return t('启用');
   if (status === 'disabled') return t('停用');
   return t('已归档');
+}
+
+/** 员工状态 → 语义档：启用=success，停用=warning，已归档=neutral。 */
+function statusTone(status: EmployeeStatus): MgStatusTone {
+  if (status === 'active') return 'success';
+  if (status === 'disabled') return 'warning';
+  return 'neutral';
 }
 
 function enabledCapabilities(row: EmployeeItem): string[] {

@@ -259,8 +259,7 @@ onMounted(loadAll);
             </div>
           </div>
           <div class="asset-tags">
-            <NTag v-if="row.listed" type="success" size="small">{{ t('已上架') }}</NTag>
-            <NTag v-else type="default" size="small">{{ t('未上架') }}</NTag>
+            <span class="mg-status" :class="row.listed ? 'mg-status--success' : 'mg-status--neutral'">{{ row.listed ? t('已上架') : t('未上架') }}</span>
             <NTag v-if="row.level" size="small" :bordered="false">评级 {{ row.level }}</NTag>
           </div>
         </div>

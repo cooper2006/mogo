@@ -37,9 +37,9 @@
                     <small>{{ item.userName || t('未知用户') }} · {{ item.departmentName || t('未分配部门') }} · {{ formatTime(item.createdAt) }}</small>
                   </div>
                   <span class="table-muted table-model" :title="item.modelName || t('默认模型')">{{ item.modelName || t('默认模型') }}</span>
-                  <n-tag size="small" :type="item.status === 'failed' ? 'error' : 'success'" :bordered="false">
+                  <span class="mg-status" :class="item.status === 'failed' ? 'mg-status--danger' : 'mg-status--success'">
                     {{ item.status === 'failed' ? t('失败') : t('完成') }}
-                  </n-tag>
+                  </span>
                   <span>{{ formatNumber(item.totalTokens) }}</span>
                   <span>{{ formatDuration(item.durationMs) }}</span>
                 </div>
@@ -265,7 +265,7 @@
             <div v-if="qualityAnomalies.length" class="anomaly-list">
               <div v-for="item in qualityAnomalies" :key="item.requestId || item.sessionId" class="anomaly-row">
                 <span class="anomaly-id">{{ item.requestId || item.sessionId || '—' }}</span>
-                <n-tag size="small" :bordered="false" type="error">{{ t('失败') }}</n-tag>
+                <span class="mg-status mg-status--danger">{{ t('失败') }}</span>
                 <span class="anomaly-preview">{{ item.title || t('LLM 调用') }}</span>
               </div>
             </div>

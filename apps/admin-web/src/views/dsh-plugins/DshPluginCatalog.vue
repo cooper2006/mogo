@@ -25,7 +25,7 @@
             <div class="card-head">
               <div class="card-tags">
                 <n-tag size="small" :bordered="false" type="info">{{ t('dshPlugins.engine') }}</n-tag>
-                <n-tag size="small" :bordered="false" :type="plugin.enabled ? 'success' : 'default'">{{ t(plugin.enabled ? 'dshPlugins.enabled' : 'dshPlugins.disabled') }}</n-tag>
+                <span class="mg-status" :class="plugin.enabled ? 'mg-status--success' : 'mg-status--neutral'">{{ t(plugin.enabled ? 'dshPlugins.enabled' : 'dshPlugins.disabled') }}</span>
                 <n-tag size="small" :bordered="false" type="success">v{{ plugin.version }}</n-tag>
               </div>
               <span v-if="plugin.updatedAt" class="card-time">{{ formatAdminDateTime(plugin.updatedAt) }}</span>

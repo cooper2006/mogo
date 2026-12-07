@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import type { MgStatusTone } from '@/composables/mgStatus';
 import { computed, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import {
@@ -80,6 +81,13 @@ async function revoke(row: CapabilityOverride) {
   } catch (error: any) { message.error(error?.response?.data?.detail || error?.message || t('legacy.failed_to_revoke_authorization')); }
 }
 
+/** 临时授权状态 → 语义档：生效=success，已过期=warning，已撤销=neutral。 */
+function overrideTone(status: CapabilityOverride['status']): MgStatusTone {
+  if (status === 'active') return 'success';
+  if (status === 'expired') return 'warning';
+  return 'neutral';
+}
+
 watch(() => props.show, (visible) => { if (visible) void load(); });
 </script>
 
@@ -103,7 +111,7 @@ watch(() => props.show, (visible) => { if (visible) void load(); });
       <div v-else class="override-list">
         <div v-for="row in overrides" :key="row.id" class="override-row">
           <div><strong>{{ row.reason }}</strong><small>{{ t('legacy.created', { time: formatAdminDateTime(row.createdAt, '-') }) }} · {{ row.expiresAt ? t('legacy.expires', { time: formatAdminDateTime(row.expiresAt, '-') }) : t('legacy.no_expiration') }}</small></div>
-          <n-tag :type="row.status === 'active' ? 'success' : 'default'" :bordered="false">{{ row.status === 'active' ? t('legacy.active_4de07ee') : (row.status === 'expired' ? t('legacy.expired') : t('legacy.revoked')) }}</n-tag>
+          <span class="mg-status" :class="overrideTone(row.status)">{{ row.status === 'active' ? t('legacy.active_4de07ee') : (row.status === 'expired' ? t('legacy.expired') : t('legacy.revoked')) }}</span>
           <n-button v-if="row.status === 'active'" text type="error" @click="revoke(row)">{{ t('legacy.revoke') }}</n-button>
         </div>
       </div>

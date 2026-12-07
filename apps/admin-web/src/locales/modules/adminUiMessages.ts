@@ -82,6 +82,17 @@ export const adminUiMessages: Record<string, LabelMap> = {
   // ── 技能安装 ──
   'skills.install_limit': { 'zh-CN': '仅支持 ZIP 格式的技能安装包', 'en-US': 'Only ZIP skill packages are supported' },
 
+  // ── 空状态提示（mg-empty-state 范式）──
+  'connectorMarket.emptyHint': {
+    'zh-CN': '换个分类或关键字再试试，也可以从模板目录安装新的连接器。',
+    'en-US': 'Try a different category or keyword, or install a new connector from the template catalog.',
+  },
+  'approvalCenter.emptyHint': {
+    'zh-CN': '所有审批都已处理完毕，新的申请会在这里排队等待。',
+    'en-US': 'Every request has been handled. New requests will queue up here.',
+  },
+  '暂无待办': { 'zh-CN': '暂无待办', 'en-US': 'No pending requests' },
+
   // ── 品牌名与技术术语（两种语言保持一致）──
   'DeepSeek': { 'zh-CN': 'DeepSeek', 'en-US': 'DeepSeek' },
   'Azure OpenAI': { 'zh-CN': 'Azure OpenAI', 'en-US': 'Azure OpenAI' },

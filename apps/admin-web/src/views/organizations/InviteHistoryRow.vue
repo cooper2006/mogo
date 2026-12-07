@@ -15,7 +15,7 @@ const emit = defineEmits<{
   <article class="invite-row">
     <div class="row-header">
       <div><strong>{{ departmentName }} · {{ roleName }}</strong><div class="muted">{{ t('inviteHistory.createdAt') }}: {{ formatAdminDateTime(invite.createdAt) }}</div></div>
-      <n-tag :type="invite.status === 'active' ? 'success' : 'default'" size="small">{{ t(`inviteHistory.status.${invite.status}`) }}</n-tag>
+      <span class="mg-status" :class="invite.status === 'active' ? 'mg-status--success' : 'mg-status--neutral'">{{ t(`inviteHistory.status.${invite.status}`) }}</span>
     </div>
     <div class="muted">{{ t('inviteHistory.members') }}: {{ invite.acceptedCount }} · {{ t('inviteHistory.expires') }}: {{ formatAdminDateTime(invite.expiresAt) }}</div>
     <div class="row-actions">

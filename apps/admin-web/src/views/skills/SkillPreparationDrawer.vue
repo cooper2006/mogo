@@ -8,7 +8,7 @@
           <nav class="records-list" :aria-label="t('skillDeps.records.title')">
             <button v-for="record in records" :key="record.id" class="record-choice" :class="{ selected: record.id === selectedId }" type="button" @click="select(record.id)">
               <span>{{ formatTime(record.startedAt) }}</span>
-              <n-tag size="tiny" :type="statusType(record.status)">{{ statusText(record.status) }}</n-tag>
+              <span class="mg-status" :class="`mg-status--${statusType(record.status)}`">{{ statusText(record.status) }}</span>
               <small>{{ record.id.slice(0, 12) }}</small>
             </button>
           </nav>
@@ -36,9 +36,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { formatAdminDateTime } from '@/composables/adminTimezone'
-import { NButton, NDrawer, NDrawerContent, NEmpty, NSpin, NTag, useMessage } from 'naive-ui'
+import { NButton, NDrawer, NDrawerContent, NEmpty, NSpin, useMessage } from 'naive-ui'
 import { fetchSkillPreparationRecord, fetchSkillPreparationRecords, type SkillPreparationRecord } from '@/api/skills'
 import { t } from '@/composables/i18n'
+import type { MgStatusTone } from '@/composables/mgStatus'
 import { downloadPreparationLog } from './downloadPreparationLog'
 
 const props = defineProps<{ show: boolean; skillId: string; skillName: string }>()
@@ -54,7 +55,7 @@ let session: { skillId: string; listRequest: number; detailRequest: number } | n
 
 function formatTime(value: string): string { return formatAdminDateTime(value, '—') }
 function statusText(value: SkillPreparationRecord['status']): string { return t(`skillDeps.records.status.${value}`) }
-function statusType(value: SkillPreparationRecord['status']): 'success' | 'error' | 'warning' { return value === 'ready' ? 'success' : value === 'failed' ? 'error' : 'warning' }
+function statusType(value: SkillPreparationRecord['status']): MgStatusTone { return value === 'ready' ? 'success' : value === 'failed' ? 'danger' : 'warning' }
 async function downloadSelected(): Promise<void> {
   const active = session
   const recordId = selectedId.value

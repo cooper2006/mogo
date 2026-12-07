@@ -7,7 +7,7 @@
             <div class="content-title">{{ isCreate ? t('新建数字员工') : t('编辑数字员工') }}</div>
             <div class="section-muted">{{ t('配置员工档案、能力范围与资源边界。') }}</div>
           </div>
-          <n-tag :type="form.status === 'active' ? 'success' : 'default'" round>{{ statusLabel(form.status) }}</n-tag>
+          <span class="mg-status" :class="form.status === 'active' ? 'mg-status--success' : 'mg-status--neutral'">{{ statusLabel(form.status) }}</span>
         </div>
       </template>
 

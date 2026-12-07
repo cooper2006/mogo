@@ -2,7 +2,7 @@
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, NTag, type DataTableColumns } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, type DataTableColumns } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {

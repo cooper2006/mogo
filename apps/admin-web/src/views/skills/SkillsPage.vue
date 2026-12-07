@@ -60,15 +60,22 @@
                   <n-tag size="small" :bordered="false" :type="row.type === 'workflow' ? 'warning' : row.type === 'expert_package' ? 'success' : 'info'">
                     {{ typeText(row.type) }}
                   </n-tag>
-                  <n-tag size="small" :bordered="false" :type="row.enabled ? 'success' : 'default'">
+                  <span class="mg-status" :class="row.enabled ? 'mg-status--success' : 'mg-status--neutral'">
                     {{ row.enabled ? t('已启用') : t('已禁用') }}
-                  </n-tag>
-                  <n-tag v-if="row.lifecycle?.authoringMode === 'platform'" size="small" :bordered="false" :type="row.lifecycle.publicationStatus === 'draft' || row.lifecycle.hasUnpublishedChanges ? 'warning' : 'success'">
+                  </span>
+                  <span
+                    v-if="row.lifecycle?.authoringMode === 'platform'"
+                    class="mg-status"
+                    :class="row.lifecycle.publicationStatus === 'draft' || row.lifecycle.hasUnpublishedChanges ? 'mg-status--warning' : 'mg-status--success'"
+                  >
                     {{ row.lifecycle.publicationStatus === 'draft' ? t('草稿') : row.lifecycle.hasUnpublishedChanges ? t('有未发布修改') : `v${row.lifecycle.publishedVersion}` }}
-                  </n-tag>
-                  <n-tag v-else-if="row.lifecycle?.authoringMode === 'package' && row.lifecycle.publicationStatus !== 'published'" size="small" :bordered="false" type="info">
+                  </span>
+                  <span
+                    v-else-if="row.lifecycle?.authoringMode === 'package' && row.lifecycle.publicationStatus !== 'published'"
+                    class="mg-status mg-status--info"
+                  >
                     {{ row.lifecycle.publicationStatus === 'package' ? t('已安装') : t(row.lifecycle.publicationStatus || '') }}
-                  </n-tag>
+                  </span>
                   <n-tag
                     v-if="skillTrustLevels[row.id]"
                     size="small"
@@ -80,15 +87,13 @@
                   >
                     {{ skillTrustLevels[row.id] }}
                   </n-tag>
-                  <n-tag
-                    size="small"
-                    :bordered="false"
-                    :type="skillListedMap[row.id] ? 'success' : 'default'"
-                    class="skill-trust-tag"
+                  <span
+                    class="mg-status skill-trust-tag"
+                    :class="skillListedMap[row.id] ? 'mg-status--success' : 'mg-status--neutral'"
                     :title="t('资产上架')"
                   >
                     {{ skillListedMap[row.id] ? t('已上架') : t('未上架') }}
-                  </n-tag>
+                  </span>
                 </div>
                 <span class="card-time">{{ formatAdminDateTime(row.updatedAt || row.createdAt, t('刚创建')) }}</span>
               </div>

@@ -50,7 +50,10 @@
             </n-tag>
           </div>
 
-          <n-empty v-if="!filtered.length && !loading" :description="t('暂无匹配的模板')" />
+          <div v-if="!filtered.length && !loading" class="mg-empty-state">
+            <h3>{{ t('暂无匹配的模板') }}</h3>
+            <p>{{ t('connectorMarket.emptyHint') }}</p>
+          </div>
           <div v-else class="cards">
             <div v-for="template in filtered" :key="template.id" class="mg-grid-card card">
               <div class="card-head">

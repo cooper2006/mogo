@@ -204,12 +204,12 @@
                 </div>
                 <div class="provider-meta">
                   <n-tag v-if="item.isDefault" type="info" size="small" :bordered="false">{{ t('默认') }}</n-tag>
-                  <n-tag :type="item.enabled ? 'success' : 'default'" size="small" :bordered="false">
+                  <span class="mg-status" :class="item.enabled ? 'mg-status--success' : 'mg-status--neutral'">
                     {{ item.enabled ? t('启用') : t('禁用') }}
-                  </n-tag>
-                  <n-tag :type="healthTagType(item.healthStatus)" size="small" :bordered="false">
+                  </span>
+                  <span class="mg-status" :class="`mg-status--${healthTone(item.healthStatus)}`">
                     {{ healthText(item.healthStatus) }}
-                  </n-tag>
+                  </span>
                 </div>
               </div>
             </button>
@@ -684,6 +684,7 @@ import { useMessage } from 'naive-ui';
 import axios from 'axios';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import { t, useLocale } from '@/composables/i18n';
+import type { MgStatusTone } from '@/composables/mgStatus';
 import { useTheme } from '@/composables/theme';
 import { getAdminTimezone, getBrowserTimezone, setAdminTimezone } from '@/composables/adminTimezone';
 import SearchProviderGuide from '@/components/search-provider/SearchProviderGuide.vue';
@@ -1011,10 +1012,10 @@ const rerankFallbackOptions = [
   { label: t('失败时直接报错'), value: 'fail' },
 ];
 
-function healthTagType(status: string) {
+function healthTone(status: string): MgStatusTone {
   if (status === 'healthy') return 'success';
-  if (status === 'failed') return 'error';
-  return 'default';
+  if (status === 'failed') return 'danger';
+  return 'neutral';
 }
 
 function healthText(status: string) {

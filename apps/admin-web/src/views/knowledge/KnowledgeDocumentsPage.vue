@@ -443,7 +443,7 @@
 import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { DataTableColumns, DataTableRowKey, SelectOption, TreeOption } from 'naive-ui';
-import { NButton, NDropdown, NInputGroup, NProgress, NSpace, NTag, useDialog, useMessage } from 'naive-ui';
+import { NButton, NDropdown, NInputGroup, NProgress, NSpace, useDialog, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import axios from 'axios';
 import adminProductUiExtension from '@mogo-admin-product-extension';

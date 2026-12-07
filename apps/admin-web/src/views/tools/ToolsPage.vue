@@ -97,13 +97,12 @@
                   {{ row.type === 'mcp' ? t('MCP 服务') : t('HTTP 工具') }}
                 </n-tag>
                 <n-space align="center" :size="8">
-                  <n-tag
-                    :type="row.lastTestStatus === 'passed' ? 'success' : row.lastTestStatus === 'failed' ? 'error' : 'default'"
-                    size="small"
-                    :bordered="false"
+                  <span
+                    class="mg-status"
+                    :class="row.lastTestStatus === 'passed' ? 'mg-status--success' : row.lastTestStatus === 'failed' ? 'mg-status--danger' : 'mg-status--neutral'"
                   >
                     {{ row.lastTestStatus === 'passed' ? t('测试通过') : row.lastTestStatus === 'failed' ? t('测试失败') : t('未测试') }}
-                  </n-tag>
+                  </span>
                   <span class="status-switch-label">{{ row.status === 'active' ? t('启用') : t('禁用') }}</span>
                   <n-switch
                     :value="row.status === 'active'"

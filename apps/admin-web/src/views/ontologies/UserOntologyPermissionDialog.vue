@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 import { computed, ref, watch } from 'vue';
-import { NAlert, NTag, useMessage } from 'naive-ui';
+import { NAlert, useMessage } from 'naive-ui';
 import {
   fetchOntologyCatalog,
   fetchUserOntologyPermissions,
@@ -159,12 +159,12 @@ watch(() => props.show, visible => {
               <template v-if="row.updatedAt"> · {{ formatAdminDateTime(row.updatedAt, '-') }}</template>
             </small>
           </div>
-          <n-tag
-            :type="row.accessMode === 'none' ? 'default' : row.accessMode === 'write' ? 'warning' : 'success'"
-            :bordered="false"
+          <span
+            class="mg-status"
+            :class="row.accessMode === 'none' ? 'mg-status--neutral' : row.accessMode === 'write' ? 'mg-status--warning' : 'mg-status--success'"
           >
             {{ row.accessMode }}
-          </n-tag>
+          </span>
           <n-button text type="error" @click="revoke(row)">{{ t('撤销') }}</n-button>
         </div>
       </div>
