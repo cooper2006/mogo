@@ -1520,9 +1520,15 @@ onMounted(() => {
   text-align: left;
 }
 
-.todo-item:hover,
-.asset-card:hover {
+.todo-item:hover {
   border-color: var(--mg-brand-soft-border);
+  background: var(--mg-bg-surface-hover);
+  box-shadow: var(--mg-shadow-brand-glow);
+}
+
+/* 资产卡与全站网格卡统一：hover 明显蓝色描边 */
+.asset-card:hover {
+  border-color: rgba(54, 106, 255, 0.36);
   background: var(--mg-bg-surface-hover);
   box-shadow: var(--mg-shadow-brand-glow);
 }

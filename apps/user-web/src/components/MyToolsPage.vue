@@ -2071,7 +2071,7 @@ watch(() => orgFilters.value.keyword, () => {
 }
 
 .tool-card:hover {
-  border-color: var(--mg-brand);
+  border-color: rgba(54, 106, 255, 0.36);
   box-shadow: var(--mg-shadow-lg);
   transform: translateY(-2px);
 }

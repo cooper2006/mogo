@@ -96,7 +96,7 @@ const filtered = computed(() => {
 .plugin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .plugin-grid{padding-top:2px}
 .plugin-card{min-height:188px;padding:14px;border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-sm);display:flex;flex-direction:column;gap:10px;transition:border-color .2s,box-shadow .2s,transform .2s}
-.plugin-card:hover{border-color:var(--mg-brand);box-shadow:var(--mg-shadow-lg);transform:translateY(-2px)}
+.plugin-card:hover{border-color:rgba(54, 106, 255, 0.36);box-shadow:var(--mg-shadow-lg);transform:translateY(-2px)}
 .plugin-card-disabled{background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-subtle))}
 .card-head,.card-footrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.card-tags{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .card-time{color:var(--mg-text-3);font-size:12px;white-space:nowrap}.card-title{color:var(--mg-text-1);font-size:16px;font-weight:800;overflow-wrap:anywhere}

@@ -65,7 +65,7 @@ h3 { margin: 0 0 6px; color: var(--mg-text-1); font-size: 15px; }
 .section-help { margin: 0 0 14px; color: var(--mg-text-2); font-size: 13px; }
 .capability-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .capability-card { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 1px solid var(--mg-border); border-radius: 10px; background: var(--mg-bg-surface); padding: 14px; text-align: left; cursor: pointer; transition: border-color .2s, background-color .2s; }
-.capability-card:hover { border-color: var(--mg-brand-soft-border); }
+.capability-card:hover { border-color: rgba(54, 106, 255, 0.36); }
 .capability-card.active { border-color: var(--mg-brand-soft-border); background: var(--mg-brand-soft); }
 .capability-card__copy { display: grid; gap: 5px; }
 .capability-card small { color: var(--mg-text-2); line-height: 1.45; }
