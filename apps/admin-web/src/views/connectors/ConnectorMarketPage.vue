@@ -52,7 +52,7 @@
 
           <n-empty v-if="!filtered.length && !loading" :description="t('暂无匹配的模板')" />
           <div v-else class="cards">
-            <n-card v-for="template in filtered" :key="template.id" size="small" class="card">
+            <div v-for="template in filtered" :key="template.id" class="mg-grid-card card">
               <div class="card-head">
                 <strong>{{ localize(template.name) }}</strong>
                 <n-tag size="small" :bordered="false">{{ categoryLabel(template.category) }}</n-tag>
@@ -80,7 +80,7 @@
                   {{ t('从模板创建') }}
                 </n-button>
               </div>
-            </n-card>
+            </div>
           </div>
         </n-spin>
       </n-tab-pane>
@@ -371,8 +371,23 @@ onMounted(async () => {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  padding-top: 2px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
+}
+.card {
+  min-height: 188px;
+  padding: 14px;
+  gap: 10px;
+  transition:
+    border-color var(--mg-transition-fast),
+    box-shadow var(--mg-transition-fast),
+    transform var(--mg-transition-fast);
+}
+.card:hover {
+  border-color: var(--mg-brand-soft-border);
+  box-shadow: var(--mg-shadow-raised-hover);
+  transform: translateY(-2px);
 }
 .card-head {
   display: flex;
