@@ -346,7 +346,7 @@ async function requestPromote(row: MemoryItem) {
 
 <style scoped>
 .memories-page { display: grid; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; align-content: start; }
-.metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mg-density-grid-gap); }
 .metric-card { border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); box-shadow: var(--mg-shadow-xs); }
 .metric-label { color: var(--mg-text-2); font-size: 12px; line-height: 1.3; }
 .metric-value { color: var(--mg-text-1); font-size: 24px; font-weight: 600; line-height: 1.1; }

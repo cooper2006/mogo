@@ -394,7 +394,12 @@ body,
 .mg-density-compact .mg-grid-card {
   min-height: var(--mg-density-card-min-height);
 }
+/* 指标卡：.mg-stat（语义类）与 .metric-card（naive-ui n-card）两套写法都收紧 */
 .mg-density-compact .mg-stat {
+  padding-top: var(--mg-space-2);
+  padding-bottom: var(--mg-space-2);
+}
+.mg-density-compact .metric-card .n-card__content {
   padding-top: var(--mg-space-2);
   padding-bottom: var(--mg-space-2);
 }

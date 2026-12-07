@@ -85,6 +85,14 @@ class Session:
                 {"width": 1440, "height": 900, "deviceScaleFactor": 1, "mobile": False},
             )
 
+    def set_viewport(self, width: int = 1600, height: int = 1000):
+        """固定视口宽度，否则窄视口下卡片网格只渲染一列，测不出列宽变化。"""
+        self.send(
+            "Emulation.setDeviceMetricsOverride",
+            {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False},
+        )
+        time.sleep(0.4)
+
     def close(self):
         try:
             self.ws.close()
@@ -178,6 +186,49 @@ def click_nav(session: Session, label: str):
     )
 
 
+DENSITY_JS = """
+(() => {
+  const root = getComputedStyle(document.documentElement);
+  // 各视图的卡片/行载体类名不同，按优先级探测第一个命中的
+  const CARD_SEL = ['.plugin-card', '.task-card', '.skill-card', '.tool-card', '.memory-card', '.catalog-card', '.mg-grid-card'];
+  const GRID_SEL = ['.plugin-grid', '.task-grid', '.skill-grid', '.tool-grid', '.memory-grid', '.mg-stat-grid'];
+  const pick = (sels) => sels.map(s => document.querySelector(s)).find(Boolean) || null;
+  const card = pick(CARD_SEL);
+  const grid = pick(GRID_SEL);
+  const cs = card ? getComputedStyle(card) : null;
+  const rect = card ? card.getBoundingClientRect() : null;
+  const gcs = grid ? getComputedStyle(grid) : null;
+  const row = document.querySelector('.n-data-table-tr');
+  const rcs = row ? getComputedStyle(row) : null;
+  return {
+    densityClass: document.documentElement.classList.contains('mg-density-compact'),
+    cardMinHeight: root.getPropertyValue('--mg-density-card-min-height').trim(),
+    cardPadding: root.getPropertyValue('--mg-density-card-padding').trim(),
+    gridGap: root.getPropertyValue('--mg-density-grid-gap').trim(),
+    cardMinWidth: root.getPropertyValue('--mg-density-card-min-width').trim(),
+    cardSelector: card ? card.className.split(' ')[0] : null,
+    cardActualHeight: rect ? Math.round(rect.height) : null,
+    cardActualPadding: cs ? cs.padding : null,
+    gridSelector: grid ? grid.className.split(' ')[0] : null,
+    gridActualGap: gcs ? gcs.gap : null,
+    gridActualCols: gcs ? gcs.gridTemplateColumns : null,
+    tableRowHeight: rcs ? rcs.height : null,
+    cardCount: document.querySelectorAll(CARD_SEL.join(',')).length,
+  };
+})()
+"""
+
+
+def apply_density(session: Session, mode: str):
+    """切换信息密度：写入 <html> class 与 localStorage。"""
+    session.eval(
+        "document.documentElement.classList.toggle('mg-density-compact', %s);"
+        "localStorage.setItem('askai.user-density', %s);"
+        % ("true" if mode == "compact" else "false", json.dumps(mode))
+    )
+    time.sleep(0.6)
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8899"
     out_dir = sys.argv[2] if len(sys.argv) > 2 else "/tmp/mogo-visual"
@@ -214,7 +265,31 @@ def main():
         with open(f"report-{theme}.json", "w") as fh:
             json.dump(results, fh, ensure_ascii=False, indent=2)
 
+    # 密度专项：同一视图在舒适/紧凑两档下的实际几何对比
+    density_rows = []
+    apply_theme(session, "light")
+    for key, label in VIEWS:
+        if key not in ("plugins", "scheduled", "ontology", "portal"):
+            continue
+        click_nav(session, label)
+        time.sleep(1.4)
+        for mode in ("comfortable", "compact"):
+            apply_density(session, mode)
+            # 截图会临时改视口并复位，测量前必须重新固定宽度，
+            # 否则紧凑档落在窄视口上，网格退化成一列、测不出列宽变化。
+            session.set_viewport(1600, 1000)
+            time.sleep(0.5)
+            row = session.eval(DENSITY_JS) or {}
+            row["view"] = key
+            row["mode"] = mode
+            density_rows.append(row)
+            session.screenshot(f"density-{key}-{mode}.png", full=True)
+    with open("report-density.json", "w") as fh:
+        json.dump(density_rows, fh, ensure_ascii=False, indent=2)
+
     print(json.dumps(results, ensure_ascii=False, indent=2))
+    print("=== DENSITY ===")
+    print(json.dumps(density_rows, ensure_ascii=False, indent=2))
     session.close()
 
 

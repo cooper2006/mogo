@@ -1676,7 +1676,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 .metrics-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--mg-density-grid-gap);
 }
 
 .list-workspace {
