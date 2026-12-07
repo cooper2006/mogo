@@ -394,6 +394,7 @@ import { NTag, useDialog, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import axios from 'axios';
 import {
@@ -648,7 +649,7 @@ const columns = computed<DataTableColumns<DirectoryUserItem>>(() => {
       title: t('状态'),
       key: 'status',
       width: 90,
-      render: (row) => h('span', { class: row.status === 'active' ? 'status-on' : 'status-off' }, row.status === 'active' ? t('启用') : t('禁用')),
+      render: (row) => renderMgStatus(row.status === 'active' ? t('启用') : t('禁用'), row.status === 'active' ? 'success' : 'neutral'),
     },
     {
       title: t('更新时间'),
@@ -698,7 +699,7 @@ const fieldColumns = computed<DataTableColumns<UserFieldDef>>(() => [
   {
     title: t('状态'),
     key: 'enabled',
-    render: (row) => h('span', { class: row.enabled ? 'status-on' : 'status-off' }, row.enabled ? t('启用') : t('禁用')),
+    render: (row) => renderMgStatus(row.enabled ? t('启用') : t('禁用'), row.enabled ? 'success' : 'neutral'),
   },
   { title: t('排序'), key: 'sort' },
   {

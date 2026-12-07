@@ -92,7 +92,7 @@
 
         <!-- 右侧列表 -->
         <section class="list-panel">
-          <div class="list-filter-row">
+          <div class="list-filter-row" :class="{ 'mg-batch-active': selectedDocumentKeys.length > 0 }">
               <div class="filter-left">
                 <n-input-group class="document-search-group">
                   <n-select
@@ -150,6 +150,12 @@
                   {{ t('上传文档') }}
                 </n-button>
               </div>
+          </div>
+
+          <div v-if="appliedFilterChips.length" class="mg-chips filter-chips-row">
+            <span v-for="chip in appliedFilterChips" :key="chip.key" class="mg-chip">
+              {{ chip.label }}
+            </span>
           </div>
 
           <div class="list-body">
@@ -553,6 +559,23 @@ const fileTypeOptions = computed(() => [
   { label: 'Text', value: 'txt' },
   { label: t('图片'), value: 'image' },
 ]);
+
+/** 已应用筛选的可视化 chip（界面设计方案 §5.2 / §12.5）：让用户随时知道「我在看什么」。 */
+const appliedFilterChips = computed(() => {
+  const chips: Array<{ key: string; label: string }> = [];
+  if (appliedKeyword.value.trim()) {
+    chips.push({ key: 'keyword', label: `${t('关键词')}：${appliedKeyword.value.trim()}` });
+  }
+  if (filters.fileType) {
+    const option = fileTypeOptions.value.find((item) => item.value === filters.fileType);
+    chips.push({ key: 'fileType', label: `${t('文件类型')}：${option?.label || filters.fileType}` });
+  }
+  if (filters.statusValue) {
+    const option = statusOptions.value.find((item) => item.value === filters.statusValue);
+    chips.push({ key: 'status', label: `${t('状态')}：${option?.label || filters.statusValue}` });
+  }
+  return chips;
+});
 
 const uploadFinishedCount = computed(() =>
   uploadQueue.value.filter((item) => item.status === 'success' || item.status === 'failed').length,
@@ -1812,6 +1835,18 @@ watch(documents, syncProcessingPoll, { deep: true });
   flex: 0 0 auto;
   gap: 10px;
   flex-wrap: nowrap;
+}
+
+/* 已应用筛选 chip 独占一行（界面设计方案 §12.5） */
+.filter-chips-row {
+  margin: 0 0 var(--mg-space-3);
+}
+
+/* 批量模式激活：工具条原地进入品牌态，不弹第二层（方案 §5.2） */
+.list-filter-row.mg-batch-active {
+  background: var(--mg-brand-soft);
+  box-shadow: inset 3px 0 0 var(--mg-brand);
+  border-radius: var(--mg-radius-md);
 }
 
 .document-search-group {

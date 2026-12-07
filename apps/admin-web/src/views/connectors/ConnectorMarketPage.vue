@@ -60,9 +60,9 @@
               <p class="desc">{{ localize(template.description) }}</p>
               <div class="meta">
                 <n-tag size="small" type="info" :bordered="false">v{{ template.version }}</n-tag>
-                <n-tag v-if="template.installed" size="small" type="success" :bordered="false">
+                <span v-if="template.installed" class="mg-status mg-status--success">
                   {{ t('已安装') }}
-                </n-tag>
+                </span>
                 <span v-if="template.installCount" class="count">
                   {{ t('租户内安装 {n} 次', { n: template.installCount }) }}
                 </span>

@@ -17,6 +17,7 @@
 -->
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus, type MgStatusTone } from '@/composables/mgStatus';
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag, useDialog, useMessage } from 'naive-ui';
@@ -106,6 +107,12 @@ const stateLabel: Record<string, string> = {
   denied: '已驳回',
   cancelled: '已取消',
 };
+const stateTone: Record<string, MgStatusTone> = {
+  pending: 'warning',
+  approved: 'success',
+  denied: 'danger',
+  cancelled: 'neutral',
+};
 
 const columns = [
   {
@@ -136,7 +143,7 @@ const columns = [
     key: 'state',
     width: 100,
     render: (row: ApprovalTodo) =>
-      h(NTag, { size: 'small', bordered: false }, { default: () => stateLabel[row.state] || row.state }),
+      renderMgStatus(stateLabel[row.state] || row.state, stateTone[row.state] || 'neutral'),
   },
   {
     title: '操作',

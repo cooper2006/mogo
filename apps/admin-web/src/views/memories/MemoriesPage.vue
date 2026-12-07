@@ -5,6 +5,7 @@
  * 不可见一律 404：加载/治理动作失败统一用 memoryErrorText 显示，不泄露内容（T030）。
  */
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
@@ -121,7 +122,7 @@ const columns: DataTableColumns<MemoryItem> = [
   { title: t('来源'), key: 'source_type', width: 110, render: (row) => row.source_type || (row.source_session_id ? t('会话沉淀') : t('手动')) },
   { title: t('状态'), key: 'status', width: 100, render: (row) => {
       const archived = row.archived || row.status === 'archived';
-      return h(NTag, { bordered: false, size: 'small', type: archived ? 'default' : 'success' }, { default: () => archived ? t('已归档') : t('正常') });
+      return renderMgStatus(archived ? t('已归档') : t('正常'), archived ? 'neutral' : 'success');
     } },
   { title: t('创建时间'), key: 'created_at', width: 170, render: (row) => formatAdminDateTime(row.created_at, '-') },
   {

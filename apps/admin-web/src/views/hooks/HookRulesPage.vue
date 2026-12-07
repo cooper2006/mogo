@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
@@ -116,7 +117,7 @@ const columns: DataTableColumns<HookRule> = [
     title: '类型',
     key: 'rule_type',
     width: 120,
-    render: (row) => h(NTag, { size: 'small', type: row.rule_type === 'deny_tool' ? 'error' : 'info' }, () => row.rule_type),
+    render: (row) => renderMgStatus(row.rule_type, row.rule_type === 'deny_tool' ? 'danger' : 'info'),
   },
   {
     title: '配置',

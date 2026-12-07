@@ -97,9 +97,9 @@
               <div class="card-head">
                 <span class="provider-badge">{{ providerLabel({ code: model.providerCode, name: model.providerName, providerType: model.providerType }) }}</span>
                 <n-space :size="6" class="state-tags">
-                  <n-tag :type="model.status === 'active' ? 'success' : 'default'" size="small" :bordered="false">
+                  <span class="mg-status" :class="model.status === 'active' ? 'mg-status--success' : 'mg-status--neutral'">
                     {{ model.status === 'active' ? t('启用') : t('禁用') }}
-                  </n-tag>
+                  </span>
                 </n-space>
               </div>
 

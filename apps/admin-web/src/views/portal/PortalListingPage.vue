@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { computed, h, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -230,11 +231,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     key: 'published',
     width: 110,
     render: (row) =>
-      h(
-        NTag,
-        { size: 'small', bordered: false, type: row.published ? 'success' : 'default' },
-        { default: () => (row.published ? t('已上架') : t('已下架')) },
-      ),
+      renderMgStatus(row.published ? t('已上架') : t('已下架'), row.published ? 'success' : 'neutral'),
   },
   {
     title: t('资产可用性'),
@@ -243,11 +240,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
     render: (row) => {
       const asset = catalog.byKey.value.get(`${row.asset_type}:${row.asset_key}`);
       const active = asset ? asset.active : row.is_active_asset !== false;
-      return h(
-        NTag,
-        { size: 'small', bordered: false, type: active ? 'success' : 'warning' },
-        { default: () => (active ? t('正常') : t('已停用')) },
-      );
+      return renderMgStatus(active ? t('正常') : t('已停用'), active ? 'success' : 'warning');
     },
   },
   { title: t('上架人'), key: 'published_by', width: 130 },

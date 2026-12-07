@@ -7,6 +7,7 @@ import PageIntro from '@/components/PageIntro.vue';
 import AuditDetailDrawer from './AuditDetailDrawer.vue';
 import { fetchSystemAuditLogs, fetchSystemAuditOverview, type AuditCategory, type SystemAuditLog, type SystemAuditOverview } from '@/api/systemAudit';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
+import { renderMgStatus } from '@/composables/mgStatus';
 
 const loading = ref(false);
 const rows = ref<SystemAuditLog[]>([]);
@@ -66,7 +67,7 @@ const columns: DataTableColumns<SystemAuditLog> = [
   { title: t('操作'), key: 'action', width: 150, render: row => actionLabels[row.action] || row.action },
   { title: t('操作者 / 员工'), key: 'actor', width: 160, ellipsis: { tooltip: true } },
   { title: t('对象'), key: 'target', ellipsis: { tooltip: true } },
-  { title: t('结果'), key: 'result', width: 90, render: row => h(NTag, { bordered: false, type: row.result === 'success' ? 'success' : 'error' }, { default: () => row.result === 'success' ? t('成功') : t('失败') }) },
+  { title: t('结果'), key: 'result', width: 90, render: row => renderMgStatus(row.result === 'success' ? t('成功') : t('失败'), row.result === 'success' ? 'success' : 'danger') },
   { title: t('操作'), key: 'detail', width: 100, render: row => actionSpace([{ label: t('详情'), icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]) },
 ];
 
