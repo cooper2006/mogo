@@ -236,15 +236,15 @@ onMounted(() => {
           <div class="mt-2 text-xs text-slate-500">{{ t('usage.last_24h_summary_format', { requests: formatNumber(summary.last_24h_calls), calls: formatNumber(summary.last_24h_internal_calls) }) }}</div>
         </div>
 
-        <div class="flex-1 rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white shadow-[0_14px_40px_rgba(15,23,42,0.16)]">
-          <div class="flex items-center gap-2 text-xs font-semibold text-slate-400">
-            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white">
+        <div class="flex-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4"/><path d="M14 3v4"/><path d="M10 17v4"/><path d="M14 17v4"/><path d="M3 10h4"/><path d="M3 14h4"/><path d="M17 10h4"/><path d="M17 14h4"/></svg>
             </span>
             {{ t('usage.primary_model_title') }}
           </div>
-          <div class="mt-3 truncate text-lg font-semibold">{{ primaryModel }}</div>
-          <div class="mt-2 text-xs text-slate-400">{{ t('usage.total_model_calls_format', { count: formatNumber(summary.internal_calls) }) }}</div>
+          <div class="mt-3 truncate text-lg font-semibold text-slate-900">{{ primaryModel }}</div>
+          <div class="mt-2 text-xs text-slate-500">{{ t('usage.total_model_calls_format', { count: formatNumber(summary.internal_calls) }) }}</div>
         </div>
         </div>
       </div>
