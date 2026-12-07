@@ -2255,7 +2255,96 @@ function formatErrorMessage(raw: string): string {
         :recent-sessions="props.recentSessions || []"
         @select-category="handleLandingCategory"
         @open-session="emit('open-recent-session', $event)"
-      />
+      >
+      <template #prompt-guide>
+        <div
+          v-if="isNewSessionView"
+          class="prompt-guide"
+          @mouseenter="cancelPromptGuideClose"
+          @mouseleave="schedulePromptGuideClose"
+        >
+          <div class="prompt-guide-tabs" role="tablist" :aria-label="t('任务引导')">
+            <button
+              v-for="category in visiblePromptGuideCategories"
+              :key="category.key"
+              type="button"
+              class="prompt-guide-tab"
+              :class="[category.tone, { 'is-active': activePromptGuideKey === category.key }]"
+              role="tab"
+              :aria-selected="activePromptGuideKey === category.key"
+              @mouseenter="selectPromptGuideCategory(category.key)"
+              @focus="selectPromptGuideCategory(category.key)"
+              @click="selectPromptGuideCategory(category.key)"
+            >
+              <span class="prompt-guide-tab-icon">
+                <span v-html="category.icon"></span>
+              </span>
+              <span>{{ t(category.label) }}</span>
+            </button>
+          </div>
+          <transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="opacity-0 translate-y-2"
+            enter-to-class="opacity-100 translate-y-0"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="opacity-100 translate-y-0"
+            leave-to-class="opacity-0 translate-y-1"
+          >
+            <div
+              v-if="activePromptGuideCategory"
+              :key="activePromptGuideCategory.key"
+              class="prompt-guide-panel"
+              @mouseenter="cancelPromptGuideClose"
+              @mouseleave="schedulePromptGuideClose"
+            >
+              <div class="prompt-guide-arc">
+                <button
+                  v-for="item in activePromptGuideCategory.items"
+                  :key="item.label"
+                  type="button"
+                  class="prompt-guide-item"
+                  :class="{ 'is-locked': !item.available }"
+                  @click="usePromptGuideItem(item)"
+                >
+                  <span class="prompt-guide-item-icon">
+                    <span v-html="item.icon"></span>
+                  </span>
+                  <span class="prompt-guide-item-label">{{ t(item.label) }}</span>
+                  <span v-if="!item.available" class="prompt-guide-lock">
+                    <span v-html="promptGuideUiIcons.lock"></span>
+                    {{ t('需配置') }}
+                  </span>
+                </button>
+              </div>
+              <div v-if="promptGuideNotice" class="prompt-guide-notice" role="status">
+                <div class="prompt-guide-notice-icon">
+                  <span v-html="promptGuideUiIcons.settings"></span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="prompt-guide-notice-title">{{ t(promptGuideNotice.title) }}</div>
+                  <div class="prompt-guide-notice-desc">{{ t(promptGuideNotice.description) }}</div>
+                </div>
+                <button
+                  type="button"
+                  class="prompt-guide-config-btn"
+                  @click="openPromptGuideConfig(promptGuideNotice.target)"
+                >
+                  {{ t('去配置') }}
+                </button>
+              </div>
+              <div
+                v-if="props.busyNotice"
+                class="mx-6 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800"
+                role="status"
+                aria-live="polite"
+              >
+                {{ props.busyNotice }}
+              </div>
+            </div>
+          </transition>
+        </div>
+      </template>
+      </ChatLanding>
 
             <div 
               v-else
@@ -2526,94 +2615,6 @@ function formatErrorMessage(raw: string): string {
             @branch-updated="(branch) => emit('code-branch-updated', branch)"
           />
         </template>
-        <template #prompt-guide>
-        <div
-          v-if="isNewSessionView"
-          class="prompt-guide"
-          @mouseenter="cancelPromptGuideClose"
-          @mouseleave="schedulePromptGuideClose"
-        >
-          <div class="prompt-guide-tabs" role="tablist" :aria-label="t('任务引导')">
-            <button
-              v-for="category in visiblePromptGuideCategories"
-              :key="category.key"
-              type="button"
-              class="prompt-guide-tab"
-              :class="[category.tone, { 'is-active': activePromptGuideKey === category.key }]"
-              role="tab"
-              :aria-selected="activePromptGuideKey === category.key"
-              @mouseenter="selectPromptGuideCategory(category.key)"
-              @focus="selectPromptGuideCategory(category.key)"
-              @click="selectPromptGuideCategory(category.key)"
-            >
-              <span class="prompt-guide-tab-icon">
-                <span v-html="category.icon"></span>
-              </span>
-              <span>{{ t(category.label) }}</span>
-            </button>
-          </div>
-          <transition
-            enter-active-class="transition duration-200 ease-out"
-            enter-from-class="opacity-0 translate-y-2"
-            enter-to-class="opacity-100 translate-y-0"
-            leave-active-class="transition duration-150 ease-in"
-            leave-from-class="opacity-100 translate-y-0"
-            leave-to-class="opacity-0 translate-y-1"
-          >
-            <div
-              v-if="activePromptGuideCategory"
-              :key="activePromptGuideCategory.key"
-              class="prompt-guide-panel"
-              @mouseenter="cancelPromptGuideClose"
-              @mouseleave="schedulePromptGuideClose"
-            >
-              <div class="prompt-guide-arc">
-                <button
-                  v-for="item in activePromptGuideCategory.items"
-                  :key="item.label"
-                  type="button"
-                  class="prompt-guide-item"
-                  :class="{ 'is-locked': !item.available }"
-                  @click="usePromptGuideItem(item)"
-                >
-                  <span class="prompt-guide-item-icon">
-                    <span v-html="item.icon"></span>
-                  </span>
-                  <span class="prompt-guide-item-label">{{ t(item.label) }}</span>
-                  <span v-if="!item.available" class="prompt-guide-lock">
-                    <span v-html="promptGuideUiIcons.lock"></span>
-                    {{ t('需配置') }}
-                  </span>
-                </button>
-              </div>
-              <div v-if="promptGuideNotice" class="prompt-guide-notice" role="status">
-                <div class="prompt-guide-notice-icon">
-                  <span v-html="promptGuideUiIcons.settings"></span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="prompt-guide-notice-title">{{ t(promptGuideNotice.title) }}</div>
-                  <div class="prompt-guide-notice-desc">{{ t(promptGuideNotice.description) }}</div>
-                </div>
-                <button
-                  type="button"
-                  class="prompt-guide-config-btn"
-                  @click="openPromptGuideConfig(promptGuideNotice.target)"
-                >
-                  {{ t('去配置') }}
-                </button>
-              </div>
-              <div
-                v-if="props.busyNotice"
-                class="mx-6 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800"
-                role="status"
-                aria-live="polite"
-              >
-                {{ props.busyNotice }}
-              </div>
-            </div>
-          </transition>
-        </div>
-        </template>
       </ChatComposer>
     </div>
   </div>
@@ -2787,16 +2788,16 @@ function formatErrorMessage(raw: string): string {
   height: 16px;
 }
 .prompt-guide-panel {
-  position: absolute;
-  top: calc(100% + 9px);
-  left: 50%;
+  position: static;
   z-index: 30;
   display: flex;
-  width: min(720px, calc(100vw - 48px));
-  transform: translateX(-50%);
+  width: 100%;
+  max-width: 100%;
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
+  margin-top: 12px;
+  transform: none;
 }
 .prompt-guide-panel::before {
   content: "";
@@ -2979,7 +2980,7 @@ function formatErrorMessage(raw: string): string {
     gap: 6px;
   }
   .prompt-guide-panel {
-    width: min(520px, calc(100vw - 24px));
+    width: 100%;
   }
   .prompt-guide-tab {
     min-height: 36px;

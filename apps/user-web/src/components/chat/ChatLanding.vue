@@ -83,6 +83,9 @@ const quickCards = computed(() => [
         </button>
       </div>
     </section>
+      <div class="chat-landing__prompt-guide">
+        <slot name="prompt-guide" />
+      </div>
 
     <section class="chat-landing__recent">
       <h2 class="chat-landing__section-title">{{ t('chat.landing.recent') }}</h2>
@@ -154,6 +157,9 @@ const quickCards = computed(() => [
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--mg-space-3);
+}
+.chat-landing__prompt-guide {
+  width: 100%;
 }
 
 .chat-landing__quick-card {
