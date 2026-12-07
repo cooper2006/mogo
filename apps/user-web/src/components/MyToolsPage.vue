@@ -2055,16 +2055,16 @@ watch(() => orgFilters.value.keyword, () => {
 .tool-grid {
   display: grid;
   padding-top: 2px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--mg-density-card-min-width), 1fr));
+  gap: var(--mg-density-grid-gap);
 }
 
 .tool-card {
-  min-height: 188px;
-  padding: 14px;
+  min-height: var(--mg-density-card-min-height);
+  padding: var(--mg-density-card-padding);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--mg-density-card-gap);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;

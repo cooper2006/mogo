@@ -372,13 +372,13 @@ onMounted(async () => {
 .cards {
   display: grid;
   padding-top: 2px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--mg-density-card-min-width), 1fr));
+  gap: var(--mg-density-grid-gap);
 }
 .card {
-  min-height: 188px;
-  padding: 14px;
-  gap: 10px;
+  min-height: var(--mg-density-card-min-height);
+  padding: var(--mg-density-card-padding);
+  gap: var(--mg-density-card-gap);
   transition:
     border-color var(--mg-transition-fast),
     box-shadow var(--mg-transition-fast),

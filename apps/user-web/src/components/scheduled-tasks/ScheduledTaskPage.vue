@@ -485,19 +485,19 @@ watch(
   display: grid;
   padding-top: 2px;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 12px;
+  gap: var(--mg-density-grid-gap);
 }
 
 .task-card {
-  min-height: 188px;
-  padding: 14px;
+  min-height: var(--mg-density-card-min-height);
+  padding: var(--mg-density-card-padding);
   border: 1px solid var(--mg-border);
   border-radius: var(--mg-radius-md);
   background: var(--mg-bg-surface);
   box-shadow: var(--mg-shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--mg-density-card-gap);
   text-align: left;
   transition:
     border-color 0.2s ease,

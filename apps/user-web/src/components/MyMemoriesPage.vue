@@ -361,13 +361,13 @@ async function requestPromote(row: MemoryItem) {
   display: grid;
   padding-top: 2px;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  gap: var(--mg-density-grid-gap);
 }
 
 .memory-card {
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: var(--mg-density-card-gap);
+  padding: var(--mg-density-card-padding);
   border: 1px solid var(--mg-border);
   border-radius: var(--mg-radius-md);
   background: var(--mg-bg-surface);

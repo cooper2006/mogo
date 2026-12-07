@@ -213,7 +213,35 @@
   --mg-header-height: 62px;
   --mg-z-header: 10;
   --mg-z-overlay: 100;
+
+  /* ---------- L3 component：信息密度（随 .mg-density-compact 覆写） ----------
+   * 密度是「同一套布局的紧凑档」而非另一套设计：只压缩纵向留白与卡片高度，
+   * 不改色板、不改字号、不改圆角，故浅深主题共用同一份定义。
+   * 业务页面只引用本层的密度变量，切换密度时页面代码零改动。 */
+  --mg-density-card-min-height: 188px;
+  --mg-density-card-padding: 14px;
+  --mg-density-card-gap: 10px;
+  --mg-density-grid-gap: 12px;
+  --mg-density-row-height: 44px;
+  --mg-density-cell-padding-y: 12px;
+  --mg-density-cell-padding-x: 16px;
+  --mg-density-card-min-width: 300px;
 }
+/* =============================================================================
+ * 紧凑密度（html.mg-density-compact）
+ * 仅覆写 L3 密度变量，语义层与色板不变；两端 SPA 同源。
+ * ========================================================================== */
+html.mg-density-compact {
+  --mg-density-card-min-height: 128px;
+  --mg-density-card-padding: 10px;
+  --mg-density-card-gap: 6px;
+  --mg-density-grid-gap: 8px;
+  --mg-density-row-height: 32px;
+  --mg-density-cell-padding-y: 6px;
+  --mg-density-cell-padding-x: 12px;
+  --mg-density-card-min-width: 240px;
+}
+
 /* =============================================================================
  * 深色主题
  * 同时命中 admin-web 的 html.dark 与 user-web 的 html.theme-dark，

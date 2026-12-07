@@ -37,6 +37,7 @@ import { deleteSkill, enrichSkillDraft, generateSkill, listSkills, updateSkill, 
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { registerProductMessages, setLocale as setAppLocale, t, useLocale, type Locale } from './composables/i18n'
 import { getBrowserTimezone, setAppTimezone } from './composables/appTimezone'
+import { useUiDensity, type DensityMode } from './composables/uiDensity'
 import { buildAdminSsoUrl, ssoWindowState } from './utils/adminUrl'
 import { sortSessionsByRecentActivity } from './utils/sessionOrdering'
 import { copyTextToClipboard } from './utils/copyTextToClipboard'
@@ -131,6 +132,12 @@ const themeOptions = [
   { value: 'light' as const, langKey: 'ui.theme.light', icon: 'sun' },
   { value: 'dark' as const, langKey: 'ui.theme.dark', icon: 'moon' },
   { value: 'system' as const, langKey: 'ui.theme.system', icon: 'system' },
+]
+// 信息密度：终端用户以卡片型内容为主，紧凑档可同屏多看约三成条目。
+const { density, isCompact, setDensity } = useUiDensity()
+const densityOptions: Array<{ value: DensityMode; langKey: string; icon: 'comfortable' | 'compact' }> = [
+  { value: 'comfortable', langKey: 'ui.density.comfortable', icon: 'comfortable' },
+  { value: 'compact', langKey: 'ui.density.compact', icon: 'compact' },
 ]
 const languageOptions = [
   { value: 'zh' as const, label: '中文' },
@@ -3344,6 +3351,21 @@ const chatPaneActions: AppChatPaneActions = {
              </svg>
              {{ t('ui.edit_profile') }}
            </button>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50"
+            :aria-pressed="isCompact"
+            @click="setDensity(isCompact ? 'comfortable' : 'compact')"
+          >
+            <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path v-if="isCompact" d="M4 7h16M4 12h16M4 17h16" />
+              <path v-else d="M4 5h16M4 12h16M4 19h16" />
+            </svg>
+            <span class="flex-1">{{ t('ui.density') }}</span>
+            <span class="text-xs font-medium text-gray-400">
+              {{ t(isCompact ? 'ui.density.compact' : 'ui.density.comfortable') }}
+            </span>
+          </button>
           <button class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50" @click="openPersonalization">
             <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
@@ -4000,6 +4022,32 @@ const chatPaneActions: AppChatPaneActions = {
               <path d="M8 21h8M12 17v4"/>
             </svg>
           </span>
+          <span>{{ t(option.langKey) }}</span>
+        </button>
+      </div>
+
+      <div class="mb-2 mt-6 text-sm font-medium text-gray-700">{{ t('ui.density') }}</div>
+      <p class="mb-3 text-xs leading-5 text-gray-500">{{ t('ui.density_desc') }}</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button
+          v-for="option in densityOptions"
+          :key="option.value"
+          type="button"
+          class="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors"
+          :class="density === option.value
+            ? 'border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-100'
+            : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'"
+          :aria-pressed="density === option.value"
+          @click="setDensity(option.value)"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <template v-if="option.icon === 'compact'">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </template>
+            <template v-else>
+              <path d="M4 5h16M4 12h16M4 19h16" />
+            </template>
+          </svg>
           <span>{{ t(option.langKey) }}</span>
         </button>
       </div>
