@@ -147,4 +147,12 @@ export const orchestrationMessages = {
   },
   'orchestration.todos.decided': { zh: '已提交，运行状态：{status}', en: 'Submitted — run status: {status}' },
   'orchestration.todos.decide_failed': { zh: '决策提交失败', en: 'Failed to submit decision' },
+  // 指标行 + 空状态三段式（2026-12-07 user-web 界面重设计 P4）
+  'orchestration.todos.metricPending': { zh: '待处理', en: 'Pending' },
+  'orchestration.todos.metricUrgent': { zh: '24 小时内到期', en: 'Due within 24h' },
+  'orchestration.todos.metricUrgentNote': { zh: '含已逾期项，需优先处理', en: 'Includes overdue items — handle first' },
+  'orchestration.todos.emptyTitle': { zh: '没有需要你审批的任务', en: 'Nothing needs your approval' },
+  'orchestration.todos.emptyReason': { zh: '当工作流运行到人工审批节点时，待办会出现在这里。', en: 'When a workflow reaches a human-approval node, the request shows up here.' },
+  'orchestration.todos.emptyAction': { zh: '目前所有审批都已处理完毕，可以先去处理其他工作。', en: 'All approvals are handled — you can move on to other work.' },
+  'orchestration.todos.deadlineOverdue': { zh: '已逾期 · {time}', en: 'Overdue · {time}' },
 } as const

@@ -1,17 +1,37 @@
 <template>
   <div class="mg-page ontology-page">
-    <header class="page-head">
-      <div class="head-text">
+    <header class="mg-page-head">
+      <div class="mg-page-head__text">
         <h1 class="mg-page-title">{{ t('ontology_grant.title') }}</h1>
         <p class="mg-page-desc" :title="t('ontology_grant.subtitle')">{{ t('ontology_grant.subtitle') }}</p>
       </div>
-      <n-button quaternary :loading="loading" @click="load">
-        <template #icon>
-          <n-icon><RefreshOutline /></n-icon>
-        </template>
-        {{ t('ontology_grant.refresh') }}
-      </n-button>
+      <div class="mg-page-actions">
+        <n-button quaternary :loading="loading" @click="load">
+          <template #icon>
+            <n-icon><RefreshOutline /></n-icon>
+          </template>
+          {{ t('ontology_grant.refresh') }}
+        </n-button>
+      </div>
     </header>
+
+    <div class="mg-stat-grid">
+      <div class="mg-stat">
+        <span class="mg-stat__label">{{ t('ontology_grant.metricTotal') }}</span>
+        <span class="mg-stat__value">{{ grants.length }}</span>
+        <span class="mg-stat__foot">{{ t('ontology_grant.metricTotalNote') }}</span>
+      </div>
+      <div class="mg-stat">
+        <span class="mg-stat__label">{{ t('ontology_grant.metricWritable') }}</span>
+        <span class="mg-stat__value">{{ writableCount }}</span>
+        <span class="mg-stat__foot">{{ t('ontology_grant.metricWritableNote') }}</span>
+      </div>
+      <div class="mg-stat">
+        <span class="mg-stat__label">{{ t('ontology_grant.metricDisabled') }}</span>
+        <span class="mg-stat__value">{{ disabledCount }}</span>
+        <span class="mg-stat__foot">{{ t('ontology_grant.metricDisabledNote') }}</span>
+      </div>
+    </div>
 
     <n-alert v-if="degraded" type="warning" :bordered="false" closable>
       {{ t('ontology_grant.degraded') }}
@@ -33,7 +53,11 @@
           :loading="loading"
           :row-key="rowKey"
         />
-        <n-empty v-else-if="!loading && !degraded" :description="t('ontology_grant.empty')" />
+        <div v-else-if="!loading && !degraded" class="mg-empty-state">
+          <h3>{{ t('ontology_grant.emptyTitle') }}</h3>
+          <p>{{ t('ontology_grant.emptyReason') }}</p>
+          <p>{{ t('ontology_grant.emptyAction') }}</p>
+        </div>
     </n-card>
 
     <p class="footnote muted">
@@ -43,11 +67,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { formatAppDateTime } from '../composables/appTimezone'
-import { NAlert, NButton, NCard, NDataTable, NEmpty, NIcon, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NAlert, NButton, NCard, NDataTable, NIcon, useMessage, type DataTableColumns } from 'naive-ui'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../composables/i18n'
+import { renderMgStatus, type MgStatusTone } from '../composables/mgStatus'
 import {
   fetchMyOntologyGrants,
   type MyOntologyGrant,
@@ -63,6 +88,13 @@ const grants = ref<MyOntologyGrant[]>([])
 const degraded = ref(false)
 const disabledCount = ref(0)
 
+/** 访问模式 → 语义档：写入=警示（权限最高）、只读=成功、无=中性。 */
+const modeTone = (mode: OntologyAccessMode): MgStatusTone => {
+  if (mode === 'write') return 'warning'
+  if (mode === 'read') return 'success'
+  return 'neutral'
+}
+
 
 const modeLabel = (mode: OntologyAccessMode) => {
   if (mode === 'write') return t('ontology_grant.mode_write')
@@ -70,11 +102,7 @@ const modeLabel = (mode: OntologyAccessMode) => {
   return t('ontology_grant.mode_none')
 }
 
-const modeTagType = (mode: OntologyAccessMode) => {
-  if (mode === 'write') return 'warning'
-  if (mode === 'read') return 'success'
-  return 'default'
-}
+const writableCount = computed(() => grants.value.filter(row => row.accessMode === 'write').length)
 
 const rowKey = (row: MyOntologyGrant) => `${row.ontologyId}:${row.subjectType}:${row.priority}`
 
@@ -88,8 +116,7 @@ const columns: DataTableColumns<MyOntologyGrant> = [
     title: t('ontology_grant.column_mode'),
     key: 'accessMode',
     width: 140,
-    render: row =>
-      h(NTag, { type: modeTagType(row.accessMode), size: 'small', bordered: false }, { default: () => modeLabel(row.accessMode) }),
+    render: row => renderMgStatus(modeLabel(row.accessMode), modeTone(row.accessMode)),
   },
   {
     title: t('ontology_grant.column_source'),
@@ -102,7 +129,10 @@ const columns: DataTableColumns<MyOntologyGrant> = [
     title: t('ontology_grant.column_visible'),
     key: 'visible',
     width: 110,
-    render: row => (row.visible ? t('ontology_grant.yes') : t('ontology_grant.no')),
+    render: row => renderMgStatus(
+      row.visible ? t('ontology_grant.yes') : t('ontology_grant.no'),
+      row.visible ? 'success' : 'neutral',
+    ),
   },
   {
     title: t('ontology_grant.column_priority'),
@@ -156,20 +186,6 @@ onMounted(load)
   height: 100%;
   overflow: auto;
 }
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.head-text h1 {
-  margin: 0;
-  font-weight: 600;
-}
-.head-text p {
-  margin: 4px 0 0;
-  font-size: 12px;
-}
 .muted {
   color: var(--mg-text-2);
 }
@@ -179,7 +195,7 @@ onMounted(load)
   line-height: 1.6;
 }
 @media (max-width: 860px) {
-  .page-head {
+  .ontology-page .mg-page-head {
     flex-direction: column;
     align-items: stretch;
   }

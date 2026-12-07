@@ -39,7 +39,11 @@
                   </div>
                 </article>
               </div>
-              <div v-else-if="!loading" class="empty-state"><n-empty :description="t(view==='mine'?'knowledge.empty_mine':view==='org'?'knowledge.empty_org':'knowledge.empty_shared')" /></div>
+              <div v-else-if="!loading" class="mg-empty-state">
+                <h3>{{ t(view==='mine'?'knowledge.emptyTitleMine':view==='org'?'knowledge.emptyTitleOrg':'knowledge.emptyTitleShared') }}</h3>
+                <p>{{ t(view==='mine'?'knowledge.emptyReasonMine':view==='org'?'knowledge.emptyReasonOrg':'knowledge.emptyReasonShared') }}</p>
+                <p>{{ t(view==='mine'?'knowledge.emptyActionMine':'knowledge.emptyActionBrowse') }}</p>
+              </div>
             </n-spin>
           </div>
           <div v-if="total>0" class="pagination"><span>{{ t('knowledge.total',{count:total}) }}</span><n-pagination v-model:page="page" v-model:page-size="pageSize" :item-count="total" :page-sizes="[12,24,48]" show-size-picker @update:page="()=>loadResources()" @update:page-size="changePageSize" /></div>
@@ -55,7 +59,7 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { formatAppDateTime } from '../composables/appTimezone'
-import { NButton, NEmpty, NIcon, NInput, NPagination, NSpin, NTag, useDialog, useMessage } from 'naive-ui'
+import { NButton, NIcon, NInput, NPagination, NSpin, NTag, useDialog, useMessage } from 'naive-ui'
 import CloudUploadOutline from '@vicons/ionicons5/es/CloudUploadOutline'
 import MoveOutline from '@vicons/ionicons5/es/MoveOutline'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'

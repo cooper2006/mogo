@@ -18,6 +18,24 @@
           </n-button>
         </n-space>
       </div>
+      <div v-if="activeFilters.length" class="mg-chips">
+        <span class="mg-caption">{{ t('plugins.filtering') }}</span>
+        <span v-for="filter in activeFilters" :key="filter.key" class="mg-chip">
+          {{ filter.label }}
+          <button
+            type="button"
+            class="mg-chip__close"
+            :aria-label="filter.clearLabel"
+            :title="filter.clearLabel"
+            @click="filter.clear()"
+          >
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </span>
+      </div>
     </div>
     <div class="list-body">
       <n-spin :show="loading">
@@ -26,7 +44,9 @@
             <div class="card-head">
               <div class="card-tags">
                 <n-tag size="small" :bordered="false" type="info">{{ t('plugins.dsh') }}</n-tag>
-                <n-tag size="small" :bordered="false" :type="plugin.enabled ? 'success' : 'default'">{{ t(plugin.enabled ? 'plugins.enabled' : 'plugins.disabled') }}</n-tag>
+                <span class="mg-status" :class="plugin.enabled ? 'mg-status--success' : 'mg-status--neutral'">
+                  {{ t(plugin.enabled ? 'plugins.enabled' : 'plugins.disabled') }}
+                </span>
                 <n-tag size="small" :bordered="false" type="success">v{{ plugin.version }}</n-tag>
               </div>
               <span v-if="plugin.updatedAt" class="card-time">{{ formatAppDateTime(plugin.updatedAt) }}</span>
@@ -48,9 +68,10 @@
         </div>
         <div v-else class="empty-shell">
           <div class="empty-visual">DSH</div>
-          <div class="empty-title">{{ t(plugins.length ? 'plugins.noMatches' : 'plugins.empty') }}</div>
-          <div class="empty-desc">{{ t(plugins.length ? 'plugins.adjustFilters' : 'plugins.emptyHint') }}</div>
+          <h3 class="empty-title">{{ t(plugins.length ? 'plugins.noMatches' : 'plugins.empty') }}</h3>
+          <p class="empty-desc">{{ t(plugins.length ? 'plugins.adjustFilters' : 'plugins.emptyHint') }}</p>
           <n-button v-if="!plugins.length" type="primary" @click="emit('add')">{{ t('plugins.add') }}</n-button>
+          <n-button v-else quaternary @click="resetFilters">{{ t('plugins.clearFilters') }}</n-button>
         </div>
       </n-spin>
     </div>
@@ -81,6 +102,25 @@ const filtered = computed(() => {
     (!query || `${plugin.name} ${plugin.description} ${plugin.spec}`.toLocaleLowerCase().includes(query)),
   )
 })
+
+/** 当前生效的筛选条件（chip 化展示，让用户随时知道「我在看什么」）。 */
+const activeFilters = computed(() => {
+  const filters: Array<{ key: string; label: string; clearLabel: string; clear: () => void }> = []
+  if (scope.value !== 'all') {
+    const label = scope.value === 'personal' ? t('plugins.mine') : t('plugins.enterprise')
+    filters.push({ key: 'scope', label, clearLabel: t('plugins.clearFilterScope'), clear: () => { scope.value = 'all' } })
+  }
+  const query = keyword.value.trim()
+  if (query) {
+    filters.push({ key: 'keyword', label: query, clearLabel: t('plugins.clearFilterKeyword'), clear: () => { keyword.value = '' } })
+  }
+  return filters
+})
+
+function resetFilters() {
+  scope.value = 'all'
+  keyword.value = ''
+}
 </script>
 
 <style scoped>

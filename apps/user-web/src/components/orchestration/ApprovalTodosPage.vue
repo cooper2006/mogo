@@ -9,6 +9,17 @@
 
     <n-card class="shell-card" :bordered="false" size="large">
       <div class="todos-toolbar">
+        <div class="mg-stat-grid todos-metrics">
+          <div class="mg-stat">
+            <span class="mg-stat__label">{{ t('orchestration.todos.metricPending') }}</span>
+            <span class="mg-stat__value">{{ todos.length }}</span>
+          </div>
+          <div class="mg-stat">
+            <span class="mg-stat__label">{{ t('orchestration.todos.metricUrgent') }}</span>
+            <span class="mg-stat__value">{{ urgentCount }}</span>
+            <span class="mg-stat__foot">{{ t('orchestration.todos.metricUrgentNote') }}</span>
+          </div>
+        </div>
         <n-button quaternary :loading="loading" @click="load">
           <template #icon>
             <n-icon><RefreshOutline /></n-icon>
@@ -26,7 +37,11 @@
           :paginate-single-page="false"
           :pagination="pagination"
         />
-        <n-empty v-else-if="!loading" :description="t('orchestration.todos.empty')" />
+        <div v-else-if="!loading" class="mg-empty-state">
+          <h3>{{ t('orchestration.todos.emptyTitle') }}</h3>
+          <p>{{ t('orchestration.todos.emptyReason') }}</p>
+          <p>{{ t('orchestration.todos.emptyAction') }}</p>
+        </div>
       </n-spin>
     </n-card>
 
@@ -74,23 +89,22 @@
 </template>
 
 <script setup lang="ts">
-import { h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref } from 'vue'
 import {
   NButton,
   NCard,
   NDataTable,
-  NEmpty,
   NIcon,
   NInput,
   NModal,
   NSpin,
-  NTag,
   useMessage,
   type DataTableColumns,
 } from 'naive-ui'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../../composables/i18n'
 import { formatAppDateTime } from '../../composables/appTimezone'
+import { renderMgStatus, type MgStatusTone } from '../../composables/mgStatus'
 import {
   decideApproval,
   listApprovalTodos,
@@ -113,6 +127,38 @@ const submitting = ref(false)
 const pagination = { pageSize: 20, showSizePicker: true, pageSizes: [10, 20, 50] }
 
 const formatTime = (value?: string | null) => (value ? formatAppDateTime(value) : '--')
+
+/** 24 小时内到期视为紧急（与前端时钟无关，按展示时区解析）。 */
+const URGENT_HOURS = 24
+const urgentCount = computed(() => {
+  const now = Date.now()
+  return todos.value.filter((todo) => {
+    if (!todo.deadline) return false
+    const deadline = new Date(todo.deadline).getTime()
+    if (Number.isNaN(deadline)) return false
+    return deadline - now <= URGENT_HOURS * 3600 * 1000
+  }).length
+})
+
+/** 截止时间 → 语义档：已逾期=危险、24h 内=警示、其余=中性。 */
+const deadlineTone = (deadline?: string | null): MgStatusTone => {
+  if (!deadline) return 'neutral'
+  const parsed = new Date(deadline).getTime()
+  if (Number.isNaN(parsed)) return 'neutral'
+  const delta = parsed - Date.now()
+  if (delta < 0) return 'danger'
+  if (delta <= URGENT_HOURS * 3600 * 1000) return 'warning'
+  return 'neutral'
+}
+
+const deadlineLabel = (deadline?: string | null) => {
+  if (!deadline) return '--'
+  const parsed = new Date(deadline).getTime()
+  if (Number.isNaN(parsed)) return '--'
+  return parsed - Date.now() < 0
+    ? t('orchestration.todos.deadlineOverdue', { time: formatTime(deadline) })
+    : formatTime(deadline)
+}
 
 const columns: DataTableColumns<OrchestrationTodo> = [
   {
@@ -138,8 +184,8 @@ const columns: DataTableColumns<OrchestrationTodo> = [
   {
     title: t('orchestration.todos.column_deadline'),
     key: 'deadline',
-    width: 170,
-    render: (row) => formatTime(row.deadline),
+    width: 200,
+    render: (row) => renderMgStatus(deadlineLabel(row.deadline), deadlineTone(row.deadline)),
   },
   {
     title: t('orchestration.todos.column_actions'),
@@ -233,16 +279,24 @@ onMounted(load)
 <style scoped>
 .todos-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--mg-divider);
 }
+.todos-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  flex: 1;
+  max-width: 520px;
+}
 .todo-context {
   margin: 0 0 12px;
   font-size: 13px;
+  color: var(--mg-text-2);
+}
+.muted {
   color: var(--mg-text-2);
 }
 </style>

@@ -16,6 +16,25 @@
       <n-button quaternary size="small" :loading="loading" @click="load">{{ t('ui.refresh') }}</n-button>
     </header>
 
+    <div v-if="statusFilter" class="mg-chips">
+      <span class="mg-caption">{{ t('plugins.filtering') }}</span>
+      <span class="mg-chip">
+        {{ t(`portal.status.${statusFilter}`) }}
+        <button
+          type="button"
+          class="mg-chip__close"
+          :aria-label="t('plugins.clearFilterScope')"
+          :title="t('plugins.clearFilterScope')"
+          @click="clearStatusFilter"
+        >
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </span>
+    </div>
+
     <n-alert v-if="error" type="error" :bordered="false">{{ error }}</n-alert>
 
     <n-spin :show="loading">
@@ -27,16 +46,21 @@
         size="small"
         :pagination="false"
       />
-      <n-empty v-else-if="!loading && !error" :description="t('portal.request.empty')" />
+      <div v-else-if="!loading && !error" class="mg-empty-state">
+        <h3>{{ t('portal.request.emptyTitle') }}</h3>
+        <p>{{ t('portal.request.emptyReason') }}</p>
+        <p>{{ t('portal.request.emptyAction') }}</p>
+      </div>
     </n-spin>
   </div>
 </template>
 
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NAlert, NButton, NDataTable, NEmpty, NSelect, NSpace, NSpin, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
+import { NAlert, NButton, NDataTable, NSelect, NSpace, NSpin, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
 import { useI18n } from '@/composables/i18n'
 import { formatAppDateTime } from '@/composables/appTimezone'
+import { renderMgStatus, type MgStatusTone } from '@/composables/mgStatus'
 import {
   fetchMyPortalRequests,
   revokeMyPortalRequest,
@@ -61,15 +85,21 @@ const statusOptions = (['applied', 'granted', 'rejected', 'revoked', 'expired'] 
   value,
 }))
 
-const statusTagType = (status: string) => {
+const statusTone = (status: string): MgStatusTone => {
   if (status === 'granted') return 'success'
   if (status === 'applied' || status === 'approved') return 'info'
-  if (status === 'rejected') return 'error'
+  if (status === 'rejected') return 'danger'
   if (status === 'revoked') return 'warning'
-  return 'default'
+  if (status === 'expired') return 'neutral'
+  return 'neutral'
 }
 
 const formatTime = (value?: string | null) => (value ? formatAppDateTime(value) : t('portal.d.missing'))
+
+function clearStatusFilter() {
+  statusFilter.value = null
+  void load()
+}
 
 function revoke(row: PortalMyRequest) {
   dialog.warning({
@@ -105,8 +135,7 @@ const columns: DataTableColumns<PortalMyRequest> = [
     title: t('portal.request.column.status'),
     key: 'status',
     width: 130,
-    render: row =>
-      h(NTag, { type: statusTagType(row.status), size: 'small', bordered: false }, { default: () => t(`portal.status.${row.status}`) }),
+    render: row => renderMgStatus(t(`portal.status.${row.status}`), statusTone(row.status)),
   },
   { title: t('portal.request.column.applied'), key: 'applied_at', width: 180, render: row => formatTime(row.applied_at) },
   { title: t('portal.request.column.granted'), key: 'granted_at', width: 180, render: row => formatTime(row.granted_at) },

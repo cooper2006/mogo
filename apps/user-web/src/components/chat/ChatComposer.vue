@@ -795,11 +795,12 @@ watch(() => props.allowSkills, (allowed) => {
   <div
     :class="isNewSessionView
       ? 'absolute inset-x-0 top-1/2 -translate-y-1/2 w-full px-4 z-10'
-      : 'shrink-0 w-full bg-white pt-2 pb-6 px-4 border-t border-gray-100'"
+      : 'mg-composer-shell'"
   >
     <div class="max-w-4xl mx-auto">
-      <div v-if="isNewSessionView" class="mb-6 text-center text-4xl font-semibold text-slate-800">
-        {{ t('chat.welcome_title') }}
+      <div v-if="isNewSessionView" class="mg-welcome">
+        <h1 class="mg-welcome__title">{{ t('chat.welcome_title') }}</h1>
+        <p class="mg-welcome__desc">{{ t('chat.welcome_desc') }}</p>
       </div>
       <div v-if="pendingImages.length" class="mb-2 flex flex-wrap gap-2">
         <div
@@ -900,7 +901,7 @@ watch(() => props.allowSkills, (allowed) => {
         </div>
       </div>
       <div class="composer-context-slot"><slot name="context" /></div>
-      <div class="composer-card relative flex w-full flex-col border border-gray-200 bg-white px-3 pb-1.5 pt-2.5 rounded-2xl shadow-xl focus-within:ring-1 focus-within:ring-black/5 focus-within:border-gray-300 transition-all duration-300">
+      <div class="mg-composer-card">
         <div
           v-if="skillPickerOpen"
           ref="skillPickerRef"
@@ -997,7 +998,7 @@ watch(() => props.allowSkills, (allowed) => {
           :aria-expanded="skillPickerOpen"
           aria-haspopup="listbox"
           :aria-activedescendant="skillPickerOpen && activeSkillIndex >= 0 ? `skill-picker-option-${activeSkillIndex}` : undefined"
-          class="w-full max-h-[200px] resize-none border-0 bg-transparent px-1 py-1.5 focus:ring-0 outline-none text-slate-800 placeholder:text-slate-400 leading-6"
+          class="mg-composer-input"
           style="min-height: 36px;"
         ></textarea>
         <div class="composer-footer flex min-h-8 items-center gap-1.5">

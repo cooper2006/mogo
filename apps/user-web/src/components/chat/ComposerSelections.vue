@@ -178,7 +178,7 @@ watch(
       v-if="knowledgeQaEnabled"
       type="button"
       data-chip
-      class="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 text-sm font-medium text-blue-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-100"
+      class="mg-chip mg-chip--info h-9 gap-2 px-3 text-sm"
       :class="{
         'shrink-0': collapsible || expanded,
         'absolute invisible pointer-events-none': isFolded(0),
@@ -200,7 +200,7 @@ watch(
       v-if="selectedSkill"
       type="button"
       data-chip
-      class="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 text-sm font-medium text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-100"
+      class="mg-chip mg-chip--violet h-9 gap-2 px-3 text-sm"
       :class="{
         'shrink-0': collapsible || expanded,
         'absolute invisible pointer-events-none': isFolded(1),
@@ -214,7 +214,7 @@ watch(
       </svg>
       <span class="shrink-0">{{ t('composer.selected') }}</span>
       <span class="min-w-0 truncate">{{ selectedSkill.name }}</span>
-      <span class="shrink-0 rounded-full bg-white/70 px-1.5 py-0.5 text-[11px] text-indigo-600">{{ skillSourceLabel(selectedSkill.sourceScope) }}</span>
+      <span class="mg-chip__tag">{{ skillSourceLabel(selectedSkill.sourceScope) }}</span>
       <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
         <path d="M18 6 6 18"></path>
         <path d="m6 6 12 12"></path>
@@ -224,7 +224,7 @@ watch(
       v-if="selectedSkill && selectedSkill.sourceScope === 'organization'"
       type="button"
       data-chip
-      class="inline-flex min-h-9 shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+      class="mg-chip mg-chip--neutral h-9 px-3 text-xs"
       :class="{ 'absolute invisible pointer-events-none': isFolded(2) }"
       @click="emit('show-feedback')"
     >
@@ -234,7 +234,7 @@ watch(
       v-if="collapsible && !expanded"
       type="button"
       data-chip-more
-      class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+      class="mg-chip mg-chip--neutral h-9 px-3 text-xs"
       :class="{ 'absolute invisible pointer-events-none': foldedCount === 0 }"
       :title="moreTitle"
       :aria-label="moreTitle"
@@ -246,7 +246,7 @@ watch(
     <button
       v-else-if="collapsible && expanded"
       type="button"
-      class="inline-flex min-h-9 shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+      class="mg-chip mg-chip--neutral h-9 px-3 text-xs"
       :aria-expanded="true"
       @click="toggleExpanded"
     >

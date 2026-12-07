@@ -434,10 +434,10 @@ onMounted(async () => {
     </n-alert>
 
     <div class="validation-bar">
-      <n-tag v-if="errors.length" type="error" size="small">
+      <span v-if="errors.length" class="mg-status mg-status--danger">
         {{ t('orchestration.validate.blocked', { count: errors.length }) }}
-      </n-tag>
-      <n-tag v-else type="success" size="small">{{ t('orchestration.validate.ok') }}</n-tag>
+      </span>
+      <span v-else class="mg-status mg-status--success">{{ t('orchestration.validate.ok') }}</span>
       <span v-for="issue in [...errors, ...warnings]" :key="issue.code" class="validation-bar__item">
         <span :class="issue.severity">{{ issue.message }}</span>
       </span>
@@ -490,13 +490,17 @@ onMounted(async () => {
                 <span v-if="nodeKind(nodeProps) === 'condition'" class="flow-node__expr">
                   {{ nodeCondition(nodeProps) }}
                 </span>
-                <n-tag
+                <span
                   v-if="previewState[nodeProps.id]"
-                  size="tiny"
-                  :type="previewState[nodeProps.id] === 'running' ? 'warning' : previewState[nodeProps.id] === 'error' ? 'error' : 'success'"
+                  class="mg-status mg-status--info"
+                  :class="{
+                    'mg-status--warning': previewState[nodeProps.id] === 'running',
+                    'mg-status--success': previewState[nodeProps.id] === 'done',
+                    'mg-status--danger': previewState[nodeProps.id] === 'error',
+                  }"
                 >
                   {{ previewState[nodeProps.id] === 'running' ? '▶' : '✓' }}
-                </n-tag>
+                </span>
               </div>
             </template>
             <Background pattern-color="var(--mg-border)" :gap="24" />

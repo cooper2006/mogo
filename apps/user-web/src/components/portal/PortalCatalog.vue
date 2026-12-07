@@ -26,6 +26,24 @@
               <n-button type="primary" @click="load">{{ t('portal.search') }}</n-button>
             </n-space>
           </div>
+          <div v-if="activeFilters.length" class="mg-chips">
+            <span class="mg-caption">{{ t('plugins.filtering') }}</span>
+            <span v-for="filter in activeFilters" :key="filter.key" class="mg-chip">
+              {{ filter.label }}
+              <button
+                type="button"
+                class="mg-chip__close"
+                :aria-label="filter.clearLabel"
+                :title="filter.clearLabel"
+                @click="filter.clear()"
+              >
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </span>
+          </div>
         </div>
 
         <n-alert v-if="error" type="error" :bordered="false">{{ error }}</n-alert>
@@ -53,7 +71,9 @@
                     <n-tag v-if="item.rating" size="tiny" type="info" :bordered="false">
                       {{ t('portal.rating', { level: item.rating.level }) }}
                     </n-tag>
-                    <n-tag v-if="item.is_low_quality" size="tiny" type="warning" :bordered="false">{{ t('portal.low_quality') }}</n-tag>
+                    <span v-if="item.is_low_quality" class="mg-status mg-status--warning">
+                      {{ t('portal.low_quality') }}
+                    </span>
                     <span v-if="item.owner" class="mg-text-3">{{ t('portal.owner', { name: item.owner }) }}</span>
                   </div>
                   <div v-if="item.effect?.effect_score != null" class="card-effect mg-text-3">
@@ -63,7 +83,11 @@
                 </n-card>
               </n-gi>
             </n-grid>
-            <n-empty v-else-if="!loading && !error" :description="t('portal.empty')" />
+            <div v-else-if="!loading && !error" class="mg-empty-state">
+              <h3>{{ t('portal.emptyTitle') }}</h3>
+              <p>{{ t('portal.emptyReason') }}</p>
+              <p>{{ t('portal.emptyAction') }}</p>
+            </div>
           </n-spin>
           <p v-if="total > pageSize" class="footnote mg-caption">
             {{ t('portal.page_total', { total, pageSize }) }}
@@ -96,7 +120,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { NAlert, NButton, NCard, NEmpty, NGi, NGrid, NInput, NModal, NSelect, NSpace, NSpin, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NGi, NGrid, NInput, NModal, NSelect, NSpace, NSpin, NTag } from 'naive-ui'
 import { useI18n } from '@/composables/i18n'
 import { fetchPortalCatalog, fetchPortalCategories, type PortalAssetType, type PortalCatalogItem, type PortalCategory } from '../../api/portal'
 import PortalDetail from './PortalDetail.vue'
@@ -152,6 +176,24 @@ function catalogTypeLabel(type: PortalAssetType): string {
 const filteredItems = computed(() =>
   assetType.value ? items.value.filter(item => item.asset_type === assetType.value) : items.value,
 )
+
+/** 当前生效的筛选条件（chip 化展示，让用户随时知道「我在看什么」）。 */
+const activeFilters = computed(() => {
+  const filters: Array<{ key: string; label: string; clearLabel: string; clear: () => void }> = []
+  const query = keyword.value.trim()
+  if (query) {
+    filters.push({ key: 'keyword', label: query, clearLabel: t('plugins.clearFilterKeyword'), clear: () => { keyword.value = '' } })
+  }
+  if (category.value) {
+    const label = category.value === 'uncategorized' ? t('portal.category.uncategorized') : category.value
+    filters.push({ key: 'category', label, clearLabel: t('portal.filter.category'), clear: () => { category.value = null } })
+  }
+  if (assetType.value) {
+    const option = assetTypeOptions.find(entry => entry.value === assetType.value)
+    filters.push({ key: 'assetType', label: option?.label || assetType.value, clearLabel: t('portal.filter.type'), clear: () => { assetType.value = null } })
+  }
+  return filters
+})
 
 const gridCols = '1 s:2 m:3 l:4'
 

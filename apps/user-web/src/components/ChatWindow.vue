@@ -2237,15 +2237,15 @@ function formatErrorMessage(raw: string): string {
         >
           <div
             :ref="(el) => setMsgRef(el, msg._id || '')" 
-            class="group/user-message flex w-full"
-            :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
+            class="mg-msg-row group/user-message"
+            :class="msg.role === 'user' ? 'mg-msg-row--user' : 'mg-msg-row--assistant'"
             :data-scroll-anchor="stickyState === 'LOCKED' && msg._id === stickyAssistantMsgId ? 'true' : undefined"
             :style="msg.role === 'assistant' ? assistantTurnStyle(msg) : undefined"
           >
           <!-- Message Bubble Container -->
-          <div 
-            class="relative max-w-[85%] rounded-2xl p-4 transition-all duration-200"
-            :class="msg.role === 'user' ? 'bg-transparent p-0 text-slate-800' : 'bg-transparent text-gray-900 px-0'"
+          <div
+            class="mg-msg-bubble"
+            :class="msg.role === 'user' ? 'mg-msg-bubble--user' : 'mg-msg-bubble--assistant'"
           >
             <div v-if="msg.role === 'assistant'" class="mb-4">
               <ExecutionViewV3
@@ -2273,7 +2273,7 @@ function formatErrorMessage(raw: string): string {
             <template v-if="msg.role === 'assistant'">
               <div
                 v-if="msg.content && isPlainAssistantText(msg.content)"
-                class="assistant-content text-[14px] text-gray-900 leading-6 whitespace-pre-wrap"
+                class="assistant-content mg-msg-text"
               >
                 {{ normalizeAssistantContent(msg.content) }}
               </div>
@@ -2322,11 +2322,11 @@ function formatErrorMessage(raw: string): string {
               </div>
             </template>
             <template v-else>
-              <div class="rounded-2xl rounded-br-sm bg-blue-50 p-4 shadow-sm">
-                <div v-if="msg.trigger_source === 'scheduled'" class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">
+              <div class="rounded-2xl rounded-br-sm bg-transparent p-0">
+                <div v-if="msg.trigger_source === 'scheduled'" class="mg-msg-system">
                   <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ t('定时任务自动发送') }}</div>
                 <AnsweredQuestionMessage v-if="msg.question_answer" :entry="msg.question_answer" />
-                <div v-else class="whitespace-pre-wrap leading-7">{{ normalizeUserContent(msg.content) }}</div>
+                <div v-else class="mg-msg-text leading-7">{{ normalizeUserContent(msg.content) }}</div>
                 <div v-if="msg.images?.length" class="mt-3 flex flex-wrap gap-2">
                 <img
                   v-for="(img, imgIdx) in msg.images"
@@ -2342,7 +2342,7 @@ function formatErrorMessage(raw: string): string {
                 <div
                   v-for="(doc, docIdx) in getDisplayDocuments(msg.documents)"
                   :key="docIdx"
-                  class="flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 shadow-sm"
+                  class="mg-msg-doc"
                 >
                   <div class="h-10 w-10 rounded-xl bg-white flex items-center justify-center">
                     <img
@@ -2386,10 +2386,10 @@ function formatErrorMessage(raw: string): string {
       leave-from-class="opacity-100 translate-y-0"
       leave-to-class="opacity-0 translate-y-2"
     >
-      <button 
+      <button
         v-if="showScrollButton"
         @click="scrollToBottom"
-        class="absolute bottom-32 left-1/2 transform -translate-x-1/2 bg-white border border-gray-200 shadow-md rounded-full w-8 h-8 flex items-center justify-center hover:bg-gray-50 z-20 cursor-pointer text-gray-500 hover:text-gray-700 transition-colors"
+        class="mg-scroll-top"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
       </button>

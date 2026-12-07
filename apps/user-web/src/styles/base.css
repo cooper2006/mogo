@@ -490,3 +490,235 @@ body,
     transition: none !important;
   }
 }
+
+/* =============================================================================
+ * 13. 聊天范式层（2026-12-07）
+ *     来源 docs/user-ui-redesign-proposal.md §5.1：聊天是第一公民。
+ *     消息气泡、输入区、首屏引导统一走语义令牌，深浅主题自动跟随。
+ *     仅 user-web 存在聊天视图，故不与 admin-web 同步。
+ * ========================================================================== */
+
+/* --- 13.1 消息气泡：用户右对齐浅气泡，助手左对齐无气泡（减少视觉噪音） --- */
+.mg-msg-row {
+  display: flex;
+  width: 100%;
+}
+.mg-msg-row--user {
+  justify-content: flex-end;
+}
+.mg-msg-row--assistant {
+  justify-content: flex-start;
+}
+
+.mg-msg-bubble {
+  position: relative;
+  max-width: 85%;
+  border-radius: var(--mg-radius-xl);
+  transition: background-color var(--mg-transition-base), border-color var(--mg-transition-base);
+}
+
+/* 用户消息：浅色品牌底 + 右下小圆角，形成明确的说话人边界 */
+.mg-msg-bubble--user {
+  padding: var(--mg-space-4);
+  border: 1px solid var(--mg-brand-soft-border);
+  border-bottom-right-radius: var(--mg-radius-xs);
+  background: var(--mg-brand-soft);
+  color: var(--mg-text-1);
+  box-shadow: var(--mg-shadow-xs);
+}
+
+/* 助手消息：无气泡，仅正文与结果面板，降低视觉噪音 */
+.mg-msg-bubble--assistant {
+  padding: 0;
+  color: var(--mg-text-1);
+}
+
+.mg-msg-text {
+  color: var(--mg-text-1);
+  font-size: var(--mg-font-size-base);
+  line-height: var(--mg-line-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mg-msg-meta {
+  color: var(--mg-text-3);
+  font-size: var(--mg-font-size-xs);
+}
+
+/* 定时任务自动触发的消息标记：info 态（中性信息，不表示告警） */
+.mg-msg-system {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--mg-space-2);
+  padding: 2px var(--mg-space-2);
+  border: 1px solid var(--mg-info-border);
+  border-radius: var(--mg-radius-pill);
+  background: var(--mg-info-bg);
+  color: var(--mg-info-text);
+  font-size: var(--mg-font-size-xs);
+  font-weight: var(--mg-weight-semibold);
+}
+
+/* 消息内附件（文档）小卡：与正文区分但同属一条消息 */
+.mg-msg-doc {
+  display: flex;
+  align-items: center;
+  gap: var(--mg-space-3);
+  padding: var(--mg-space-3) var(--mg-space-4);
+  border: 1px solid var(--mg-brand-soft-border);
+  border-radius: var(--mg-radius-md);
+  background: var(--mg-bg-surface);
+  box-shadow: var(--mg-shadow-xs);
+}
+
+/* --- 13.2 输入区：常驻底部，附件/技能/工具以轻量 chip 附着 --- */
+.mg-composer-shell {
+  flex: none;
+  width: 100%;
+  padding: var(--mg-space-2) var(--mg-space-4) var(--mg-space-6);
+  border-top: 1px solid var(--mg-divider);
+  background: var(--mg-bg-surface);
+}
+
+.mg-composer-card {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  padding: var(--mg-space-2) var(--mg-space-3) 6px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-xl);
+  background: var(--mg-bg-surface);
+  box-shadow: var(--mg-shadow-panel);
+  transition: border-color var(--mg-transition-base), box-shadow var(--mg-transition-base);
+}
+.mg-composer-card:focus-within {
+  border-color: var(--mg-brand-soft-border);
+  box-shadow: var(--mg-shadow-brand-glow);
+}
+
+.mg-composer-input {
+  width: 100%;
+  max-height: 200px;
+  resize: none;
+  border: 0;
+  background: transparent;
+  padding: 6px var(--mg-space-1);
+  color: var(--mg-text-1);
+  font-size: var(--mg-font-size-base);
+  line-height: 1.5;
+  outline: none;
+}
+.mg-composer-input::placeholder {
+  color: var(--mg-text-3);
+}
+.mg-composer-input:focus {
+  box-shadow: none;
+}
+
+/* --- 13.3 首屏引导：标题 + 说明，不做空白输入框 --- */
+.mg-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mg-space-2);
+  margin-bottom: var(--mg-space-6);
+  text-align: center;
+}
+.mg-welcome__title {
+  margin: 0;
+  color: var(--mg-text-1);
+  font-size: var(--mg-font-size-3xl);
+  font-weight: var(--mg-weight-semibold);
+  line-height: var(--mg-line-tight);
+}
+.mg-welcome__desc {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--mg-text-3);
+  font-size: var(--mg-font-size-sm);
+  line-height: var(--mg-line-normal);
+}
+
+/* --- 13.4 悬浮回滚按钮 --- */
+.mg-scroll-top {
+  position: absolute;
+  bottom: 128px;
+  left: 50%;
+  z-index: 20;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(-50%);
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-pill);
+  background: var(--mg-bg-surface);
+  color: var(--mg-text-3);
+  box-shadow: var(--mg-shadow-floating);
+  cursor: pointer;
+  transition: color var(--mg-transition-base), border-color var(--mg-transition-base);
+}
+.mg-scroll-top:hover {
+  border-color: var(--mg-brand-soft-border);
+  color: var(--mg-brand-text);
+}
+
+/* --- 13.5 chip 色调变体：语义色 chip 的补充（选中态 / 次要项） --- */
+.mg-chip--info {
+  border-color: var(--mg-info-border);
+  background: var(--mg-info-bg);
+  color: var(--mg-info-text);
+}
+.mg-chip--success {
+  border-color: var(--mg-success-border);
+  background: var(--mg-success-bg);
+  color: var(--mg-success-text);
+}
+.mg-chip--warning {
+  border-color: var(--mg-warning-border);
+  background: var(--mg-warning-bg);
+  color: var(--mg-warning-text);
+}
+.mg-chip--violet {
+  border-color: var(--mg-accent-violet-border);
+  background: var(--mg-accent-violet-bg);
+  color: var(--mg-accent-violet-text);
+}
+.mg-chip--neutral {
+  border-color: var(--mg-neutral-border);
+  background: var(--mg-neutral-bg);
+  color: var(--mg-neutral-text);
+}
+
+/* chip 上的来源角标：弱化到不与 chip 主色争夺注意力 */
+.mg-chip__tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--mg-radius-pill);
+  background: var(--mg-bg-surface);
+  color: var(--mg-text-3);
+  font-size: 11px;
+  font-weight: var(--mg-weight-medium);
+}
+
+/* chip 上的移除按钮：可单独撤销某个筛选条件 */
+.mg-chip__close {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: currentColor;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity var(--mg-transition-fast);
+}
+.mg-chip__close:hover {
+  opacity: 1;
+}

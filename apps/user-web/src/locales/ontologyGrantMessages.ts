@@ -43,4 +43,15 @@ export const ontologyGrantMessages = {
   },
   // 侧边栏入口
   'ontology_grant.sidebar': { zh: '我的本体', en: 'My Ontologies' },
+  // 指标行（2026-12-07 user-web 界面重设计 P4）
+  'ontology_grant.metricTotal': { zh: '授权总数', en: 'Total grants' },
+  'ontology_grant.metricTotalNote': { zh: '当前生效的本体授权条目', en: 'Active ontology grant entries' },
+  'ontology_grant.metricWritable': { zh: '可写本体', en: 'Writable' },
+  'ontology_grant.metricWritableNote': { zh: '授予 write 权限的本体', en: 'Grants with write access' },
+  'ontology_grant.metricDisabled': { zh: '已禁用', en: 'Disabled' },
+  'ontology_grant.metricDisabledNote': { zh: '被管理员停用的授权', en: 'Grants turned off by admins' },
+  // 空状态三段式：发生了什么 → 为什么 → 能做什么
+  'ontology_grant.emptyTitle': { zh: '你还没有任何本体授权', en: 'No ontology grants yet' },
+  'ontology_grant.emptyReason': { zh: '本体授权决定你能读写哪些企业本体数据，目前一条都没有下发。', en: 'Ontology grants decide which enterprise ontology data you can read or write. None have been issued yet.' },
+  'ontology_grant.emptyAction': { zh: '如需访问，请联系管理员为你开通对应的本体授权。', en: 'Ask an administrator to grant you access to the ontologies you need.' },
 } as const
