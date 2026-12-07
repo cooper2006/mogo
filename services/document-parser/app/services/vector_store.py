@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import uuid
@@ -15,6 +16,8 @@ from app.services.secret_codec import decrypt_admin_secret
 
 # Weaviate (>= 1.38) reads this header to attribute traffic to the integration.
 INTEGRATION_HEADER = "X-Weaviate-Client-Integration"
+
+logger = logging.getLogger(__name__)
 
 
 class VectorStoreError(RuntimeError):
@@ -134,7 +137,7 @@ class WeaviateVectorStore:
                 "text": str(chunk.get("text") or ""),
                 "contextualText": str(chunk.get("contextual_text") or chunk.get("text") or ""),
                 "titlePath": [str(item) for item in chunk.get("title_path") or []],
-                "pageNo": chunk.get("page_no"),
+                "pageNo": _weaviate_page_no(chunk.get("page_no")),
                 "contentType": str(chunk.get("content_type") or "text"),
                 "sourceChunkIds": [str(item) for item in chunk.get("source_chunk_ids") or []],
                 "ordinal": int(chunk.get("ordinal") or 0),
@@ -294,6 +297,24 @@ def _is_local_default_endpoint(value: str) -> bool:
 
 def _stable_uuid(*parts: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, ":".join(parts)))
+
+
+def _weaviate_page_no(value: Any) -> int | None:
+    """Normalize a flattened page_no value for Weaviate's int property.
+
+    PanWeiDB returns flat TEXT columns as strings, so page_no is read back
+    as e.g. ``"1"`` while Weaviate's ``pageNo`` property is an integer.
+    Invalid or missing values are omitted instead of failing the batch.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        logger.warning("Invalid page_no value for Weaviate int property: %r", value)
+        return None
 
 
 def _anchor_json(chunk: dict[str, Any]) -> str:
