@@ -348,7 +348,8 @@ onMounted(loadAll);
 }
 
 .asset-card:hover {
-  border-color: var(--mg-brand-soft-border);
+  /* 与 /tools、/skills、/employees 网格卡一致：hover 蓝色描边（soft-border #dbe6ff 太浅看不出） */
+  border-color: rgba(54, 106, 255, 0.36);
   box-shadow: var(--mg-shadow-raised-hover);
   transform: translateY(-2px);
 }
