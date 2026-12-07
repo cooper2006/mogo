@@ -173,6 +173,7 @@ import { actionSpace, actionButton, type TableAction } from '../../utils/tableAc
 import { computed, h, onMounted, ref, watch } from 'vue';
 import axios from 'axios';
 import { t, translateSourceText } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { accountRoleValues, legacyEnglishRoleValues } from '@/locales/legacyRecognitionValues';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -326,7 +327,7 @@ const accountColumns = computed<DataTableColumns<AccountItem>>(() => [
     key: 'status',
     width: 90,
     render: (row) =>
-      h('span', { class: row.status === 'active' ? 'status-on' : 'status-off' }, formatStatus(row.status)),
+      renderMgStatus(formatStatus(row.status), row.status === 'active' ? 'success' : 'neutral'),
   },
   {
     title: t('legacy.updated_at'),

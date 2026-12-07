@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref } from 'vue';
 import { NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
@@ -83,7 +84,7 @@ async function applyRoleStatus(role: PositionRole, enabled: boolean) {
 
 const labels: Record<string, string> = { content_generation: t('legacy.content'), image_generation: t('legacy.image'), code_generation: t('legacy.code_33246dd'), browser_automation: t('legacy.browser'), internal_knowledge: t('legacy.knowledge') };
 const columns: DataTableColumns<PositionRole> = [
-  { title: t('legacy.position_role'), key: 'name', render: row => h('div', { class: 'role-name' }, [h('strong', row.name), row.protected ? h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => t('legacy.system_protected') }) : null, h('small', row.description || t('legacy.no_description_6dd28f4'))]) },
+  { title: t('legacy.position_role'), key: 'name', render: row => h('div', { class: 'role-name' }, [h('strong', row.name), row.protected ? renderMgStatus(t('legacy.system_protected'), 'info') : null, h('small', row.description || t('legacy.no_description_6dd28f4'))]) },
   { title: t('legacy.enabled_capabilities'), key: 'capabilities', render: row => h(NSpace, { size: 6 }, { default: () => Object.entries(row.capabilities).filter(([, enabled]) => enabled).map(([key]) => h(NTag, { size: 'small', bordered: false }, { default: () => labels[key] })) }) },
   { title: t('legacy.employees_9834f85'), key: 'memberCount', width: 80 },
   { title: t('legacy.status'), key: 'status', width: 100, render: row => h(NTag, { type: row.status === 'active' ? 'success' : 'default', bordered: false }, { default: () => row.status === 'active' ? t('legacy.active') : t('legacy.disabled') }) },

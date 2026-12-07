@@ -224,7 +224,10 @@
           <div v-for="item in teamPolicies" :key="item.scopeId" class="scope-row">
             <div class="scope-main">
               <strong>{{ item.name || item.scopeId }}</strong>
-              <span class="scope-meta">{{ formatQuota(item.quotaTokens) }} · {{ periodLabel(item.period) }} · {{ item.status === 'active' ? t('启用') : t('禁用') }}</span>
+              <span class="scope-meta">{{ formatQuota(item.quotaTokens) }} · {{ periodLabel(item.period) }}</span>
+              <span class="mg-status" :class="item.status === 'active' ? 'mg-status--success' : 'mg-status--neutral'">
+                {{ item.status === 'active' ? t('启用') : t('禁用') }}
+              </span>
             </div>
             <n-space :size="8">
               <n-button size="small" secondary @click="editTeamPolicy(item)">{{ t('编辑') }}</n-button>

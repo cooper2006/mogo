@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, NTag, type DataTableColumns } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
@@ -109,7 +110,7 @@ const columns = computed<DataTableColumns<SandboxExecutionRecord>>(() => [
     key: 'status',
     width: 120,
     render: (row) =>
-      h(NTag, { size: 'small', type: statusType(row) }, () => statusLabel(row)),
+      renderMgStatus(statusLabel(row), ({ warning: 'warning', success: 'success', error: 'danger' } as Record<string, 'warning' | 'success' | 'danger'>)[statusType(row)] || 'neutral'),
   },
   {
     title: t('退出码'),

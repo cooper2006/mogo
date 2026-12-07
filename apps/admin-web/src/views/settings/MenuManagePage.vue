@@ -334,11 +334,11 @@ onBeforeRouteLeave(() => {
             <span class="menu-row__title">{{ displayTitle(item.row) }}</span>
             <code class="menu-row__path">{{ item.row.def.key }}</code>
             <NTag v-if="item.row.def.isGroup" size="small" :bordered="false">{{ t('分组') }}</NTag>
-            <NTag v-if="item.row.locked" size="small" type="warning" :bordered="false">{{ t('锁定') }}</NTag>
+            <span v-if="item.row.locked" class="mg-status mg-status--warning">{{ t('锁定') }}</span>
             <NTag v-if="item.row.def.platformOnly" size="small" :bordered="false">{{ t('平台') }}</NTag>
-            <NTag v-if="isModified(item.row)" size="small" type="success" :bordered="false">{{ t('已修改') }}</NTag>
+            <span v-if="isModified(item.row)" class="mg-status mg-status--success">{{ t('已修改') }}</span>
             <NTag v-else size="small" :bordered="false">{{ t('默认') }}</NTag>
-            <NTag v-if="!item.row.visible" size="small" type="error" :bordered="false">{{ t('已隐藏') }}</NTag>
+            <span v-if="!item.row.visible" class="mg-status mg-status--danger">{{ t('已隐藏') }}</span>
           </div>
           <div class="menu-row__controls">
             <NSwitch

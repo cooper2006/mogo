@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { renderMgStatus } from '@/composables/mgStatus';
 // 053-plaza-template-distribution —— 模板管理页（US1 / US2 / US3）。
 // 发布（032 门禁）、克隆入口；上架/下架统一走「资产上架」菜单（portal_listings 单源）。
 import { computed, h, onMounted, ref } from 'vue';
@@ -45,19 +46,17 @@ const columns = [
   {
     // 发布态 = 模板自身 state（032 门禁结果）。
     title: '发布状态', key: 'state', width: 100,
-    render: (row: TemplateSummary) => h(
-      NTag,
-      { size: 'small', type: row.state === 'published' ? 'success' : row.state === 'offline' ? 'warning' : 'default' },
-      { default: () => (typeStateLabels[row.state] || row.state) },
+    render: (row: TemplateSummary) => renderMgStatus(
+      typeStateLabels[row.state] || row.state,
+      row.state === 'published' ? 'success' : row.state === 'offline' ? 'warning' : 'neutral',
     ),
   },
   {
     // 上架态 = portal_listings.published（单一数据源，与资产上架页一致）。
     title: '上架状态', key: 'listed', width: 100,
-    render: (row: TemplateSummary) => h(
-      NTag,
-      { size: 'small', bordered: false, type: row.listed === true ? 'success' : 'default' },
-      { default: () => (row.listed === true ? t('已上架') : t('未上架')) },
+    render: (row: TemplateSummary) => renderMgStatus(
+      row.listed === true ? t('已上架') : t('未上架'),
+      row.listed === true ? 'success' : 'neutral',
     ),
   },
   { title: '描述', key: 'description', ellipsis: { tooltip: true } },
