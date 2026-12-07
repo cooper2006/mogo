@@ -70,10 +70,13 @@
   --mg-scrollbar-size: 8px;
   --mg-canvas-mask: rgba(240, 240, 240, 0.6);
 
-  /* ---------- L2 semantic：文本（三级层次） ---------- */
+  /* ---------- L2 semantic：文本（四级层次） ----------
+     text-3 在白 / app / subtle / inset 四种中性表面均 ≥4.6:1（WCAG AA 正文）
+     text-4 对比度不足，仅供 ≥18px 大字或非文本装饰，禁止用于正文 / 占位符 */
   --mg-text-1: var(--mg-palette-slate-900); /* 标题 / 主内容 */
   --mg-text-2: var(--mg-palette-slate-700); /* 正文 / 次要信息 */
-  --mg-text-3: var(--mg-palette-slate-500); /* 说明 / 占位 / 时间戳 */
+  --mg-text-3: #626d82; /* 说明 / 占位 / 时间戳 —— 全中性表面 AA 达标 */
+  --mg-text-4: #8a94a8; /* 仅 ≥18px 大字 / 装饰 */
   --mg-text-disabled: #b3bccb;
   --mg-text-on-brand: #ffffff;
   --mg-text-link: var(--mg-palette-blue-700);
@@ -246,7 +249,8 @@ html.theme-dark {
 
   --mg-text-1: #e8edf7;
   --mg-text-2: #b3bed2;
-  --mg-text-3: #7c879b;
+  --mg-text-3: #7c879b; /* 深色下已 ≥4.6:1，保持不变 */
+  --mg-text-4: #687489; /* 仅 ≥18px 大字 / 装饰 */
   --mg-text-disabled: #56617a;
   --mg-text-on-brand: #0b1020;
   --mg-text-link: #a8c2ff;

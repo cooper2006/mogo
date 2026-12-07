@@ -365,3 +365,128 @@ body,
 .metric-card {
   border-radius: var(--mg-radius-md);
 }
+
+/* =============================================================================
+ * 12. 界面方案范式层（2026-12-07）
+ *     来源 docs/admin-ui-design-proposal.md：密度、状态、批量条、筛选 chip、
+ *     空状态、数字对齐。全部使用 mg-* 语义令牌，深浅主题自动跟随。
+ *     admin-web / user-web 同源，改一侧必须同步另一侧。
+ * ========================================================================== */
+
+/* --- 12.1 信息密度：作用于根，业务页面无需感知 --- */
+.mg-density-compact .n-data-table-td,
+.mg-density-compact .n-data-table-th {
+  padding-top: var(--mg-space-1) !important;
+  padding-bottom: var(--mg-space-1) !important;
+}
+.mg-density-compact .n-data-table-tr {
+  height: 36px;
+}
+
+/* --- 12.2 表格数字对齐（界面方案的记忆点：tabular-nums） --- */
+.n-data-table td.num,
+.n-data-table th.num,
+.mg-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* --- 12.3 状态标签：色块 + 文字双通道，不只靠颜色传达 --- */
+.mg-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--mg-radius-pill);
+  border: 1px solid transparent;
+  font-size: var(--mg-font-size-xs);
+  font-weight: var(--mg-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}
+.mg-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.mg-status--success { background: var(--mg-success-bg); color: var(--mg-success-text); border-color: var(--mg-success-border); }
+.mg-status--warning { background: var(--mg-warning-bg); color: var(--mg-warning-text); border-color: var(--mg-warning-border); }
+.mg-status--danger  { background: var(--mg-danger-bg);  color: var(--mg-danger-text);  border-color: var(--mg-danger-border); }
+.mg-status--info    { background: var(--mg-info-bg);    color: var(--mg-info-text);    border-color: var(--mg-info-border); }
+.mg-status--neutral { background: var(--mg-neutral-bg); color: var(--mg-neutral-text); border-color: var(--mg-neutral-border); }
+
+/* --- 12.4 批量操作条：选中行后原地替换工具条，不弹第二层 --- */
+.mg-batchbar {
+  display: flex;
+  align-items: center;
+  gap: var(--mg-space-3);
+  min-height: 42px;
+  padding: 0 var(--mg-space-3);
+  border: 1px solid var(--mg-brand-soft-border);
+  border-radius: var(--mg-radius-md);
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
+  font-size: var(--mg-font-size-sm);
+}
+.mg-batchbar__count { font-variant-numeric: tabular-nums; font-weight: var(--mg-weight-semibold); }
+.mg-batchbar__spacer { flex: 1; }
+
+/* --- 12.5 筛选 chip：让用户随时知道「我在看什么」 --- */
+.mg-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--mg-space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--mg-space-3);
+}
+.mg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mg-space-1);
+  height: 24px;
+  padding: 0 var(--mg-space-2);
+  border: 1px solid var(--mg-brand-soft-border);
+  border-radius: var(--mg-radius-pill);
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
+  font-size: 11px;
+  font-weight: var(--mg-weight-semibold);
+}
+
+/* --- 12.6 有教育意义的空状态：发生了什么 → 为什么 → 能做什么 --- */
+.mg-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mg-space-2);
+  padding: var(--mg-space-10) var(--mg-space-5);
+  text-align: center;
+}
+.mg-empty-state h3 {
+  margin: 0;
+  font-size: var(--mg-font-size-base);
+  font-weight: var(--mg-weight-semibold);
+}
+.mg-empty-state p {
+  max-width: 46ch;
+  margin: 0 0 var(--mg-space-2);
+  color: var(--mg-text-3);
+  font-size: var(--mg-font-size-sm);
+  line-height: var(--mg-line-normal);
+}
+
+/* --- 12.7 焦点可见性：键盘用户不得失去位置感 --- */
+.mg-cmdk input:focus-visible {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-status,
+  .mg-chip,
+  .mg-batchbar {
+    transition: none !important;
+  }
+}

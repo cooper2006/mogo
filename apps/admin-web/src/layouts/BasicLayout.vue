@@ -5,7 +5,7 @@
       :collapsed="collapsed"
       collapse-mode="width"
       :collapsed-width="64"
-      :width="180"
+      :width="240"
       class="shell-sider"
       content-style="padding: 16px 8px 14px;"
       style="backdrop-filter: blur(16px);"
@@ -67,6 +67,29 @@
         </div>
         <n-space align="center" :size="12">
           <div id="header-actions-teleport-target" class="header-actions-teleport"></div>
+          <button class="header-search" type="button" :title="t('全局搜索')" @click="commandPaletteVisible = true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+            </svg>
+            <span>{{ t('搜索页面或操作…') }}</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <n-button
+            quaternary
+            circle
+            class="header-round-button"
+            :title="t('信息密度') + ': ' + (isCompact ? t('紧凑') : t('舒适'))"
+            @click="toggleDensity"
+          >
+            <span class="header-icon" aria-hidden="true">
+              <svg v-if="isCompact" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 5h16M4 12h16M4 19h16" />
+              </svg>
+            </span>
+          </n-button>
           <n-dropdown trigger="click" show-arrow :options="themeOptions" @select="handleThemeSelect">
             <n-button quaternary circle class="header-round-button" :title="`${t('主题')}: ${currentThemeLabel}`">
               <span class="header-icon" aria-hidden="true">
@@ -172,6 +195,8 @@
         <router-view />
       </n-layout-content>
     </n-layout>
+
+    <CommandPalette v-model:visible="commandPaletteVisible" />
   </n-layout>
 </template>
 
@@ -187,6 +212,8 @@ import { resolveAdminAssetUrlWithVersion } from '@/composables/adminAsset';
 import { isLocale, useLocale, t } from '@/composables/i18n';
 import { displayAdminName, isMobileLike } from '@/composables/privacy';
 import { useTheme, type ThemeMode } from '@/composables/theme';
+import { useUiDensity } from '@/composables/uiDensity';
+import CommandPalette from '@/components/CommandPalette.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -198,6 +225,8 @@ const dynamicRouteTag = ref('');
 const { menuOptions, selectedKey, expandedKeys, handleUpdate, handleExpandedKeysUpdate } = useMenuOptions();
 const { locale: currentLanguage, setLocale } = useLocale();
 const { theme: themeMode, activeTheme, setTheme } = useTheme();
+const { isCompact, toggleDensity } = useUiDensity();
+const commandPaletteVisible = ref(false);
 
 const themeOptions = computed(() => [
   { label: t('浅色'), key: 'light' },
@@ -541,6 +570,69 @@ async function handleSelect(key: string) {
   color: var(--mg-text-3);
   font-size: var(--mg-font-size-xs);
   margin-top: 1px;
+}
+
+/* 全局搜索入口（界面设计方案 §3 L0 全局栏） */
+.header-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-bg-app);
+  color: var(--mg-text-3);
+  font-size: var(--mg-font-size-sm);
+  text-align: left;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.header-search:hover {
+  border-color: var(--mg-border-strong);
+  background: var(--mg-bg-surface-hover);
+}
+.header-search svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.header-search span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-search kbd {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-xs);
+  background: var(--mg-bg-surface);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--mg-text-3);
+}
+@media (max-width: 1280px) {
+  .header-search {
+    width: 160px;
+  }
+  .header-search kbd {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .header-search {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .header-search span,
+  .header-search kbd {
+    display: none;
+  }
 }
 
 .header-round-button {

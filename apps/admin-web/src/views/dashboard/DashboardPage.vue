@@ -1032,18 +1032,35 @@ onMounted(() => {
   color: var(--mg-text-1);
 }
 .attribution-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
   font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-weight: var(--mg-weight-semibold);
+  padding: 0 9px;
+  border-radius: var(--mg-radius-pill);
+  border: 1px solid transparent;
   white-space: nowrap;
+}
+/* 双通道编码：圆点 + 文字，不只靠颜色传达状态（方案 §5.3） */
+.attribution-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
 }
 .attribution-badge.is-ok {
   background: var(--mg-success-bg);
   color: var(--mg-success-text);
+  border-color: var(--mg-success-border);
 }
 .attribution-badge.is-na {
   background: var(--mg-warning-bg);
   color: var(--mg-warning-text);
+  border-color: var(--mg-warning-border);
 }
 .attribution-list {
   gap: 4px;
@@ -1410,6 +1427,9 @@ onMounted(() => {
   font-size: 25px;
   font-weight: 800;
   line-height: 1.1;
+  /* 界面设计方案 §4.1：数字纵向扫读时严格对齐 */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .metric-note {
