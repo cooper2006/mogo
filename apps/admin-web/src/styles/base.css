@@ -581,12 +581,14 @@ a:hover {
 .mg-density-compact .mg-grid-card {
   min-height: var(--mg-density-card-min-height);
 }
-/* 指标卡：.mg-stat（语义类）与 .metric-card（naive-ui n-card）两套写法都收紧 */
+/* 指标卡：.mg-stat（语义类）与 .metric-card（naive-ui n-card）两套写法都收紧。
+ * n-card 的实际内边距落在 .n-card-content 上（naive-ui v2 的类名，无双下划线），
+ * 不要再去覆写 .n-card 自身，否则会多叠一层 padding 反而变高。 */
 .mg-density-compact .mg-stat {
   padding-top: var(--mg-space-2);
   padding-bottom: var(--mg-space-2);
 }
-.mg-density-compact .metric-card .n-card__content {
+.mg-density-compact .metric-card .n-card-content {
   padding-top: var(--mg-space-2);
   padding-bottom: var(--mg-space-2);
 }

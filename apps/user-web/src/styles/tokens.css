@@ -239,7 +239,7 @@ html.mg-density-compact {
   --mg-density-row-height: 32px;
   --mg-density-cell-padding-y: 6px;
   --mg-density-cell-padding-x: 12px;
-  --mg-density-card-min-width: 240px;
+  --mg-density-card-min-width: 300px;
 }
 
 /* =============================================================================
