@@ -591,6 +591,15 @@ function onComposerKeydown(event: KeyboardEvent) {
       return
     }
   }
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault()
+    if (skillPickerOpen.value) {
+      selectActiveSkill()
+      return
+    }
+    sendMessage()
+    return
+  }
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault()
     if (skillPickerOpen.value) {
@@ -792,16 +801,8 @@ watch(() => props.allowSkills, (allowed) => {
     @change="onDocumentSelected"
   />
 
-  <div
-    :class="isNewSessionView
-      ? 'absolute inset-x-0 top-1/2 -translate-y-1/2 w-full px-4 z-10'
-      : 'mg-composer-shell'"
-  >
+  <div class="mg-composer-shell" :class="{ 'chat-composer-landing': isNewSessionView }">
     <div class="max-w-4xl mx-auto">
-      <div v-if="isNewSessionView" class="mg-welcome">
-        <h1 class="mg-welcome__title">{{ t('chat.welcome_title') }}</h1>
-        <p class="mg-welcome__desc">{{ t('chat.welcome_desc') }}</p>
-      </div>
       <div v-if="pendingImages.length" class="mb-2 flex flex-wrap gap-2">
         <div
           v-for="(item, idx) in pendingImages"
@@ -901,6 +902,7 @@ watch(() => props.allowSkills, (allowed) => {
         </div>
       </div>
       <div class="composer-context-slot"><slot name="context" /></div>
+      <slot name="prompt-guide" />
       <div class="mg-composer-card">
         <div
           v-if="skillPickerOpen"
@@ -1087,7 +1089,6 @@ watch(() => props.allowSkills, (allowed) => {
         />
         </div>
       </div>
-      <slot name="prompt-guide" />
     </div>
   </div>
   <n-modal v-model:show="organizationFeedbackVisible" preset="card" :title="selectedSkill?.name || 'Skill'" style="width:620px">
@@ -1098,6 +1099,11 @@ watch(() => props.allowSkills, (allowed) => {
 <style scoped>
 .composer-context-slot:empty {
   display: none;
+}
+
+.chat-composer-landing {
+  position: sticky;
+  bottom: 0;
 }
 
 .composer-employee-row {

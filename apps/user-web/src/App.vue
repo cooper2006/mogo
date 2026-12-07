@@ -336,6 +336,14 @@ const historyItems = computed(() => sortSessionsByRecentActivity(
   // 046 FR-011: 分组键改 project_id；web 会话（无 code_project）落 "default" 组，不再按 workspace_id 排除。
   sessions.value.filter((session) => !supportsLocalCodeProjects || (session.project_id || 'default') === 'default'),
 ))
+
+const recentChatSessions = computed(() => sortSessionsByRecentActivity(
+  sessions.value.filter((session) => !session.archived),
+).slice(0, 3).map((session) => ({
+  id: session.id,
+  title: compactSessionTitle(session),
+  time: formatRelativeTime(sessionLastActiveAt(session)),
+})))
 const projectHistoryGroups = computed(() => {
   if (!canUseCode.value || !supportsLocalCodeProjects) return []
   const sessionsByWorkspace = new Map<string, SessionSummary[]>()
@@ -3676,6 +3684,8 @@ const chatPaneActions: AppChatPaneActions = {
               :user-id="getUserId() || undefined"
               :tenant-id="getTenantId()"
               :auth-token="authToken"
+              :user-display-name="displayName()"
+              :recent-sessions="recentChatSessions"
               :running="pane.running"
               :busy-notice="pane.busyNotice"
               :stopping="pane.stopping || codeRuntime.stateFor(pane.key).stopping"
@@ -3708,6 +3718,7 @@ const chatPaneActions: AppChatPaneActions = {
               @open-skills="openSkillsPage"
               @open-tools="openToolsPage"
               @open-knowledge="openKnowledgePage"
+              @open-recent-session="selectSession($event)"
               @schedule-message="({ prompt, sessionId }) => openScheduledTasks({ prompt, sessionId, create: true })"
               @clear-intervention="chatRuntime.clearPaneIntervention(pane.key)"
               @approval-decided="refreshSessionSummaries"

@@ -9,6 +9,7 @@ import CodeHistoryReadOnlyNotice from './code/CodeHistoryReadOnlyNotice.vue'
 import CodeTaskChangeCard from './code/CodeTaskChangeCard.vue'
 import CodeDraftContextBar from './code/CodeDraftContextBar.vue'
 import ChatComposer from './chat/ChatComposer.vue'
+import ChatLanding from './chat/ChatLanding.vue'
 import AssistantMarkdown from './chat/AssistantMarkdown.vue'
 import type { PendingDocument } from './chat/types'
 import { useAuthoritativeMessages } from './chat/useAuthoritativeMessages'
@@ -48,6 +49,12 @@ import { resolveArtifactKind } from '../features/execution-v3/domain/artifactKin
 import { authenticatedJsonHeaders } from '../api/authHeaders'
 
 type ProjectPanelMode = 'changes' | 'files' | 'terminal' | 'file' | 'diff'
+
+type ChatLandingSession = {
+  id: string
+  title: string
+  time: string
+}
 const ProjectWorkspacePanel = defineAsyncComponent(() => import('./code/ProjectWorkspacePanel.vue'))
 
 // Architecture boundary:
@@ -65,6 +72,8 @@ const props = defineProps<{
   userId?: string
   tenantId?: string
   authToken?: string
+  userDisplayName?: string
+  recentSessions?: ChatLandingSession[]
   active: boolean
   running?: boolean
   stopping?: boolean
@@ -126,6 +135,7 @@ const emit = defineEmits<{
   (e: 'open-skills'): void
   (e: 'open-tools'): void
   (e: 'open-knowledge'): void
+  (e: 'open-recent-session', sessionId: string): void
   (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[] }): void
   (e: 'stop'): void
   (e: 'clear-intervention'): void
@@ -527,6 +537,25 @@ function openPromptGuideConfig(target: PromptGuideConfigTarget) {
   if (target === 'skills') emit('open-skills')
   else if (target === 'knowledge') emit('open-knowledge')
   else emit('open-tools')
+}
+
+/** 首屏快捷卡复用现有引导项，避免复制 prompt 发送链路。 */
+function handleLandingCategory(key: string) {
+  const category = visiblePromptGuideCategories.value.find(item => item.key === key)
+  if (!category) return
+  selectPromptGuideCategory(key)
+  const item = category.items?.[0]
+  if (item) {
+    void usePromptGuideItem(item)
+    return
+  }
+  if (category.requiresConfig) {
+    promptGuideNotice.value = {
+      title: t(category.configTitle || '需要先配置'),
+      description: t(category.configDescription || '配置完成后才能使用这类能力。'),
+      target: category.configTarget || 'tools',
+    }
+  }
 }
 
 async function loadPromptGuideShortcuts() {
@@ -2220,10 +2249,13 @@ function formatErrorMessage(raw: string): string {
       class="flex-1 overflow-y-auto w-full custom-scrollbar"
       style="overflow-anchor: none;"
     >
-      <div
-        v-if="displayMessages.length === 0"
-        class="h-full w-full"
-      ></div>
+      <ChatLanding
+        v-if="isNewSessionView"
+        :display-name="props.userDisplayName || ''"
+        :recent-sessions="props.recentSessions || []"
+        @select-category="handleLandingCategory"
+        @open-session="emit('open-recent-session', $event)"
+      />
 
             <div 
               v-else
