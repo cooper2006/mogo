@@ -20,14 +20,14 @@ from websocket import create_connection  # type: ignore
 
 CDP_PORT = 9333
 
-# 需要巡检的视图：左侧栏文案 → 探针点击目标
+# 需要巡检的视图：探针 key → 左侧栏按钮文案
 VIEWS = [
-    ("chat", "对话"),
-    ("skills", "我的技能"),
-    ("tools", "我的工具"),
     ("plugins", "我的插件"),
     ("knowledge", "我的知识"),
     ("ontology", "我的本体"),
+    ("orchestration", "编排画布"),
+    ("todos", "审批待办"),
+    ("portal", "资产门户"),
     ("scheduled", "定时任务"),
 ]
 
@@ -67,10 +67,23 @@ class Session:
             )
         return result.get("result", {}).get("value")
 
-    def screenshot(self, path: str):
-        data = self.send("Page.captureScreenshot", {"format": "png"})
+    def screenshot(self, path: str, full: bool = False):
+        params = {"format": "png"}
+        if full:
+            # 视口高度按内容撑开，否则长页面只截到首屏。
+            self.send(
+                "Emulation.setDeviceMetricsOverride",
+                {"width": 1440, "height": 1400, "deviceScaleFactor": 1, "mobile": False},
+            )
+            time.sleep(0.4)
+        data = self.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True})
         with open(path, "wb") as fh:
             fh.write(base64.b64decode(data["data"]))
+        if full:
+            self.send(
+                "Emulation.clearDeviceMetricsOverride",
+                {"width": 1440, "height": 900, "deviceScaleFactor": 1, "mobile": False},
+            )
 
     def close(self):
         try:
@@ -189,7 +202,7 @@ def main():
             time.sleep(1.6)
             report = session.eval(INSPECT_JS) or {}
             shot = f"{key}-{theme}.png"
-            session.screenshot(shot)
+            session.screenshot(shot, full=True)
             results.append({
                 "view": key,
                 "label": label,
