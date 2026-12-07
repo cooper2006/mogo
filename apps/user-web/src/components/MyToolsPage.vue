@@ -122,7 +122,7 @@
             </div>
             <n-spin :show="orgLoading">
               <div v-if="orgRows.length" class="tool-grid">
-                <div v-for="row in orgRows" :key="row.id" class="tool-card">
+                <div v-for="row in orgRows" :key="row.id" class="mg-grid-card tool-card">
                   <div class="card-head">
                     <div class="card-tags">
                       <n-tag size="small" :bordered="false" type="info">{{ row.category || t('common.org_scope_label') }}</n-tag>

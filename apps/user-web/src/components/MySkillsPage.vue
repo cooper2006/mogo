@@ -170,7 +170,7 @@
           </div>
           <n-spin :show="orgLoading">
             <div v-if="orgRows.length" class="skill-grid">
-              <button v-for="row in orgRows" :key="row.id" class="skill-card" type="button">
+              <button v-for="row in orgRows" :key="row.id" class="mg-grid-card skill-card" type="button">
                 <div class="card-head">
                   <div class="card-tags">
                     <n-tag size="small" :bordered="false" type="info">{{ row.category || t('common.org_scope_label') }}</n-tag>
