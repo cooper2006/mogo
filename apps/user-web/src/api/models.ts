@@ -18,11 +18,11 @@ export interface ChatModelOption {
 }
 
 export async function fetchChatModels(tenantId: string): Promise<ChatModelOption[]> {
-  const response = await client.get('/api/models/available', { params: { tenant_id: tenantId, capability: 'chat' } })
+  const response = await client.get('/api/v1/models/available', { params: { tenant_id: tenantId, capability: 'chat' } })
   return Array.isArray(response.data) ? response.data : response.data?.data || []
 }
 
 export async function fetchImageModels(tenantId = 'default'): Promise<ChatModelOption[]> {
-  const response = await client.get('/api/models/images/available', { params: { tenant_id: tenantId } })
+  const response = await client.get('/api/v1/models/images/available', { params: { tenant_id: tenantId } })
   return Array.isArray(response.data) ? response.data : response.data?.data || []
 }

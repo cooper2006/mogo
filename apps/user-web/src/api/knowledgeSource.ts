@@ -8,6 +8,6 @@ export interface KnowledgeSourceSummary {
 }
 
 export async function fetchKnowledgeSourceSummary(): Promise<KnowledgeSourceSummary> {
-  const { data } = await client.get<KnowledgeSourceSummary>('/api/knowledge/source/current')
+  const { data } = await client.get<KnowledgeSourceSummary>('/api/v1/knowledge/source/current')
   return data
 }
