@@ -544,6 +544,19 @@
                   <n-grid-item>
                     <n-form-item :label="t('批量大小')">
                       <n-input-number v-model:value="knowledgeForm.embedding.batchSize" :min="1" :max="256" style="width: 100%" />
+                      <div class="field-help">{{ t('单次送给向量模型的文本条数。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('单次请求最多字符数')">
+                      <n-input-number v-model:value="knowledgeForm.embedding.maxBatchChars" :min="500" :max="200000" :step="500" style="width: 100%" />
+                      <div class="field-help">{{ t('单次向量请求的输入总字符上限，超过会自动拆成多批；长文档或慢模型可调小。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('向量请求超时秒数')">
+                      <n-input-number v-model:value="knowledgeForm.embedding.timeoutSeconds" :min="1" :max="300" style="width: 100%" />
+                      <div class="field-help">{{ t('单次向量请求的超时时间；超时后会自动拆小批次重试。') }}</div>
                     </n-form-item>
                   </n-grid-item>
                 </n-grid>
@@ -582,13 +595,55 @@
                   </n-grid-item>
                 </n-grid>
 
-                <div class="knowledge-section-title">{{ t('底层检索策略') }}</div>
+                <div class="knowledge-section-title">{{ t('解析与索引参数') }}</div>
+                <n-alert type="default" :bordered="false" class="knowledge-advanced-note">
+                  {{ t('这些参数决定文档如何切段并写入向量库，修改后对之后提交的学习任务生效；已入库文档需重新学习才会按新参数重建。') }}
+                </n-alert>
                 <n-grid :cols="2" :x-gap="16" :y-gap="10">
                   <n-grid-item>
                     <n-form-item :label="t('最小分段长度')">
                       <n-input-number v-model:value="knowledgeForm.parse.minChunkSize" :min="50" :max="4000" :step="50" style="width: 100%" />
+                      <div class="field-help">{{ t('切段时尽量不产生比该值更短的片段。') }}</div>
                     </n-form-item>
                   </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('最大分段长度')">
+                      <n-input-number v-model:value="knowledgeForm.parse.maxChunkSize" :min="200" :max="8000" :step="100" style="width: 100%" />
+                      <div class="field-help">{{ t('单个片段的最大长度；调小可让单次向量请求更快、更不容易超时。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('分段重叠')">
+                      <n-input-number v-model:value="knowledgeForm.parse.chunkOverlap" :min="0" :max="2000" :step="10" style="width: 100%" />
+                      <div class="field-help">{{ t('相邻片段重复的字符数，适当重叠可减少上下文被切断。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('索引批次大小')">
+                      <n-input-number v-model:value="knowledgeForm.index.batchSize" :min="1" :max="256" style="width: 100%" />
+                      <div class="field-help">{{ t('每次向向量库写入的片段数量。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('失败重试次数')">
+                      <n-input-number v-model:value="knowledgeForm.index.retryTimes" :min="0" :max="10" style="width: 100%" />
+                      <div class="field-help">{{ t('索引任务失败后的自动重试次数，0 表示不重试。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('重试间隔秒数')">
+                      <n-input-number v-model:value="knowledgeForm.index.retryIntervalSeconds" :min="1" :max="3600" style="width: 100%" />
+                    </n-form-item>
+                  </n-grid-item>
+                  <n-grid-item>
+                    <n-form-item :label="t('解析完成后自动索引')">
+                      <n-switch v-model:value="knowledgeForm.index.autoIndexAfterParse" />
+                      <div class="field-help">{{ t('关闭后只做解析分块，需要手动触发索引。') }}</div>
+                    </n-form-item>
+                  </n-grid-item>
+                </n-grid>
+                <div class="knowledge-section-title">{{ t('底层检索策略') }}</div>
+                <n-grid :cols="2" :x-gap="16" :y-gap="10">
                   <n-grid-item>
                     <n-form-item :label="t('候选召回数')">
                       <n-input-number v-model:value="knowledgeForm.retrieval.candidateTopK" :min="knowledgeForm.retrieval.topN" :max="500" style="width: 100%" />
@@ -909,6 +964,7 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
       modelInstanceId: '',
       dimension: 1536,
       batchSize: 32,
+      maxBatchChars: 8000,
       timeoutSeconds: 30,
     },
     vectorStore: {

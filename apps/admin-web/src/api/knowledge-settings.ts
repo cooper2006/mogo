@@ -20,6 +20,7 @@ export interface KnowledgeSettings {
     modelInstanceId: string;
     dimension: number;
     batchSize: number;
+    maxBatchChars: number;
     timeoutSeconds: number;
   };
   vectorStore: {

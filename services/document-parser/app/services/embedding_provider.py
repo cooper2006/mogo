@@ -5,6 +5,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from typing import Any
 
 from app.core.config import settings
@@ -14,6 +15,20 @@ from app.services.model_center_runtime import ModelCenterConfigError, resolve_mo
 class EmbeddingProviderError(RuntimeError):
     pass
 
+
+class EmbeddingTimeoutError(EmbeddingProviderError):
+    """Raised when the embedding endpoint does not answer within the timeout."""
+
+
+_DEFAULT_TIMEOUT_SECONDS = 30
+# Budget of input characters carried by a single embedding request. Markdown
+# chunks reach the parser's 1500-token chunk limit, so a 32-item batch could
+# hold well over 50k characters and need far more time than the request timeout
+# on CPU-only embedding servers. Bounding the batch by characters keeps each
+# request inside the timeout window while still filling it as much as possible.
+_DEFAULT_MAX_BATCH_CHARS = 8000
+_MIN_MAX_BATCH_CHARS = 500
+_MAX_MAX_BATCH_CHARS = 200000
 
 _BATCH_LIMIT_PATTERNS = (
     re.compile(r"should not be larger than\s+(\d+)", re.IGNORECASE),
@@ -31,9 +46,22 @@ def _batch_limit_from_error(error: Exception) -> int | None:
     return None
 
 
+def _bounded_max_batch_chars(value: Any) -> int:
+    try:
+        parsed = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return _DEFAULT_MAX_BATCH_CHARS
+    if parsed <= 0:
+        return _DEFAULT_MAX_BATCH_CHARS
+    return max(_MIN_MAX_BATCH_CHARS, min(parsed, _MAX_MAX_BATCH_CHARS))
+
+
 def embed_texts(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
     embedding_config = dict(config.get("embedding") or {})
     provider = str(embedding_config.get("provider") or "model_center")
+    batch_size = int(embedding_config.get("batchSize") or 32)
+    timeout = int(embedding_config.get("timeoutSeconds") or _DEFAULT_TIMEOUT_SECONDS)
+    max_batch_chars = _bounded_max_batch_chars(embedding_config.get("maxBatchChars"))
     if provider == "model_center":
         try:
             runtime = resolve_model_instance(
@@ -46,15 +74,17 @@ def embed_texts(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
         return _model_center_embed_texts(
             texts,
             runtime=runtime,
-            batch_size=int(embedding_config.get("batchSize") or 32),
-            timeout=int(embedding_config.get("timeoutSeconds") or 30),
+            batch_size=batch_size,
+            timeout=timeout,
+            max_batch_chars=max_batch_chars,
         )
     if provider != "default_azure":
         raise EmbeddingProviderError(f"不支持的 embedding provider: {provider}")
     return _azure_embed_texts(
         texts,
-        batch_size=int(embedding_config.get("batchSize") or 32),
-        timeout=int(embedding_config.get("timeoutSeconds") or 30),
+        batch_size=batch_size,
+        timeout=timeout,
+        max_batch_chars=max_batch_chars,
     )
 
 
@@ -65,7 +95,65 @@ def embed_query(query: str, config: dict[str, Any]) -> list[float]:
     return embeddings[0]
 
 
-def _azure_embed_texts(texts: list[str], *, batch_size: int, timeout: int) -> list[list[float]]:
+def _next_batch(texts: list[str], start: int, batch: int, max_batch_chars: int) -> list[str]:
+    """Take at most ``batch`` texts without exceeding the character budget.
+
+    A single text longer than the budget is still sent on its own, otherwise a
+    very long chunk would block the loop forever.
+    """
+    current: list[str] = []
+    chars = 0
+    for text in texts[start : start + batch]:
+        if current and chars + len(text) > max_batch_chars:
+            break
+        current.append(text)
+        chars += len(text)
+    return current
+
+
+def _post_embedding_batches(
+    texts: list[str],
+    *,
+    batch_size: int,
+    timeout: int,
+    max_batch_chars: int,
+    build_request: Callable[[list[str]], urllib.request.Request],
+    parse_response: Callable[[dict[str, Any]], list[list[float]]],
+) -> list[list[float]]:
+    results: list[list[float]] = []
+    batch = max(1, min(batch_size, 256))
+    start = 0
+    while start < len(texts):
+        current = _next_batch(texts, start, batch, max_batch_chars)
+        try:
+            body = _open_json_with_retry(build_request(current), timeout=timeout)
+        except EmbeddingTimeoutError as exc:
+            # The endpoint is reachable but needs more time than one request is
+            # allowed to take. Re-sending the same oversized batch would just
+            # burn another timeout window, so halve it and continue.
+            if len(current) <= 1:
+                raise EmbeddingProviderError(
+                    f"{exc}（单条分段仍然超时，请缩短分段长度或调大知识库 embedding 的 timeoutSeconds）"
+                ) from exc
+            batch = max(1, len(current) // 2)
+            continue
+        except EmbeddingProviderError as exc:
+            # OpenAI-compatible providers do not expose a standard batch-limit
+            # capability. If one reports its limit, honor it and retry the same
+            # slice instead of making deployments hard-code provider specifics.
+            reported_limit = _batch_limit_from_error(exc)
+            if reported_limit is None or reported_limit >= len(current):
+                raise
+            batch = min(batch, reported_limit)
+            continue
+        results.extend(parse_response(body))
+        start += len(current)
+    return results
+
+
+def _azure_embed_texts(
+    texts: list[str], *, batch_size: int, timeout: int, max_batch_chars: int | None = None
+) -> list[list[float]]:
     endpoint = settings.azure_embedding_endpoint.rstrip("/")
     deployment = settings.azure_embedding_deployment_name.strip()
     api_key = settings.azure_embedding_api_key.strip()
@@ -73,12 +161,9 @@ def _azure_embed_texts(texts: list[str], *, batch_size: int, timeout: int) -> li
     if not endpoint or not deployment or not api_key:
         raise EmbeddingProviderError("Azure embedding 配置不完整，请设置 endpoint、deployment 和 API Key")
 
-    results: list[list[float]] = []
-    batch = max(1, min(batch_size, 256))
-    for start in range(0, len(texts), batch):
-        current = texts[start : start + batch]
+    def build_request(current: list[str]) -> urllib.request.Request:
         payload = json.dumps({"input": current}, ensure_ascii=False).encode("utf-8")
-        request = urllib.request.Request(
+        return urllib.request.Request(
             f"{endpoint}/openai/deployments/{deployment}/embeddings?api-version={api_version}",
             data=payload,
             headers={
@@ -88,21 +173,36 @@ def _azure_embed_texts(texts: list[str], *, batch_size: int, timeout: int) -> li
             },
             method="POST",
         )
-        body = _open_json_with_retry(request, timeout=timeout)
+
+    def parse_response(body: dict[str, Any]) -> list[list[float]]:
         data = body.get("data")
         if not isinstance(data, list):
             raise EmbeddingProviderError("Azure embedding 返回格式不正确")
-        ordered = sorted(data, key=lambda item: int(item.get("index") or 0))
-        for item in ordered:
+        vectors: list[list[float]] = []
+        for item in sorted(data, key=lambda value: int(value.get("index") or 0)):
             embedding = item.get("embedding")
             if not isinstance(embedding, list):
                 raise EmbeddingProviderError("Azure embedding 缺少 embedding 字段")
-            results.append([float(value) for value in embedding])
-    return results
+            vectors.append([float(value) for value in embedding])
+        return vectors
+
+    return _post_embedding_batches(
+        texts,
+        batch_size=batch_size,
+        timeout=timeout,
+        max_batch_chars=_bounded_max_batch_chars(max_batch_chars),
+        build_request=build_request,
+        parse_response=parse_response,
+    )
 
 
 def _model_center_embed_texts(
-    texts: list[str], *, runtime: dict[str, str], batch_size: int, timeout: int
+    texts: list[str],
+    *,
+    runtime: dict[str, str],
+    batch_size: int,
+    timeout: int,
+    max_batch_chars: int | None = None,
 ) -> list[list[float]]:
     base_url = runtime["baseUrl"]
     model_name = runtime["modelName"]
@@ -121,41 +221,38 @@ def _model_center_embed_texts(
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-    results: list[list[float]] = []
-    batch = max(1, min(batch_size, 256))
-    start = 0
-    while start < len(texts):
-        current = texts[start : start + batch]
+
+    def build_request(current: list[str]) -> urllib.request.Request:
         payload: dict[str, Any] = {"input": current}
         if not is_azure:
             payload["model"] = model_name
-        request = urllib.request.Request(
+        return urllib.request.Request(
             url,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers=headers,
             method="POST",
         )
-        try:
-            body = _open_json_with_retry(request, timeout=timeout)
-        except EmbeddingProviderError as exc:
-            # OpenAI-compatible providers do not expose a standard batch-limit
-            # capability. If one reports its limit, honor it and retry the same
-            # slice instead of making deployments hard-code provider specifics.
-            reported_limit = _batch_limit_from_error(exc)
-            if reported_limit is None or reported_limit >= len(current):
-                raise
-            batch = min(batch, reported_limit)
-            continue
+
+    def parse_response(body: dict[str, Any]) -> list[list[float]]:
         data = body.get("data")
         if not isinstance(data, list):
             raise EmbeddingProviderError("模型中心 embedding 返回格式不正确")
+        vectors: list[list[float]] = []
         for item in sorted(data, key=lambda value: int(value.get("index") or 0)):
             embedding = item.get("embedding")
             if not isinstance(embedding, list):
                 raise EmbeddingProviderError("模型中心 embedding 缺少 embedding 字段")
-            results.append([float(value) for value in embedding])
-        start += len(current)
-    return results
+            vectors.append([float(value) for value in embedding])
+        return vectors
+
+    return _post_embedding_batches(
+        texts,
+        batch_size=batch_size,
+        timeout=timeout,
+        max_batch_chars=_bounded_max_batch_chars(max_batch_chars),
+        build_request=build_request,
+        parse_response=parse_response,
+    )
 
 
 def _open_json_with_retry(request: urllib.request.Request, *, timeout: int) -> dict[str, Any]:
@@ -171,8 +268,17 @@ def _open_json_with_retry(request: urllib.request.Request, *, timeout: int) -> d
             detail = exc.read().decode("utf-8", errors="replace")
             raise EmbeddingProviderError(f"Embedding 请求失败: HTTP {exc.code} {detail[:500]}") from exc
         except urllib.error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError):
+                raise EmbeddingTimeoutError(f"Embedding 请求超时: {exc.reason}") from exc
             last_exc = exc
             if attempt >= attempts - 1:
                 break
             time.sleep(0.4 * (attempt + 1))
+        except TimeoutError as exc:
+            # socket.timeout is an OSError/TimeoutError rather than a URLError, so
+            # it escapes the branch above. Retrying the same request would only
+            # spend another full timeout window; the caller splits the batch.
+            raise EmbeddingTimeoutError(f"Embedding 请求超时: {exc}") from exc
+        except OSError as exc:
+            raise EmbeddingProviderError(f"Embedding 调用失败: {exc}") from exc
     raise EmbeddingProviderError(f"Embedding 调用失败: {last_exc}") from last_exc

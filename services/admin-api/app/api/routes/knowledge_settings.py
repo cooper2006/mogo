@@ -74,6 +74,7 @@ class EmbeddingSettingsPayload(BaseModel):
     modelInstanceId: str = Field(default="", max_length=120)
     dimension: int = Field(default=1536, ge=1, le=20000)
     batchSize: int = Field(default=32, ge=1, le=256)
+    maxBatchChars: int = Field(default=8000, ge=500, le=200000)
     timeoutSeconds: int = Field(default=30, ge=1, le=300)
 
 

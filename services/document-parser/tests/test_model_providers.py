@@ -161,3 +161,76 @@ class ModelProviderTests(TestCase):
         encrypted = base64.urlsafe_b64encode(nonce + mac + cipher).decode("ascii")
         with patch("app.services.secret_codec.settings.admin_jwt_secret", "shared-jwt-secret"):
             self.assertEqual(decrypt_admin_secret(encrypted), secret)
+    def test_embedding_splits_batch_when_request_times_out(self) -> None:
+        runtime = {
+            "providerType": "openai_compatible",
+            "providerCode": "openai",
+            "baseUrl": "https://models.example/v1",
+            "apiVersion": "",
+            "apiKey": "secret",
+            "modelName": "embedding-model",
+        }
+        request_sizes: list[int] = []
+
+        def open_url(request: object, timeout: int) -> _Response:
+            del timeout
+            payload = json.loads(request.data.decode("utf-8"))
+            size = len(payload["input"])
+            request_sizes.append(size)
+            if size > 4:
+                # The endpoint needs more time than one request may take.
+                raise TimeoutError("timed out")
+            data = [{"index": index, "embedding": [float(index)]} for index in range(size)]
+            return _Response(json.dumps({"data": data}))
+
+        with patch("app.services.embedding_provider.urllib.request.urlopen", side_effect=open_url):
+            result = _model_center_embed_texts(
+                [f"chunk-{index}" for index in range(9)],
+                runtime=runtime,
+                batch_size=32,
+                timeout=1,
+                max_batch_chars=100000,
+            )
+
+        self.assertEqual(request_sizes, [9, 4, 4, 1])
+        self.assertEqual(len(result), 9)
+
+    def test_embedding_splits_batch_by_character_budget(self) -> None:
+        runtime = {
+            "providerType": "openai_compatible",
+            "providerCode": "openai",
+            "baseUrl": "https://models.example/v1",
+            "apiVersion": "",
+            "apiKey": "secret",
+            "modelName": "embedding-model",
+        }
+        request_sizes: list[int] = []
+
+        def open_url(request: object, timeout: int) -> _Response:
+            del timeout
+            payload = json.loads(request.data.decode("utf-8"))
+            size = len(payload["input"])
+            request_sizes.append(size)
+            data = [{"index": index, "embedding": [float(index)]} for index in range(size)]
+            return _Response(json.dumps({"data": data}))
+
+        with patch("app.services.embedding_provider.urllib.request.urlopen", side_effect=open_url):
+            long_result = _model_center_embed_texts(
+                ["a" * 5000, "b" * 5000, "c" * 5000],
+                runtime=runtime,
+                batch_size=32,
+                timeout=10,
+                max_batch_chars=8000,
+            )
+            request_sizes.clear()
+            short_result = _model_center_embed_texts(
+                ["x" * 500 for _ in range(10)],
+                runtime=runtime,
+                batch_size=32,
+                timeout=10,
+                max_batch_chars=2000,
+            )
+
+        self.assertEqual(request_sizes, [4, 4, 2])
+        self.assertEqual(len(long_result), 3)
+        self.assertEqual(len(short_result), 10)

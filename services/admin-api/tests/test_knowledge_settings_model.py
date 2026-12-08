@@ -11,6 +11,7 @@ def test_embedding_has_no_environment_backed_default() -> None:
         "modelInstanceId": "",
         "dimension": 1536,
         "batchSize": 32,
+        "maxBatchChars": 8000,
         "timeoutSeconds": 30,
     }
     assert default_knowledge_settings()["retrieval"]["rerank"]["provider"] == "model_center"
