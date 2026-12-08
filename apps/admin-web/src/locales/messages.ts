@@ -725,9 +725,10 @@ export const messages = {
 
   // === 登录 / 注册 / 邀请 (LoginPage, SetupPage, InviteAcceptPage) ===
   '统一运营控制台': { 'zh-CN': '统一运营控制台', 'en-US': 'Unified Operations Console' },
+  '墨攻控制台': { 'zh-CN': '墨攻控制台', 'en-US': 'MOGO Console' },
   '管理组织、模型与流程配置，确保平台运行稳定、可控、可追踪。': { 'zh-CN': '管理组织、模型与流程配置，确保平台运行稳定、可控、可追踪。', 'en-US': 'Manage organizations, models and process configurations to ensure stable, controlled and traceable operations.' },
   '输入密码': { 'zh-CN': '输入密码', 'en-US': 'Enter password' },
-  '登录后台': { 'zh-CN': '登录后台', 'en-US': 'Sign In' },
+  '登录控制台': { 'zh-CN': '登录控制台', 'en-US': 'Sign In to Console' },
   '请选择要进入的企业': { 'zh-CN': '请选择要进入的企业', 'en-US': 'Please select an organization to enter' },
   '未命名企业': { 'zh-CN': '未命名企业', 'en-US': 'Unnamed Organization' },
   '组织管理员': { 'zh-CN': '组织管理员', 'en-US': 'Organization Administrator' },
