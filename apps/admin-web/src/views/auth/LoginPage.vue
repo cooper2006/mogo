@@ -151,10 +151,11 @@ async function resetTenantSelection() {
 .login-copy {
   padding: 38px;
   border-radius: 28px;
+  /* 品牌蓝面板：与品牌图标 #366aff 同源，左上起色与图标同色以求一体，右下沉一档保留层次 */
   background:
-    radial-gradient(circle at top left, rgba(112, 155, 255, 0.34), transparent 34%),
-    linear-gradient(135deg, #18306f, #2449a9 48%, #0d1d4f);
-  color: #effbf8;
+    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.2), transparent 46%),
+    linear-gradient(135deg, #3b6bff 0%, #2d53dd 55%, #2440b8 100%);
+  color: #fff;
   box-shadow: var(--mg-shadow-hero);
 }
 
@@ -162,7 +163,7 @@ async function resetTenantSelection() {
   display: block;
   width: 88px;
   height: 88px;
-  filter: drop-shadow(0 10px 24px rgba(6, 20, 58, 0.34));
+  filter: drop-shadow(0 10px 24px rgba(10, 30, 90, 0.32));
 }
 
 .login-copy h1 {
@@ -175,7 +176,7 @@ async function resetTenantSelection() {
   margin: 0;
   font-size: 16px;
   line-height: 1.7;
-  color: rgba(239, 251, 248, 0.82);
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .login-card {
