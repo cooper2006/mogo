@@ -88,6 +88,66 @@ function applyFilters() { page.value = 1; void load(); }
 watch(page, load);
 watch(category, () => { module.value = ''; applyFilters(); });
 onMounted(load);
+
+/** 筛选 chip：随时告诉用户「我在看什么」，并可就地移除（界面方案 §5.2 / §6）。 */
+const activeChips = computed(() => {
+  const chips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (category.value !== 'management') {
+    chips.push({
+      key: 'category',
+      label: `${t('类型')}：${categoryLabel(category.value)}`,
+      clear: () => { category.value = 'management'; },
+    });
+  }
+  if (result.value) {
+    const label = resultOptions.find((item) => item.value === result.value)?.label || result.value;
+    chips.push({
+      key: 'result',
+      label: `${t('结果')}：${label}`,
+      clear: () => { result.value = ''; applyFilters(); },
+    });
+  }
+  if (module.value) {
+    const label = moduleOptions.find((item) => item.value === module.value)?.label || module.value;
+    chips.push({
+      key: 'module',
+      label: `${t('模块')}：${label}`,
+      clear: () => { module.value = ''; applyFilters(); },
+    });
+  }
+  if (keyword.value.trim()) {
+    chips.push({
+      key: 'keyword',
+      label: `${t('关键词')}：${keyword.value.trim()}`,
+      clear: () => { keyword.value = ''; applyFilters(); },
+    });
+  }
+  return chips;
+});
+
+function clearAllFilters() {
+  keyword.value = '';
+  result.value = '';
+  module.value = '';
+  if (category.value !== 'management') {
+    category.value = 'management';
+    // watch(category) 会重置模块并重新查询，无需重复调用。
+    return;
+  }
+  applyFilters();
+}
+
+/** 行点击打开右侧抽屉，不离开列表上下文；操作按钮/输入不触发行点击。 */
+function rowProps(row: SystemAuditLog) {
+  return {
+    style: 'cursor: pointer;',
+    onClick: (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button, a, input, .n-checkbox')) return;
+      openDetail(row);
+    },
+  };
+}
 </script>
 
 <template>
@@ -96,8 +156,18 @@ onMounted(load);
       <div class="audit-content">
         <div class="page-head"><PageIntro :title="t('系统审计')" :description="t('集中查看管理后台操作、Agent 能力使用和权限拒绝记录。')" :tags="[t('企业留痕'), t('统一审计')]" /><n-button type="primary" secondary :loading="loading" @click="load">{{ t('刷新') }}
         </n-button></div>
-        <div class="metric-grid">
-          <div v-for="item in metrics" :key="item.label" class="metric-card"><span>{{ item.label }}</span><strong :class="{ danger: item.danger }">{{ item.value }}</strong><small>{{ item.hint }}</small></div>
+        <div>
+          <div class="mg-section-head">
+            <h2>{{ t('近 24 小时概览') }}</h2>
+            <span>{{ t('管理动作、Agent 活动与权限拒绝') }}</span>
+          </div>
+          <div class="mg-stat-strip audit-stats">
+            <div v-for="item in metrics" :key="item.label" class="mg-stat">
+              <span class="mg-stat__label">{{ item.label }}</span>
+              <strong class="mg-stat__value" :class="{ danger: item.danger }">{{ item.value }}</strong>
+              <small class="mg-stat__foot">{{ item.hint }}</small>
+            </div>
+          </div>
         </div>
         <div class="audit-table-card">
           <div class="toolbar">
@@ -111,7 +181,22 @@ onMounted(load);
               <n-button @click="applyFilters">{{ t('查询') }}</n-button>
             </n-space>
           </div>
-          <n-data-table :columns="columns" :data="rows" :loading="loading" :bordered="false" :pagination="false" />
+          <div v-if="activeChips.length" class="mg-chips audit-chips">
+            <span class="mg-chips__label">{{ t('当前筛选') }}</span>
+            <span v-for="chip in activeChips" :key="chip.key" class="mg-chip">
+              {{ chip.label }}
+              <button type="button" :aria-label="t('移除筛选')" @click="chip.clear">×</button>
+            </span>
+            <button type="button" class="mg-chips__clear" @click="clearAllFilters">{{ t('清除全部') }}</button>
+          </div>
+          <n-data-table
+            :columns="columns"
+            :data="rows"
+            :loading="loading"
+            :bordered="false"
+            :pagination="false"
+            :row-props="rowProps"
+          />
           <div class="pager-row"><span>{{ t('共 {count} 条', { count: total }) }}</span><n-pagination v-model:page="page" :page-size="pageSize" :item-count="total" /></div>
         </div>
       </div>
@@ -125,16 +210,17 @@ onMounted(load);
 .audit-card { min-width: 0; border-radius: 8px; }
 .audit-content { display: grid; gap: 12px; min-width: 0; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.metric-card { display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--mg-border); background: var(--mg-bg-surface); }
-.metric-card span, .metric-card small, .pager-row { color: var(--mg-text-2); }
-.metric-card strong { color: var(--mg-text-1); font-size: 28px; line-height: 1.2; }
-.metric-card strong.danger { color: var(--mg-danger-text); }
-.audit-table-card { overflow: hidden; border: 1px solid var(--mg-border); border-radius: 10px; }
+.audit-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.audit-stats .mg-stat__value.danger { color: var(--mg-danger-text); }
+.pager-row { color: var(--mg-text-2); }
+.audit-table-card { overflow: hidden; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); }
+.audit-chips { padding: 0 16px 12px; margin-bottom: 0; }
+.audit-table-card :deep(.n-data-table-td) { font-variant-numeric: tabular-nums; }
 .toolbar, .pager-row { padding: 14px 16px; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--mg-border); }
 .toolbar-left, .toolbar-right { flex-wrap: wrap; }
 .toolbar-right { margin-left: auto; }
 .pager-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--mg-border); }
-@media (max-width: 980px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .page-head, .toolbar { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 1180px) { .audit-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 980px) { .audit-stats { grid-template-columns: minmax(0, 1fr); } .page-head, .toolbar { align-items: flex-start; flex-direction: column; } }
 </style>

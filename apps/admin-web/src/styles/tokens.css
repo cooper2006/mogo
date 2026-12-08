@@ -210,7 +210,11 @@
   --mg-page-max-width: 1440px;
   --mg-page-padding-x: 12px;
   --mg-page-padding-y: 12px;
-  --mg-header-height: 62px;
+  /* 外壳布局（界面方案 §3）：顶栏 56/60、导航 240/64，仅 admin-web 使用 */
+  --mg-header-height: 60px;
+  --mg-nav-width: 240px;
+  --mg-nav-width-collapsed: 64px;
+  --mg-nav-item-height: 38px;
   --mg-z-header: 10;
   --mg-z-overlay: 100;
 

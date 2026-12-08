@@ -8,7 +8,6 @@
       :width="240"
       class="shell-sider"
       content-style="padding: 16px 8px 14px;"
-      style="backdrop-filter: blur(16px);"
     >
       <div class="brand-block" :class="{ compact: collapsed }">
         <img class="brand-logo" :src="mogoLogo" :alt="t('墨攻')" />
@@ -59,11 +58,29 @@
             </span>
             <span>{{ backButtonText }}</span>
           </n-button>
-          <div class="header-title-row">
-            <div class="header-title">{{ currentRouteTitle }}</div>
-            <span v-if="dynamicRouteTag" class="header-type-tag">{{ dynamicRouteTag }}</span>
-            <div id="header-title-teleport-target" class="header-title-teleport"></div>
+          <div class="header-heading">
+            <nav v-if="breadcrumbs.length" class="header-crumbs" aria-label="面包屑">
+              <template v-for="(crumb, index) in breadcrumbs" :key="crumb + index">
+                <span :class="{ current: index === breadcrumbs.length - 1 }">{{ crumb }}</span>
+                <svg
+                  v-if="index < breadcrumbs.length - 1"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </template>
+            </nav>
+            <div class="header-title-row">
+              <div class="header-title">{{ currentRouteTitle }}</div>
+              <span v-if="dynamicRouteTag" class="header-type-tag">{{ dynamicRouteTag }}</span>
+              <div id="header-title-teleport-target" class="header-title-teleport"></div>
+            </div>
           </div>
+          <span class="header-env-chip" :title="t('当前运行环境')">{{ envLabel }}</span>
         </div>
         <n-space align="center" :size="12">
           <div id="header-actions-teleport-target" class="header-actions-teleport"></div>
@@ -205,6 +222,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
 import { appRoutes } from '@/router/routes';
+import { menuCatalog } from '@/composables/menuCatalog';
 import { useMenuOptions } from '@/composables/useMenuOptions';
 import { useAuthStore } from '@/stores/auth';
 import mogoLogo from '@/assets/images/mogo-logo.png';
@@ -219,7 +237,10 @@ const router = useRouter();
 const route = useRoute();
 const message = useMessage();
 const authStore = useAuthStore();
-const collapsed = ref(false);
+
+/** 导航折叠是用户偏好（界面方案 §3）：持久化到 localStorage，刷新后保持。 */
+const NAV_COLLAPSED_KEY = 'askai-admin-nav-collapsed';
+const collapsed = ref(localStorage.getItem(NAV_COLLAPSED_KEY) === '1');
 const dynamicRouteTitle = ref('');
 const dynamicRouteTag = ref('');
 const { menuOptions, selectedKey, expandedKeys, handleUpdate, handleExpandedKeysUpdate } = useMenuOptions();
@@ -263,6 +284,45 @@ const currentRouteTitle = computed(() => {
   }
   return routeTitleMap.get(route.path) ? t(routeTitleMap.get(route.path)!) : 'MOGO Admin';
 });
+
+/** 当前页面所属的一级分组标题；详情页按最长前缀回落到所属菜单项。 */
+const parentGroupTitle = computed(() => {
+  const path = route.path;
+  const nodes = menuCatalog.nodes;
+  let node = nodes.find((item) => item.key === path);
+  if (!node) {
+    node = nodes
+      .filter(
+        (item) =>
+          !item.isGroup &&
+          item.key !== '/' &&
+          (path === item.key || path.startsWith(`${item.key}/`)),
+      )
+      .sort((left, right) => right.key.length - left.key.length)[0];
+  }
+  if (!node) return t('控制台');
+  const parent = node.parentKey ? nodes.find((item) => item.key === node.parentKey) : null;
+  return t(parent ? parent.title : '控制台');
+});
+
+/** 面包屑：分组 > 当前页（当前页标题已在下方 h1 展示时不再重复）。 */
+const breadcrumbs = computed(() => {
+  const trail: string[] = [];
+  if (parentGroupTitle.value) trail.push(parentGroupTitle.value);
+  const title = currentRouteTitle.value;
+  if (title && title !== trail[trail.length - 1]) trail.push(title);
+  return trail;
+});
+
+/** 环境标识（界面方案 §3 L0 全局栏）：默认按构建模式推断，可用 VITE_ADMIN_ENV_LABEL 覆盖。 */
+const envLabel = computed(() => {
+  const explicit = (import.meta.env.VITE_ADMIN_ENV_LABEL as string | undefined)?.trim();
+  if (explicit) return explicit;
+  if (import.meta.env.PROD) return t('生产环境');
+  if (import.meta.env.DEV) return t('开发环境');
+  return t('预览环境');
+});
+
 const isToolEditPage = computed(() => route.path === '/tools/new' || route.name === 'ToolEdit');
 const isSkillConfigPage = computed(() => route.name === 'SkillConfig');
 const showBackButton = computed(() => isToolEditPage.value || isSkillConfigPage.value);
@@ -301,6 +361,7 @@ const noticeOptions = computed(() => [
 
 function toggleSidebar() {
   collapsed.value = !collapsed.value;
+  localStorage.setItem(NAV_COLLAPSED_KEY, collapsed.value ? '1' : '0');
 }
 
 function backToTools() {
@@ -383,7 +444,7 @@ async function handleSelect(key: string) {
 
 .shell-sider {
   position: relative;
-  background: color-mix(in srgb, var(--mg-bg-surface) 82%, transparent) !important;
+  background: var(--mg-bg-surface) !important;
   border-color: var(--mg-border) !important;
 }
 
@@ -408,9 +469,9 @@ async function handleSelect(key: string) {
 
 .brand-name {
   color: var(--mg-text-1);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-size: 16px;
+  font-weight: var(--mg-weight-semibold);
+  letter-spacing: 0.04em;
 }
 
 .sider-footer {
@@ -475,6 +536,20 @@ async function handleSelect(key: string) {
   display: none !important;
 }
 
+/* 当前项三重编码（界面方案 §3）：品牌底 + 左侧 3px 指示条 + 品牌文字，
+   不只靠颜色单通道传达选中状态。 */
+:deep(.n-menu .n-menu-item-content) {
+  position: relative;
+}
+
+:deep(.n-menu .n-menu-item-content.n-menu-item-content--selected) {
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
+  font-weight: var(--mg-weight-semibold);
+  /* 左侧 3px 指示条用 inset 阴影实现，避开 naive 自己的 ::before 选中底色 */
+  box-shadow: inset 3px 0 0 var(--mg-brand);
+}
+
 .shell-header {
   position: relative;
   z-index: var(--mg-z-header);
@@ -482,32 +557,79 @@ async function handleSelect(key: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px var(--mg-page-padding-x);
-  background: color-mix(in srgb, var(--mg-bg-surface) 76%, transparent);
-  backdrop-filter: blur(16px);
-  box-shadow: var(--mg-shadow-sm);
-}
-
-.shell-header::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--mg-brand) 42%, transparent),
-    transparent
-  );
-  pointer-events: none;
+  min-height: var(--mg-header-height);
+  padding: 0 var(--mg-space-5);
+  background: var(--mg-bg-surface);
+  border-bottom: 1px solid var(--mg-border);
 }
 
 .header-left {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+
+.header-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.header-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--mg-text-3);
+  font-size: var(--mg-font-size-xs);
+  line-height: 16px;
+}
+
+.header-crumbs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-crumbs span.current {
+  color: var(--mg-text-2);
+  font-weight: var(--mg-weight-medium);
+}
+
+.header-crumbs svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.header-env-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--mg-neutral-border);
+  border-radius: var(--mg-radius-pill);
+  background: var(--mg-neutral-bg);
+  color: var(--mg-neutral-text);
+  font-size: 11px;
+  font-weight: var(--mg-weight-semibold);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .header-env-chip {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .header-crumbs {
+    display: none;
+  }
 }
 
 .header-back-pill {
@@ -540,8 +662,10 @@ async function handleSelect(key: string) {
 }
 
 .header-title {
-  font-size: var(--mg-font-size-lg);
-  font-weight: 800;
+  font-size: var(--mg-font-size-xl);
+  font-weight: var(--mg-weight-semibold);
+  line-height: 28px;
+  letter-spacing: -0.015em;
   color: var(--mg-text-1);
 }
 

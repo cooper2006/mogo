@@ -69,9 +69,6 @@
               <n-select v-model:value="statusFilter" :options="statusOptions" :placeholder="t('状态')" clearable style="width: 120px" />
             </n-space>
             <n-space :size="10">
-              <n-button :disabled="!selectedUserIds.length" @click="bulkRoleDialogVisible = true">
-                {{ t('批量分配岗位') }}<template v-if="selectedUserIds.length">（{{ selectedUserIds.length }}）</template>
-              </n-button>
               <n-button @click="fieldManagerVisible = true">
                 <template #icon>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -97,6 +94,22 @@
                 {{ t('新增用户') }}
               </n-button>
             </n-space>
+          </div>
+
+          <div v-if="activeChips.length" class="mg-chips user-chips">
+            <span class="mg-chips__label">{{ t('当前筛选') }}</span>
+            <span v-for="chip in activeChips" :key="chip.key" class="mg-chip">
+              {{ chip.label }}
+              <button type="button" :aria-label="t('移除筛选')" @click="chip.clear">×</button>
+            </span>
+            <button type="button" class="mg-chips__clear" @click="clearAllUserFilters">{{ t('清除全部') }}</button>
+          </div>
+
+          <div v-if="selectedUserIds.length" class="mg-batchbar user-batchbar">
+            <span>{{ t('已选择') }} <b class="mg-batchbar__count">{{ selectedUserIds.length }}</b> {{ t('项') }}</span>
+            <span class="mg-batchbar__spacer"></span>
+            <n-button size="small" @click="bulkRoleDialogVisible = true">{{ t('批量分配岗位') }}</n-button>
+            <n-button size="small" quaternary @click="selectedUserIds = []">{{ t('取消选择') }}</n-button>
           </div>
 
           <div class="table-area">
@@ -484,6 +497,29 @@ const statusOptions = computed<SelectOption[]>(() => [
   { label: t('启用'), value: 'active' },
   { label: t('禁用'), value: 'disabled' },
 ]);
+
+/** 筛选 chip：让用户随时知道「我在看什么」，可就地移除（界面方案 §5.2）。 */
+const activeChips = computed(() => {
+  const chips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (statusFilter.value) {
+    const label = statusOptions.value.find((item) => item.value === statusFilter.value)?.label || String(statusFilter.value);
+    chips.push({ key: 'status', label: `${t('状态')}：${label}`, clear: () => { statusFilter.value = null; } });
+  }
+  if (sourceFilter.value) {
+    const label = sourceOptions.value.find((item) => item.value === sourceFilter.value)?.label || String(sourceFilter.value);
+    chips.push({ key: 'source', label: `${t('来源')}：${label}`, clear: () => { sourceFilter.value = null; } });
+  }
+  if (keyword.value.trim()) {
+    chips.push({ key: 'keyword', label: `${t('关键词')}：${keyword.value.trim()}`, clear: () => { keyword.value = ''; } });
+  }
+  return chips;
+});
+
+function clearAllUserFilters() {
+  keyword.value = '';
+  sourceFilter.value = null;
+  statusFilter.value = null;
+}
 
 const treeOptions = computed<TreeOption[]>(() => toTreeOptions(departments.value));
 
@@ -1594,6 +1630,18 @@ onMounted(async () => {
 
 .compact-toolbar {
   margin-bottom: 10px;
+}
+
+.user-chips {
+  margin-bottom: 8px;
+}
+
+.user-batchbar {
+  margin-bottom: 8px;
+}
+
+.user-batchbar .mg-batchbar__spacer {
+  flex: 1;
 }
 
 .invite-link-row {

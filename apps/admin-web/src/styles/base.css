@@ -669,6 +669,40 @@ a:hover {
   font-size: 11px;
   font-weight: var(--mg-weight-semibold);
 }
+.mg-chip button {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.mg-chip button:hover {
+  background: var(--mg-brand-soft-border);
+  opacity: 1;
+}
+.mg-chips__label {
+  color: var(--mg-text-3);
+  font-size: var(--mg-font-size-xs);
+}
+.mg-chips__clear {
+  padding: 0 var(--mg-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--mg-text-3);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.mg-chips__clear:hover {
+  color: var(--mg-text-1);
+}
 
 /* --- 12.6 有教育意义的空状态：发生了什么 → 为什么 → 能做什么 --- */
 .mg-empty-state {
@@ -695,6 +729,66 @@ a:hover {
 /* --- 12.7 焦点可见性：键盘用户不得失去位置感 --- */
 .mg-cmdk input:focus-visible {
   outline: none;
+}
+
+/* --- 12.8 概览指标条（界面方案 §5 / 原型 .stat-strip） ---
+ * 用 1px gap + 容器底色画分隔线，列数随断点变化也不需要逐个处理首尾边框。
+ * 指标项沿用 .mg-stat 语义类，页面只提供 label / value / foot 三段结构。 */
+.mg-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-lg);
+  background: var(--mg-divider);
+  box-shadow: var(--mg-shadow-raised);
+}
+.mg-stat-strip .mg-stat {
+  border: 0;
+  border-radius: 0;
+  background: var(--mg-bg-surface);
+  padding: var(--mg-space-4) var(--mg-space-5);
+}
+.mg-stat-strip .mg-stat__value {
+  margin-top: 2px;
+  font-size: var(--mg-font-size-3xl);
+  line-height: 1.26;
+  font-weight: var(--mg-weight-semibold);
+  letter-spacing: -0.035em;
+}
+.mg-stat-strip .mg-stat__foot {
+  margin-top: 1px;
+}
+
+@media (max-width: 1180px) {
+  .mg-stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 768px) {
+  .mg-stat-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- 12.9 区块标题：概览区 / 工作区 / 明细区的注意力流 --- */
+.mg-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mg-space-2);
+  margin: 0 0 var(--mg-space-3);
+}
+.mg-section-head h2 {
+  margin: 0;
+  font-size: var(--mg-font-size-lg);
+  font-weight: var(--mg-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--mg-text-1);
+}
+.mg-section-head span {
+  font-size: var(--mg-font-size-xs);
+  color: var(--mg-text-3);
 }
 @media (prefers-reduced-motion: reduce) {
   .mg-status,

@@ -5,14 +5,15 @@
         <n-tab-pane name="overview" :tab="t('总览')">
         <!-- 008 T003 / T008 — overview tab -->
         <div class="tab-body">
-          <section class="metrics-grid">
-            <article v-for="metric in metricCards" :key="metric.key" class="metric-card">
-              <div class="metric-head">
-                <span class="metric-icon" v-html="metric.icon"></span>
-                <span class="metric-label">{{ metric.label }}</span>
-              </div>
-              <div class="metric-value">{{ metric.value }}</div>
-              <div class="metric-note">{{ metric.note }}</div>
+          <div class="mg-section-head">
+            <h2>{{ t('关键指标') }}</h2>
+            <span>{{ t('近 24 小时 · 每 5 分钟自动刷新') }}</span>
+          </div>
+          <section class="mg-stat-strip">
+            <article v-for="metric in metricCards" :key="metric.key" class="mg-stat">
+              <div class="mg-stat__label">{{ metric.label }}</div>
+              <div class="mg-stat__value">{{ metric.value }}</div>
+              <div class="mg-stat__foot">{{ metric.note }}</div>
             </article>
           </section>
           <section class="content-grid observation-grid">
@@ -958,6 +959,10 @@ onMounted(() => {
   flex-direction: column;
   gap: 14px;
 }
+/* 区块标题与指标条贴在一起读作一组（tab-body 已提供 14px 段间距） */
+.tab-body > .mg-section-head {
+  margin: 0;
+}
 .grain-select {
   width: 140px;
 }
@@ -1454,8 +1459,8 @@ onMounted(() => {
 }
 
 .panel-card {
-  border-radius: 12px;
-  box-shadow: var(--mg-shadow-sm);
+  border-radius: var(--mg-radius-lg);
+  box-shadow: var(--mg-shadow-raised);
 }
 
 .panel-header {
@@ -1477,18 +1482,28 @@ onMounted(() => {
   grid-template-columns: minmax(240px, 1fr) 150px 74px 88px 70px;
   gap: 12px;
   align-items: center;
-  min-height: 54px;
+  min-height: 52px;
   padding: 10px 8px;
-  border-bottom: 1px solid var(--mg-border);
+  border-bottom: 1px solid var(--mg-divider);
   color: var(--mg-text-1);
-  font-size: 13px;
+  font-size: var(--mg-font-size-sm);
+}
+
+.table-row > span:nth-last-child(-n + 2) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-head {
-  min-height: 34px;
-  color: var(--mg-text-2);
-  font-size: 12px;
-  font-weight: 800;
+  min-height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--mg-border);
+  background: var(--mg-bg-subtle);
+  color: var(--mg-text-3);
+  font-size: 11px;
+  font-weight: var(--mg-weight-semibold);
+  letter-spacing: 0.03em;
 }
 
 .activity-main {
@@ -1509,7 +1524,7 @@ onMounted(() => {
 
 .activity-main small,
 .table-muted {
-  color: var(--mg-text-2);
+  color: var(--mg-text-3);
 }
 
 .table-model {
@@ -1520,30 +1535,33 @@ onMounted(() => {
   white-space: nowrap;
 }
 
+/* 待办按原型的「列表行」呈现：分行走分隔线，不再每项套一层卡片 */
 .todo-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .todo-item {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) 18px;
+  grid-template-columns: 8px minmax(0, 1fr) 18px;
   gap: 10px;
   align-items: center;
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--mg-border);
-  border-radius: 8px;
-  background: var(--mg-bg-surface);
+  padding: 11px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--mg-divider);
+  border-radius: 0;
+  background: transparent;
   cursor: pointer;
   text-align: left;
 }
 
+.todo-item:last-child {
+  border-bottom: 0;
+}
+
 .todo-item:hover {
-  border-color: var(--mg-brand-soft-border);
   background: var(--mg-bg-surface-hover);
-  box-shadow: var(--mg-shadow-brand-glow);
 }
 
 /* 资产卡与全站网格卡统一：hover 明显蓝色描边 */
@@ -1555,21 +1573,21 @@ onMounted(() => {
 
 .todo-mark {
   width: 8px;
-  height: 34px;
+  height: 32px;
   border-radius: 999px;
-  background: #3b82f6;
+  background: var(--mg-brand);
 }
 
 .todo-error {
-  background: #ef4444;
+  background: var(--mg-danger-text);
 }
 
 .todo-warning {
-  background: #f59e0b;
+  background: var(--mg-warning-text);
 }
 
 .todo-info {
-  background: #3b82f6;
+  background: var(--mg-brand);
 }
 
 .todo-copy {
