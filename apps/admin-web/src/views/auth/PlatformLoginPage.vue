@@ -2,7 +2,7 @@
   <div class="login-page">
     <div class="login-panel">
       <div class="login-copy">
-        <img class="login-logo" :src="mogoLogo" alt="MOGO" />
+        <img class="login-logo" :src="brandLogo" alt="墨攻" />
         <h1>{{ t('平台控制台') }}</h1>
         <p>{{ t('仅平台超级管理员可访问，用于管理各企业租户的生命周期。') }}</p>
       </div>
@@ -42,7 +42,8 @@ import { useMessage } from 'naive-ui';
 import { login } from '@/api/auth';
 import { PLATFORM_TENANT_ID, useAuthStore } from '@/stores/auth';
 import { t } from '@/composables/i18n';
-import mogoLogo from '@/assets/images/mogo-logo.png';
+
+const brandLogo = `${import.meta.env.BASE_URL}favicon.svg`;
 
 const router = useRouter();
 const message = useMessage();
@@ -101,10 +102,9 @@ async function handleLogin() {
 
 .login-logo {
   display: block;
-  width: 112px;
-  height: 90px;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.16));
+  width: 88px;
+  height: 88px;
+  filter: drop-shadow(0 10px 24px rgba(6, 20, 58, 0.34));
 }
 
 .login-copy h1 {

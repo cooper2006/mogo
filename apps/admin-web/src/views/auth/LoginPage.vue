@@ -2,7 +2,7 @@
   <div class="login-page">
     <div class="login-panel">
       <div class="login-copy">
-        <img class="login-logo" :src="mogoLogo" alt="MOGO" />
+        <img class="login-logo" :src="brandLogo" alt="墨攻" />
         <h1>{{ t('墨攻智能体控制台') }}</h1>
         <p>
           {{ t('管理组织、模型与流程配置，确保平台运行稳定、可控、可追踪。') }}
@@ -69,7 +69,8 @@ import { useMessage } from 'naive-ui';
 import { login, selectTenantLogin, type TenantCandidate } from '@/api/auth';
 import { useAuthStore } from '@/stores/auth';
 import { t } from '@/composables/i18n';
-import mogoLogo from '@/assets/images/mogo-logo.png';
+
+const brandLogo = `${import.meta.env.BASE_URL}favicon.svg`;
 
 const router = useRouter();
 const message = useMessage();
@@ -159,10 +160,9 @@ async function resetTenantSelection() {
 
 .login-logo {
   display: block;
-  width: 112px;
-  height: 90px;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.16));
+  width: 88px;
+  height: 88px;
+  filter: drop-shadow(0 10px 24px rgba(6, 20, 58, 0.34));
 }
 
 .login-copy h1 {
