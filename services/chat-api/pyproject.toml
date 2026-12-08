@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "mogo-chat-api"
-version = "0.2.11"
+version = "0.2.12"
 description = "Backend for the MOGO agent platform"
 authors = ["MOGO Team"]
 license = "Apache-2.0"
