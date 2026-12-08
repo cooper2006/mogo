@@ -494,3 +494,12 @@ storage/
 
 # Kiri 迁移（2026-11-23）：本地端口 override，不入库
 docker-compose.override.yml
+
+# PI-Desktop 会话临时产物与 Goal X 目标数据（agent 本地产物，不入库）
+.pi/
+
+# 项目 wiki 索引（工具生成，不入库）
+.bone-project-wiki/
+
+# 租户记忆导出备份（含业务数据，不入库）
+pending-review/org-memories-backup-*.json
