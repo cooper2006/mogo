@@ -14,6 +14,8 @@ import AssistantMarkdown from './chat/AssistantMarkdown.vue'
 import type { PendingDocument } from './chat/types'
 import { useAuthoritativeMessages } from './chat/useAuthoritativeMessages'
 import { promptGuideCategories, promptGuideUiIcons, type PromptGuideConfigTarget, type PromptGuideItem } from './chat/promptGuideConfig'
+import { resolveCategoryNotice, type PromptGuideNotice } from './chat/promptGuideNotice'
+import { fetchOrganizationKnowledge, fetchPersonalKnowledge } from '../api/personalKnowledge'
 import { effectiveShortcutEntries, resolveShortcutGuideCategories } from './chat/shortcutGuideResolver'
 import { fetchEffectiveShortcuts } from '../api/shortcuts'
 import PresentationEditor from './PresentationEditor.vue'
@@ -421,11 +423,27 @@ const isNewSessionView = computed(() => displayMessages.value.length === 0)
 
 const activePromptGuideKey = ref<string | null>(null)
 const effectivePromptGuideCategories = ref(promptGuideCategories)
-const promptGuideNotice = ref<{
-  title: string
-  description: string
-  target: PromptGuideConfigTarget
-} | null>(null)
+const promptGuideNotice = ref<PromptGuideNotice | null>(null)
+/** 内部知识库是否已有内容：决定「查知识」给配置引导还是使用引导。 */
+const internalKnowledgeReady = ref(false)
+
+/** 探测内部知识库是否已有可用内容（个人或组织任一非空即视为配置完成）。 */
+async function refreshInternalKnowledgeReady() {
+  if (!props.authToken || !props.userId) {
+    internalKnowledgeReady.value = false
+    return
+  }
+  try {
+    const [mine, organization] = await Promise.all([
+      fetchPersonalKnowledge('mine', 'all', '', 1, 1),
+      fetchOrganizationKnowledge('', 1, 1).catch(() => null),
+    ])
+    internalKnowledgeReady.value = (mine?.total ?? 0) > 0 || (organization?.total ?? 0) > 0
+  } catch {
+    // 探测失败时按「未就绪」处理：宁可多给一次配置引导，也不谎报能力可用。
+    internalKnowledgeReady.value = false
+  }
+}
 
 const visiblePromptGuideCategories = computed(() => (effectivePromptGuideCategories.value ?? [])
   .map((category) => category.key === 'favorites'
@@ -448,13 +466,7 @@ function selectPromptGuideCategory(key: string) {
   activePromptGuideKey.value = key
   const category = visiblePromptGuideCategories.value.find((item) => item.key === key)
   if (!category) return
-  promptGuideNotice.value = category?.requiresConfig
-    ? {
-      title: category.configTitle || '需要先配置',
-      description: category.configDescription || '配置完成后才能稳定使用这类能力。',
-      target: category.configTarget || 'tools',
-    }
-    : null
+  promptGuideNotice.value = resolveCategoryNotice(category, { internalKnowledgeReady: internalKnowledgeReady.value })
 }
 
 function closePromptGuide() {
@@ -1413,6 +1425,7 @@ onMounted(() => {
   recomputeStickyTurnMinHeight()
   loadChatModels()
   void loadPromptGuideShortcuts()
+  void refreshInternalKnowledgeReady()
   window.addEventListener('shortcut-preferences-updated', handleShortcutPreferencesUpdated)
   window.addEventListener('resize', recomputeStickyTurnMinHeight)
   if (typeof ResizeObserver !== 'undefined') {
@@ -1429,9 +1442,13 @@ onMounted(() => {
 watch(() => props.tenantId, () => {
   loadChatModels()
   void loadPromptGuideShortcuts()
+  void refreshInternalKnowledgeReady()
 })
 
-watch(() => props.authToken, () => void loadPromptGuideShortcuts())
+watch(() => props.authToken, () => {
+  void loadPromptGuideShortcuts()
+  void refreshInternalKnowledgeReady()
+})
 
 watch(isNewSessionView, (isNew) => {
   if (isNew) closePromptGuide()
@@ -2271,15 +2288,16 @@ function formatErrorMessage(raw: string): string {
                   </span>
                 </button>
               </div>
-              <div v-if="promptGuideNotice" class="prompt-guide-notice" role="status">
+              <div v-if="promptGuideNotice" class="prompt-guide-notice" :class="{ 'is-hint': promptGuideNotice.hintOnly }" role="status">
                 <div class="prompt-guide-notice-icon">
-                  <span v-html="promptGuideUiIcons.settings"></span>
+                  <span v-html="promptGuideNotice.hintOnly ? promptGuideUiIcons.hint : promptGuideUiIcons.settings"></span>
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="prompt-guide-notice-title">{{ t(promptGuideNotice.title) }}</div>
                   <div class="prompt-guide-notice-desc">{{ t(promptGuideNotice.description) }}</div>
                 </div>
                 <button
+                  v-if="!promptGuideNotice.hintOnly"
                   type="button"
                   class="prompt-guide-config-btn"
                   @click="openPromptGuideConfig(promptGuideNotice.target)"
@@ -2827,6 +2845,14 @@ function formatErrorMessage(raw: string): string {
   padding: 10px 12px;
   color: var(--mg-text-1);
   box-shadow: var(--mg-shadow-brand-glow-lg);
+}
+.prompt-guide-notice.is-hint {
+  border-color: var(--mg-border-subtle);
+  box-shadow: none;
+}
+.prompt-guide-notice.is-hint .prompt-guide-notice-icon {
+  background: var(--mg-bg-subtle);
+  color: var(--mg-text-3);
 }
 .prompt-guide-notice-icon {
   display: inline-flex;

@@ -62,6 +62,8 @@ export const promptGuideIcons = {
 export const promptGuideUiIcons = {
   lock: promptGuideIcons.lock,
   settings: promptGuideIcons.settings,
+  /** 中性引导图标：能力已就绪时替代「齿轮」，避免误读为仍需配置。 */
+  hint: svgIcon('<path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2Z"></path>'),
 }
 
 export const promptGuideCategories: PromptGuideCategory[] = [

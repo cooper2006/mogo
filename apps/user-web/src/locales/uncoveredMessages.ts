@@ -100,6 +100,11 @@ export const uncoveredMessages = {
   '经营日报': { zh: '经营日报', en: 'Daily Operations Report' }, '调用MCP': { zh: '调用MCP', en: 'Call MCP' },
   '需要先配置': { zh: '需要先配置', en: 'Setup required' },
   '配置完成后才能使用这个能力。': { zh: '配置完成后才能使用这个能力。', en: 'Complete setup before using this capability.' },
+  '试试这样问': { zh: '试试这样问', en: 'Try asking like this' },
+  '知识库已就绪，选一条下方快捷问题，或直接描述你要查的内容。': {
+    zh: '知识库已就绪，选一条下方快捷问题，或直接描述你要查的内容。',
+    en: 'Your knowledge base is ready — pick a suggested question below, or just describe what you need.',
+  },
   '搜索名称、描述或 URL': { zh: '搜索名称、描述或 URL', en: 'Search by name, description, or URL' },
   '新增 MCP 服务': { zh: '新增 MCP 服务', en: 'Add MCP Service' },
   '新增 HTTP 工具': { zh: '新增 HTTP 工具', en: 'Add HTTP Tool' },
