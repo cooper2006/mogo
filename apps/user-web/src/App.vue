@@ -2650,7 +2650,7 @@ const chatPaneActions: AppChatPaneActions = {
     aria-label="Loading MOGO"
   >
     <div class="flex h-14 w-16 items-center justify-center rounded-2xl bg-white shadow-lg" aria-hidden="true">
-      <img src="/mogo-logo.png" alt="" class="h-10 w-12 object-contain" />
+      <img src="/favicon.svg" alt="" class="h-10 w-10 object-contain" />
     </div>
   </div>
   <DesktopServerSetup
@@ -2731,7 +2731,7 @@ const chatPaneActions: AppChatPaneActions = {
     <!-- SIDEBAR -->
     <aside class="app-sidebar w-[260px] flex flex-col border-r" style="background:var(--mg-bg-app);border-color:var(--mg-border)">
       <div v-if="!capabilities.isDesktop" class="flex h-14 items-center gap-2.5 px-5" :aria-label="t('墨攻')">
-        <img src="/mogo-logo.png" alt="" class="h-8 w-10 object-contain" />
+        <img src="/favicon.svg" alt="" class="h-8 w-8 object-contain" />
         <span class="text-[15px] font-extrabold tracking-[0.14em] text-slate-800">{{ t('墨攻') }}</span>
       </div>
       <!-- Workspace Section：项目为顶层分组，会话缩进在项目下 -->

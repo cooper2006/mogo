@@ -52,7 +52,7 @@ const emit = defineEmits<{
   <header class="desktop-window-chrome" aria-label="Desktop window header">
     <div class="desktop-window-chrome__sidebar">
       <span class="desktop-window-chrome__brand">
-        <img src="/mogo-logo.png" alt="" />
+        <img src="/favicon.svg" alt="" />
         <span>MOGO</span>
       </span>
     </div>
@@ -223,7 +223,7 @@ const emit = defineEmits<{
 
 .desktop-window-chrome__brand img {
   display: block;
-  width: 25px;
+  width: 21px;
   height: 21px;
   object-fit: contain;
 }
