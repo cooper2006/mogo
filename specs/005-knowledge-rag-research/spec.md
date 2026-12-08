@@ -154,3 +154,18 @@ FR-12（组织知识只读清单，`d4c0b099`）被确认为**可复用的「组
 
 1. **FR-增量**：前端 MUST NOT 渲染「必然失败」的操作入口——`retry`（重新学习）的前置条件是**存在可重学文档版本**；不存在时 MUST 降级为「重新上传」并走替换文件链路。
 2. **FR-增量**：后端前置校验错误（4xx + detail）与前端入口可见性 MUST 保持同一判定依据（此处均为 `hasDocument`），避免「后端拒绝 / 前端仍劝用户点」。
+
+## 落地更正：向量分批与索引超时防复发（2026-12-07）
+
+**背景**：md 文档「学习失败」的根因不在解析与分块，而在 `document_index` 阶段把整篇 chunk 一次性送 embedding：CHANGELOG.md 19 段（54,366 字符）单请求实测 **38.03s** > `embedding.timeoutSeconds=30`，而 `socket.timeout`（`TimeoutError`）未被 `_open_json_with_retry` 捕获（原实现只捕 `URLError` / `HTTPError`），裸穿透使得内建重试形同虚设，Celery 3 次重试全超时 → `index_status=failed`。**对照组证据**：全部成功样本都是短段少段（html 1 段 234 字符；pdf 34 段均值 259 字符）。
+
+- **FR 增量（已落地，`services/document-parser/app/services/embedding_provider.py`）**：
+  1. 单次向量请求 MUST 同时受**条数**与**字符预算**约束（`embedding.maxBatchChars`，默认 8000，区间 500–200000），按预算切批而非只按条数；
+  2. 请求超时 MUST 被显式识别并触发**二分降级**重试，单条仍超时才抛可读错误（`EmbeddingTimeoutError`）；
+  3. 超时类异常 MUST NOT 以裸 `TimeoutError` 穿透——否则重试逻辑失效且用户只看到 `failed`；
+  4. Azure 与 model_center 两路 MUST 复用同一分批器，避免口径分叉。
+- **`maxChunkSize` 明确不动**：分段长度影响切段与检索质量，长文档问题由批次预算解决，不得靠调小分段掩盖。
+- **可配置面（管理端知识库设置「高级配置 → 解析与索引参数」）**：`embedding.batchSize` / `embedding.maxBatchChars` / `embedding.timeoutSeconds`、`parse.minChunkSize` / `parse.maxChunkSize` / `parse.chunkOverlap`、`index.batchSize` / `index.retryTimes` / `index.retryIntervalSeconds` / `index.autoIndexAfterParse`。后端 `EmbeddingSettingsPayload` MUST 显式声明 `maxBatchChars`——Pydantic 默认 `extra='ignore'`，不声明即静默丢弃，设置页保存后配置传不到解析服务。
+- **验证口径**：document-parser 全量 74 passed / 7 skipped；真实栈重跑 CHANGELOG.md **19/19**、`020-platform-multi-tenancy-SDD审计报告.md` **61/61** 均 `succeeded`，其后 25 分钟 worker 日志 0 条 `timed out` / `retry due to`。
+- **实现状态**：代码与本页配置项为工作区改动（未提交），已构建部署到本地 test 栈并实测通过。
+- **相邻已落地修复**：Weaviate 写入前 `pageNo` 类型规范化（`964da02f`）；知识文档预览路由跳转（`4abf48d0`）；默认知识源显示名 `MOVO`→`MOGO`（`83f07043`）；员工知识库挂载校验改查知识目录（`adca3048`）。

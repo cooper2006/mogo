@@ -180,3 +180,12 @@ admin-api 的 `/api/v1/offline-packages*` 全部是代理（`MOGO_SANDBOX_MANAGE
 ② 同进程的「审批中心」连带报 `AxiosError: timeout of 10000ms exceeded`（服务端本身 0.02s，纯排队）。
 修复后：`/api/v1/offline-packages` → 200 / 0.07s。部署脚本已在远端 up 段固化
 `COMPOSE_PROFILES=...,sandbox`。
+
+## 落地更正：pnpm store 落卷与注入链路复活（2026-11-27，`42d34a5f`）
+
+**性质**：FR-005 只要求「挂载 `offline-packages` 卷使 `pnpm-offline-config.mjs` 目录检测生效」。真机实测发现卷挂载正确但**注入从未执行**，插件仍写 `$HOME/.pnpm-store`（`/app/host-profile-home`，64M tmpfs，`docker-compose.yml:65`）→ 装几个插件即 `ENOSPC`。故补三条约束。
+
+- **注入 MUST 落在真正被执行的入口**：原 `packageManagerEnvironment()` 只被 `pnpm-package-manager.mjs` 调用，而该 shim 全仓无人 import；DSH 实际走 `managed-profile.mjs` 的 `packageManager.args = [pnpm.mjs 本体]`。注入 MUST 移到 `host.mjs` 的 `main()` 开头。
+- **子进程 env 白名单 MUST 透传注入键**：`isolated-plugin-runtime.mjs` 的 `childEnvironment()` 会过滤 `MOGO_*` 与 `pnpm_config_*`；只做注入不改白名单等于没注入。
+- **offline 判定 MUST 双条件**：`pnpm_config_offline=true` 需「offline-only 标记存在」**且**「离线库非空」同时成立；否则标记在而库空时全部在线安装 `ENOTCACHED` 失败。
+- **验证**：实测 store / cache 落到 `/offline-packages/pnpm`，插件安装不再 ENOSPC（本项为 FR-008「脚本改动须附单测或等价机检」的补充：缓存路径属部署期行为，以真机安装验证代替单测）。

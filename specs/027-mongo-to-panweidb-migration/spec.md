@@ -313,3 +313,19 @@ R1/R2/R3 完成后，027 还补齐了两块落地收尾工作，使 PanWeiDB 从
   - `deploy/cli/images.sh`：后端切到 panweidb 时 `mogo_compose` 自动带 `--profile panweidb`。
   - `mogo` CLI：启动前检查 panweidb 镜像，缺失时提前失败而非让应用卡在连库超时。
 - **修复 dashboard /overview 500**（commit `db5370f`，fix）：PanWeiDB 的 `timestamptz` 经兼容层返回 ISO 字符串而非 datetime，导致 admin-api dashboard 汇总查询在真库下 500；已在读取路径统一序列化口径修复。
+
+## 落地更正：R3 列扁平化与 pg_compat 标量/时间语义（2026-11-30 ~ 12-03）
+
+**性质**：R3 第二轮（`bw_probe*` 探针驱动的批量扁平化）与真库暴露的**取值 / 时间语义**缺陷修复已全部落地。本节只补字段级口径，不重写 R1–R3 正文与 Non-Goals（默认后端、开关式回滚、调用点零改写三项均不变）。
+
+- **扁平化六批（合计 375 列）**：A/B/C 101+103（`23736675`）、D 20（`78d8291f`）、E 128（`cdae6485`）、F 23（`e54c89ee`）。`COLUMN_MAP` 实测 **87 表 / 827 键**（2026-12-07 复算一致），类型条目数与 md5 以 `specs/027-mongo-to-panweidb-migration/r3-flatten/batch-f/README.md` 的一致性表为准（87 表 / 827 键 / 377 类型，md5 `5dc5444e…`）；批次 F 顺带修复 `organizations.name` 映射缺陷。
+- **调试探针表收口**：`bw_probe*` 4 张表经授权 DROP（176 → 172 表，`12ded81f`），不参与扁平化口径。
+- **标量取值语义**：openGauss A 模式下 `jsonb #>> '{}'` 对数字 / 字符串 / 时间戳一律返回 NULL，使 `$sum` / `$avg` 对 doc 字段恒 0。修复为 `((x)::text)::numeric` 取值、`$toLower` 用 `btrim(x::text, '"')`（`f03cdfc1`），并同步 chat-api / document-parser 副本（`ab233560`、`26edfed6`）——三副本 MUST 由 `scripts/pg/sync_pg_compat.py` 生成，`--check` 可机检 parity。
+- **聚合表达式扩展**：实现 `$let` 与 `$$` 变量（`660a4322`）；此前该形态走「非法阶段」降级路径，语义不等价。
+- **时间列 MUST 区分两套口径**：
+  - **读出**：PanWeiDB 时间列经 pg_compat 以 `::text` 读回**字符串**（`'2026-11-11 09:27:05.390000'`），只认 `datetime` 的序列化一律输出空。三服务序列化 MUST 容忍 `str`（`_iso` / `parse_utc_datetime` / `utc_iso` 同口径，`1203e05a` `550a3c9a` `6046b632` `4692a26b` `fb4de24e`）。
+  - **写入**：`TIMESTAMPTZ` 列绑定 MUST 归一化——10 位 epoch 秒直转会被按 `YYYYMMDD` 解析成 179626 年并抛 `DataError`（`admin_sessions.last_activity_at` 实测令 `/auth/me` 与全部管理端接口 500）。三层修复：查询路径绑定做 epoch float 归一化（`7788651c`）、列同步拒绝 epoch 数字直转（`169b089a`）、超范围 epoch 兜底 NULL（`26eda3c9`）。
+  - `epoch_seconds` 类判定 MUST 认 ISO 字符串（`_iso_text_seconds`，`c194e896`）；否则 24h 会话绝对窗口对历史行 fail-open。
+- **其他真库缺陷（已修）**：`create_index` 的 psycopg 异常映射为 `OperationFailure`（`b3ff8d3b`）；dashboard `/overview` 聚合 500（`9751e59d`）；登录 / MFA 写 `admin_sessions` 补 `tenant_id`（`50a0b05e`）；`reset_local_passwords.sh` 改走服务 db facade（`64dcc0c9`）。
+- **数值累加精度 MUST 三副本一致（`f988ecc2`）**：chat-api / document-parser 的 `_num()` 由裸 `::numeric` 改为 `numeric(38,10)`，且 MUST 由 `scripts/pg/sync_pg_compat.py` 生成（禁止手改单副本）；document-parser 需补齐此前漂移掉的 `_as_operation_failure` / `_column_param_value`（epoch → aware datetime，写 timestamptz 必需）。新增守卫 `test_numeric_accumulator_has_explicit_precision`（三服务参数化）。
+- **纠偏（勿按缺陷复现）**：旧注释称「裸 `numeric` 等价 `numeric(10,0)`、毫秒时间戳必 overflow」，在当前 PanWeiDB 实例实测**未复现**（CASE / sum / avg / jsonb 提取在 1.8e12 均正常，`pg_typeof` 返回无精度上限的 numeric）；真正修掉 overview 500 的是 `doc::text` 取回 + `_loads_jsonb_lenient`。

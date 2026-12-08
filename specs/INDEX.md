@@ -809,3 +809,42 @@
 
 - **SDD 资产计数（2026-11-27 复核，权威口径）**：磁盘 **67 个特性目录**（001–067，065/066/067 为本轮新增）；五件套 `spec.md` / `plan.md` / `tasks.md` / `checklists/requirements.md` / `quickstart.md` **67/67 齐备**（065/066/067 的 quickstart 于 2026-11-27 补齐，格式对齐 064）。`Status` 分布实测：**Draft 0 / Implemented 66 / Design Baseline 1**（017）；§十八/§十九 的「64 目录、63 Implemented」为 2026-11-25 快照，按惯例留档不回改，对外以本条为准。
 - **三特性 tasks 勾选（2026-12-01 复核）**：065 **37/37**、066 **20/21**（仅 T-014 口径已定的非阻塞项）、067 **20/20**（原 T-003/T-008/T-012 已关闭）；066 未勾项在 `tasks.md` 逐条注明原因，属真实留白、非漏记。全仓 67 特性 tasks 合计 **1975/1987（99.40%）**，12 项未勾分布：017 **43/47**（T031 浏览器 E2E、T042 切换演练、T045 对账清理、T046 全量回归，均需维护窗口/凭据）、024 **112/119**（7 项部署侧留白）、066 **20/21**（T-014）。
+
+## 二十三、2026-12-07 spec 反向刷新（11-23 ~ 12-07 两周落地回填）
+
+> **性质**：沿用 §七 / §二十 / §二十二 的「反向刷新」口径——代码先落地、spec 事后回填。本轮只**追加「落地更正」节**（含 FR 增量），不改写任何特性的原 FR / SC / tasks 勾选，也不新增特性目录（磁盘仍 67）。上方各节按「留档不回改」原则保持原样。
+
+**回填清单（11 个 spec，均已追加「落地更正」节）**
+
+| 编号 | 特性 | 回填内容 | 主要提交 |
+|---|---|---|---|
+| 005 | knowledge-rag-research | 向量分批需同时受条数与**字符预算**（`embedding.maxBatchChars`）约束、超时二分降级、超时异常必须包装；知识库设置页暴露 10 项解析 / 索引参数；pageNo 规范化、预览路由、显示名、挂载校验 4 处相邻修复 | `964da02f` `4abf48d0` `83f07043` `adca3048` + 工作区（未提交） |
+| 017 | three-scope-memory | 会话闲置 24h + 最近 7 天窗口自动沉淀；`project_id` / `project_owner_id` 成对校验；`CannotCoerce` 修复；治理页归属列按 scope 分派（personal 显示 `姓名（部门）`）；T043 端点路径 | `3b487d41` `dc58a750` `f2726bf2` `3a0412db` `b95f565a` `e72566b6` `d95aeba9` |
+| 024 | deployment-hardening | 四网段参数化（含隐式 `default`）且不与内网段重叠；远端离线 amd64 `SERVICE_TABLE` 镜像名口径；`./mogo up` 部署状态记录与三处展示兜底；本地 override 不入库 | `c470735e` `80aa7e50` `ff9f7129` `5e520b62` `44a05d5e` `ac1862cb` `cfa37a62` `108131b2` `434e1e40` |
+| 025 | api-contract-hardening | `--check` 改语义比对；artifact 重生成须附语义变更清单（admin paths 212→287、chat 190→266）；`operationId` 唯一且确定性派生；409 / 4xx 原样透传与中文 `detail`；前端字段契约随同提交 | `25b6a326` `ccca4a94` `9a08ab40` `fcdfabbf` `280f687a` `d8ff4dd0` `ca20ebb3` `bca5263a` |
+| 027 | mongo-to-panweidb-migration | R3 六批 375 列 + `COLUMN_MAP` 87 表 / 827 键；`bw_probe*` 4 表 DROP；`#>> '{}'` 恒 NULL 与 `$sum` / `$toLower` 取值；`$let` / `$$`；时间列读出字符串契约与 `TIMESTAMPTZ` epoch 写入三层兜底；`numeric(38,10)` 三副本对齐与「裸 numeric 溢出」纠偏；`create_index` / dashboard / `tenant_id` / facade 四处缺陷 | `23736675` `78d8291f` `cdae6485` `e54c89ee` `12ded81f` `f03cdfc1` `ab233560` `26edfed6` `660a4322` `7788651c` `169b089a` `26eda3c9` `c194e896` `1203e05a` `550a3c9a` `6046b632` `4692a26b` `fb4de24e` `f988ecc2` `b3ff8d3b` `9751e59d` `50a0b05e` `64dcc0c9` |
+| 039 | visual-orchestration | 手绘连线与程序化加边同走环检测 / 条件校验，纯 `layout` 变更不触发引擎校验；跨节点引用字段改为可选下拉（留空不阻断保存）；转人工审批人回显由 `canvasSchema.ts` 单一来源驱动 | `738614ab` `4b5e5802` `93aa91a2` |
+| 057 | pg-compat-capability-list | 能力清单新增聚合表达式族（`$let` / `$$`）与标量取值 / 时间绑定族；三副本由同步脚本生成并 parity 校验；扫描双入口不变 | `660a4322` `f03cdfc1` `ab233560` `26edfed6` |
+| 061 | approval-kernel-cutover | 审批中心决策闭环（tool / sop 批准拒绝）；工具测试 409 返回审批凭据并跳待办；拒绝原因中文化；5 副本同步；portal 仍走旧状态机 | `83e6b023` `04167c62` `0b9563fd` `4267916c` `ca20ebb3` `d1702542` |
+| 062 | offline-package-auto-collection | pnpm store / cache 注入 MUST 落到真正被执行的入口（`host.mjs` main）并穿过子进程 env 白名单；offline 判定为「标记 + 离线库非空」双条件；实测 store 落 `/offline-packages/pnpm` | `42d34a5f` |
+| 065 | deferred-plugin-on-demand | runtime host 移植对齐族（`lockedVersion` 动态读、`plugin-capabilities`、`managed-plugins/manifest`、kwarg 签名 AST 守卫）；隔离子进程 keepalive 与 `NARB_DISABLE_NATIVE_CACHE` 透传；`HOST_TURN_CONTEXT_ALLOWED` 剥离非本侧字段；内核包软链 `host-profile-home/node_modules`；插件面板 web 平面与 chat-api 目录下发；内核列车 `0.2.3-alpha.4` + 兼容矩阵 | `c4a74d34` `2b88d813` `59c9fb5d` `0bd888bd` `0e626c3f` `8e993435` `7c0d9da5` `a7375b84` `3cdc5842` `10dbb39f` `b0e5de17` |
+
+**只登记事实、不写回 spec 的项（67 个特性均无对应 FR 载体）**
+
+| 事实 | 说明 | 提交 |
+|---|---|---|
+| 管理后台全新界面范式 / 状态双通道 / 无障碍令牌 | 产品级视觉与交互范式，规范落 `docs/design-system.md` §5.1–§5.3、§6.4–§6.6 | `28262c04` `bd97a5b1` `4d12888e` `c1608439` |
+| user-web 信息密度切换（紧凑 / 标准 / 宽松） | 同上；与 066 偏好层的「密度轴」不是同一概念（此处是视图呈现密度） | `dfa6763f` `d915d457` `e4952219` `dd5285f6` `a9d4673e` `0e04fe35` |
+| 对话首屏新版布局 + 快捷卡 | 同上 | `7b274846` `1f997cb1` `e7d90b66` `71c207da` |
+| 双端网格卡 hover 统一为蓝色描边 | 设计令牌层（`--mg-*`），`scripts/check_design_tokens.mjs` 可机检 | `95655c42` `61702d2d` `b29d5e1b` `ac4ed45d` `51f31463` |
+| 双端界面口径统一（工具条动作靠右 / 卡片圆角 / `n-spin` 间距 / 页面容器内边距 / 卡片 hover） | 规范落 `docs/design-system.md` §5.1 / §5.3 / §6.4 / §6.6，可机检；本轮涉及的 20+ 页面逐条见各提交信息（DSH 内核列车已改为回填 065，不在此表） | `a066c8b7` `35601b7d` `3e319e8f` `e637f6c7` `55a836cf` `6a5e7a81` `569c7cdb` `d5ff438c` `d7349c74` `f8f12b81` `e36d9438` `bd817529` `e20f3362` `5803da6e` `c49d0e2d` `fec073c7` |
+| user-web 交互微修（知识目录缩进 / 操作列宽 / 技能文案 / 入口页缓存 / 面板默认提示词 / 067 chip 折叠） | 无 FR 载体；`f2d5ada4` 的列宽口径已作为「我的知识表格列宽」约束独立留档 | `46a68905` `ddf4c68b` `f2d5ada4` `476f7ba6` `a72d70b9` `e7b169bb` `2092320b` |
+| admin-api 单点修复（审计写入失败记 warning / 时间列走 `utc_iso` / 配额令牌校验 / 系统运维菜单 / 插件卡片） | 时间列口径已在 027 节，其余为单点缺陷；`d433c153` 新增「系统运维」一级菜单须同步 `menu_settings/catalog.py` 分组键 | `105be73e` `d262c1f9` `0e0d5e01` `26105837` `d433c153` `7a9bd4d7` |
+| 会话与实时流回补（合并冲突丢失的断流心跳 / 执行链符号、T7/T8 访问丢失锁、并发首轮建绑定 409、028 tab 组件注册） | 028 已自有「落地更正」节（`9cce7cb9`）；本批是该节之后的合并冲突回补与并发 409 收口，不重复展开 | `4bfd3ef4` `47ac0585` `4eb78bbb` `692f8af1` `0198915f` `8e186453` |
+| 三流复审 P2/P3 与记忆 / 审批 / db 复审 | 复审结论已按主题拆入 017 / 027 / 061 / 062 各节，此处只留提交索引 | `e2f82d73` `f988ecc2` |
+| 066 集合租户清理、067 T-003/T-008/T-012 收尾 | 已由各自 `tasks.md` 与本文件 §二十二 登记 | `99c5e85a` `2350222e` `776f35cb` |
+| 文档锚点漂移修正（43 处 / 29 特性） | 已在本次刷新之前完成，本节不重复 | `36965fb2` |
+
+**计数重扫（2026-12-07）**：磁盘 **67 个特性目录**；五件套 67/67；`Status` = **Implemented 66 / Design Baseline 1（017）/ Draft 0**；tasks 合计 **1975/1987（99.40%）**，12 项未勾仍为 017 4 + 024 7 + 066 1。与 §二十二 末尾口径一致——本轮**无特性增减、无 Status 变更、无 tasks 勾选变化**。
+
+**本轮明确不做**：不改任何 `checklists/requirements.md` 勾选（reviewer-owned）；不改 `plan.md` / `quickstart.md`（架构与上手路径未变）；不重写原 FR / SC 编号（新增一律以「落地更正 / FR 增量」追加，避免历史引用失效）。

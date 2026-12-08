@@ -294,3 +294,13 @@ OpenAPI 定义从源码自动生成、与实测一致、CI 校验阻断；版本
 | `external-tools` 调用走旧路径 | admin-api `app/api/routes/tools.py::_backend_url` 拼 `/api/external-tools`，而 chat-api 该路由已挂 `/api/v1/external-tools` | FastAPI 返 **308**、`urllib` 不跟随 → 管理端「工具测试」必失败，表现为审批整链不可用 | 改 `/api/v1/external-tools` |
 
 **FR 增量（复发防护）**：跨服务 BASE URL 拼接 MUST 集中到单一常量/helper，禁止各路由自行拼字符串；新增或改动跨服务调用点 MUST 在 review 时确认路径带 `/api/v1` 前缀。建议后续加静态扫描：命中 `_backend_url(` 且不含 `/api/v1` 即失败。
+
+## 落地更正：OpenAPI artifact 语义化门禁与重生成（2026-12-01）
+
+**性质**：025 原口径是「artifact 与实现不一致即判负」。真机跑下来发现按字节比对会把纯格式抖动判红、又会漏掉「路径还在但语义变了」，故门禁与重生成流程各补一条到 FR 层。
+
+- **`--check` MUST 语义比对（`25b6a326`）**：比对路径 / 方法 / schema 结构而非序列化字节；键序、缩进、空行等格式差异不得阻断 CI，真正的契约增删改仍必须阻断。
+- **重生成 MUST 附语义变更清单（`ccca4a94` `9a08ab40` `fcdfabbf`）**：admin-api paths 212→287、chat-api 190→266。只改 JSON 不解释变更视为不合格交付；清单至少列出新增 / 删除 / 改挂的路由与 schema。
+- **`operationId` MUST 全局唯一且确定性派生（`280f687a`）**：plugin-ui 6 个方法曾因 `operationId` 重复导致生成器报错与覆盖；命名由「路由 + 方法」确定性派生，不得依赖注册顺序。
+- **下游状态码与错误体 MUST 原样透传（`d8ff4dd0` `ca20ebb3`）**：业务 409 / 4xx 不得被包装成 500；`detail` 必须是可直接渲染的本地化文案或结构化字段，禁止前端出现 `[object Object]`。
+- **前端字段契约对齐（`bca5263a`）**：后端字段名 / 可空性变更必须同步前端类型，改动随契约 artifact 同一提交。

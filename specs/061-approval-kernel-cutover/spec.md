@@ -103,3 +103,12 @@ state==APPROVED 且 revision CAS 命中时放行且**恰好一次**（重放第�
 
 - 主要风险：consume 语义与 legacy 差异（一次性消费 + actor 校验 + 过期判定）实现不一致 → 以对账 case 先行覆盖 consumed 态还原。
 - 回滚：env 开关置 false → 立即回到 legacy 判权；kernel 在途 pending 票据由 `resolve_timeout` 5min 过期，不影响 legacy 新签发票据。
+
+## 落地更正：审批中心决策闭环（2026-11-25）
+
+**背景**：061 本体只覆盖「服务端判权切换 + 回执强制」。真机联调发现：`kernelEnabled:false` 的影子期与工具测试 409 门禁都缺**前端决策入口**——待办只能看不能批，用户被 409 拦住却无路可走。已落地：
+
+- **统一待办可决策（`83e6b023` `04167c62`）**：`/approvals-center` 的 tool / sop 待办 MUST 支持批准与拒绝并即时刷新；时间显示统一口径（承 027 字符串时间契约）。
+- **工具测试 409 闭环（`0b9563fd` `4267916c`）**：管理端「工具测试」触发 409 时 MUST 返回审批凭据（`ticket` / `approvalId`），前端据此定位审批中心对应待办；拒绝原因 MUST 展示中文文案而非 `[object Object]`（`ca20ebb3`）。
+- **判权口径不变**：portal 申领仍走旧状态机（不切内核）；tool / sop 决策经 `ApprovalKernel.decide`；`APPROVAL_KERNEL_ENABLED` 默认值与翻开关仍属人工运维动作。
+- **多副本同步（`d1702542`）**：`approval_kernel` 在 admin-api / chat-api / document-parser 等副本 MUST 逐字节一致，由同步脚本 + 测试守。

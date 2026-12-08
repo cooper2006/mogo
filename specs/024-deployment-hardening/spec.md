@@ -386,3 +386,14 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 - **标准更新链**：`build && up && make env-sync-tag && make clean-old-images`（先对齐 `.env` tag 再清理，避免误删当前镜像）。
 - **Docker 27 repo 查询坑**：不能写 `docker images "$REPO"`（`127.0.0.1:8080/movo/...` 带 registry 前缀的位置参数在 Docker 27.5.1 匹配不到任何镜像，`--filter reference=` 同样失效），须用 `docker images --format '{{.Repository}}|{{.Tag}}' | grep -F "${repo}|"`；`docker ps --filter ancestor=` 不受影响。
 - **验证**：真机打临时旧 tag `sandbox-manager:aaaaaaaa`，脚本正确 `[plan]` → `[del]` 删除并保留 `8885e93c`；清理后 11 应用容器全 healthy。
+
+## 落地更正：网络网段参数化与远端离线 amd64 交付（2026-11-27）
+
+**性质**：11-20 的部署 / secrets 口径之后，网络与离线交付链又落地四组硬约束。本节补 FR 增量，不重写原 FR-053 / FR-054 与 §十七 构建期离线 bundle 正文。
+
+- **网络网段 MUST 参数化且显式钉住（`c470735e` `80aa7e50` `ff9f7129`）**：`docker-compose.yml` 四网段全部参数化（`MOGO_HOST_SUBNET` / `MOGO_PUBLIC_SUBNET` / `MOGO_BACKEND_SUBNET` / `MOGO_DEFAULT_SUBNET`），生产不再需要额外 override 文件。两条硬约束：① 自定义网段不得与内网 PanWeiDB 段重叠（与 `172.19` / `172.18` 撞池时改 `172.30` / `172.31`）；② **隐式 `default` 网络也必须钉**——不钉时段值由 Docker 按最小可用段分配，会抢走 `backend` 的 `172.18` 导致 `Pool overlaps` 启动失败。
+- **远端离线 amd64 交付固化（`5e520b62` `44a05d5e`）**：`deploy/production/build-remote-offline.sh` 的 `SERVICE_TABLE` 第 5 字段是**镜像名**（缺省回落服务名）；`services/document-parser` MUST 产出 `document-parser:latest`，否则与 `MOGO_DOCUMENT_API_IMAGE` 及 `deploy-remote-push.sh` 的 `APP_IMAGES` 对不齐，远端 `up` 拉不到镜像。
+- **部署状态记录与展示（`ac1862cb` `cfa37a62` `108131b2`）**：`./mogo up` MUST 写入部署状态供管理端「部署状态」页展示；「代码版本」缺记录时 MUST 显示「未知」而非回退镜像 ID（镜像 tag 不等于提交）；profile 可选服务缺席 MUST 标「未启用」而非「缺失」，不得据此判为部署失败。
+- **本地 override 不入库（`434e1e40`）**：`docker-compose.override.yml` 加入忽略清单，本地调试文件不得随仓库分发。
+
+**验证**：本地 test 栈按网段参数重建后四网段无重叠、13 容器 healthy（2026-11-27 实测）；远端离线 amd64 链的镜像名对齐为脚本级修正（`44a05d5e`），本轮刷新未重跑远端部署。

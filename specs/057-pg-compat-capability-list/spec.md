@@ -232,3 +232,12 @@ GET /api/v1/admin/compatibility/pipeline-support
   - 接线：`.githooks/pre-commit`（暂存文件）+ `make check-pg-compat`（全量）；
   - 回归：`services/chat-api/tests/core/test_pg_compat_cursor_manifest.py`（10 项，含幽灵条目/遗漏条目/
     no-op 语义/显式 raise）与 `deploy/tests/test_pg_compat_cursor_scan.py`（7 项，含检出与豁免行为）。
+
+## 落地更正：能力清单两族语义扩展（2026-11-27 ~ 12-03，已实现）
+
+**性质**：原 FR 覆盖 cursor / collection 方法表面与 aggregation 阶段名。真库实测后又暴露两族**语义级**能力要求，已实现并按本节口径登记；清单来源仍是 `pg_compat.py`，不新增独立常量文件。
+
+- **聚合表达式族**：`$let` / `$$` 变量（`660a4322`）。未实现时该形态落「非法阶段」分支而非「未知阶段」，降级路径不覆盖，因此 MUST 显式登记并实现。
+- **标量取值与时间绑定族**：`jsonb #>> '{}'` 恒 NULL → `$sum` / `$avg` / `$toLower` 改走 `::text` 取值（`f03cdfc1` `ab233560`）；`TIMESTAMPTZ` 列绑定 epoch 秒会被按 `YYYYMMDD` 解析，须归一化或兜底（`7788651c` `169b089a` `26eda3c9`）。
+- **三副本一致性**：admin-api / chat-api / document-parser 的 `pg_compat.py` MUST 由 `scripts/pg/sync_pg_compat.py` 生成，`--check` 校验 parity（`26edfed6`）；手工改单副本视为缺陷。
+- **扫描口径不变**：`scripts/check_pg_compat_cursor_methods.py` 仍以 AST 读取能力清单，pre-commit `--staged` 与 `make check-pg-compat` 双入口维持原设计。

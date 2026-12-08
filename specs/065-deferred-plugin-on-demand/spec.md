@@ -165,3 +165,18 @@ movo 项目已上线"deferred 插件"机制（本规格的可移植素材见升�
 - **Q4（Go/No-Go 组织门禁，对应 tasks T001–T003）**: host 是否纳入本地构建流水线、兼容矩阵是否登记——
   **非技术未定项，不由 spec 默认消解**。由团队在 Phase 0 判定；未 GO 前整个特性冻结，
   维持全量 eager 现状（无功能损失）。判定结论记入 plan 与 tasks T003。
+
+## 落地更正：runtime host 移植回归族与插件面板打通（2026-11-24 ~ 12-01）
+
+**性质**：FR-001 ~ FR-012 的**能力面**未变（按需装载、契约去重、鉴权、兼容矩阵）。本节记录本地 runtime-host 重构与内核升级后暴露的一族**移植缺失**缺陷——它们共同决定「插件装得上、面板打得开」，属 FR-003（惰性拉起与复用）与 FR-012（兼容矩阵）的落地约束。
+
+- **移植对齐 MUST 以安装器实际调用序列为准（新增 FR 增量）**：同类缺失已连续出现四次，故 MUST 由机检兜底而非人工复查：
+  1. runtime health MUST 回 `lockedVersion`，且 MUST 由 `package.json` 动态读取（硬编码丢失时安装器一律 400 `dsh_runtime_version_mismatch`，`c4a74d34`）；
+  2. MUST 保留 `GET /v1/runtimes/{id}/sessions/{sid}/plugin-capabilities`（安装前后差分快照，`2b88d813`）；
+  3. MUST 保留 `POST .../managed-plugins/manifest`（读已装 bundle `package.json` 的 version / `engines.dsh` / `dsh.compatibility`，`59c9fb5d`）；
+  4. 安装器与本地 transport 的 kwarg 签名 MUST 一致（多传 `startup_timeout_seconds` 曾使全部安装 500，`0bd888bd`）；`scripts/scan_kwarg_mismatch.py` MUST 持续做 AST 扫描。
+- **隔离子进程 MUST 常驻（FR-003 复用前提）**：`host.mjs` 的 `main()` 结束 MUST 保留 active handle（`0e626c3f`）——ESM floating promise 不保事件循环，子进程 `code=0` 自然退出会使 `byRuntime` 被删、跨副本 seed handoff 报 `runtime not found`。`childEnvironment()` 白名单 MUST 透传 `NARB_DISABLE_NATIVE_CACHE`（`8e993435`），否则隔离子进程退回 `/tmp` 缓存加载 `.node` 失败（`No usable native binding`）。
+- **host 边界字段白名单 MUST 剥离非本侧字段（FR-009 相邻）**：chat-api 透传的治理/能力字段（`user_request`、`approval_ticket_id`、`language`、`selected_*`）超出 host 严格 allowlist 会让**全部对话 400**。host MUST 在 `resolveSkillTurnContext` 用 `HOST_TURN_CONTEXT_ALLOWED` 剥离去自身不消费的字段后再交严格校验（`7c0d9da5`）。
+- **内核包 MUST 可被隔离 profile 解析（`a7375b84`）**：pnpm 只提升 runtime-host 直接依赖，隔离插件 profile 向上查找到 `/app/node_modules` 即停。MUST 由 `bootstrap-kernel-modules` 把虚拟仓库中未提升的内核包软链到 `host-profile-home/node_modules`（所有 profile 的公共祖先）；缺失时管理端安装报「row … did not become active (pending)」。
+- **插件面板 web 平面 MUST 齐备（FR-012 相邻）**：运行时 MUST 追加官方 `dsh-web-app` 补丁层并提供 `cmdlineArgs`（面板 HTML / 资源 / cookie 由此齐全），boot 图 MUST 剔除官方 layout / chrome 以免 root 子槽重复声明，shell MUST 补插件布局探针座位，main 条目 MUST 按注册顺序渲染（registrar 名 ≠ 插件包名），路由白名单 MUST 放开启动期只读的 `settings/describe`（`3cdc5842`）；chat-api 侧 MUST 下发 `MongoPluginCatalog` 插件目录、`ui-launch` 与面板代理挂根路径、`POST /v1/runtimes` 单独放宽启动超时（`10dbb39f`）。
+- **内核列车与兼容矩阵（FR-012）**：`@deepseek-ai/dsh*` 39 个依赖与 cordis 三件套升至 `0.2.3-alpha.4` / `4.2.0-alpha.3`；配套适配：`managed-profile` 只吃 `overlayPaths`（内存补丁自行 `structuredClone` 追加）、工具契约改走 `ctx.tools.visible(scope)`、headless 下补挂 `cordis-host-runner`、`required_host_modules` 的 `dsh-session` 换成 `dsh-session-store`（`b0e5de17`）。`dsh/compatibility-matrix.yaml` MUST 随之登记。
