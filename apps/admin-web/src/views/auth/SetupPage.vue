@@ -3,7 +3,7 @@
     <div class="setup-panel">
       <header class="setup-copy">
         <div class="brand-mark">
-          <img :src="mogoLogo" alt="MOGO" />
+          <img :src="brandLogo" alt="墨攻" />
         </div>
         <div>
           <div class="eyebrow">MOGO PLATFORM SETUP</div>
@@ -60,7 +60,6 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
 import axios from 'axios';
-import mogoLogo from '@/assets/images/mogo-logo.png';
 import { createPlatformAdmin } from '@/api/setup';
 import SetupCompleteStep from '@/components/setup/SetupCompleteStep.vue';
 import SetupDeploymentStatus from '@/components/setup/SetupDeploymentStatus.vue';
@@ -69,6 +68,8 @@ import SetupProgressSteps from '@/components/setup/SetupProgressSteps.vue';
 import type { SetupPlatformAdminForm } from '@/components/setup/types';
 import { t } from '@/composables/i18n';
 import { useSetupStore } from '@/stores/setup';
+
+const brandLogo = `${import.meta.env.BASE_URL}favicon.svg`;
 
 const router = useRouter();
 const message = useMessage();
@@ -155,8 +156,8 @@ onMounted(async () => {
 
 .setup-panel { display: grid; width: min(820px, 100%); margin: 0 auto; gap: 16px; }
 .setup-copy { display: flex; align-items: center; gap: 20px; padding: 22px 26px; border-radius: 22px; background: linear-gradient(135deg, #1d3e91, #315ec8); color: #fff; box-shadow: var(--mg-shadow-dialog); }
-.brand-mark { display: grid; width: 64px; height: 58px; flex: 0 0 64px; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 17px; background: rgba(255,255,255,.12); }
-.brand-mark img { display: block; width: 48px; height: 40px; object-fit: contain; }
+.brand-mark { display: grid; width: 58px; height: 58px; flex: 0 0 58px; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 17px; background: rgba(255,255,255,.12); }
+.brand-mark img { display: block; width: 44px; height: 44px; object-fit: contain; }
 .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: rgba(255,255,255,.72); }
 .setup-copy h1 { margin: 5px 0 4px; font-size: clamp(26px, 4vw, 34px); line-height: 1.2; }
 .setup-copy p { max-width: 650px; margin: 0; color: rgba(255,255,255,.82); font-size: 14px; line-height: 1.6; }
@@ -167,8 +168,8 @@ onMounted(async () => {
 @media (max-width: 600px) {
   .setup-page { padding: 18px 12px 32px; }
   .setup-copy { align-items: flex-start; padding: 20px; border-radius: 18px; }
-  .brand-mark { width: 48px; height: 44px; flex-basis: 48px; border-radius: 13px; }
-  .brand-mark img { width: 38px; height: 32px; }
+  .brand-mark { width: 48px; height: 48px; flex-basis: 48px; border-radius: 13px; }
+  .brand-mark img { width: 36px; height: 36px; }
   .setup-copy h1 { font-size: 25px; }
 }
 </style>
