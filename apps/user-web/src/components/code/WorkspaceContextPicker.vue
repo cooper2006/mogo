@@ -170,8 +170,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .workspace-picker:not(.compact) .workspace-menu {
-  top: calc(100% + 8px);
-  bottom: auto;
+  top: auto;
+  bottom: calc(100% + 8px);
   max-height: calc(50vh - 24px);
   overflow-y: auto;
 }
