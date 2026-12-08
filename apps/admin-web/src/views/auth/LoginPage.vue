@@ -3,7 +3,7 @@
     <div class="login-panel">
       <div class="login-copy">
         <img class="login-logo" :src="brandLogo" alt="墨攻" />
-        <h1>{{ t('墨攻智能体控制台') }}</h1>
+        <h1>{{ t('墨攻控制台') }}</h1>
         <p>
           {{ t('管理组织、模型与流程配置，确保平台运行稳定、可控、可追踪。') }}
         </p>
@@ -151,10 +151,8 @@ async function resetTenantSelection() {
 .login-copy {
   padding: 38px;
   border-radius: 28px;
-  /* 品牌蓝面板：与品牌图标 #366aff 同源，左上起色与图标同色以求一体，右下沉一档保留层次 */
-  background:
-    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.2), transparent 46%),
-    linear-gradient(135deg, #3b6bff 0%, #2d53dd 55%, #2440b8 100%);
+  /* 品牌蓝面板：底色即品牌图标 #366aff（与图标方块完全同色，图标融进背景），仅在远端极轻下沉一档保文字对比度 */
+  background: linear-gradient(160deg, #366aff 0%, #366aff 42%, #2f57e2 82%, #2b4ed4 100%);
   color: #fff;
   box-shadow: var(--mg-shadow-hero);
 }
@@ -163,7 +161,7 @@ async function resetTenantSelection() {
   display: block;
   width: 88px;
   height: 88px;
-  filter: drop-shadow(0 10px 24px rgba(10, 30, 90, 0.32));
+  /* 底色与图标同色，不再加投影，避免图标方块周围出现暗晕 */
 }
 
 .login-copy h1 {
@@ -176,7 +174,7 @@ async function resetTenantSelection() {
   margin: 0;
   font-size: 16px;
   line-height: 1.7;
-  color: rgba(255, 255, 255, 0.92);
+  color: #fff;
 }
 
 .login-card {

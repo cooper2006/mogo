@@ -157,17 +157,15 @@ onMounted(async () => {
 .setup-panel { display: grid; width: min(820px, 100%); margin: 0 auto; gap: 16px; }
 .setup-copy {
   display: flex; align-items: center; gap: 20px; padding: 22px 26px; border-radius: 22px;
-  /* 品牌蓝面板：与品牌图标 #366aff 同源，右下沉一档保留层次（与登录页口径一致） */
-  background:
-    radial-gradient(circle at 86% 8%, rgba(255, 255, 255, .2), transparent 44%),
-    linear-gradient(135deg, #3b6bff 0%, #2d53dd 55%, #2440b8 100%);
+  /* 品牌蓝面板：底色即品牌图标 #366aff（与登录页口径一致，图标融进背景），远端极轻下沉一档 */
+  background: linear-gradient(120deg, #366aff 0%, #366aff 30%, #2f57e2 100%);
   color: #fff; box-shadow: var(--mg-shadow-dialog);
 }
 .brand-mark { display: grid; width: 58px; height: 58px; flex: 0 0 58px; place-items: center; }
-.brand-mark img { display: block; width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(10, 30, 90, .3)); }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: rgba(255,255,255,.82); }
+.brand-mark img { display: block; width: 44px; height: 44px; object-fit: contain; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: rgba(255,255,255,.92); }
 .setup-copy h1 { margin: 5px 0 4px; font-size: clamp(26px, 4vw, 34px); line-height: 1.2; }
-.setup-copy p { max-width: 650px; margin: 0; color: rgba(255,255,255,.9); font-size: 14px; line-height: 1.6; }
+.setup-copy p { max-width: 650px; margin: 0; color: #fff; font-size: 14px; line-height: 1.6; }
 .setup-card { border-radius: 22px; box-shadow: var(--mg-shadow-dialog); }
 .readiness-alert { margin-bottom: 18px; }
 .deployment-actions { margin-top: 4px; }
