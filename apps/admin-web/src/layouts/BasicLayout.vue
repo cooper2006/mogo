@@ -10,8 +10,24 @@
       content-style="padding: 16px 8px 14px;"
     >
       <div class="brand-block" :class="{ compact: collapsed }">
-        <img class="brand-logo" :src="mogoLogo" :alt="t('墨攻')" />
-        <span v-if="!collapsed" class="brand-name">{{ t('墨攻') }}</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3 3 8l9 5 9-5-9-5Z" />
+            <path d="m3 13 9 5 9-5" />
+            <path d="m3 18 9 5 9-5" />
+          </svg>
+        </span>
+        <span v-if="!collapsed" class="brand-name">
+          {{ t('墨攻') }}<span class="brand-name-suffix">{{ t('控制台') }}</span>
+        </span>
       </div>
       <n-menu
         :collapsed="collapsed"
@@ -59,21 +75,6 @@
             <span>{{ backButtonText }}</span>
           </n-button>
           <div class="header-heading">
-            <nav v-if="breadcrumbs.length" class="header-crumbs" aria-label="面包屑">
-              <template v-for="(crumb, index) in breadcrumbs" :key="crumb + index">
-                <span :class="{ current: index === breadcrumbs.length - 1 }">{{ crumb }}</span>
-                <svg
-                  v-if="index < breadcrumbs.length - 1"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </template>
-            </nav>
             <div class="header-title-row">
               <div class="header-title">{{ currentRouteTitle }}</div>
               <span v-if="dynamicRouteTag" class="header-type-tag">{{ dynamicRouteTag }}</span>
@@ -222,10 +223,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
 import { appRoutes } from '@/router/routes';
-import { menuCatalog } from '@/composables/menuCatalog';
 import { useMenuOptions } from '@/composables/useMenuOptions';
 import { useAuthStore } from '@/stores/auth';
-import mogoLogo from '@/assets/images/mogo-logo.png';
+import { environmentLabelKey, fetchRuntimeProfile, type RuntimeProfile } from '@/api/system-env';
 import { resolveAdminAssetUrlWithVersion } from '@/composables/adminAsset';
 import { isLocale, useLocale, t } from '@/composables/i18n';
 import { displayAdminName, isMobileLike } from '@/composables/privacy';
@@ -285,43 +285,16 @@ const currentRouteTitle = computed(() => {
   return routeTitleMap.get(route.path) ? t(routeTitleMap.get(route.path)!) : 'MOGO Admin';
 });
 
-/** 当前页面所属的一级分组标题；详情页按最长前缀回落到所属菜单项。 */
-const parentGroupTitle = computed(() => {
-  const path = route.path;
-  const nodes = menuCatalog.nodes;
-  let node = nodes.find((item) => item.key === path);
-  if (!node) {
-    node = nodes
-      .filter(
-        (item) =>
-          !item.isGroup &&
-          item.key !== '/' &&
-          (path === item.key || path.startsWith(`${item.key}/`)),
-      )
-      .sort((left, right) => right.key.length - left.key.length)[0];
-  }
-  if (!node) return t('控制台');
-  const parent = node.parentKey ? nodes.find((item) => item.key === node.parentKey) : null;
-  return t(parent ? parent.title : '控制台');
-});
+/** 部署档位（dev/test/prod）：由 admin-api /health 提供，见 api/system-env.ts。 */
+const runtimeProfile = ref<RuntimeProfile | null>(null);
 
-/** 面包屑：分组 > 当前页（当前页标题已在下方 h1 展示时不再重复）。 */
-const breadcrumbs = computed(() => {
-  const trail: string[] = [];
-  if (parentGroupTitle.value) trail.push(parentGroupTitle.value);
-  const title = currentRouteTitle.value;
-  if (title && title !== trail[trail.length - 1]) trail.push(title);
-  return trail;
-});
-
-/** 环境标识（界面方案 §3 L0 全局栏）：默认按构建模式推断，可用 VITE_ADMIN_ENV_LABEL 覆盖。 */
-const envLabel = computed(() => {
-  const explicit = (import.meta.env.VITE_ADMIN_ENV_LABEL as string | undefined)?.trim();
-  if (explicit) return explicit;
-  if (import.meta.env.PROD) return t('生产环境');
-  if (import.meta.env.DEV) return t('开发环境');
-  return t('预览环境');
-});
+/**
+ * 环境标识（界面方案 §3 L0 全局栏）。
+ *
+ * 不再按构建模式推断：test 栈同样以 production 构建，会把「测试环境」显示成「生产环境」。
+ * 取不到 profile 时显示「预览环境」，不默认成生产。
+ */
+const envLabel = computed(() => t(environmentLabelKey(runtimeProfile.value)));
 
 const isToolEditPage = computed(() => route.path === '/tools/new' || route.name === 'ToolEdit');
 const isSkillConfigPage = computed(() => route.name === 'SkillConfig');
@@ -411,12 +384,21 @@ watch(
   },
 );
 
+/** 环境标签在途请求的中断句柄：组件卸载后丢弃响应。 */
+let profileAbort: AbortController | null = null;
+
 onMounted(() => {
   window.addEventListener('askai-admin-title-change', handleRouteTitleChange);
+  profileAbort = new AbortController();
+  void fetchRuntimeProfile(profileAbort.signal).then((profile) => {
+    if (profile) runtimeProfile.value = profile;
+  });
 });
 
 onUnmounted(() => {
   window.removeEventListener('askai-admin-title-change', handleRouteTitleChange);
+  profileAbort?.abort();
+  profileAbort = null;
 });
 
 async function handleSelect(key: string) {
@@ -437,9 +419,10 @@ async function handleSelect(key: string) {
 .brand-block {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
-  padding: 8px 6px 18px;
+  /* 左上角品牌区：与原型一致左对齐，logo 距侧栏边缘 20px。 */
+  padding: 8px 6px 18px 12px;
 }
 
 .shell-sider {
@@ -454,24 +437,46 @@ async function handleSelect(key: string) {
   padding-right: 0;
 }
 
-.brand-logo {
-  display: block;
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--mg-brand);
+  color: #fff;
+  box-shadow: var(--mg-shadow-brand-glow);
 }
 
-.brand-block.compact .brand-logo {
-  width: 36px;
-  height: 36px;
+.brand-mark svg {
+  width: 19px;
+  height: 19px;
+}
+
+.brand-block.compact .brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
 }
 
 .brand-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
   color: var(--mg-text-1);
   font-size: 16px;
   font-weight: var(--mg-weight-semibold);
   letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.brand-name-suffix {
+  color: var(--mg-text-3);
+  font-size: 12px;
+  font-weight: var(--mg-weight-medium);
+  letter-spacing: 0.02em;
 }
 
 .sider-footer {
@@ -577,32 +582,6 @@ async function handleSelect(key: string) {
   min-width: 0;
 }
 
-.header-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--mg-text-3);
-  font-size: var(--mg-font-size-xs);
-  line-height: 16px;
-}
-
-.header-crumbs span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.header-crumbs span.current {
-  color: var(--mg-text-2);
-  font-weight: var(--mg-weight-medium);
-}
-
-.header-crumbs svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
 
 .header-env-chip {
   flex: none;
@@ -622,12 +601,6 @@ async function handleSelect(key: string) {
 
 @media (max-width: 1100px) {
   .header-env-chip {
-    display: none;
-  }
-}
-
-@media (max-width: 820px) {
-  .header-crumbs {
     display: none;
   }
 }

@@ -41,6 +41,7 @@ from app.services.skill_market.canary import CanaryRollbackScanner
 from app.api.routes.trust_ratings import ensure_trust_indexes
 from app.services.trust_rating.downgrade_scanner import TrustRatingDowngradeScanner
 from app.observability.logging import init_admin_logging, get_admin_logger
+from app.observability.health import resolve_runtime_profile
 from app.observability.health import router as health_router
 
 
@@ -187,8 +188,14 @@ def create_app() -> FastAPI:
 
         ``backend`` 反映 ``MOGO_DATA_BACKEND``；``reachable`` 仅在 PanWeiDB 模式下
         做一次真实探测（MongoDB 模式保持原样的轻量返回，不引入额外连接开销）。
+        ``profile`` 是部署档位（dev/test/prod），管理端顶栏据此显示环境标签；
+        它不依赖后端连通性，先于数据后端探测写入。
         """
-        payload: dict[str, Any] = {"status": "ok", "service": "mogo-admin-api"}
+        payload: dict[str, Any] = {
+            "status": "ok",
+            "service": "mogo-admin-api",
+            "profile": resolve_runtime_profile(),
+        }
         try:
             from app.core import pg
 

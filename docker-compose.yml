@@ -1001,6 +1001,9 @@ services:
       - /tmp:rw,nosuid,nodev,size=512m,mode=1777
     environment:
       ASKAI_ADMIN_APP_ENV: production
+      # 部署档位（dev/test/prod）：管理端顶栏环境标签读 /health 的 profile 字段，
+      # 与 .env 的 MOGO_PROFILE 同源；未注入时后端回退 ASKAI_ADMIN_APP_ENV 推断。
+      MOGO_PROFILE: ${MOGO_PROFILE:-prod}
       # sandbox（P1 移植）：管理端读取 sandbox-manager 健康/配置；默认空即不启用。
       # MOGO_* 是管理端代理路由（deployment_status / offline_packages /
       # sandbox_images / sandbox_settings / skill_preparation_records）实际读取的

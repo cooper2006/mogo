@@ -282,6 +282,12 @@ export const messages = {
   // === 布局 (BasicLayout.vue) ===
   '进入管理后台': { 'zh-CN': '进入管理后台', 'en-US': 'Enter Admin' },
   '墨攻智能体控制台': { 'zh-CN': '墨攻智能体控制台', 'en-US': 'MOGO Agent Console' },
+  '控制台': { 'zh-CN': '控制台', 'en-US': 'Console' },
+  '开发环境': { 'zh-CN': '开发环境', 'en-US': 'Development' },
+  '测试环境': { 'zh-CN': '测试环境', 'en-US': 'Testing' },
+  '生产环境': { 'zh-CN': '生产环境', 'en-US': 'Production' },
+  '预览环境': { 'zh-CN': '预览环境', 'en-US': 'Preview' },
+  '当前运行环境': { 'zh-CN': '当前运行环境', 'en-US': 'Current environment' },
   '正在进入后台...': { 'zh-CN': '正在进入后台...', 'en-US': 'Entering Admin...' },
   '返回 Skill 列表': { 'zh-CN': '返回技能列表', 'en-US': 'Back to Skills' },
   '返回': { 'zh-CN': '返回', 'en-US': 'Back' },

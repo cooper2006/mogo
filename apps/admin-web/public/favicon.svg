@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="墨攻">
+  <rect width="32" height="32" rx="9" fill="#366aff" />
+  <g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 8 9 11.9l7 3.9 7-3.9L16 8Z" />
+    <path d="m9 17.6 7 3.9 7-3.9" />
+    <path d="m9 22.2 7 3.9 7-3.9" />
+  </g>
+</svg>

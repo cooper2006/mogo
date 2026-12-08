@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 from fastapi import APIRouter, Response, status
@@ -90,3 +91,32 @@ async def ready(response: Response) -> dict[str, Any]:
     if not all_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return checks
+
+
+_PROFILE_ALIASES: dict[str, str] = {
+    "dev": "dev",
+    "development": "dev",
+    "local": "dev",
+    "test": "test",
+    "testing": "test",
+    "staging": "test",
+    "stage": "test",
+    "prod": "prod",
+    "production": "prod",
+    "release": "prod",
+}
+
+
+def resolve_runtime_profile() -> str:
+    """当前部署档位：dev / test / prod。
+
+    ``MOGO_PROFILE`` 由部署脚本与 .env 决定（compose 注入），是权威来源；
+    缺省时回退 ``ASKAI_ADMIN_APP_ENV``，最后兜底 ``prod`` —— 生产是安全侧默认，
+    未配置的实例宁可显示成生产环境，也不要伪装成开发环境。
+    """
+
+    for raw in (os.environ.get("MOGO_PROFILE"), settings.app_env):
+        mapped = _PROFILE_ALIASES.get((raw or "").strip().lower())
+        if mapped:
+            return mapped
+    return "prod"
