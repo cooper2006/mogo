@@ -11,7 +11,7 @@ export function useAuditViewport(container: Ref<HTMLElement | null>) {
     measure();
     window.addEventListener('resize', measure);
     observer = new ResizeObserver(measure);
-    const header = document.querySelector('.shell-header');
+    const header = document.querySelector('.app-topbar');
     if (header) observer.observe(header);
   });
   onBeforeUnmount(() => { window.removeEventListener('resize', measure); observer?.disconnect(); });

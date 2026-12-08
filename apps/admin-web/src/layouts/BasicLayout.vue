@@ -1,14 +1,6 @@
 <template>
-  <n-layout class="app-shell has-background" has-sider position="absolute">
-    <n-layout-sider
-      bordered
-      :collapsed="collapsed"
-      collapse-mode="width"
-      :collapsed-width="64"
-      :width="240"
-      class="shell-sider"
-      content-style="padding: 16px 8px 14px;"
-    >
+  <div class="app-shell has-background">
+    <header class="app-topbar">
       <div class="brand-block" :class="{ compact: collapsed }">
         <span class="brand-mark" aria-hidden="true">
           <svg
@@ -28,33 +20,9 @@
         <span v-if="!collapsed" class="brand-name">
           {{ t('墨攻') }}<span class="brand-name-suffix">{{ t('控制台') }}</span>
         </span>
-        <span
-          v-if="!collapsed"
-          class="brand-env-chip"
-          :title="t('当前运行环境')"
-        >{{ envLabel }}</span>
+        <span class="brand-env-chip" :title="t('当前运行环境')">{{ envLabel }}</span>
       </div>
-      <n-menu
-        :collapsed="collapsed"
-        :collapsed-width="48"
-        :collapsed-icon-size="18"
-        :indent="16"
-        :options="menuOptions"
-        :expanded-keys="expandedKeys"
-        :value="selectedKey"
-        @update:value="handleUpdate"
-        @update:expanded-keys="handleExpandedKeysUpdate"
-      />
-      <div class="sider-footer">
-        <n-button tertiary circle @click="toggleSidebar">
-          {{ collapsed ? '»' : '«' }}
-        </n-button>
-      </div>
-    </n-layout-sider>
-
-    <n-layout>
-      <n-layout-header bordered class="shell-header">
-        <div class="header-left">
+      <div class="header-left">
           <n-button
             v-if="showBackButton"
             quaternary
@@ -87,7 +55,7 @@
             </div>
           </div>
         </div>
-        <n-space align="center" :size="12">
+        <div class="topbar-actions">
           <div id="header-actions-teleport-target" class="header-actions-teleport"></div>
           <button class="header-search" type="button" :title="t('全局搜索')" @click="commandPaletteVisible = true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -210,16 +178,46 @@
               </span>
             </div>
           </n-dropdown>
-        </n-space>
-      </n-layout-header>
+      </div>
+    </header>
 
-      <n-layout-content>
-        <router-view />
-      </n-layout-content>
+    <n-layout class="app-body" has-sider>
+      <n-layout-sider
+        bordered
+        :collapsed="collapsed"
+        collapse-mode="width"
+        :collapsed-width="64"
+        :width="240"
+        class="shell-sider"
+        content-style="padding: 16px 8px 14px;"
+      >
+        <n-menu
+          :collapsed="collapsed"
+          :collapsed-width="48"
+          :collapsed-icon-size="18"
+          :indent="16"
+          :options="menuOptions"
+          :expanded-keys="expandedKeys"
+          :value="selectedKey"
+          @update:value="handleUpdate"
+          @update:expanded-keys="handleExpandedKeysUpdate"
+        />
+        <div class="sider-footer">
+          <n-button tertiary circle @click="toggleSidebar">
+            {{ collapsed ? '»' : '«' }}
+          </n-button>
+        </div>
+      </n-layout-sider>
+
+      <n-layout>
+        <n-layout-content>
+          <router-view />
+        </n-layout-content>
+      </n-layout>
     </n-layout>
 
     <CommandPalette v-model:visible="commandPaletteVisible" />
-  </n-layout>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -425,8 +423,10 @@ async function handleSelect(key: string) {
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  /* 左上角品牌区：与原型一致左对齐，logo 距侧栏边缘 20px。 */
-  padding: 8px 6px 18px 12px;
+  /* 顶栏品牌区：宽度与下方侧栏对齐（顶栏左内边距 20px + 220px = 侧栏 240px） */
+  flex: 0 0 auto;
+  width: 220px;
+  min-width: 0;
 }
 
 .shell-sider {
@@ -436,9 +436,7 @@ async function handleSelect(key: string) {
 }
 
 .brand-block.compact {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+  width: auto;
 }
 
 .brand-mark {
@@ -559,24 +557,48 @@ async function handleSelect(key: string) {
   box-shadow: inset 3px 0 0 var(--mg-brand);
 }
 
-.shell-header {
+/* 应用外壳：一条全宽顶栏 + 下方侧栏/内容区（原型 .topbar + .shell） */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--mg-bg-app);
+}
+
+.app-topbar {
   position: relative;
   z-index: var(--mg-z-header);
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--mg-space-4);
   min-height: var(--mg-header-height);
   padding: 0 var(--mg-space-5);
   background: var(--mg-bg-surface);
   border-bottom: 1px solid var(--mg-border);
 }
 
+.app-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .header-left {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1 1 auto;
   min-width: 0;
+}
+
+/* 顶栏右侧控件组：页面动作 + 搜索 + 密度/主题/语言/账号 */
+.topbar-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
 }
 
 .header-heading {
@@ -634,11 +656,15 @@ async function handleSelect(key: string) {
 }
 
 .header-title {
+  min-width: 0;
   font-size: var(--mg-font-size-xl);
   font-weight: var(--mg-weight-semibold);
   line-height: 28px;
   letter-spacing: -0.015em;
   color: var(--mg-text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .header-title-row {
@@ -711,6 +737,15 @@ async function handleSelect(key: string) {
   line-height: 17px;
   color: var(--mg-text-3);
 }
+@media (max-width: 1180px) {
+  .brand-block {
+    width: auto;
+  }
+  .brand-name {
+    display: none;
+  }
+}
+
 @media (max-width: 1280px) {
   .header-search {
     width: 160px;
