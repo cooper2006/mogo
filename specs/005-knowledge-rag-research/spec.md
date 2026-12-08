@@ -167,5 +167,17 @@ FR-12（组织知识只读清单，`d4c0b099`）被确认为**可复用的「组
 - **`maxChunkSize` 明确不动**：分段长度影响切段与检索质量，长文档问题由批次预算解决，不得靠调小分段掩盖。
 - **可配置面（管理端知识库设置「高级配置 → 解析与索引参数」）**：`embedding.batchSize` / `embedding.maxBatchChars` / `embedding.timeoutSeconds`、`parse.minChunkSize` / `parse.maxChunkSize` / `parse.chunkOverlap`、`index.batchSize` / `index.retryTimes` / `index.retryIntervalSeconds` / `index.autoIndexAfterParse`。后端 `EmbeddingSettingsPayload` MUST 显式声明 `maxBatchChars`——Pydantic 默认 `extra='ignore'`，不声明即静默丢弃，设置页保存后配置传不到解析服务。
 - **验证口径**：document-parser 全量 74 passed / 7 skipped；真实栈重跑 CHANGELOG.md **19/19**、`020-platform-multi-tenancy-SDD审计报告.md` **61/61** 均 `succeeded`，其后 25 分钟 worker 日志 0 条 `timed out` / `retry due to`。
-- **实现状态**：代码与本页配置项为工作区改动（未提交），已构建部署到本地 test 栈并实测通过。
+- **实现状态**：2026-12-08 已提交 `3a534fb9`（含切批单测与 admin-web「解析与索引参数」10 项），构建部署到本地 test 栈并实测通过；本页为其后的文档回填。
 - **相邻已落地修复**：Weaviate 写入前 `pageNo` 类型规范化（`964da02f`）；知识文档预览路由跳转（`4abf48d0`）；默认知识源显示名 `MOVO`→`MOGO`（`83f07043`）；员工知识库挂载校验改查知识目录（`adca3048`）。
+
+## 落地更正：首屏知识引导按「就绪度」而非「已配置」判定（2026-12-08，`6d0c154c`）
+
+**背景**：user-web 聊天首屏曾显示「请先配置内部知识库」引导。该判定只看知识源**配置形态**，不看实际可用性——知识源已配置、但文档全部学习失败时，引导仍以「未配置」的口吻要求用户去配置，而用户恰恰无法通过「再配置一次」解决，属**误导性引导**。
+
+**实现**：判定抽成纯函数 `apps/user-web/src/components/chat/promptGuideNotice.ts`（便于单测与复用），`ChatWindow.vue` 新增 `internalKnowledgeReady`，依据**实际可用文档**选择文案；提示措辞改中性描述，不再断言「未配置」，并配 `hint` 图标区分信息级与告警级提示。
+
+**FR 增量**：
+1. 面向用户的知识提示 MUST 依据**实际就绪度**（是否存在可用文档）措辞，MUST NOT 用「未配置」描述「已配置但不可用」的状态；
+2. 就绪度探测失败 MUST fail-safe 降级为中性提示，MUST NOT 断言「未配置」。
+
+**验证**：新增 `apps/user-web/tests/prompt-guide-notice.test.ts` 覆盖「已就绪 / 未就绪」两分支；CDP 在两种实际数据状态下实测提示文案与图标。本条不改变 FR-1/FR-5 的检索口径，仅约束提示层的判定依据与措辞。

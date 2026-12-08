@@ -848,3 +848,34 @@
 **计数重扫（2026-12-07）**：磁盘 **67 个特性目录**；五件套 67/67；`Status` = **Implemented 66 / Design Baseline 1（017）/ Draft 0**；tasks 合计 **1975/1987（99.40%）**，12 项未勾仍为 017 4 + 024 7 + 066 1。与 §二十二 末尾口径一致——本轮**无特性增减、无 Status 变更、无 tasks 勾选变化**。
 
 **本轮明确不做**：不改任何 `checklists/requirements.md` 勾选（reviewer-owned）；不改 `plan.md` / `quickstart.md`（架构与上手路径未变）；不重写原 FR / SC 编号（新增一律以「落地更正 / FR 增量」追加，避免历史引用失效）。
+
+## 二十四、2026-12-08 spec 反向刷新（12-08 当日落地回填 + 界面范式续批）
+
+> **性质**：沿用 §二十三 的「反向刷新」口径——代码先落地、spec 事后回填。本轮只**追加「落地更正」节**（含 FR 增量）与一处状态更正，不改写任何特性的原 FR / SC / tasks 勾选，也不新增特性目录（磁盘仍 67）。§二十三 及其上方各节按「留档不回改」原则保持原样。
+
+**回填清单（3 个 spec，均已追加「落地更正」节）**
+
+| 编号 | 特性 | 回填内容 | 主要提交 |
+|---|---|---|---|
+| 005 | knowledge-rag-research | 首屏知识引导改按「就绪度」（是否存在可用文档）而非「配置形态」判定，探测失败 fail-safe 中性提示；同节「实现状态」由「工作区未提交」更正为已提交 `3a534fb9` | `6d0c154c` `3a534fb9` |
+| 024 | deployment-hardening | 环境档位唯一事实源改为运行时后端值：`/health` 新增 `profile`（`MOGO_PROFILE` → `app_env` → 兜底 `prod`，别名归一化）；前端禁用 `import.meta.env.PROD` 推断、失败回退「预览环境」；环境标签属展示层 | `829dd332` |
+| 025 | api-contract-hardening | 旧路径第二轮复发（**浏览器端**）：`models.ts` / `knowledgeSource.ts` 补 `/api/v1`；新增「验收须同时看响应码与跳转」「旧路径约束覆盖浏览器端封装」两条口径，前端静态扫描为建议项 | `0533acbf` |
+
+**只登记事实、不写回 spec 的项（67 个特性均无对应 FR 载体）**
+
+| 事实 | 说明 | 提交 |
+|---|---|---|
+| admin-web 一条全宽顶栏 + 左上品牌区 | 品牌区（`favicon.svg` 图标 + 「墨攻 控制台」+ 环境标签）与右上控件合并为一条全宽顶栏，页面标题仍由该 header 唯一渲染（`docs/design-system.md` §5.1 既有约定：页面内不再写同名 h1/h2）。环境标签**取值口径**已在 024 节，此处只登记版式 | `70925f68` `829dd332` `7596117d` `b5a0388c` |
+| 管理端工作台 / 列表页骨架样板 | `BasicLayout` + `base.css` + `tokens.css` 配套（`DashboardPage` / `OrganizationUsersPage` / `SystemAuditPage` 三页样板），构成后续页面的参照实现 | `70925f68` |
+| 品牌图标单一来源 `public/favicon.svg` | 双端页面内的 `img` 统一走 `BASE_URL` 拼 `favicon.svg`，登录 / 初始化 / 邀请页同源；旧 `mogo-logo.png` 在前端代码中已零引用，但 README 顶部头像仍用它，故留档不删 | `4e67b490` `96ff5ef2` `4cf4e75a` |
+| 登录 / 初始化页品牌蓝面板 | 面板底色取图标纯色 `#366aff`（`33dd7ad0` 定稿，取代 `70a947ee` 的三段渐变）；`#366aff` 上白字对比度 4.50:1，正文须纯白、次级文字不低于 `.9`；登录按钮文案统一「登录控制台」并补 i18n 键 | `70a947ee` `33dd7ad0` `fc4cdf20` |
+| user-web 底部下拉向上展开 | 项目 / 本地修改 / 分支三下拉在聊天面板底部非 compact 态向上展开，compact 态保持向下 | `020f218e` |
+| v0.2.12 发版 | 11 处版本声明 + README 双语版本行 + CHANGELOG 归档（Unreleased 重新留空）；tag 为 annotated，后经 `cfab2b79` 重打以纳入登录 / 初始化页品牌视觉的 docs 提交 | `9ae1e3e5` `cfab2b79` |
+
+**计数重扫（2026-12-08）**：磁盘 **67 个特性目录**；五件套 `spec.md` / `plan.md` / `tasks.md` / `checklists/requirements.md` / `quickstart.md` **67/67**；`Status` = **Implemented 66 / Design Baseline 1（017）/ Draft 0**；tasks 合计 **1975/1987（99.40%）**，12 项未勾仍为 017 4 + 024 7 + 066 1。与 §二十三 末尾口径一致——本轮**无特性增减、无 Status 变更、无 tasks 勾选变化**。
+
+**口径更正（2026-12-08 复核）**：双端信息密度实为**两档**（紧凑 / 舒适），由 `<html>` 上的 `mg-density-compact` 类统一覆写留白与行高，存储键分别为 `askai-admin-density` / `askai.user-density`（两端互不干扰）。§二十三 表中「紧凑 / 标准 / 宽松」为当时表述，以本条为准（该节按留档不回改）。
+
+**同期未处理（留档）**：`PlatformLoginPage.vue` 的深海军蓝面板带 `design-token-ignore` 注释，属「刻意保留」未对齐品牌蓝；11-30 存量 md 解析失败（`FileNotFoundError(storage_key)`、`HTTP Error 308`）与 `intro-v4.pptx` 未选 embedding 模型仍为数据侧遗留，均不在 spec 层登记。
+
+**本轮明确不做**：不改任何 `checklists/requirements.md` 勾选（reviewer-owned）；不改 `plan.md` / `quickstart.md`；不重写原 FR / SC 编号；不把界面视觉细节写进任何特性的 FR（无载体，统一留 `docs/design-system.md`）。

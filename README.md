@@ -406,6 +406,8 @@ A tenant created by the self-hosted setup flow is marked as `community`:
 
 The repository includes the Web user workspace, administration console, conversation and Agent APIs, DSH Runtime Host, document parser and retrieval services, and Docker deployment configuration.
 
+Both Web apps share one design system ([`docs/design-system.md`](docs/design-system.md)): semantic `--mg-*` tokens, light and dark themes, a compact/comfortable density toggle, and a single brand mark taken from `public/favicon.svg`. The administration console renders one full-width top bar — brand block, current page title and page actions — and its environment chip shows the **runtime** profile reported by the API (`/health` → `profile`), so a single image labels itself correctly as dev, test or production.
+
 ### Browser Agent and Code Agent
 
 The self-hosted Web workspace supports chat, research, knowledge, files and content generation. To use **Browser Agent** or **Code Agent**, install the MOGO desktop client and connect it to your self-hosted MOGO service.

@@ -384,6 +384,8 @@ https://localhost/admin/setup
 
 本仓库包括用户工作台、管理后台、对话与 Agent API、DSH Runtime Host、文档解析与检索服务，以及完整的 Docker 部署配置。
 
+双端 Web 共用一套设计系统（[`docs/design-system.md`](docs/design-system.md)）：语义化 `--mg-*` 设计令牌、浅色 / 深色主题、紧凑 / 舒适信息密度切换，品牌图标统一取自 `public/favicon.svg`。管理后台为一条全宽顶栏（品牌区、当前页面标题与页面动作），顶栏环境标签显示的是 API（`/health` → `profile`）回报的**运行时**档位——同一个镜像在开发、测试、生产环境下各自标注正确。
+
 ### 浏览器 Agent 与 Code Agent
 
 私有化部署的 Web 工作台支持对话、研究、知识、文件和内容生成。如需使用**浏览器 Agent** 或 **Code Agent**，请下载安装墨攻桌面端，并将它连接到你自行部署的墨攻服务。

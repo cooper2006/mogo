@@ -397,3 +397,24 @@ QF-811~815 在审计中已 `pass`（制品与流水线一致、带版本与提�
 - **本地 override 不入库（`434e1e40`）**：`docker-compose.override.yml` 加入忽略清单，本地调试文件不得随仓库分发。
 
 **验证**：本地 test 栈按网段参数重建后四网段无重叠、13 容器 healthy（2026-11-27 实测）；远端离线 amd64 链的镜像名对齐为脚本级修正（`44a05d5e`），本轮刷新未重跑远端部署。
+
+## 落地更正：运行时 profile 单一事实源与管理端环境标签（2026-12-08，`829dd332`）
+
+**性质**：本节补 2026-11-18「三环境 profile 语义固化」在**展示层**的落地缺口，不重写该节 FR 正文。
+
+**背景**：管理端顶栏的「环境标签」原由前端 `import.meta.env.PROD` 推断。该值在**构建期**固化为常量，而本地 test 栈同样以 production 模式构建（`vite build`），同一个镜像在 dev / test / prod 三种部署下都显示「生产环境」——**构建模式猜不出部署档位**，把测试环境误标成生产环境在运维属高风险误报。
+
+**实现**：
+
+- `services/admin-api/app/observability/health.py` 新增 `resolve_runtime_profile()`，`/health` 响应新增 `profile` 字段：`MOGO_PROFILE`（compose 注入，与 `.env` 同源）优先 → `ASKAI_ADMIN_APP_ENV` → 兜底 `prod`；别名归一化（`development` / `local` → `dev`，`staging` / `stage` → `test`，`production` / `release` → `prod`）。
+- `apps/admin-web/src/api/system-env.ts`：`fetchRuntimeProfile()` 用**裸 `fetch`** 读 `/health`（公开端点，不走带 401 拦截的 `apiClient`，避免探测失败把用户踢回登录页）；失败返回 `null`，标签回退「预览环境」，不猜具体档位。
+- `BasicLayout.vue` 把标签渲染进顶栏品牌区（`.brand-env-chip`）：折叠侧栏时仍显示——折叠的是侧栏，不是顶栏。
+
+**FR 增量**：
+
+1. 环境档位的**唯一事实源** MUST 是运行时后端值（`MOGO_PROFILE` 归一化链），前端 MUST NOT 用构建期常量（`import.meta.env.PROD` / `MODE`）推断部署档位；
+2. 归一化失败 MUST 显示中性的「预览环境」，MUST NOT 猜一个具体环境名；
+3. 后端缺省兜底 MUST 为 `prod`（安全侧）：未配置的实例宁可显示成生产环境，也不要伪装成开发环境；
+4. 环境标签属**展示层**，MUST NOT 参与授权、门禁或功能开关判定。
+
+**验证**：`services/admin-api/tests/test_health_profile.py` 覆盖优先级、别名归一化、回退 `app_env`、未知值兜底 `prod` 四组用例；本地 test 栈 `/admin-api/health` 回 `profile=test`，管理端顶栏实测显示「测试环境」。前端无单测，以 CDP 实测为准。
