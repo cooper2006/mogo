@@ -28,6 +28,11 @@
         <span v-if="!collapsed" class="brand-name">
           {{ t('墨攻') }}<span class="brand-name-suffix">{{ t('控制台') }}</span>
         </span>
+        <span
+          v-if="!collapsed"
+          class="brand-env-chip"
+          :title="t('当前运行环境')"
+        >{{ envLabel }}</span>
       </div>
       <n-menu
         :collapsed="collapsed"
@@ -81,7 +86,6 @@
               <div id="header-title-teleport-target" class="header-title-teleport"></div>
             </div>
           </div>
-          <span class="header-env-chip" :title="t('当前运行环境')">{{ envLabel }}</span>
         </div>
         <n-space align="center" :size="12">
           <div id="header-actions-teleport-target" class="header-actions-teleport"></div>
@@ -582,8 +586,8 @@ async function handleSelect(key: string) {
   min-width: 0;
 }
 
-
-.header-env-chip {
+/* 左上角品牌区的运行环境标签：与原型 .env-chip 同款胶囊 */
+.brand-env-chip {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -599,11 +603,6 @@ async function handleSelect(key: string) {
   white-space: nowrap;
 }
 
-@media (max-width: 1100px) {
-  .header-env-chip {
-    display: none;
-  }
-}
 
 .header-back-pill {
   height: 32px;
