@@ -190,7 +190,13 @@ onMounted(load);
         <n-tabs v-model:value="tab" type="line" animated>
           <n-tab-pane name="catalog" :tab="t('本体清单')">
             <div class="table-card">
-              <n-data-table :columns="catalogColumns" :data="catalog" :loading="loading" :bordered="false" />
+              <n-data-table
+                :columns="catalogColumns"
+                :data="catalog"
+                :loading="loading"
+                :bordered="false"
+                :pagination="{ pageSize: 20 }"
+              />
             </div>
             <p class="muted hint">
               {{ t('清单聚合自 MOGO 侧业务实体索引的 ontology_id，并补上已授权但索引未出现的本体；本体 CRUD 不在 MOGO 侧。') }}
@@ -206,6 +212,7 @@ onMounted(load);
                 :data="userSummaries"
                 :loading="loading"
                 :bordered="false"
+                :pagination="{ pageSize: 20 }"
               />
             </div>
           </n-tab-pane>

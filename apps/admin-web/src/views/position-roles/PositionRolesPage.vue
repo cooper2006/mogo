@@ -104,7 +104,7 @@ onMounted(load);
     <n-card class="position-role-card" :bordered="false" size="large">
       <div class="position-role-content">
         <div class="page-head"><PageIntro :title="t('legacy.position_roles')" :description="t('legacy.configure_visible_and_executable_agent_capabilities_by_employee_responsibili')" /><n-button type="primary" @click="openCreate">{{ t('legacy.create_position_role') }}</n-button></div>
-        <div class="role-table-card"><n-data-table :columns="columns" :data="roles" :loading="loading" :bordered="false" /></div>
+        <div class="role-table-card"><n-data-table :columns="columns" :data="roles" :loading="loading" :bordered="false" :pagination="{ pageSize: 20 }" /></div>
       </div>
     </n-card>
     <n-drawer v-model:show="editorVisible" :width="720" placement="right">

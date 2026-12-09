@@ -52,6 +52,7 @@
           :data="grants"
           :loading="loading"
           :row-key="rowKey"
+          :pagination="pagination"
         />
         <div v-else-if="!loading && !degraded" class="mg-empty-state">
           <h3>{{ t('ontology_grant.emptyTitle') }}</h3>
@@ -87,6 +88,9 @@ const loading = ref(false)
 const grants = ref<MyOntologyGrant[]>([])
 const degraded = ref(false)
 const disabledCount = ref(0)
+
+/** 授权条目随本体数 × 主体数增长，表格按页展示（与 ApprovalTodosPage 同口径）。 */
+const pagination = { pageSize: 20, showSizePicker: true, pageSizes: [10, 20, 50] }
 
 /** 访问模式 → 语义档：写入=警示（权限最高）、只读=成功、无=中性。 */
 const modeTone = (mode: OntologyAccessMode): MgStatusTone => {

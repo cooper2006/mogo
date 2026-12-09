@@ -103,6 +103,7 @@
             :data="installs"
             :loading="installsLoading"
             :row-key="(row: ConnectorInstallDto) => row.toolId"
+            :pagination="{ pageSize: 20 }"
           />
         </n-card>
       </n-tab-pane>
