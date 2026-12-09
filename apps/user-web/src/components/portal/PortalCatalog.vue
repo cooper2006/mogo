@@ -48,7 +48,7 @@
 
         <n-alert v-if="error" type="error" :bordered="false">{{ error }}</n-alert>
 
-        <div class="list-body">
+        <div ref="listBodyRef" class="list-body">
           <n-spin :show="loading">
             <n-grid v-if="filteredItems.length" class="catalog-grid" :cols="gridCols" :x-gap="12" :y-gap="12" responsive="screen">
               <n-gi v-for="item in filteredItems" :key="`${item.asset_type}:${item.asset_key}`">
@@ -83,15 +83,20 @@
                 </n-card>
               </n-gi>
             </n-grid>
-            <div v-else-if="!loading && !error" class="mg-empty-state">
+            <div v-else-if="!loading && !error && !hasMore" class="mg-empty-state">
               <h3>{{ t('portal.emptyTitle') }}</h3>
               <p>{{ t('portal.emptyReason') }}</p>
               <p>{{ t('portal.emptyAction') }}</p>
             </div>
           </n-spin>
-          <p v-if="total > pageSize" class="footnote mg-caption">
-            {{ t('portal.page_total', { total, pageSize }) }}
-          </p>
+          <!-- 卡片网格用延迟加载（滚动到底自动续拉），不做分页器 -->
+          <div ref="sentinelRef" class="load-sentinel">
+            <span v-if="loadingMore" class="mg-caption">{{ t('ui.loading') }}</span>
+            <button v-else-if="hasMore" type="button" class="load-more-btn" @click="loadMore">
+              {{ t('ui.load_more') }}
+            </button>
+            <span v-else-if="items.length" class="mg-caption">{{ t('portal.loaded_all', { total }) }}</span>
+          </div>
         </div>
       </template>
 
@@ -119,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NGi, NGrid, NInput, NModal, NSelect, NSpace, NSpin, NTag } from 'naive-ui'
 import { useI18n } from '@/composables/i18n'
 import { fetchPortalCatalog, fetchPortalCategories, type PortalAssetType, type PortalCatalogItem, type PortalCategory } from '../../api/portal'
@@ -127,14 +132,18 @@ import PortalDetail from './PortalDetail.vue'
 import MyRequests from './MyRequests.vue'
 
 const { t } = useI18n()
-const PAGE_SIZE = 60
+/** 卡片网格按「滚动到底续拉」加载，单批 24 张（4 列 × 6 行，首屏不空、也不一次拉全量）。 */
+const PAGE_SIZE = 24
 
 const tab = ref<'catalog' | 'mine'>('catalog')
 const loading = ref(false)
+const loadingMore = ref(false)
 const error = ref('')
 const items = ref<PortalCatalogItem[]>([])
 const total = ref(0)
-const pageSize = PAGE_SIZE
+const page = ref(1)
+const listBodyRef = ref<HTMLElement | null>(null)
+const sentinelRef = ref<HTMLElement | null>(null)
 const keyword = ref('')
 const category = ref<string | null>(null)
 const assetType = ref<PortalAssetType | null>(null)
@@ -142,6 +151,9 @@ const categories = ref<PortalCategory[]>([])
 const detailVisible = ref(false)
 const activeAsset = ref<PortalCatalogItem | null>(null)
 const dirty = ref(false)
+
+/** 已拉取条数 < 服务端总数 → 还有下一页。 */
+const hasMore = computed(() => items.value.length < total.value)
 
 const categoryOptions = computed(() =>
   categories.value.map(entry => ({
@@ -197,22 +209,59 @@ const activeFilters = computed(() => {
 
 const gridCols = '1 s:2 m:3 l:4'
 
+/** 请求代次：搜索/筛选会重置列表，旧请求回来时靠它丢弃结果，避免串页。 */
+let loadSeq = 0
+
+/** 重新拉第一页（搜索 / 筛选 / 刷新都走这里，重置已加载列表）。 */
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
   error.value = ''
+  page.value = 1
   try {
-    const [page, cats] = await Promise.all([
-      fetchPortalCatalog({ keyword: keyword.value.trim(), category: category.value || '', pageSize: PAGE_SIZE }),
+    const [result, cats] = await Promise.all([
+      fetchPortalCatalog({ keyword: keyword.value.trim(), category: category.value || '', page: 1, pageSize: PAGE_SIZE }),
       fetchPortalCategories().catch(() => [] as PortalCategory[]),
     ])
-    items.value = page.items
-    total.value = page.total
+    if (seq !== loadSeq) return
+    items.value = result.items
+    total.value = result.total
     categories.value = cats
     dirty.value = false
   } catch (err: any) {
+    if (seq !== loadSeq) return
     error.value = err?.response?.data?.detail || t('portal.load_failed')
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
+  }
+}
+
+/** 续拉下一页并追加；滚动到底自动触发，也允许点「加载更多」手动触发。 */
+async function loadMore() {
+  if (loading.value || loadingMore.value || !hasMore.value) return
+  const seq = loadSeq
+  const nextPage = page.value + 1
+  loadingMore.value = true
+  try {
+    const result = await fetchPortalCatalog({
+      keyword: keyword.value.trim(),
+      category: category.value || '',
+      page: nextPage,
+      pageSize: PAGE_SIZE,
+    })
+    // 期间被搜索重置过 → 丢弃这批结果
+    if (seq !== loadSeq) return
+    page.value = nextPage
+    const seen = new Set(items.value.map(item => `${item.asset_type}:${item.asset_key}`))
+    items.value = items.value.concat(
+      result.items.filter(item => !seen.has(`${item.asset_type}:${item.asset_key}`)),
+    )
+    total.value = result.total
+  } catch (err: any) {
+    if (seq !== loadSeq) return
+    error.value = err?.response?.data?.detail || t('portal.load_failed')
+  } finally {
+    if (seq === loadSeq) loadingMore.value = false
   }
 }
 
@@ -231,7 +280,35 @@ function markDirty() {
   // 审批 / 回收会改变“已开通”状态，关闭弹层后下次切换 tab 重新拉取。
 }
 
-onMounted(load)
+/** 滚动到底自动续拉：以卡内滚动区为 root，提前 240px 预取。 */
+let observer: IntersectionObserver | null = null
+
+function setupObserver() {
+  observer?.disconnect()
+  observer = null
+  const target = sentinelRef.value
+  if (!target || typeof IntersectionObserver === 'undefined') return
+  observer = new IntersectionObserver(
+    entries => {
+      if (entries.some(entry => entry.isIntersecting)) void loadMore()
+    },
+    { root: listBodyRef.value, rootMargin: '240px 0px' },
+  )
+  observer.observe(target)
+}
+
+// 切 tab 会把哨兵元素销毁重建，元素一变就重新挂观察
+watch(sentinelRef, setupObserver)
+
+onMounted(() => {
+  void load()
+  setupObserver()
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  observer = null
+})
 
 defineExpose({ reload: load, isDirty: () => dirty.value })
 </script>
@@ -386,9 +463,30 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
   font-size: var(--mg-font-size-xs);
 }
 
-.footnote {
-  margin-top: var(--mg-space-3);
+/* 延迟加载哨兵：滚到这里自动续拉；无 IntersectionObserver 时可点按钮手动加载 */
+.load-sentinel {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mg-space-2) 0;
+}
+
+.load-more-btn {
+  padding: 4px 14px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-bg-surface);
+  color: var(--mg-text-2);
   font-size: var(--mg-font-size-xs);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.load-more-btn:hover {
+  border-color: var(--mg-brand-soft-border);
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
 }
 
 @media (max-width: 768px) {
