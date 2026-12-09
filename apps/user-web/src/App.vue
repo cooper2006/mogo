@@ -2729,19 +2729,19 @@ const chatPaneActions: AppChatPaneActions = {
       @back="closeSkillsPage"
     />
     <!-- SIDEBAR -->
-    <aside class="app-sidebar w-[260px] flex flex-col border-r" style="background:var(--mg-bg-app);border-color:var(--mg-border)">
-      <div v-if="!capabilities.isDesktop" class="flex h-14 items-center gap-2.5 px-5" :aria-label="t('墨攻')">
-        <img src="/favicon.svg" alt="" class="h-8 w-8 object-contain" />
-        <span class="text-[15px] font-extrabold tracking-[0.14em] text-slate-800">{{ t('墨攻') }}</span>
+    <aside class="app-sidebar w-[260px] shrink-0 flex flex-col border-r" style="background:var(--mg-bg-app);border-color:var(--mg-border)">
+      <div v-if="!capabilities.isDesktop" class="flex h-14 shrink-0 items-center gap-2.5 px-[18px]" :aria-label="t('墨攻')">
+        <img src="/favicon.svg" alt="" class="h-7 w-7 object-contain" />
+        <span class="mg-side-brand-name">{{ t('墨攻') }}</span>
       </div>
       <!-- Workspace Section：项目为顶层分组，会话缩进在项目下 -->
       <div
-        class="group mt-2 flex w-full items-center gap-1 px-5 pb-1 text-left text-sm font-bold text-gray-500"
+        class="group mg-side-title mg-side-title--outer mt-1"
       >
         <span>{{ locale === 'en' ? 'Project' : '项目' }}</span>
         <!-- 搜索会话 -->
         <span
-          class="ml-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="mg-side-action ml-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           role="button" tabindex="0"
           :aria-label="locale === 'en' ? 'Search conversations' : '搜索会话'"
           :title="locale === 'en' ? 'Search conversations' : '搜索会话'"
@@ -2753,14 +2753,14 @@ const chatPaneActions: AppChatPaneActions = {
         <!-- 展示偏好（分组/排序/筛选） -->
         <span
           v-if="canUseCode"
-          class="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="mg-side-action relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           role="button" tabindex="0"
           :aria-label="locale === 'en' ? 'Display options' : '展示选项'"
           :title="locale === 'en' ? 'Display options' : '展示选项'"
           @click.stop="projectDisplayMenuOpen = !projectDisplayMenuOpen"
           @keydown.enter.stop="projectDisplayMenuOpen = !projectDisplayMenuOpen"
         >
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-4 w-4"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="#f8fafc"/><circle cx="10.5" cy="8" r="1.4" fill="#f8fafc"/><circle cx="6.5" cy="11.5" r="1.4" fill="#f8fafc"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-4 w-4"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="var(--mg-bg-app)"/><circle cx="10.5" cy="8" r="1.4" fill="var(--mg-bg-app)"/><circle cx="6.5" cy="11.5" r="1.4" fill="var(--mg-bg-app)"/></svg>
           <!-- 下拉菜单 -->
           <div
             v-if="projectDisplayMenuOpen"
@@ -2810,7 +2810,7 @@ const chatPaneActions: AppChatPaneActions = {
         </span>
         <span
           v-if="canUseCode && capabilities.localWorkspacePicker"
-          class="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="mg-side-action mg-side-action--brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           role="button" tabindex="0"
           :aria-label="locale === 'en' ? 'New project' : '新建项目'"
           :title="locale === 'en' ? 'New project' : '新建项目'"
@@ -2820,7 +2820,7 @@ const chatPaneActions: AppChatPaneActions = {
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10"/></svg>
         </span>
       </div>
-      <div class="flex-1 overflow-y-auto px-3 space-y-1 custom-scrollbar history-scrollbar">
+      <div class="flex-1 overflow-y-auto px-2.5 pb-4 custom-scrollbar history-scrollbar">
         <div
           v-if="sessionsLoading"
           class="px-3 py-4 text-xs text-gray-400 animate-pulse italic text-center"
@@ -2830,7 +2830,7 @@ const chatPaneActions: AppChatPaneActions = {
         <template v-for="group in renderedProjectGroups" :key="group.id">
           <div
             v-if="group.id !== '__flat__'"
-            class="group flex w-full min-w-0 items-center gap-1.5 px-2 py-1 text-left text-xs font-semibold text-slate-500 hover:text-slate-700"
+            class="group mg-side-folder flex w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 text-left"
             :title="group.title"
             role="button"
             tabindex="0"
@@ -2859,7 +2859,7 @@ const chatPaneActions: AppChatPaneActions = {
             <template v-if="group.id !== DEFAULT_PROJECT_ID">
               <button
                 type="button"
-                class="ml-1 shrink-0 rounded p-0.5 text-slate-600 hover:bg-slate-100 hover:text-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                class="mg-side-action ml-1 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 :title="locale === 'en' ? 'Add session' : '增加会话'"
                 @click.stop="handleAddSessionToProject(group.id)"
               >
@@ -2868,7 +2868,7 @@ const chatPaneActions: AppChatPaneActions = {
               <div class="relative shrink-0">
                 <button
                   type="button"
-                  class="rounded p-0.5 text-slate-600 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                  class="mg-side-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                   :title="locale === 'en' ? 'Project actions' : '项目操作'"
                   @click.stop="toggleProjectMenu(group.id)"
                 >
@@ -2899,15 +2899,15 @@ const chatPaneActions: AppChatPaneActions = {
           <div
             v-for="session in (group.id === '__flat__' || projectHistoryExpanded(group.id) ? group.sessions : [])"
             :key="session.id"
-            class="group w-full text-left pl-5 pr-2.5 py-1.5 rounded-lg transition-all border border-transparent"
-            :class="session.id === currentSessionId && currentView === 'chat' ? 'mg-nav--active' : 'mg-nav'"
+            class="group mg-side-item mg-side-item--indent mg-nav"
+            :class="session.id === currentSessionId && currentView === 'chat' ? 'mg-nav--active' : ''"
             @click="editingSessionId !== session.id && selectSession(session.id)"
             @keydown.enter.prevent="editingSessionId !== session.id && selectSession(session.id)"
             @keydown.space.prevent="editingSessionId !== session.id && selectSession(session.id)"
             role="button"
             tabindex="0"
           >
-            <div class="flex min-w-0 items-center gap-2">
+            <div class="flex min-w-0 flex-1 items-center gap-2">
               <n-input
                 v-if="editingSessionId === session.id"
                 v-model:value="editingSessionTitle"
@@ -3017,27 +3017,25 @@ const chatPaneActions: AppChatPaneActions = {
         <template v-if="sharedSessions.length">
           <button
             type="button"
-            class="group mt-2 flex w-full items-center gap-1 px-2 pb-1 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-gray-400"
+            class="group mg-side-title mt-2"
             :aria-expanded="sharedHistoryExpanded"
             @click="sharedHistoryExpanded = !sharedHistoryExpanded"
           >
             <span>{{ t('session.sharedWithMe.title') }}</span>
-            <svg class="h-3.5 w-3.5 transition-transform duration-150" :class="sharedHistoryExpanded ? 'rotate-90' : ''" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 3 5 5-5 5"/></svg>
+            <svg class="ml-auto h-3.5 w-3.5 transition-transform duration-150" :class="sharedHistoryExpanded ? 'rotate-90' : ''" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 3 5 5-5 5"/></svg>
           </button>
           <div
             v-for="session in sharedHistoryExpanded ? sharedSessions : []"
             :key="session.id"
-            class="group w-full text-left px-2.5 py-1.5 rounded-lg transition-all border border-transparent"
-            :class="session.id === currentSessionId && currentView === 'chat'
-              ? 'mg-nav--active'
-              : 'mg-nav'"
+            class="group mg-side-item mg-nav"
+            :class="session.id === currentSessionId && currentView === 'chat' ? 'mg-nav--active' : ''"
             @click="selectSession(session.id)"
             @keydown.enter.prevent="selectSession(session.id)"
             @keydown.space.prevent="selectSession(session.id)"
             role="button"
             tabindex="0"
           >
-            <div class="flex min-w-0 items-center gap-2">
+            <div class="flex min-w-0 flex-1 items-center gap-2">
               <div class="min-w-0 flex-1 text-[13px] truncate" :title="displaySessionTitle(session)">
                 {{ compactSessionTitle(session) }}
               </div>
@@ -3077,17 +3075,17 @@ const chatPaneActions: AppChatPaneActions = {
         >
           {{ sessionsLoadingMore ? t('ui.loading') : t('app.sidebar.load_more') }}
         </button>
-        <div class="mt-4 border-t border-gray-200/70 px-2 pb-1 pt-2 text-sm font-bold text-gray-500">{{ t('app.sidebar.skills') }}</div>
-        <div class="mb-2 space-y-0.5">
+        <div class="mg-side-title mg-side-title--divider">{{ t('app.sidebar.skills') }}</div>
+        <div class="mb-2">
           <button
             v-if="canUseSkills"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'skills' 
             ? 'mg-nav--active' 
             : 'mg-nav'"
           @click="openSkillsPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 7l.94-2.06L23 4l-2.06-.94L20 1l-.94 2.06L17 4l2.06.94zM8.5 7l.94-2.06L11.5 4l-2.06-.94L8.5 1l-.94 2.06L5.5 4l2.06.94zM20 12.5l-.94 2.06l-2.06.94l2.06.94l.94 2.06l.94-2.06L23 15.5l-2.06-.94zm-2.29-3.38l-2.83-2.83c-.2-.19-.45-.29-.71-.29c-.26 0-.51.1-.71.29L2.29 17.46a.996.996 0 0 0 0 1.41l2.83 2.83c.2.2.45.3.71.3s.51-.1.71-.29l11.17-11.17c.39-.39.39-1.03 0-1.42zm-3.54-.7l1.41 1.41L14.41 11L13 9.59l1.17-1.17zM5.83 19.59l-1.41-1.41L11.59 11L13 12.41l-7.17 7.18z"/></svg>
           </span>
           <span>{{ t('app.sidebar.marketplace') }}</span>
@@ -3100,37 +3098,37 @@ const chatPaneActions: AppChatPaneActions = {
         </button>
         <button
           v-if="canUseTools"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'tools' 
             ? 'mg-nav--active' 
             : 'mg-nav'"
           @click="openToolsPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path opacity=".3" d="M3 10.5c-.55 0-1-.45-1-1s.45-1 1-1s1 .45 1 1s-.45 1-1 1zM6 21c-.55 0-1-.45-1-1s.45-1 1-1s1 .45 1 1s-.45 1-1 1zm5-18c0-.55.45-1 1-1s1 .45 1 1s-.45 1-1 1s-1-.45-1-1zm1 12a2.5 2.5 0 0 1 0-5a2.5 2.5 0 0 1 0 5zm6 4c.55 0 1 .45 1 1s-.45 1-1 1s-1-.45-1-1s.45-1 1-1zm3-8.5c-.55 0-1-.45-1-1s.45-1 1-1s1 .45 1 1s-.45 1-1 1z" /><path d="M21 6.5a2.996 2.996 0 0 0-2.99 3.21l-2.03.68a4.468 4.468 0 0 0-3.22-2.32V5.91A3.018 3.018 0 0 0 15 3c0-1.66-1.34-3-3-3S9 1.34 9 3c0 1.4.96 2.57 2.25 2.91v2.16c-1.4.23-2.58 1.11-3.22 2.32l-2.04-.68C6 9.64 6 9.57 6 9.5c0-1.66-1.34-3-3-3s-3 1.34-3 3s1.34 3 3 3c1.06 0 1.98-.55 2.52-1.37l2.03.68c-.2 1.29.17 2.66 1.09 3.69l-1.41 1.77C6.85 17.09 6.44 17 6 17c-1.66 0-3 1.34-3 3s1.34 3 3 3s3-1.34 3-3c0-.68-.22-1.3-.6-1.8l1.41-1.77c1.36.76 3.02.75 4.37 0l1.41 1.77c-.37.5-.59 1.12-.59 1.8c0 1.66 1.34 3 3 3s3-1.34 3-3s-1.34-3-3-3c-.44 0-.85.09-1.23.26l-1.41-1.77a4.49 4.49 0 0 0 1.09-3.69l2.03-.68c.53.82 1.46 1.37 2.52 1.37c1.66 0 3-1.34 3-3S22.66 6.5 21 6.5zm-18 4c-.55 0-1-.45-1-1s.45-1 1-1s1 .45 1 1s-.45 1-1 1zM6 21c-.55 0-1-.45-1-1s.45-1 1-1s1 .45 1 1s-.45 1-1 1zm5-18c0-.55.45-1 1-1s1 .45 1 1s-.45 1-1 1s-1-.45-1-1zm1 12a2.5 2.5 0 0 1 0-5a2.5 2.5 0 0 1 0 5zm6 4c.55 0 1 .45 1 1s-.45 1-1 1s-1-.45-1-1s.45-1 1-1zm3-8.5c-.55 0-1-.45-1-1s.45-1 1-1s1 .45 1 1s-.45 1-1 1z" /></svg>
           </span>
           <span>{{ t('app.sidebar.tools') }}</span>
         </button>
         <button
           v-if="canUseTools"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'plugins' 
             ? 'mg-nav--active' 
             : 'mg-nav'"
           @click="openPluginsPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 18c1.1 0 2-.9 2-2s-.9-2-2-2s-2 .9-2 2s.9 2 2 2zM4 18c1.1 0 2-.9 2-2s-.9-2-2-2s-2 .9-2 2s.9 2 2 2zM20 10c1.1 0 2-.9 2-2s-.9-2-2-2s-2 .9-2 2s.9 2 2 2zM4 10c1.1 0 2-.9 2-2s-.9-2-2-2s-2 .9-2 2s.9 2 2 2z"/><path d="M12 5c-.83 0-1.5.67-1.5 1.5S11.17 8 12 8s1.5-.67 1.5-1.5S12.83 5 12 5zm0 5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5s1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5zm0 5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5s1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5z"/></svg>
           </span>
           <span>{{ t('plugins.sidebar') }}</span>
         </button>
         <button
           v-if="canUseTools"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'knowledge' ? 'mg-nav--active' : 'mg-nav'"
           @click="openKnowledgePage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
           </span>
           <span>{{ t('knowledge.sidebar') }}</span>
@@ -3138,54 +3136,54 @@ const chatPaneActions: AppChatPaneActions = {
         </button>
         <button
           v-if="isLoggedIn"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'ontology-grants' ? 'mg-nav--active' : 'mg-nav'"
           @click="openOntologyGrantsPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
           </span>
           <span>{{ t('ontology_grant.sidebar') }}</span>
         </button>
         <button
           v-if="isLoggedIn"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'orchestration' ? 'mg-nav--active' : 'mg-nav'"
           @click="openOrchestrationPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><path d="M9 6h6M6 9v6h9M18 9v6"/></svg>
           </span>
           <span>{{ t('orchestration.sidebar') }}</span>
         </button>
         <button
           v-if="isLoggedIn"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'approval-todos' ? 'mg-nav--active' : 'mg-nav'"
           @click="openApprovalTodosPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           </span>
           <span>{{ t('orchestration.todos.sidebar') }}</span>
         </button>
         <button
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'scheduled-tasks' ? 'mg-nav--active' : 'mg-nav'"
           @click="openScheduledTasks()"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           </span>
           <span>{{ locale === 'zh' ? '定时任务' : 'Scheduled tasks' }}</span>
         </button>
         <button
           v-if="isLoggedIn"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'portal' ? 'mg-nav--active' : 'mg-nav'"
           @click="openPortalPage"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h18l-1.5 11.5a1 1 0 0 1-1 .9H5.5a1 1 0 0 1-1-.9L3 9Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg>
           </span>
           <span>{{ locale === 'zh' ? '资产门户' : 'Asset portal' }}</span>
@@ -3193,11 +3191,11 @@ const chatPaneActions: AppChatPaneActions = {
         <!-- 017 T029：侧栏「我的记忆」入口（最小改动，仅新增本菜单项；不动 049 项目「成员」菜单项）。 -->
         <button
           v-if="isLoggedIn"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm transition-all active:scale-95"
+          class="mg-side-item mg-nav transition-all active:scale-95"
           :class="currentView === 'memories' ? 'mg-nav--active' : 'mg-nav'"
           @click="navigateTo('memories')"
         >
-          <span class="text-gray-500">
+          <span class="mg-side-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M9 7h7M9 11h7"/></svg>
           </span>
           <span>{{ locale === 'zh' ? '我的记忆' : 'My memories' }}</span>
@@ -3206,29 +3204,27 @@ const chatPaneActions: AppChatPaneActions = {
       </div>
 
       <!-- User Profile (Bottom) -->
-      <div class="p-4 border-t border-gray-200 bg-white/50" data-user-menu>
+      <div class="mg-side-foot" data-user-menu>
         <div
           v-if="isLoggedIn"
-          class="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-200/70 cursor-pointer transition-colors"
+          class="mg-side-account"
           @click.stop="toggleUserMenu"
         >
-          <div class="w-9 h-9 rounded-xl overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold shadow-sm">
-            <img v-if="displayAvatar()" :src="displayAvatar()" alt="" class="w-full h-full object-cover" @error="handleAvatarError" />
+          <div class="mg-side-avatar">
+            <img v-if="displayAvatar()" :src="displayAvatar()" alt="" class="h-full w-full object-cover" @error="handleAvatarError" />
             <span v-else>{{ displayAvatarText() }}</span>
           </div>
           <div class="flex-1 min-w-0">
-            <div class="text-xs font-semibold text-gray-900 truncate">{{ displayName() }}</div>
-            <div v-if="accountTierLabel" class="text-[10px] text-gray-400 font-medium">
+            <div class="mg-side-foot-name truncate">{{ displayName() }}</div>
+            <div v-if="accountTierLabel" class="mg-side-foot-meta truncate">
               {{ accountTierLabel }}
             </div>
           </div>
-          <svg class="w-3 h-3 text-gray-400 shrink-0" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          <svg class="mg-side-chev h-3 w-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </div>
-        <div v-else class="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-200/70 cursor-pointer transition-colors" @click="openLogin">
-          <div class="w-9 h-9 rounded-xl bg-gray-200 flex items-center justify-center text-gray-400 font-bold border border-gray-300 border-dashed">
-            ?
-          </div>
-          <div class="text-sm font-semibold text-gray-700">{{ t('app.sidebar.login_register') }}</div>
+        <div v-else class="mg-side-account" @click="openLogin">
+          <div class="mg-side-avatar mg-side-avatar--empty">?</div>
+          <div class="mg-side-foot-name">{{ t('app.sidebar.login_register') }}</div>
         </div>
         
         <!-- User Menu Popup -->
@@ -4164,11 +4160,16 @@ const chatPaneActions: AppChatPaneActions = {
   scrollbar-color: var(--mg-scrollbar-thumb) transparent;
 }
 
-/* ===== 侧栏导航语义类（界面重设计方案 §4.2）=====
- * 取代散落的 Tailwind 硬编码色（bg-white / text-blue-700 / text-gray-700）。
- * 全部走 mg-* 令牌，深浅主题自动跟随，不需在 style.css 兼容层逐个补类。 */
+/* ===== 侧栏语义类（对齐 docs/user-ui-prototype.html 的 .sidebar 结构）=====
+ * 层次：品牌 → 分组标题（.mg-side-title）→ 导航项（.mg-side-item）→ 账户区（.mg-side-foot）。
+ * 激活态统一：左 3px 品牌指示条 + brand-soft 底 + brand-text 文字（重设计方案 §3）。
+ * 全部走 mg-* 令牌，深浅主题自动跟随，不需在 style.css 兼容层逐个补类。
+ * 分工：.mg-side-* 只管结构（尺寸/间距/布局），.mg-nav* 只管状态（颜色/激活），
+ * 二者不重复声明同一属性，避免后写的结构类盖掉激活态。 */
 .mg-nav {
+  position: relative;
   color: var(--mg-text-2);
+  border-radius: var(--mg-radius-sm);
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 .mg-nav:hover {
@@ -4176,11 +4177,184 @@ const chatPaneActions: AppChatPaneActions = {
   color: var(--mg-text-1);
 }
 .mg-nav--active {
-  background-color: var(--mg-bg-surface);
+  background-color: var(--mg-brand-soft);
   color: var(--mg-brand-text);
-  border-color: var(--mg-border);
-  box-shadow: var(--mg-shadow-xs);
+  border-color: transparent;
+  box-shadow: none;
   font-weight: var(--mg-weight-semibold, 600);
+}
+.mg-nav--active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--mg-brand);
+}
+
+/* 品牌行（原型 .brand） */
+.mg-side-brand-name {
+  color: var(--mg-text-1);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 分组标题（原型 .nav-title）：11px 微标签 + 字距，弱于条目 */
+.mg-side-title {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--mg-text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+.mg-side-title--divider {
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mg-border);
+}
+/* 放在滚动容器外（如「项目」）时，左内边距补上容器自身的 10px，
+ * 让标题文字与条目图标同一条竖线 */
+.mg-side-title--outer {
+  padding-left: 20px;
+}
+
+/* 标题右侧图标动作（搜索 / 展示偏好 / 新建项目） */
+.mg-side-action {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mg-radius-xs);
+  color: var(--mg-text-3);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.mg-side-action:hover {
+  background: var(--mg-bg-subtle);
+  color: var(--mg-text-1);
+}
+.mg-side-action--brand {
+  color: var(--mg-brand-text);
+}
+.mg-side-action--brand:hover {
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
+}
+
+/* 一级入口（原型 .nav-item）：34px 行高、6px 圆角、13px 字号
+ * 只负责布局，颜色交给 .mg-nav / .mg-nav--active，避免状态被结构类覆盖 */
+.mg-side-item {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--mg-radius-sm);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+/* 二级缩进（原型 .nav-item.indent） */
+.mg-side-item--indent {
+  padding-left: 24px;
+}
+/* 条目图标：跟随条目文字色（激活态自动变品牌色）；尺寸对齐原型 .ic-sm */
+.mg-side-icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+}
+.mg-side-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 项目分组行：比条目更弱，作为项目内会话的容器头 */
+.mg-side-folder {
+  color: var(--mg-text-3);
+  border-radius: var(--mg-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 2px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.mg-side-folder:hover {
+  background-color: var(--mg-bg-surface-hover);
+  color: var(--mg-text-1);
+}
+
+/* 账户区（原型 .side-foot） */
+.mg-side-foot {
+  padding: 10px 12px;
+  border-top: 1px solid var(--mg-border);
+}
+.mg-side-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 6px;
+  border-radius: var(--mg-radius-sm);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.mg-side-account:hover {
+  background: var(--mg-bg-surface-hover);
+}
+.mg-side-avatar {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--mg-brand);
+  color: var(--mg-text-on-brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mg-side-avatar--empty {
+  border: 1px dashed var(--mg-border-strong);
+  background: var(--mg-bg-subtle);
+  color: var(--mg-text-3);
+}
+.mg-side-foot-name {
+  color: var(--mg-text-1);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+}
+.mg-side-foot-meta {
+  color: var(--mg-text-3);
+  font-size: 11px;
+  line-height: 15px;
+}
+.mg-side-chev {
+  flex: none;
+  color: var(--mg-text-3);
 }
 /* 待处理徽标：用 info 而非 danger，避免把「有新消息」误读为错误 */
 .mg-badge {
