@@ -2,7 +2,7 @@
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, type DataTableColumns } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NPagination, NSelect, NSpace, type DataTableColumns } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { fetchEgressLogs, type EgressLogEntry } from '@/api/egress';
@@ -56,10 +56,13 @@ function urlOf(row: EgressLogEntry) {
 const pagination = computed(() => ({
   page: filters.page,
   pageSize: filters.pageSize,
-  itemCount: total.value,
   showSizePicker: true,
   pageSizes: [20, 50, 100],
+  prefix: ({ itemCount }: { itemCount?: number }) => `共 ${itemCount ?? 0} 条`,
 }));
+
+// 保留 computed 以便未来需要时传给 NDataTable；当前由独立 NPagination 渲染。
+void pagination;
 
 function onPageChange(page: number) {
   filters.page = page;
@@ -145,12 +148,21 @@ onMounted(load);
         :data="rows"
         :loading="loading"
         :row-key="(row: EgressLogEntry) => row.action_id || row.occurred_at"
-        :pagination="pagination"
-        :remote="true"
+        :pagination="false"
         size="small"
-        @update:page="onPageChange"
-        @update:page-size="onPageSizeChange"
       />
+      <div class="pager-row">
+        <span class="pager-total">{{ t('共 {count} 条', { count: total }) }}</span>
+        <NPagination
+          :page="filters.page"
+          :page-size="filters.pageSize"
+          :item-count="total"
+          :show-size-picker="true"
+          :page-sizes="[20, 50, 100]"
+          @update:page="onPageChange"
+          @update:page-size="onPageSizeChange"
+        />
+      </div>
       <p v-if="!loading && !errorMsg && rows.length === 0" style="color: #888">{{ t('暂无审计记录。') }}</p>
     </NCard>
   </div>
@@ -185,5 +197,21 @@ onMounted(load);
 
 .toolbar-row > :last-child {
   margin-left: auto;
+}
+
+.pager-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mg-divider, #eaeaea);
+}
+
+.pager-total {
+  color: var(--mg-text-3, #999);
+  font-size: var(--mg-font-size-sm, 12px);
+  white-space: nowrap;
 }
 </style>
