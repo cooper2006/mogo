@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨攻 MOGO · user-web 增量提升原型</title>
+<!-- 原型直接复用 user-web 的真实 token，不引入任何新色板 -->
+<link rel="stylesheet" href="../../../apps/user-web/src/styles/tokens.css">
+<style>
+/* ==== 以下为 apps/user-web/src/styles/tokens.css 的真实变量内联副本（保证原型离线自包含） ==== */
+:root {
+  /* ---------- L1 palette（勿在业务代码中直接引用） ---------- */
+  --mg-palette-blue-50: #eef3ff;
+  --mg-palette-blue-100: #dbe6ff;
+  --mg-palette-blue-200: #c0d2ff;
+  --mg-palette-blue-500: #366aff;
+  --mg-palette-blue-600: #2757e6;
+  --mg-palette-blue-700: #2248b8;
+  --mg-palette-slate-0: #ffffff;
+  --mg-palette-slate-25: #fafbfe;
+  --mg-palette-slate-50: #f5f7fc;
+  --mg-palette-slate-100: #eef2f9;
+  --mg-palette-slate-200: #e3e9f4;
+  --mg-palette-slate-300: #cfd9ea;
+  --mg-palette-slate-500: #8a94a8;
+  --mg-palette-slate-600: #6b7688;
+  --mg-palette-slate-700: #4a5773;
+  --mg-palette-slate-900: #101c3d;
+  --mg-palette-navy-900: #0e1420;
+  --mg-palette-navy-800: #161e2e;
+  --mg-palette-navy-700: #1b2436;
+  --mg-palette-navy-600: #263044;
+  --mg-palette-navy-500: #35415a;
+
+  /* ---------- L2 semantic：表面 ---------- */
+  --mg-bg-app: var(--mg-palette-slate-50);
+  --mg-bg-surface: var(--mg-palette-slate-0);
+  --mg-bg-surface-hover: var(--mg-palette-slate-25);
+  --mg-bg-subtle: var(--mg-palette-slate-100);
+  --mg-bg-inset: #edf1f8;
+  --mg-bg-overlay: rgba(16, 28, 61, 0.42);
+  --mg-bg-inverse: var(--mg-palette-slate-900);
+
+  /* ---------- L2 semantic：装饰性表面（渐变 / 玻璃态 / 虚线卡片 / 第三方画布） ----------
+     页面曾把这些值写死为白色字面量，深色主题下无法被兼容层覆盖（兼容层只改
+     background-color，改不掉 background-image）。统一上收到令牌层，组件只引用变量。 */
+  --mg-gradient-page: linear-gradient(180deg, #fbfcfe 0%, #f6f8fc 100%);
+  --mg-gradient-empty: linear-gradient(180deg, #fbfdff 0%, #ffffff 100%);
+  --mg-gradient-accent: linear-gradient(135deg, #ffffff 0%, #f5f8ff 100%);
+  --mg-gradient-invite: linear-gradient(160deg, #edf2ff 0%, #f5f8ff 48%, #eef8ff 100%);
+  --mg-gradient-glow:
+    radial-gradient(80% 52% at 50% 0%, rgba(219, 234, 254, 0.58) 0%, rgba(219, 234, 254, 0) 70%),
+    radial-gradient(75% 55% at 50% 120%, rgba(226, 232, 240, 0.42) 0%, rgba(226, 232, 240, 0) 68%);
+  --mg-bg-dashed: rgba(247, 250, 255, 0.8);
+  --mg-bg-glass: rgba(255, 255, 255, 0.92);
+  --mg-bg-glass-strong: rgba(255, 255, 255, 0.96);
+  --mg-bg-glass-soft: rgba(255, 255, 255, 0.82);
+  --mg-bg-glass-muted: rgba(248, 250, 252, 0.92);
+  --mg-dot-grid: #d1d5db;
+  --mg-scrollbar-thumb: #b3c1d8;
+  --mg-scrollbar-thumb-hover: #9fb0cd;
+  --mg-scrollbar-size: 8px;
+  --mg-canvas-mask: rgba(240, 240, 240, 0.6);
+
+  /* ---------- L2 semantic：文本（四级层次） ----------
+     text-3 在白 / app / subtle / inset 四种中性表面均 ≥4.6:1（WCAG AA 正文）
+     text-4 对比度不足，仅供 ≥18px 大字或非文本装饰，禁止用于正文 / 占位符 */
+  --mg-text-1: var(--mg-palette-slate-900); /* 标题 / 主内容 */
+  --mg-text-2: var(--mg-palette-slate-700); /* 正文 / 次要信息 */
+  --mg-text-3: #626d82; /* 说明 / 占位 / 时间戳 —— 全中性表面 AA 达标 */
+  --mg-text-4: #8a94a8; /* 仅 ≥18px 大字 / 装饰 */
+  --mg-text-disabled: #b3bccb;
+  --mg-text-on-brand: #ffffff;
+  --mg-text-link: var(--mg-palette-blue-700);
+
+  /* ---------- L2 semantic：边框与分隔 ---------- */
+  --mg-border: var(--mg-palette-slate-200);
+  --mg-border-strong: var(--mg-palette-slate-300);
+  --mg-border-subtle: #edf1f8;
+  --mg-divider: #edf1f8;
+
+  /* ---------- L2 semantic：品牌 ---------- */
+  --mg-brand: var(--mg-palette-blue-500);
+  --mg-brand-hover: #5580ff;
+  --mg-brand-pressed: var(--mg-palette-blue-600);
+  --mg-brand-soft: var(--mg-palette-blue-50);
+  --mg-brand-soft-hover: #e4ecff;
+  --mg-brand-soft-border: var(--mg-palette-blue-100);
+  --mg-brand-text: var(--mg-palette-blue-700);
+
+  /* ---------- L2 semantic：状态（text / bg / border 三元组） ---------- */
+  --mg-success-text: #127a44;
+  --mg-success-bg: #eafaf1;
+  --mg-success-border: #c7efdb;
+  --mg-warning-text: #a35a06;
+  --mg-warning-bg: #fff7e8;
+  --mg-warning-border: #fbe0b8;
+  --mg-danger-text: #c0293f;
+  --mg-danger-bg: #fff0f3;
+  --mg-danger-border: #ffd3dd;
+  --mg-info-text: var(--mg-palette-blue-700);
+  --mg-info-bg: var(--mg-palette-blue-50);
+  --mg-info-border: var(--mg-palette-blue-100);
+  --mg-neutral-text: var(--mg-palette-slate-600);
+  --mg-neutral-bg: #f2f5fa;
+  --mg-neutral-border: #e1e7f1;
+
+  /* ---------- L2 semantic：装饰色（非状态语义，用于类型 / 来源等标签） ---------- */
+  --mg-accent-violet-text: #6d4fd8;
+  --mg-accent-violet-bg: #f0ebff;
+  --mg-accent-violet-border: #ddd2ff;
+  --mg-accent-teal-text: #0f766e;
+  --mg-accent-teal-bg: #e6f7f5;
+  --mg-accent-teal-border: #c3ebe6;
+
+  /* ---------- L2 semantic：资产评级 L1–L4（L4 为最高级） ---------- */
+  --mg-level-l1-bg: #f1f3f7;
+  --mg-level-l1-text: #5b6472;
+  --mg-level-l2-bg: #e8f1fd;
+  --mg-level-l2-text: #2f6fd6;
+  --mg-level-l3-bg: #fdf1e3;
+  --mg-level-l3-text: #b87413;
+  --mg-level-l4-bg: #e7f6ec;
+  --mg-level-l4-text: #1a8a4c;
+
+  /* ---------- L3 component：阴影 ----------
+   * 强度刻度（xs…lg）只供语义档内部复用；页面 / 组件一律引用下面的「语义档」，
+   * 不得再拼 `0 Npx Mpx rgba(...)` 数值 —— 规范见 docs/design-system.md §6.6。
+   * 语义档按「层级」命名而非像素命名，便于整体调深度、并对齐深浅两套主题。
+   * ---------------------------------------------------------------- */
+  --mg-shadow-xs: 0 1px 2px rgba(16, 38, 84, 0.05);
+  --mg-shadow-sm: 0 2px 8px rgba(16, 38, 84, 0.06);
+  --mg-shadow-md: 0 6px 20px rgba(16, 38, 84, 0.07);
+  --mg-shadow-lg: 0 16px 40px rgba(16, 38, 84, 0.1);
+  --mg-shadow-card: var(--mg-shadow-md);
+  --mg-shadow-card-glow: 0 20px 46px rgba(15, 23, 42, 0.11), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+
+  /* 语义档（页面唯一可用层） */
+  --mg-shadow-raised: var(--mg-shadow-sm); /* 静态卡片 / 工具条轻微浮起 */
+  --mg-shadow-raised-hover: 0 14px 34px rgba(16, 38, 84, 0.12), 0 4px 10px rgba(16, 38, 84, 0.06); /* 卡片 hover 抬升 */
+  --mg-shadow-panel: 0 8px 22px rgba(16, 38, 84, 0.06); /* 页内面板 / 分区容器 */
+  --mg-shadow-floating: 0 14px 34px rgba(16, 38, 84, 0.14); /* 下拉 / 气泡 / picker 浮层 */
+  --mg-shadow-dialog: 0 24px 64px rgba(16, 38, 84, 0.18); /* 模态框 / 抽屉 */
+  --mg-shadow-elevated: var(--mg-shadow-dialog);
+  --mg-shadow-hero: 0 30px 80px rgba(16, 38, 84, 0.22); /* 登录 / 引导整页大面板 */
+  --mg-shadow-sticky-up: 0 -8px 18px rgba(16, 38, 84, 0.06); /* 吸底工具条上投影 */
+  --mg-shadow-sticky-down: 0 4px 12px rgba(16, 38, 84, 0.08); /* 吸顶工具条下投影 */
+  --mg-shadow-sticky-right: 10px 0 14px -14px rgba(16, 38, 84, 0.22); /* sticky 首列右投影 */
+  --mg-shadow-panel-left: -8px 0 24px rgba(16, 38, 84, 0.05); /* 右侧停靠面板左投影 */
+  --mg-shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05); /* 深色面顶部 1px 高光 */
+
+  /* 品牌色光晕（颜色取自 --mg-brand-soft，深浅两套自适应，故不做深色覆写） */
+  --mg-shadow-brand-glow: 0 8px 20px var(--mg-brand-soft); /* 条目 / 卡片 hover、选中态强调 */
+  --mg-shadow-brand-glow-lg: 0 10px 26px var(--mg-brand-soft); /* 浮层 / 焦点大卡强调 */
+
+  /* ---------- L3 component：状态 glow（用于 health indicator ring / focus ring）---------- */
+  --mg-success-glow: rgba(16, 185, 129, 0.13);
+  --mg-warning-glow: rgba(245, 158, 11, 0.14);
+  --mg-danger-glow:  rgba(239, 68, 68, 0.13);
+
+  /* ---------- L3 component：圆角 ---------- */
+  --mg-radius-xs: 4px;
+  --mg-radius-sm: 6px;
+  --mg-radius-md: 10px;
+  --mg-radius-lg: 14px;
+  --mg-radius-xl: 18px;
+  --mg-radius-pill: 999px;
+
+  /* ---------- L3 component：间距（4px 基准） ---------- */
+  --mg-space-1: 4px;
+  --mg-space-2: 8px;
+  --mg-space-3: 12px;
+  --mg-space-4: 16px;
+  --mg-space-5: 20px;
+  --mg-space-6: 24px;
+  --mg-space-8: 32px;
+  --mg-space-10: 40px;
+
+  /* ---------- L3 component：字体 ---------- */
+  --mg-font-sans: "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mg-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mg-font-size-xs: 12px;
+  --mg-font-size-sm: 13px;
+  --mg-font-size-base: 14px;
+  --mg-font-size-lg: 16px;
+  --mg-font-size-xl: 20px;
+  --mg-font-size-2xl: 26px;
+  --mg-font-size-3xl: 30px;
+  --mg-line-tight: 1.25;
+  --mg-line-normal: 1.5;
+  --mg-line-relaxed: 1.7;
+  --mg-weight-regular: 400;
+  --mg-weight-medium: 500;
+  --mg-weight-semibold: 600;
+  --mg-weight-bold: 700;
+
+  /* ---------- L3 component：动效 ---------- */
+  --mg-transition-fast: 0.15s ease;
+  --mg-transition-base: 0.2s ease;
+
+  /* ---------- L3 component：布局骨架 ---------- */
+  --mg-page-max-width: 1440px;
+  --mg-page-padding-x: 24px;
+  --mg-page-padding-y: 20px;
+  --mg-header-height: 62px;
+  --mg-z-header: 10;
+  --mg-z-overlay: 100;
+
+  /* ---------- L3 component：信息密度（随 .mg-density-compact 覆写） ----------
+   * 密度是「同一套布局的紧凑档」而非另一套设计：只压缩纵向留白与卡片高度，
+   * 不改色板、不改字号、不改圆角，故浅深主题共用同一份定义。
+   * 业务页面只引用本层的密度变量，切换密度时页面代码零改动。 */
+  --mg-density-card-min-height: 188px;
+  --mg-density-card-padding: 14px;
+  --mg-density-card-gap: 10px;
+  --mg-density-grid-gap: 12px;
+  --mg-density-row-height: 44px;
+  --mg-density-cell-padding-y: 12px;
+  --mg-density-cell-padding-x: 16px;
+  --mg-density-card-min-width: 300px;
+}
+
+html.mg-density-compact {
+  --mg-density-card-min-height: 128px;
+  --mg-density-card-padding: 10px;
+  --mg-density-card-gap: 6px;
+  --mg-density-grid-gap: 8px;
+  --mg-density-row-height: 32px;
+  --mg-density-cell-padding-y: 6px;
+  --mg-density-cell-padding-x: 12px;
+  --mg-density-card-min-width: 300px;
+}
+
+html.dark,
+html.theme-dark {
+  --mg-bg-app: var(--mg-palette-navy-900);
+  --mg-bg-surface: var(--mg-palette-navy-800);
+  --mg-bg-surface-hover: var(--mg-palette-navy-700);
+  --mg-bg-subtle: #1a2231;
+  --mg-bg-inset: #111926;
+  --mg-bg-overlay: rgba(4, 8, 16, 0.62);
+  --mg-bg-inverse: #f5f7fc;
+
+  --mg-gradient-page: linear-gradient(180deg, #1b2436 0%, #0e1420 100%);
+  --mg-gradient-empty: linear-gradient(180deg, #1b2436 0%, #161e2e 100%);
+  --mg-gradient-accent: linear-gradient(135deg, #1b2436 0%, #161e2e 100%);
+  --mg-gradient-invite: linear-gradient(160deg, #161e2e 0%, #111926 48%, #0e1420 100%);
+  --mg-gradient-glow:
+    radial-gradient(80% 52% at 50% 0%, rgba(107, 147, 255, 0.14) 0%, rgba(107, 147, 255, 0) 70%),
+    radial-gradient(75% 55% at 50% 120%, rgba(148, 163, 184, 0.1) 0%, rgba(148, 163, 184, 0) 68%);
+  --mg-bg-dashed: rgba(107, 147, 255, 0.07);
+  --mg-bg-glass: rgba(22, 30, 46, 0.92);
+  --mg-bg-glass-strong: rgba(22, 30, 46, 0.96);
+  --mg-bg-glass-soft: rgba(22, 30, 46, 0.82);
+  --mg-bg-glass-muted: rgba(26, 34, 49, 0.92);
+  --mg-dot-grid: rgba(148, 163, 184, 0.22);
+  --mg-scrollbar-thumb: #8e8e93;
+  --mg-scrollbar-thumb-hover: #a5a5ab;
+  --mg-scrollbar-size: 8px;
+  --mg-canvas-mask: rgba(4, 8, 16, 0.62);
+
+  --mg-text-1: #e8edf7;
+  --mg-text-2: #b3bed2;
+  --mg-text-3: #7c879b; /* 深色下已 ≥4.6:1，保持不变 */
+  --mg-text-4: #687489; /* 仅 ≥18px 大字 / 装饰 */
+  --mg-text-disabled: #56617a;
+  --mg-text-on-brand: #0b1020;
+  --mg-text-link: #a8c2ff;
+
+  --mg-border: var(--mg-palette-navy-600);
+  --mg-border-strong: var(--mg-palette-navy-500);
+  --mg-border-subtle: #1f2839;
+  --mg-divider: #1f2839;
+
+  --mg-brand: #6b93ff;
+  --mg-brand-hover: #8aabff;
+  --mg-brand-pressed: #4f7bf5;
+  --mg-brand-soft: rgba(107, 147, 255, 0.16);
+  --mg-brand-soft-hover: rgba(107, 147, 255, 0.24);
+  --mg-brand-soft-border: rgba(107, 147, 255, 0.32);
+  --mg-brand-text: #a8c2ff;
+
+  --mg-success-text: #6ee7a8;
+  --mg-success-bg: rgba(74, 222, 128, 0.14);
+  --mg-success-border: rgba(74, 222, 128, 0.3);
+  --mg-warning-text: #fbbf24;
+  --mg-warning-bg: rgba(251, 191, 36, 0.14);
+  --mg-warning-border: rgba(251, 191, 36, 0.3);
+  --mg-danger-text: #fca5a5;
+  --mg-danger-bg: rgba(248, 113, 113, 0.14);
+  --mg-danger-border: rgba(248, 113, 113, 0.3);
+  --mg-info-text: #a8c2ff;
+  --mg-info-bg: rgba(107, 147, 255, 0.14);
+  --mg-info-border: rgba(107, 147, 255, 0.3);
+  --mg-neutral-text: #b3bed2;
+  --mg-neutral-bg: rgba(148, 163, 184, 0.14);
+  --mg-neutral-border: rgba(148, 163, 184, 0.26);
+
+  --mg-accent-violet-text: #c4b0ff;
+  --mg-accent-violet-bg: rgba(139, 92, 246, 0.16);
+  --mg-accent-violet-border: rgba(139, 92, 246, 0.32);
+  --mg-accent-teal-text: #5eead4;
+  --mg-accent-teal-bg: rgba(45, 212, 191, 0.14);
+  --mg-accent-teal-border: rgba(45, 212, 191, 0.3);
+
+  --mg-level-l1-bg: rgba(148, 163, 184, 0.14);
+  --mg-level-l1-text: #b3bed2;
+  --mg-level-l2-bg: rgba(107, 147, 255, 0.16);
+  --mg-level-l2-text: #a8c2ff;
+  --mg-level-l3-bg: rgba(251, 191, 36, 0.14);
+  --mg-level-l3-text: #fbbf24;
+  --mg-level-l4-bg: rgba(74, 222, 128, 0.14);
+  --mg-level-l4-text: #6ee7a8;
+
+  --mg-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --mg-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.42);
+  --mg-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.46);
+  --mg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --mg-shadow-card: none;
+  --mg-shadow-card-glow: 0 20px 46px rgba(0, 0, 0, 0.46), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+
+  --mg-shadow-raised: var(--mg-shadow-sm);
+  --mg-shadow-raised-hover: 0 14px 34px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.34);
+  --mg-shadow-panel: 0 8px 22px rgba(0, 0, 0, 0.44);
+  --mg-shadow-floating: 0 14px 34px rgba(0, 0, 0, 0.52);
+  --mg-shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --mg-shadow-elevated: var(--mg-shadow-dialog);
+  --mg-shadow-hero: 0 30px 80px rgba(0, 0, 0, 0.62);
+  --mg-shadow-sticky-up: 0 -8px 18px rgba(0, 0, 0, 0.5);
+  --mg-shadow-sticky-down: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --mg-shadow-sticky-right: 10px 0 14px -14px rgba(0, 0, 0, 0.6);
+  --mg-shadow-panel-left: -8px 0 24px rgba(0, 0, 0, 0.5);
+  --mg-shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  color-scheme: dark;
+}
+
+/* ==== 内联 token 结束 ==== */
+/* ============================================================
+   user-web 增量提升原型
+   原则：视觉语言 100% 沿用 --mg-* token 与现有 DOM 类名；
+         改动只在「信息架构」——实时轨迹从互斥 tab 改为常驻侧栏。
+   本文件不新增色值，所有颜色/圆角/阴影/间距均引用 tokens.css。
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font-family:var(--mg-font-sans);font-size:var(--mg-font-size-base);
+  color:var(--mg-text-1);background:var(--mg-bg-surface);
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--mg-brand);outline-offset:2px}
+.mono{font-family:var(--mg-font-mono)}
+.caption{font-size:var(--mg-font-size-xs);color:var(--mg-text-3)}
+
+/* ---------- 外壳：完全对齐 App.vue 的 .app-shell ---------- */
+.app-shell{display:flex;height:100vh;background:var(--mg-bg-surface);overflow:hidden}
+.sidebar{
+  width:260px;flex:none;display:flex;flex-direction:column;
+  background:var(--mg-bg-app);border-right:1px solid var(--mg-border);
+}
+.sidebar-head{height:56px;display:flex;align-items:center;gap:10px;padding:0 20px;flex:none}
+.logo{width:32px;height:32px;flex:none}
+.brand-text{font-size:15px;font-weight:800;letter-spacing:.14em;color:var(--mg-text-1)}
+
+.side-section{padding:8px 20px 4px;display:flex;align-items:center;gap:6px}
+.side-section-title{font-size:14px;font-weight:700;color:var(--mg-text-3)}
+.icon-btn{
+  width:24px;height:24px;display:grid;place-items:center;border:0;background:none;
+  border-radius:var(--mg-radius-xs);color:var(--mg-text-2);
+}
+.icon-btn:hover{background:var(--mg-bg-surface-hover);color:var(--mg-text-1)}
+.icon-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+.side-list{flex:1;overflow:auto;padding:0 10px 12px}
+.side-group-label{
+  font-size:11px;font-weight:700;color:var(--mg-text-3);
+  padding:10px 10px 4px;letter-spacing:.02em;
+}
+/* 现有 .mg-nav / .mg-nav--active 的等价外观 */
+.mg-nav,.mg-nav--active{
+  width:100%;display:flex;align-items:center;gap:8px;text-align:left;
+  border:0;background:transparent;border-radius:var(--mg-radius-sm);
+  padding:8px 10px;color:var(--mg-text-2);font-size:13px;line-height:1.4;
+}
+.mg-nav:hover{background:var(--mg-bg-surface-hover);color:var(--mg-text-1)}
+.mg-nav--active{
+  background:var(--mg-brand-soft);color:var(--mg-brand-text);font-weight:600;
+  box-shadow:inset 3px 0 0 var(--mg-brand);
+}
+.mg-nav__icon{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7}
+.mg-nav__text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-nav__time{font-family:var(--mg-font-mono);font-size:10px;color:var(--mg-text-3);flex:none}
+.mg-nav--active .mg-nav__time{color:var(--mg-brand-text)}
+.nav-dot{width:6px;height:6px;border-radius:50%;background:var(--mg-success-text);flex:none}
+.side-foot{padding:12px 20px;border-top:1px solid var(--mg-border);display:flex;align-items:center;gap:9px}
+.avatar{
+  width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  background:var(--mg-brand-soft);color:var(--mg-brand-text);
+  font-size:11px;font-weight:700;flex:none;
+}
+.side-foot .name{font-size:13px;font-weight:600;color:var(--mg-text-1)}
+.quota{margin-left:auto;text-align:right}
+.quota b{font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-text-2)}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--mg-bg-surface)}
+.topbar{
+  height:56px;flex:none;display:flex;align-items:center;gap:12px;
+  padding:0 20px;border-bottom:1px solid var(--mg-border);
+}
+.topbar-title{font-size:16px;font-weight:600;color:var(--mg-text-1);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar-meta{font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-text-3)}
+.topbar-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* 对照开关（仅原型用） */
+.prototype-switch{
+  display:inline-flex;gap:2px;padding:3px;border:1px solid var(--mg-border);
+  border-radius:var(--mg-radius-pill);background:var(--mg-bg-app);
+}
+.prototype-switch button{
+  border:0;background:transparent;border-radius:var(--mg-radius-pill);
+  padding:4px 12px;font-size:12px;color:var(--mg-text-3);
+}
+.prototype-switch button[aria-pressed="true"]{
+  background:var(--mg-bg-surface);color:var(--mg-brand-text);font-weight:600;
+  box-shadow:var(--mg-shadow-xs);
+}
+.btn{
+  height:32px;padding:0 12px;border-radius:var(--mg-radius-sm);
+  font-size:13px;font-weight:500;border:1px solid var(--mg-border);
+  background:var(--mg-bg-surface);color:var(--mg-text-2);
+}
+.btn:hover{background:var(--mg-bg-surface-hover);color:var(--mg-text-1)}
+.btn-primary{background:var(--mg-brand);border-color:var(--mg-brand);color:var(--mg-text-on-brand);font-weight:600}
+.btn-primary:hover{background:var(--mg-brand-hover);color:var(--mg-text-on-brand)}
+
+/* ---------- 对话 / 轨迹 tab（现状） ---------- */
+.chat-tabs{
+  flex:none;display:flex;align-items:center;gap:4px;
+  border-bottom:1px solid var(--mg-border);background:var(--mg-bg-surface);padding:8px 16px;
+}
+.chat-tab{
+  border:0;border-radius:var(--mg-radius-md);padding:6px 12px;
+  font-size:14px;font-weight:500;background:transparent;color:var(--mg-text-3);
+}
+.chat-tab:hover{background:var(--mg-bg-surface-hover);color:var(--mg-text-2)}
+.chat-tab[aria-selected="true"]{background:var(--mg-bg-subtle);color:var(--mg-text-1);font-weight:600}
+.chat-tab-spacer{flex:1}
+.badge{
+  display:inline-flex;align-items:center;gap:6px;padding:2px 8px;
+  border-radius:var(--mg-radius-pill);font-size:12px;font-weight:600;
+  background:var(--mg-success-bg);color:var(--mg-success-text);
+}
+.badge .pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35;transform:scale(.82)}}
+
+/* ---------- 内容区 ---------- */
+.content{flex:1;min-height:0;display:flex;overflow:hidden}
+.thread{flex:1;min-width:0;overflow:auto;padding:24px 32px;display:flex;flex-direction:column;gap:24px}
+.msg{display:flex;gap:12px;max-width:780px}
+.msg--user{align-self:flex-end;flex-direction:row-reverse}
+.msg-avatar{
+  width:30px;height:30px;border-radius:var(--mg-radius-sm);flex:none;display:grid;place-items:center;
+  background:var(--mg-brand-soft);color:var(--mg-brand-text);font-size:11px;font-weight:700;
+}
+.msg--user .msg-avatar{background:var(--mg-brand);color:var(--mg-text-on-brand)}
+.msg-meta{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.msg-meta .who{font-size:13px;font-weight:600;color:var(--mg-text-1)}
+.msg-meta .when{font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-text-3)}
+.msg--user .msg-meta{justify-content:flex-end}
+.bubble{
+  padding:12px 14px;border-radius:var(--mg-radius-lg);
+  background:var(--mg-bg-surface);border:1px solid var(--mg-border);
+  font-size:14px;line-height:var(--mg-line-relaxed);color:var(--mg-text-2);
+}
+.msg--user .bubble{
+  background:var(--mg-brand);border-color:var(--mg-brand);color:var(--mg-text-on-brand);
+  border-bottom-right-radius:var(--mg-radius-xs);
+}
+
+/* 证据块：用现有 info/success 语义色，不造新色 */
+.evidence{
+  margin-top:12px;border:1px solid var(--mg-info-border);border-radius:var(--mg-radius-md);
+  background:var(--mg-info-bg);padding:10px 12px;
+}
+.evidence-head{font-size:12px;font-weight:600;color:var(--mg-info-text);margin-bottom:6px}
+.evidence-row{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--mg-text-2);padding:3px 0}
+.evidence-row .ix{font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-info-text);flex:none}
+.evidence-row .src{margin-left:auto;font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-text-3);flex:none}
+
+/* 产物卡 */
+.artifact{
+  margin-top:12px;display:flex;align-items:center;gap:12px;max-width:440px;
+  border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);
+  background:var(--mg-bg-surface);padding:12px;box-shadow:var(--mg-shadow-raised);
+}
+.artifact-icon{
+  width:34px;height:34px;flex:none;display:grid;place-items:center;
+  border-radius:var(--mg-radius-sm);background:var(--mg-brand-soft);
+  color:var(--mg-brand-text);font-family:var(--mg-font-mono);font-size:10px;font-weight:600;
+}
+.artifact-name{font-size:13px;font-weight:600;color:var(--mg-text-1)}
+.artifact-desc{font-size:12px;color:var(--mg-text-3);margin-top:2px}
+
+/* ---------- 输入区 ---------- */
+.composer-wrap{flex:none;padding:0 32px 20px}
+.composer{
+  border:1px solid var(--mg-border-strong);border-radius:var(--mg-radius-lg);
+  background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-panel);overflow:hidden;
+}
+.composer-cap{
+  display:flex;align-items:center;gap:8px;padding:8px 12px;
+  border-bottom:1px solid var(--mg-divider);background:var(--mg-bg-surface-hover);
+}
+.cap-label{font-size:12px;color:var(--mg-text-3)}
+.cap{
+  display:inline-flex;align-items:center;gap:6px;border:1px solid var(--mg-brand-soft-border);
+  background:var(--mg-brand-soft);color:var(--mg-brand-text);
+  border-radius:var(--mg-radius-pill);padding:3px 10px;font-size:12px;font-weight:500;
+}
+.cap:hover{background:var(--mg-brand-soft-hover)}
+.cap .dot{width:6px;height:6px;border-radius:50%;background:var(--mg-brand)}
+.composer-main{display:flex;align-items:flex-end;gap:10px;padding:12px}
+.composer textarea{
+  flex:1;border:0;outline:0;resize:none;background:transparent;
+  font:inherit;font-size:14px;line-height:1.6;color:var(--mg-text-1);min-height:24px;
+}
+.composer textarea::placeholder{color:var(--mg-text-3)}
+.composer-hint{padding:0 12px 10px;font-size:11px;color:var(--mg-text-3)}
+
+/* ---------- 常驻轨迹侧栏（本次核心改动） ---------- */
+.trace-panel{
+  width:320px;flex:none;border-left:1px solid var(--mg-border);
+  background:var(--mg-bg-surface);display:flex;flex-direction:column;min-height:0;
+}
+.trace-panel.is-collapsed{width:44px}
+.trace-head{
+  flex:none;padding:14px 16px;border-bottom:1px solid var(--mg-border);
+  display:flex;align-items:center;gap:8px;
+}
+.trace-title{font-size:15px;font-weight:600;color:var(--mg-text-1)}
+.trace-head .badge{margin-left:auto}
+.collapse-btn{
+  width:26px;height:26px;flex:none;display:grid;place-items:center;
+  border:1px solid var(--mg-border);border-radius:var(--mg-radius-sm);
+  background:var(--mg-bg-surface);color:var(--mg-text-3);
+}
+.collapse-btn:hover{background:var(--mg-bg-surface-hover);color:var(--mg-text-1)}
+.collapse-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+.trace-panel.is-collapsed .trace-head{flex-direction:column;padding:12px 8px}
+.trace-panel.is-collapsed .trace-title,
+.trace-panel.is-collapsed .badge,
+.trace-panel.is-collapsed .trace-body,
+.trace-panel.is-collapsed .trace-foot{display:none}
+.trace-panel.is-collapsed .collapse-btn svg{transform:rotate(180deg)}
+
+.trace-body{flex:1;overflow:auto;padding:14px 16px}
+/* 轮次时间线：沿用 TrajectoryTimeline 的 pill 语言 */
+.rounds{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:14px;border-bottom:1px solid var(--mg-divider)}
+.round{
+  display:inline-flex;align-items:center;gap:6px;flex:none;
+  border:1px solid var(--mg-border);border-radius:var(--mg-radius-pill);
+  background:var(--mg-bg-surface);color:var(--mg-text-2);
+  padding:4px 10px;font-size:12px;
+}
+.round:hover{border-color:var(--mg-border-strong)}
+.round[aria-current="true"]{
+  border-color:var(--mg-brand-soft-border);background:var(--mg-brand-soft);
+  color:var(--mg-brand-text);font-weight:600;
+}
+.round .t{font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-text-3)}
+.round[aria-current="true"] .t{color:var(--mg-brand-text)}
+.round .live{width:6px;height:6px;border-radius:50%;background:var(--mg-success-text);animation:pulse 2s ease-in-out infinite}
+
+.step{position:relative;padding:0 0 18px 28px;border-left:1px solid var(--mg-border);margin-left:8px}
+.step:last-child{border-left-color:transparent;padding-bottom:0}
+.step .node{
+  position:absolute;left:-9px;top:1px;width:17px;height:17px;border-radius:50%;
+  display:grid;place-items:center;font-size:10px;font-family:var(--mg-font-mono);
+  background:var(--mg-bg-surface);border:1px solid var(--mg-border-strong);color:var(--mg-text-3);
+}
+.step.done .node{background:var(--mg-success-bg);border-color:var(--mg-success-text);color:var(--mg-success-text)}
+.step.active .node{background:var(--mg-brand);border-color:var(--mg-brand);color:var(--mg-text-on-brand)}
+.step-title{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:600;color:var(--mg-text-1)}
+.step-time{margin-left:auto;font-family:var(--mg-font-mono);font-size:11px;font-weight:400;color:var(--mg-text-3);flex:none}
+.step-desc{font-size:12px;color:var(--mg-text-2);line-height:1.55;margin-top:4px}
+.tool-chip{
+  display:inline-flex;align-items:center;gap:5px;margin-top:7px;
+  font-family:var(--mg-font-mono);font-size:11px;color:var(--mg-brand-text);
+  background:var(--mg-brand-soft);border:1px solid var(--mg-brand-soft-border);
+  border-radius:var(--mg-radius-xs);padding:2px 7px;
+}
+.step.pending{opacity:.65}
+.trace-foot{flex:none;padding:12px 16px;border-top:1px solid var(--mg-border);display:flex;gap:8px}
+.trace-foot .btn{flex:1;font-size:12px;height:30px}
+
+/* 轨迹独占模式（现状：点「轨迹」后对话消失） */
+.trace-only{flex:1;overflow:auto;padding:20px 28px}
+.trace-only .inner{max-width:760px;margin:0 auto}
+.notice{
+  display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin-bottom:18px;
+  border:1px solid var(--mg-warning-border);border-radius:var(--mg-radius-md);
+  background:var(--mg-warning-bg);color:var(--mg-warning-text);font-size:13px;line-height:1.6;
+}
+.notice svg{width:16px;height:16px;flex:none;margin-top:2px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+/* ---------- 提升点标注（仅原型，展示改动意图） ---------- */
+.annot{
+  position:relative;border:1px dashed var(--mg-brand-soft-border);
+  border-radius:var(--mg-radius-md);
+}
+.annot-tag{
+  position:absolute;top:-1px;right:-1px;z-index:2;
+  background:var(--mg-brand-soft);color:var(--mg-brand-text);
+  border:1px solid var(--mg-brand-soft-border);border-top-right-radius:var(--mg-radius-md);
+  border-bottom-left-radius:var(--mg-radius-md);
+  font-size:11px;font-weight:600;padding:2px 8px;
+  pointer-events:none;
+}
+/* 轨迹侧栏窄，标注移到面板下方避免与「实时」徽标抢行 */
+.annot-tag.trace-note{position:static;display:block;width:fit-content;margin:0 0 10px;border-radius:var(--mg-radius-xs)}
+.composer .annot-tag{top:-1px}
+
+/* ---------- 响应式 ---------- */
+@media(max-width:1100px){.trace-panel{width:280px}}
+@media(max-width:900px){
+  .sidebar{width:64px}
+  .brand-text,.side-section-title,.mg-nav__text,.mg-nav__time,.nav-dot,.side-foot .name,.quota{display:none}
+  .sidebar-head,.side-section,.side-foot{justify-content:center;padding-left:0;padding-right:0}
+  .side-list{padding:0 8px}
+  .mg-nav,.mg-nav--active{justify-content:center;padding:10px 0}
+  .trace-panel{display:none}
+  .thread{padding:20px 18px}
+  .composer-wrap{padding:0 18px 18px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ========== 侧栏：沿用现有 260px / --mg-bg-app / mg-nav ========== -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <img class="logo" src="../../../apps/user-web/public/favicon.svg" alt="">
+      <span class="brand-text">墨攻</span>
+    </div>
+    <div class="side-section">
+      <span class="side-section-title">项目</span>
+      <button class="icon-btn" aria-label="搜索会话" title="搜索会话">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+      </button>
+      <button class="icon-btn" aria-label="展示选项" title="展示选项">
+        <svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+      </button>
+    </div>
+    <div class="side-list">
+      <div class="side-group-label">默认项目</div>
+      <button class="mg-nav--active">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5h6M5 9h4"/></svg>
+        <span class="mg-nav__text">Q4 供应链风险简报</span><span class="mg-nav__time">14:20</span>
+      </button>
+      <button class="mg-nav">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5h6M5 9h4"/></svg>
+        <span class="mg-nav__text">客户流失归因分析</span><span class="mg-nav__time">昨天</span>
+      </button>
+      <button class="mg-nav">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5h6M5 9h4"/></svg>
+        <span class="mg-nav__text">招标文件合规审查</span><span class="mg-nav__time">周一</span>
+      </button>
+      <button class="mg-nav">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5h6M5 9h4"/></svg>
+        <span class="mg-nav__text">周报自动汇总</span><span class="mg-nav__time">11/28</span>
+      </button>
+      <div class="side-group-label">能力</div>
+      <button class="mg-nav">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><path d="M2.5 4.5h11l-5.5 7z"/></svg>
+        <span class="mg-nav__text">知识库</span>
+      </button>
+      <button class="mg-nav">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M5 6.5h6M5 9.5h4"/></svg>
+        <span class="mg-nav__text">技能</span>
+      </button>
+      <button class="mg-nav">
+        <svg class="mg-nav__icon" viewBox="0 0 16 16"><path d="M2.5 8h11M8 2.5v11"/></svg>
+        <span class="mg-nav__text">工具</span>
+      </button>
+    </div>
+    <div class="side-foot">
+      <div class="avatar">LG</div>
+      <div class="name">林工</div>
+      <div class="quota"><b>68%</b><div class="caption">本月配额</div></div>
+    </div>
+  </aside>
+
+  <!-- ========== 主区 ========== -->
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">Q4 供应链风险简报</span>
+      <span class="topbar-meta">SESSION 7F2A</span>
+      <div class="topbar-actions">
+        <div class="prototype-switch" role="group" aria-label="原型对照">
+          <button aria-pressed="false" data-mode="before">现状</button>
+          <button aria-pressed="true" data-mode="after">提升后</button>
+        </div>
+        <button class="btn" id="themeBtn" title="切换深浅主题">深色</button>
+      </div>
+    </div>
+
+    <!-- 现状：对话 / 轨迹互斥 tab -->
+    <div class="chat-tabs" id="chatTabs">
+      <button class="chat-tab" role="tab" aria-selected="true" data-tab="chat">对话</button>
+      <button class="chat-tab" role="tab" aria-selected="false" data-tab="trace">轨迹</button>
+      <span class="chat-tab-spacer"></span>
+      <span class="badge"><span class="pulse"></span>执行中</span>
+    </div>
+
+    <div class="content">
+      <!-- 对话流 -->
+      <section class="thread" id="thread" aria-label="对话">
+        <div class="msg msg--user">
+          <div class="msg-avatar">LG</div>
+          <div>
+            <div class="msg-meta"><span class="who">林工</span><span class="when">14:20</span></div>
+            <div class="bubble">把 Q4 的供应商台账过一遍，找出交期有异常的那几家，给我一份能直接发出去的简报。</div>
+          </div>
+        </div>
+        <div class="msg">
+          <div class="msg-avatar">DSH</div>
+          <div>
+            <div class="msg-meta"><span class="who">DSH</span><span class="when">14:20 · 1.8s</span></div>
+            <div class="bubble">
+              读了台账和 3 份合同，交叉核对约定交期与实际入库时间。26 家里有 4 家偏离超过 10 天，其中 2 家同时涉及关键物料。
+              <div class="evidence">
+                <div class="evidence-head">证据引用 · 4 条</div>
+                <div class="evidence-row"><span class="ix">01</span><span>华辰精密 — 平均延误 14 天，涉及 2 批关键芯片</span><span class="src">台账 R18</span></div>
+                <div class="evidence-row"><span class="ix">02</span><span>远拓模具 — 单次延误 21 天，已恢复</span><span class="src">台账 R07</span></div>
+                <div class="evidence-row"><span class="ix">03</span><span>南岭包装 — 连续 3 批次延误 11–13 天</span><span class="src">台账 R31–33</span></div>
+                <div class="evidence-row"><span class="ix">04</span><span>新锐线缆 — 数据缺失，需人工补录</span><span class="src">合同 C-211</span></div>
+              </div>
+              <div class="artifact">
+                <div class="artifact-icon">DOC</div>
+                <div><div class="artifact-name">Q4 供应链风险简报.docx</div><div class="artifact-desc">3 页 · 已生成 · 含 4 条证据引用</div></div>
+                <button class="btn" style="margin-left:auto">下载</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="msg">
+          <div class="msg-avatar">DSH</div>
+          <div>
+            <div class="msg-meta"><span class="who">DSH</span><span class="when">生成中</span></div>
+            <div class="bubble">正在补最后一段处置建议：把关键物料的双源采购方案写成可直接落地的三条动作。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 现状：轨迹独占 -->
+      <section class="trace-only" id="traceOnly" hidden aria-label="轨迹">
+        <div class="inner">
+          <div class="notice">
+            <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7v3.5M8 5v.25"/></svg>
+            <span>现状：点「轨迹」后对话被整屏替换。想边看回复边核对执行步骤，只能来回切 tab。</span>
+          </div>
+          <div class="rounds">
+            <button class="round" aria-current="true">1 <span class="t">14:20</span><span class="live"></span></button>
+            <button class="round">2 <span class="t">14:18</span></button>
+          </div>
+          <div id="traceStepsBefore"></div>
+        </div>
+      </section>
+
+      <!-- 提升后：常驻轨迹侧栏 -->
+      <aside class="trace-panel annot" id="tracePanel" aria-label="实时轨迹">
+        <div class="trace-head">
+          <span class="trace-title">执行轨迹</span>
+          <span class="badge"><span class="pulse"></span>实时</span>
+          <button class="collapse-btn" id="collapseBtn" aria-label="折叠轨迹面板" title="折叠轨迹面板">
+            <svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>
+          </button>
+        </div>
+        <div class="trace-body">
+          <div class="annot-tag trace-note">核心改动 · 实时轨迹改为常驻侧栏</div>
+          <div class="rounds" role="tablist" aria-label="轮次时间线">
+            <button class="round" role="tab" aria-current="true" aria-selected="true">1 <span class="t">14:20</span><span class="live"></span></button>
+            <button class="round" role="tab" aria-current="false" aria-selected="false">2 <span class="t">14:18</span></button>
+            <button class="round" role="tab" aria-current="false" aria-selected="false">3 <span class="t">14:05</span></button>
+          </div>
+          <div id="traceStepsAfter"></div>
+        </div>
+        <div class="trace-foot">
+          <button class="btn">查看完整轨迹</button>
+          <button class="btn">回放</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 输入区：沿用现有 composer 结构，能力 chip 改用 brand-soft token -->
+    <div class="composer-wrap" id="composerWrap">
+      <div class="composer annot">
+        <span class="annot-tag">小增强 · 能力可见</span>
+        <div class="composer-cap">
+          <span class="cap-label">能力</span>
+          <button class="cap"><span class="dot"></span>知识检索</button>
+          <button class="cap"><span class="dot"></span>表格工具</button>
+          <button class="cap"><span class="dot"></span>深度研究</button>
+        </div>
+        <div class="composer-main">
+          <textarea rows="1" aria-label="输入消息" placeholder="继续追问，或说明想改哪里"></textarea>
+          <button class="btn btn-primary">发送</button>
+        </div>
+        <div class="composer-hint">ENTER 发送 · SHIFT + ENTER 换行 · 引用文件可直接拖入</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  var steps = [
+    {state:'done',title:'解析问题',time:'0.4s',desc:'识别任务类型：多源核对 + 文档生成。',tool:''},
+    {state:'done',title:'检索知识',time:'2.1s',desc:'命中台账与 3 份合同，共 4 个证据片段。',tool:'knowledge.search'},
+    {state:'done',title:'交叉核对',time:'6.8s',desc:'按约定交期比对实际入库时间，标记 4 项异常。',tool:'table.compare'},
+    {state:'active',title:'生成简报',time:'进行中',desc:'按「异常—依据—建议」三段成文，写入处置建议。',tool:'document.create'},
+    {state:'pending',title:'自检与交付',time:'待执行',desc:'核对证据引用是否落在原文，检查文档可读性。',tool:''}
+  ];
+  function renderSteps(target){
+    document.getElementById(target).innerHTML = steps.map(function(s){
+      var mark = s.state==='done' ? '✓' : (s.state==='active' ? '●' : '·');
+      return '<div class="step '+s.state+'">'+
+        '<span class="node">'+mark+'</span>'+
+        '<div class="step-title">'+s.title+'<span class="step-time">'+s.time+'</span></div>'+
+        '<div class="step-desc">'+s.desc+'</div>'+
+        (s.tool ? '<span class="tool-chip">TOOL · '+s.tool+'</span>' : '')+
+      '</div>';
+    }).join('');
+  }
+  renderSteps('traceStepsBefore');
+  renderSteps('traceStepsAfter');
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.chat-tab'));
+  var thread = document.getElementById('thread');
+  var traceOnly = document.getElementById('traceOnly');
+  var panel = document.getElementById('tracePanel');
+  var composer = document.getElementById('composerWrap');
+  var mode = 'after';
+
+  function applyMode(next){
+    mode = next;
+    document.querySelectorAll('.prototype-switch button').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.mode === next));
+    });
+    var before = next === 'before';
+    document.getElementById('chatTabs').hidden = !before;
+    panel.hidden = before;
+    composer.hidden = before;
+    if(before){
+      setTab('chat');
+    }else{
+      tabs.forEach(function(t){ t.setAttribute('aria-selected','false'); });
+      thread.hidden = false; traceOnly.hidden = true;
+    }
+  }
+  function setTab(which){
+    tabs.forEach(function(t){ t.setAttribute('aria-selected', String(t.dataset.tab === which)); });
+    thread.hidden = which !== 'chat';
+    traceOnly.hidden = which !== 'trace';
+  }
+  tabs.forEach(function(t){ t.addEventListener('click', function(){ setTab(t.dataset.tab); }); });
+  document.querySelectorAll('.prototype-switch button').forEach(function(b){
+    b.addEventListener('click', function(){ applyMode(b.dataset.mode); });
+  });
+
+  var collapsed = false;
+  document.getElementById('collapseBtn').addEventListener('click', function(){
+    collapsed = !collapsed;
+    panel.classList.toggle('is-collapsed', collapsed);
+    this.setAttribute('aria-label', collapsed ? '展开轨迹面板' : '折叠轨迹面板');
+    this.title = collapsed ? '展开轨迹面板' : '折叠轨迹面板';
+  });
+
+  document.querySelectorAll('.round').forEach(function(r){
+    r.addEventListener('click', function(){
+      var group = r.parentElement;
+      group.querySelectorAll('.round').forEach(function(x){
+        x.setAttribute('aria-current','false');
+        x.setAttribute('aria-selected','false');
+      });
+      r.setAttribute('aria-current','true');
+      r.setAttribute('aria-selected','true');
+    });
+  });
+
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function(){
+    var dark = document.documentElement.classList.toggle('theme-dark');
+    themeBtn.textContent = dark ? '浅色' : '深色';
+  });
+})();
+</script>
+</body>
+</html>
