@@ -696,6 +696,7 @@ export const messages = {
   'chat.view.trajectory_open': { zh: '展开实时轨迹', en: 'Show live trajectory' },
   'chat.view.trajectory_close': { zh: '收起实时轨迹', en: 'Hide live trajectory' },
   'chat.view.trajectory_empty': { zh: '本次会话暂无处理过程', en: 'No process steps in this session yet' },
+  'chat.view.trajectory_sparse': { zh: '轮次已就绪，展开可查看详细步骤', en: 'Rounds ready — expand to view detailed steps' },
   'chat.view.trajectory_round': { zh: '第 {index} 轮', en: 'Round {index}' },
   // Session replay (043): timeline, focus and step drill-down.
   'chat.view.replay_timeline': { zh: '时间轴', en: 'Timeline' },

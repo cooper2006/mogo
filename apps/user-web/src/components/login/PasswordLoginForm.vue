@@ -138,7 +138,7 @@ async function submit() {
 
     <button
       type="submit"
-      class="min-h-[44px] w-full rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+      class="min-h-[44px] w-full rounded-2xl bg-[var(--mg-brand)] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--mg-brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mg-brand)]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
       :disabled="isSubmitting || (pendingSelection && !selectedTenantId)"
     >
       {{ isSubmitting ? t('phase.verifying') : pendingSelection ? t('login.btn_enter_org') : t('login.password_submit') }}

@@ -3658,6 +3658,7 @@ const chatPaneActions: AppChatPaneActions = {
             <template #default="{ pane }">
             <div class="flex h-full w-full flex-col">
             <ChatViewTabs
+              v-if="pane.sessionId && pane.messages.length"
               :view="pane.activeView"
               @update:view="(view: 'chat' | 'trajectory') => chatRuntime.setPaneView(pane.key, view)"
             >

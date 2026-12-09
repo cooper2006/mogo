@@ -240,6 +240,13 @@ onBeforeUnmount(() => {
         <template v-if="isExpanded(round.key)">
           <ExecutionViewV3 :store="round.store" :live="round.live" />
 
+          <p
+            v-if="stepsOf(round).length === 0"
+            class="mt-2 text-xs text-gray-400"
+          >
+            {{ t('chat.view.trajectory_sparse') }}
+          </p>
+
           <div v-if="focusedKey === round.key" class="mt-3 border-t border-gray-100 pt-3">
             <p class="mb-1 text-xs font-medium text-gray-500">
               {{ t('chat.view.replay_steps', { count: stepsOf(round).length }) }}

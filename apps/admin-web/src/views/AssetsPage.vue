@@ -335,9 +335,9 @@ onMounted(loadAll);
 }
 
 /* 网格卡表面统一走 base.css 的 .mg-grid-card（10px 圆角 + shadow-sm），
- * 此处只补网格卡基准留白（14px / gap 10 / min-height 188）与 hover 抬升。 */
+ * 此处只补网格卡基准留白（14px / gap 10）与 hover 抬升。
+ * min-height 已移除——内容较少时卡片不再强制留白，密度更紧凑。 */
 .asset-card {
-  min-height: var(--mg-density-card-min-height);
   padding: var(--mg-density-card-padding);
   gap: var(--mg-density-card-gap);
   transition:

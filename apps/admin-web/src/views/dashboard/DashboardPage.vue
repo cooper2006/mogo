@@ -1479,7 +1479,7 @@ onMounted(() => {
 
 .table-row {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) 150px 74px 88px 70px;
+  grid-template-columns: minmax(200px, 1fr) 180px 74px 88px 70px;
   gap: 12px;
   align-items: center;
   min-height: 52px;
@@ -1534,6 +1534,10 @@ onMounted(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 窄屏（≤768px）下模型列隐藏，无需特殊处理。
+ * 桌面端 150px 宽度不够显示完整模型路径（如 lmd/MiniMax/MiniMax-M2），
+ * 鼠标悬停可通过 :title 查看全名。 */
 
 /* 待办按原型的「列表行」呈现：分行走分隔线，不再每项套一层卡片 */
 .todo-list {

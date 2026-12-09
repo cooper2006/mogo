@@ -52,6 +52,7 @@ const emit = defineEmits<{
 <template>
   <div class="flex h-full w-full flex-col">
     <ChatViewTabs
+      v-if="props.pane.sessionId && props.pane.messages.length"
       :view="props.pane.activeView"
       @update:view="(view) => emit('update:view', view)"
     >

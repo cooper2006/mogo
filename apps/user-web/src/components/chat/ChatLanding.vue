@@ -9,6 +9,23 @@ type ChatLandingSession = {
   time: string
 }
 
+/**
+ * 占位符/自动生成标题的轻量美化。
+ * 匹配 {date}、{date_time}、{time} 等模板变量残留，以及「早期提醒·2026-12-01」
+ * 这类纯日期尾巴，让首页展示更干净。
+ */
+function polishSessionTitle(raw: string): string {
+  const title = raw.trim()
+  if (!title) return t('app.sidebar.new_chat')
+  // 去除 {占位符} 残留
+  let polished = title.replace(/\{[\w]+\}/g, '').replace(/\s{2,}/g, ' ').trim()
+  // 纯日期尾巴（如「早期提醒·2026-12-01」→ 只保留「早期提醒」）
+  polished = polished.replace(/[·\s]\d{4}[-/]\d{2}[-/]\d{2}(\s\d{2}:\d{2})?$/, '').trim()
+  if (!polished) return t('app.sidebar.new_chat')
+  // 超过 32 字截断
+  return polished.length > 32 ? `${polished.slice(0, 32).trimEnd()}…` : polished
+}
+
 const props = defineProps<{
   displayName: string
   recentSessions: ChatLandingSession[]
@@ -101,7 +118,7 @@ const quickCards = computed(() => [
           @click="emit('open-session', session.id)"
         >
           <span class="chat-landing__recent-icon" v-html="promptGuideIcons.qa"></span>
-          <span class="chat-landing__recent-title">{{ session.title }}</span>
+          <span class="chat-landing__recent-title">{{ polishSessionTitle(session.title) }}</span>
           <span class="chat-landing__recent-time">{{ session.time }}</span>
           <svg
             class="chat-landing__recent-arrow"
@@ -129,6 +146,8 @@ const quickCards = computed(() => [
   max-width: 880px;
   margin: 0 auto;
   padding: var(--mg-space-8) var(--mg-space-4) 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .chat-landing__hello {
@@ -153,7 +172,7 @@ const quickCards = computed(() => [
 }
 
 .chat-landing__quick {
-  margin: var(--mg-space-6) 0 var(--mg-space-8);
+  margin: var(--mg-space-6) 0 var(--mg-space-6);
 }
 .chat-landing--guide-open .chat-landing__quick {
   margin-bottom: var(--mg-space-3);
@@ -246,7 +265,7 @@ const quickCards = computed(() => [
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-bottom: var(--mg-space-8);
+  padding-bottom: var(--mg-space-4);
 }
 
 .chat-landing__recent-item {
