@@ -6,7 +6,9 @@
 
 ## 〇、Kiri builder 口径（2026-11-24，官方文档 docs.runkiri.com/docker/builds/）
 
-- **docker context 已迁移到 `dory`**（2026-11-24 用户确认；kiri 仍可用但默认 context 已切）。
+- **2026-12-09 实测 context = `colima`**（`docker context show`），且 `docker ps` 能看到 `mogo-user-web-1` → 当前实际运行引擎是 colima。
+  **构建前先 `docker context show`，以实测为准，不要凭记忆切 dory/kiri。**
+- **docker context 曾迁移到 `dory`**（2026-11-24 用户确认；kiri 仍可用但默认 context 已切）。
   - 当前默认 context = `dory`（`unix:///Users/cooper/.dory/dory.sock`）；`kiri`（`unix:///Users/cooper/.kiri/run/docker.sock`）仍在。
   - **构建/容器操作都基于 dory**，不要再默认 `docker context use kiri`。dory 下的 buildkit 容器名需单独确认（不再用 kiri-build0）。
   - 查 builder 仍看 `~/.docker/buildx/instances/` + `docker ps --filter name=buildx_buildkit`。
