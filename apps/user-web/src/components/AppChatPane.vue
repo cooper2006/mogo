@@ -69,7 +69,10 @@ const emit = defineEmits<{
       </template>
     </ChatViewTabs>
     <div class="relative min-h-0 flex-1">
-      <div v-show="props.pane.activeView !== 'trajectory'" class="h-full w-full">
+      <div
+        class="h-full w-full"
+        :class="{ 'lg:w-[calc(100%-320px)]': props.pane.activeView === 'trajectory' }"
+      >
         <ChatWindow
           v-bind="$attrs"
           :initial-messages="props.pane.messages"
@@ -108,8 +111,26 @@ const emit = defineEmits<{
           :agent-policy="props.agentPolicy"
         />
       </div>
-      <div v-show="props.pane.activeView === 'trajectory'" class="absolute inset-0">
-        <SessionTrajectoryView :messages="props.pane.messages" />
+      <!-- 实时轨迹：>=1024px 常驻右侧并排，窄屏保持覆盖式。 -->
+      <div
+        v-show="props.pane.activeView === 'trajectory'"
+        class="mg-trajectory-sidecar absolute inset-0 z-10 flex flex-col lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[320px]"
+      >
+        <div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-2">
+          <span class="text-sm font-semibold text-gray-900">{{ t('chat.view.trajectory') }}</span>
+          <button
+            type="button"
+            class="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-blue-600"
+            :aria-label="t('chat.view.trajectory_close')"
+            :title="t('chat.view.trajectory_close')"
+            @click="emit('update:view', 'chat')"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+        </div>
+        <div class="min-h-0 flex-1">
+          <SessionTrajectoryView :messages="props.pane.messages" />
+        </div>
       </div>
     </div>
   </div>

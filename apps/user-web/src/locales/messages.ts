@@ -693,6 +693,8 @@ export const messages = {
   // Session-level view tabs (028): conversation vs trajectory.
   'chat.view.chat': { zh: '对话', en: 'Chat' },
   'chat.view.trajectory': { zh: '轨迹', en: 'Trajectory' },
+  'chat.view.trajectory_open': { zh: '展开实时轨迹', en: 'Show live trajectory' },
+  'chat.view.trajectory_close': { zh: '收起实时轨迹', en: 'Hide live trajectory' },
   'chat.view.trajectory_empty': { zh: '本次会话暂无处理过程', en: 'No process steps in this session yet' },
   'chat.view.trajectory_round': { zh: '第 {index} 轮', en: 'Round {index}' },
   // Session replay (043): timeline, focus and step drill-down.

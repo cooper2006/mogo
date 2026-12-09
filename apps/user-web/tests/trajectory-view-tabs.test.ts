@@ -56,27 +56,35 @@ test('runtime store owns the per-pane view tab', () => {
 })
 
 // ---- contract: App mounts the switcher and keeps ChatWindow mounted ----
-test('App mounts the tab switcher for both views', () => {
+// 2026-12-09 incremental: the conversation stays mounted while the trajectory
+// is a sidecar beside it (was: mutually exclusive full-screen views). The
+// `activeView` contract itself is unchanged — 'trajectory' now means "sidecar
+// expanded" instead of "conversation replaced".
+test('App mounts the tab switcher and a sidecar trajectory', () => {
   assert.match(app, /<ChatViewTabs/, 'the tab switcher must be mounted per pane')
   assert.match(app, /chatRuntime\.setPaneView\(pane\.key, view\)/, 'the switcher must drive pane state')
   assert.match(app, /<SessionTrajectoryView/, 'the trajectory view must be mounted')
-  assert.match(app, /v-show="pane\.activeView !== 'trajectory'"/, 'the conversation view toggles by pane state')
-  assert.match(app, /v-show="pane\.activeView === 'trajectory'"/, 'the trajectory view toggles by pane state')
+  assert.match(app, /v-show="pane\.activeView === 'trajectory'"/, 'the sidecar toggles by pane state')
   assert.doesNotMatch(app, /v-if="pane\.activeView/, 'views must toggle with v-show, never v-if (FR-007)')
+  assert.match(app, /mg-trajectory-sidecar/, 'the sidecar must carry the token-based semantic class')
+  assert.match(app, /lg:w-\[320px\]/, 'the sidecar must be side-by-side at desktop width')
+  assert.match(app, /lg:w-\[calc\(100%-320px\)\]/, 'the conversation must yield width to the sidecar')
 
   // Regression guard (found by the 2026-10-15 visual check): `v-show` placed on
   // an async component (defineAsyncComponent) is silently dropped once the
   // component resolves, because the async placeholder vnode gets replaced and the
-  // directive lives on the outer vnode. The views then never hide. Both
-  // components must therefore be wrapped in a plain div that carries the v-show.
+  // directive lives on the outer vnode. The trajectory must therefore be wrapped
+  // in a plain div carrying the v-show. ChatWindow is now always mounted, so it
+  // must carry no v-show at all.
   const chatWindowBlock = app.slice(app.indexOf('<ChatWindow'), app.indexOf('/>', app.indexOf('<ChatWindow')) + 2)
   const trajectoryBlock = app.slice(
     app.indexOf('<SessionTrajectoryView'),
     app.indexOf('/>', app.indexOf('<SessionTrajectoryView')) + 2,
   )
-  assert.doesNotMatch(chatWindowBlock, /v-show=/, 'v-show must not sit on the async ChatWindow component')
+  assert.doesNotMatch(chatWindowBlock, /v-show=/, 'the always-mounted ChatWindow must not carry v-show')
   assert.doesNotMatch(trajectoryBlock, /v-show=/, 'v-show must not sit on the async trajectory component')
-  assert.match(app, /<div v-show="pane\.activeView !== 'trajectory'"/, 'a plain wrapper div must carry the v-show')
+  const sidecarBlock = app.slice(app.indexOf('<div\n              v-show="pane.activeView'), app.indexOf('<SessionTrajectoryView'))
+  assert.match(sidecarBlock, /v-show="pane\.activeView === 'trajectory'"/, 'a plain wrapper div must carry the v-show')
 })
 
 // ---- contract: the trajectory view reuses the shared store, read-only ----

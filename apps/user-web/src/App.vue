@@ -3675,7 +3675,10 @@ const chatPaneActions: AppChatPaneActions = {
               </template>
             </ChatViewTabs>
             <div class="relative min-h-0 flex-1">
-            <div v-show="pane.activeView !== 'trajectory'" class="h-full w-full">
+            <div
+              class="h-full w-full"
+              :class="{ 'lg:w-[calc(100%-320px)]': pane.activeView === 'trajectory' }"
+            >
             <ChatWindow
               :initial-messages="pane.messages"
               :session-id="pane.sessionId || undefined"
@@ -3740,10 +3743,28 @@ const chatPaneActions: AppChatPaneActions = {
               @open-code-file="openCodeFile"
             />
             </div>
-            <div v-show="pane.activeView === 'trajectory'" class="absolute inset-0">
-            <SessionTrajectoryView
-              :messages="pane.messages"
-            />
+            <!-- 实时轨迹：>=1024px 常驻右侧并排，窄屏保持覆盖式，避免挤压对话区。 -->
+            <div
+              v-show="pane.activeView === 'trajectory'"
+              class="mg-trajectory-sidecar absolute inset-0 z-10 flex flex-col lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[320px]"
+            >
+              <div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-2">
+                <span class="text-sm font-semibold text-gray-900">{{ t('chat.view.trajectory') }}</span>
+                <button
+                  type="button"
+                  class="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-blue-600"
+                  :aria-label="t('chat.view.trajectory_close')"
+                  :title="t('chat.view.trajectory_close')"
+                  @click="chatRuntime.setPaneView(pane.key, 'chat')"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                </button>
+              </div>
+              <div class="min-h-0 flex-1">
+                <SessionTrajectoryView
+                  :messages="pane.messages"
+                />
+              </div>
             </div>
             </div>
             </div>
@@ -4103,6 +4124,22 @@ const chatPaneActions: AppChatPaneActions = {
 </template>
 
 <style>
+/* ===== 实时轨迹侧栏（028 增量：从互斥 tab 改为常驻并排）=====
+ * 颜色/阴影全部走 mg-* 令牌，深浅主题自动跟随；不写硬编码色值。 */
+.mg-trajectory-sidecar {
+  background: var(--mg-bg-surface);
+  border-left: 1px solid var(--mg-border);
+  box-shadow: var(--mg-shadow-panel-left);
+}
+.mg-trajectory-sidecar .custom-scrollbar {
+  scrollbar-color: var(--mg-scrollbar-thumb) transparent;
+}
+/* 轨迹原本为整屏设计（max-w-4xl / p-6），侧栏内收紧留白避免内容被压窄 */
+.mg-trajectory-sidecar .max-w-4xl {
+  max-width: none;
+  padding: var(--mg-space-3);
+}
+
 /* ===== 侧栏导航语义类（界面重设计方案 §4.2）=====
  * 取代散落的 Tailwind 硬编码色（bg-white / text-blue-700 / text-gray-700）。
  * 全部走 mg-* 令牌，深浅主题自动跟随，不需在 style.css 兼容层逐个补类。 */
