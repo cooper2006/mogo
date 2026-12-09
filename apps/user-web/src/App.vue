@@ -4134,10 +4134,33 @@ const chatPaneActions: AppChatPaneActions = {
 .mg-trajectory-sidecar .custom-scrollbar {
   scrollbar-color: var(--mg-scrollbar-thumb) transparent;
 }
-/* 轨迹原本为整屏设计（max-w-4xl / p-6），侧栏内收紧留白避免内容被压窄 */
+/* 轨迹原本为整屏设计（max-w-4xl / p-6），侧栏内收紧留白避免内容被压窄。
+   Tailwind 的 md:p-6 写在元素 class 上、特异性更高，必须 !important 才盖得住；
+   否则 24px padding 会撑出横向滚动条。allowlist: important */
 .mg-trajectory-sidecar .max-w-4xl {
-  max-width: none;
-  padding: var(--mg-space-3);
+  max-width: none !important;
+  padding: var(--mg-space-3) !important;
+}
+/* 侧栏内禁止任何横向滚动：窄列里步骤/工具 chip 换行即可，不该出现底部横条 */
+.mg-trajectory-sidecar .custom-scrollbar {
+  overflow-x: hidden !important;
+}
+/* 侧栏滚动条常驻但更轻 */
+.mg-trajectory-sidecar .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--mg-scrollbar-thumb);
+}
+/* 主对话区滚动条默认隐去、hover 才显现：并排时不再两条竖条同时抢眼 */
+.mg-thread-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+.mg-thread-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: var(--mg-scrollbar-thumb);
+}
+.mg-thread-scroll {
+  scrollbar-color: transparent transparent;
+}
+.mg-thread-scroll:hover {
+  scrollbar-color: var(--mg-scrollbar-thumb) transparent;
 }
 
 /* ===== 侧栏导航语义类（界面重设计方案 §4.2）=====

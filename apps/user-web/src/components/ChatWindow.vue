@@ -2239,7 +2239,7 @@ function formatErrorMessage(raw: string): string {
     <div
       ref="messagesContainer"
       @scroll="handleScroll"
-      class="flex-1 overflow-y-auto w-full custom-scrollbar"
+      class="flex-1 overflow-y-auto w-full custom-scrollbar mg-thread-scroll"
       style="overflow-anchor: none;"
     >
       <ChatLanding
