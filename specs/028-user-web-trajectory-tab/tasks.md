@@ -35,3 +35,16 @@
 
 - 只 `git add` 本特性文件（T001–T007 列出的路径），**不**用 `git add -A`
 - 工作区存在其他会话在途改动（`apps/user-web/pnpm-lock.yaml`、`apps/user-web/tests/code-platform-contract.test.ts` 等），一律不碰
+
+## Phase 5: 2026-12-09 增量——实时轨迹侧栏化（提交 `559defad` / `669bef2d`）
+
+> 背景：用户反馈互斥 tab 下「边看回复边核对执行步骤」需来回切换；原型验证后确认改为常驻侧栏，保留 `--mg-*` 视觉语言与 `activeView` 契约。
+
+- [x] T011 [US1] `App.vue` slot 渲染路径：对话 div 去掉 `v-show` 常驻挂载；轨迹改为 `.mg-trajectory-sidecar`（`absolute inset-0 z-10`，`lg:` 起 320px 右侧并排、对话让宽 `lg:w-[calc(100%-320px)]`），加侧栏头 + 关闭按钮 + token 化全局样式
+- [x] T012 [US1] `AppChatPane.vue`（`AppChatPanes` 默认实现）同步 T011 结构，避免两条渲染路径漂移
+- [x] T013 [US1] `ChatViewTabs.vue` 轨迹按钮改 toggle（再点 emit `'chat'`）；仅轨迹按钮按展开态切换 `trajectory_open/close` aria-label；保留 tablist / aria-selected 契约
+- [x] T014 [FR-008] `messages.ts` 新增 `chat.view.trajectory_open/close` 双语；`tests/trajectory-view-tabs.test.ts` 更新为 sidecar 契约（对话常驻、轨迹 v-show 在外层 div、保留 async 组件无 v-show 保护），9/9 通过
+- [x] T015 [SC-005] 滚动条优化（`669bef2d`）：侧栏 `max-width/padding` 用 `!important` 覆写 Tailwind `md:p-6`、`overflow-x: hidden` 消除横向溢出；`ChatWindow.vue` 消息容器加 `mg-thread-scroll`（默认透明、hover 显现）
+- [x] T016 验证：`check_design_tokens.mjs --strict` 0 error/warn；`vue-tsc` exit 0；`test:trajectory-tabs` 9/9；`npm run build` 成功；Edge headless 真实账号（zhujunfeng / admin）实测开→合→再开、同屏布局、横向溢出 0
+
+**增量纪律**：只暂存本轮 6 个文件（`App.vue` / `AppChatPane.vue` / `ChatViewTabs.vue` / `messages.ts` / `trajectory-view-tabs.test.ts` / `ChatWindow.vue`）；`docs/design-proposals/` 两份原型另行归档提交（`65c6528c`），不混入本特性。

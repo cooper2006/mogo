@@ -101,9 +101,9 @@
 - **FR-003**: 用户 MUST 能对任一步骤（item）下钻，查看其输入、输出与耗时；耗时格式化与运行中实时滚动 MUST 复用 `domain/runTiming.ts` 既有口径。
 - **FR-004**: 下钻面板的成本行 MUST 降权展示：事件流含成本数据才渲染，否则不渲染且 MUST NOT 伪造数值（035 未落地时的既定行为）。
 - **FR-005**: 轨迹 tab MUST 在会话生成过程中实时更新（新轮次/步骤即时出现），且用户的跳转/下钻操作 MUST NOT 中断流式生成（延续 028 FR-006/FR-007）。
-- **FR-006**: 对话 tab MUST 零回归：`ChatWindow.vue` 零改动，028 的全部验收（tab 切换、pane 独立、空态、无网络请求）继续成立。
+- **FR-006**: 对话 tab MUST 零回归：`ChatWindow.vue` 零改动，028 的全部验收（tab 切换、pane 独立、空态、无网络请求）继续成立。**（2026-12-09 更正）** 侧栏化后 `ChatWindow.vue` 仅增滚动条语义类 `mg-thread-scroll`，组件实现/props/业务行为零改动；见文末跨特性更正。
 - **FR-007**: Stage 1 实现 MUST 为纯前端：`services/` 目录零改动（零后端接口、零新查询）。
-- **FR-008**: 双 tab 共存 MUST 延续 028 机制：`v-show` 切换（`App.vue:2656-2720`）+ pane 级 `activeView`（`useChatRuntimeStore.ts:104-107`）。
+- **FR-008**: 双 tab 共存 MUST 延续 028 机制：`v-show` 切换（`App.vue:2656-2720`）+ pane 级 `activeView`（`useChatRuntimeStore.ts:104-107`）。**（2026-12-09 更正）** 形态改为「对话常驻 + 轨迹侧栏 `v-show` 落在外层 div」，pane 级 `activeView` 契约不变；见文末跨特性更正。
 - **FR-009**: 回放焦点状态（当前轮 + 展开步骤集合）MUST 为轨迹 tab 组件局部态：不写入 store、不持久化、不污染对话 tab。
 - **FR-010**: Stage 2（真回放）MUST 仅以预研结论 + 接口预留形式存在：不得为实现 Stage 2 而破坏性变更 V3 事件流结构（`domain/protocol.ts`）；任何 Stage 2 立项须走新 spec。
 
@@ -120,7 +120,7 @@
 
 - **SC-001**: 任一会话可在轨迹 tab 内跳转到任意轮次并看到当轮完整上下文（输入/输出/工具调用/知识命中），跳转响应为纯前端计算、无网络请求。
 - **SC-002**: 每个步骤可下钻看到输入/输出/耗时；成本行仅在数据存在时出现（老会话零成本行）。
-- **SC-003**: 028 既有对话 tab 零回归：`ChatWindow.vue` 零 diff，`pnpm test` 全绿。
+- **SC-003**: 028 既有对话 tab 零回归：`ChatWindow.vue` 零 diff，`pnpm test` 全绿。**（2026-12-09 更正）** 唯一 diff 为滚动条语义类 `mg-thread-scroll`；`pnpm test` 与 `test:trajectory-tabs` 9/9 全绿。
 - **SC-004**: `vue-tsc` + `vite build`（user-web）通过。
 - **SC-005**: Stage 1 全前端改动：`git diff --stat services/` 为空；Stage 2 预研结论记录在 plan.md，接口预留不破坏事件流结构（`domain/protocol.ts` 零 diff）。
 
@@ -169,3 +169,19 @@
 - 不做审批交互（延续 028：审批留在对话 tab，轨迹 tab 只读）。
 - 不持久化回放焦点（pane/组件内存态，刷新回默认）。
 - 不做单步事件级独立回放（定位单位是轮，不是步）。
+
+## 跨特性更正：028 侧栏化对 043 契约的影响（2026-12-09）
+
+> 本节不改动 043 的历史验收记录（上述「零 diff / v-show 双 tab」陈述在 043 交付当时成立），只登记 028 于 2026-12-09 增量迭代后的**当前口径**，避免后续读者按旧契约误判。
+
+**背景**：028 在 `559defad` 将轨迹从互斥全屏 tab 改为「对话常驻 + 右侧 320px 并排侧栏」，`669bef2d` 收敛滚动条。043 的回放能力（`TrajectoryTimeline.vue`、`SessionTrajectoryView.vue` 的时间轴/聚焦/下钻）**完全未改**，仍在新侧栏内正常工作；变化的是承载形态与三条边界声明。
+
+| 043 原陈述 | 当前口径（2026-12-09 起） |
+|---|---|
+| 「延续 028 的 `v-show` 双 tab 与 pane 级状态」（决策表第 3 项、FR-008、plan.md §11） | 改为「对话常驻挂载 + 轨迹侧栏由 `activeView` 控制显隐」；pane 级状态与 `'chat' \| 'trajectory'` 枚举**不变**，回放焦点仍为组件局部态 |
+| 「`ChatWindow.vue` 零改动 / 零 diff」（FR-006、SC-003、R-11、T010/T017） | 例外登记：`ChatWindow.vue` 新增 `mg-thread-scroll` 语义类（滚动条默认透明、hover 显现），**组件实现与 props 零改动、业务行为零变化**。符合 R-11「若确需在 ChatWindow 内加插槽须登记例外」的纪律——此处为非插槽的纯样式类，已同步 028 spec |
+| 「`App.vue:2656-2720` v-show 双视图」（背景事实、R-10 行号） | 行号已随迭代漂移，验收继续「不依赖行号」；当前形态见 028 spec §落地更正与 `App.vue` 的 `.mg-trajectory-sidecar` |
+
+**不变项**（043 依赖继续成立）：`SessionTrajectoryView.vue` / `ExecutionViewV3.vue` / `domain/trajectoryRounds.ts` / `domain/protocol.ts` / `domain/runTiming.ts` / `TrajectoryTimeline.vue` / `StepDrilldownPanel.vue` 零改动；回放焦点局部态、只读边界、零后端、`services/` 零改动均保持。
+
+**回归验证**：`test:trajectory-tabs` 9/9、`vue-tsc` exit 0、`npm run build` 成功；真实账号浏览器实测轨迹侧栏开→合→再开、横向溢出 0。
