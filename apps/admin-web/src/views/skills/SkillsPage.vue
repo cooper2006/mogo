@@ -621,19 +621,12 @@ onMounted(() => {
   margin: 0 0 0;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
 }
 
 .list-card :deep(.n-card__content) {
   height: 100%;
   display: flex;
   flex-direction: column;
-}
-
-.metric-card {
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: var(--mg-shadow-xs);
 }
 
 .metric-main {

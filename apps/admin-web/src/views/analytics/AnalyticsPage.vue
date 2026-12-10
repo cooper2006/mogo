@@ -862,6 +862,7 @@ watch(
   overflow: hidden;
   color: #fff;
   box-shadow: var(--mg-shadow-floating);
+  border: 0;
 }
 
 .metric-card :deep(.n-card__content) {
@@ -936,7 +937,6 @@ watch(
   margin: 0;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
 }
 
 .list-card :deep(.n-card__content) {

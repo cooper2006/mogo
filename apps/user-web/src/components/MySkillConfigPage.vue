@@ -2812,8 +2812,7 @@ watch(() => [props.userId, props.tenantId], () => {
   height: auto;
 }
 
-.shell-panel,
-.shell-card {
+.shell-panel {
   border: 1px solid var(--mg-border);
   border-radius: 12px;
   background: var(--mg-bg-surface);

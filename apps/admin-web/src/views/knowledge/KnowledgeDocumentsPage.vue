@@ -1691,9 +1691,6 @@ watch(documents, syncProcessingPoll, { deep: true });
 
 .metric-card {
   position: relative;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: var(--mg-shadow-xs);
 }
 
 .metric-main {

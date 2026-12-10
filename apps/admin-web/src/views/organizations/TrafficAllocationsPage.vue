@@ -864,12 +864,6 @@ onMounted(async () => {
   gap: var(--mg-density-grid-gap);
 }
 
-.metric-card {
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
-  box-shadow: var(--mg-shadow-xs);
-}
-
 .metric-main {
   display: flex;
   gap: 12px;
@@ -916,7 +910,6 @@ onMounted(async () => {
   margin: 0 0 0;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
   box-shadow: var(--mg-shadow-card);
 }
 

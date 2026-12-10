@@ -31,12 +31,6 @@
   flex-direction: column;
 }
 
-.metric-card {
-  border: 1px solid #e6ebf5;
-  background: #fff;
-  box-shadow: var(--mg-shadow-raised);
-}
-
 .metric-main {
   display: flex;
   align-items: flex-start;

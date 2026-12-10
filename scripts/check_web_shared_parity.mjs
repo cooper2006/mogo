@@ -107,6 +107,34 @@ const SHARED_PAIRS = [
   },
 ];
 
+/**
+ * 两端 base.css 里必须逐字相同的样式片段（按选择器定位整块）。
+ *
+ * 为什么不整份比对 base.css：两端页面容器类本就不同（admin 有 .mg-page--wide /
+ * .page-stack / .mg-page--flush，user 有 .app-view-page），差异约 600 行，整份
+ * 同源既不现实也会误报。但表格基础样式与通用卡面属于跨端必须一致的部分，
+ * 因此按选择器逐块校验。
+ *
+ * 只登记当前已逐字相同的片段。.shell-card 刻意未登记：admin 端是 flex column
+ * 容器（含 display:flex / flex-direction:column / min-width:0），user 端是块级
+ * 容器，属两端布局差异而非漂移。
+ */
+const SHARED_FRAGMENTS = {
+  admin: 'apps/admin-web/src/styles/base.css',
+  user: 'apps/user-web/src/styles/base.css',
+  selectors: [
+    '.n-data-table .n-data-table-th',
+    '.n-data-table .n-data-table-td',
+    '.n-data-table .n-data-table-tr:hover .n-data-table-td',
+    '.n-data-table-td,',
+    '.n-data-table td.num,',
+    '.mg-table-actions',
+    '.mg-grid-card',
+    '.list-card',
+    '.metric-card',
+  ],
+};
+
 const SCAN_EXT_RE = /\.(vue|ts|css)$/;
 
 function abs(rel) {
@@ -119,6 +147,27 @@ function sha256(file) {
 
 function readLines(file) {
   return fs.readFileSync(file, 'utf8').split('\n');
+}
+
+/** 从 CSS 文本里按选择器提取整块（选择器行 + 配对右括号，逐字保留缩进）。 */
+function extractBlock(cssLines, selector) {
+  for (let i = 0; i < cssLines.length; i += 1) {
+    const text = cssLines[i].trim();
+    if (text !== selector && text !== `${selector} {`) continue;
+    const out = [];
+    let depth = 0;
+    let started = false;
+    for (let j = i; j < cssLines.length; j += 1) {
+      const line = cssLines[j];
+      if (!started && line.includes('{')) started = true;
+      out.push(line);
+      if (!started) continue;
+      depth += (line.match(/{/g) || []).length - (line.match(/}/g) || []).length;
+      if (depth === 0) break;
+    }
+    return out.join('\n');
+  }
+  return null;
 }
 
 /** 返回首个不同行的 1 基行号；完全相同返回 0。 */
@@ -199,6 +248,46 @@ for (const pair of SHARED_PAIRS) {
   );
 }
 
+// ---- base.css 片段同源校验 ----
+{
+  const adminFile = abs(SHARED_FRAGMENTS.admin);
+  const userFile = abs(SHARED_FRAGMENTS.user);
+  if (!fs.existsSync(adminFile) || !fs.existsSync(userFile)) {
+    report(
+      'error',
+      'base.css 片段校验：文件不存在',
+      [!fs.existsSync(adminFile) && SHARED_FRAGMENTS.admin, !fs.existsSync(userFile) && SHARED_FRAGMENTS.user]
+        .filter(Boolean)
+        .join('、'),
+    );
+  } else {
+    const adminLines = readLines(adminFile);
+    const userLines = readLines(userFile);
+    for (const selector of SHARED_FRAGMENTS.selectors) {
+      const adminBlock = extractBlock(adminLines, selector);
+      const userBlock = extractBlock(userLines, selector);
+      if (adminBlock === null || userBlock === null) {
+        const missing = [!adminBlock && 'admin', !userBlock && 'user'].filter(Boolean).join('、');
+        report(
+          'error',
+          `base.css 片段缺失（${missing}）：${selector}`,
+          '选择器被改名或删除；若确实下线，请同步更新本脚本的 SHARED_FRAGMENTS',
+        );
+        continue;
+      }
+      if (adminBlock === userBlock) continue;
+      const adminBlockLines = adminBlock.split('\n');
+      const userBlockLines = userBlock.split('\n');
+      const diffLine = firstDiffLine(adminBlockLines, userBlockLines);
+      report(
+        'error',
+        `base.css 片段两端已漂移：${selector}（块内第 ${diffLine} 行）`,
+        `admin: ${snippet(adminBlockLines[diffLine - 1])} ｜ user: ${snippet(userBlockLines[diffLine - 1])}\n       同步方式：以一端为准覆盖另一端该块，然后重跑本脚本`,
+      );
+    }
+  }
+}
+
 // ---- 未登记但两端已完全一致的同路径文件 ----
 const adminSnapshot = snapshot(APP_ROOTS[0]);
 const userSnapshot = snapshot(APP_ROOTS[1]);
@@ -259,11 +348,16 @@ if (listOnly) {
     console.log(`  admin: ${pair.admin}`);
     console.log(`  user : ${pair.user}`);
   }
+  console.log(`已登记的 base.css 同源样式片段：${SHARED_FRAGMENTS.selectors.length} 个选择器块`);
+  for (const selector of SHARED_FRAGMENTS.selectors) {
+    console.log(`- ${selector}`);
+  }
 } else if (json) {
   console.log(
     JSON.stringify(
       {
         pairs: SHARED_PAIRS.length,
+        fragments: SHARED_FRAGMENTS.selectors.length,
         errors: errors.length,
         warns: warns.length,
         findings,
@@ -275,7 +369,7 @@ if (listOnly) {
 } else {
   console.log('MOGO 两前端同源文件一致性校验（Shared Parity）');
   console.log('='.repeat(60));
-  console.log(`已登记 ${SHARED_PAIRS.length} 组必须逐字节相同的文件对。`);
+  console.log(`已登记 ${SHARED_PAIRS.length} 组必须逐字节相同的文件对，${SHARED_FRAGMENTS.selectors.length} 个 base.css 同源样式片段。`);
   if (!findings.length) {
     console.log('未发现问题。');
   }

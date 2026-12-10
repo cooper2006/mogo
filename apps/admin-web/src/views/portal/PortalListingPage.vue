@@ -356,7 +356,6 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
   margin: 0;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
 }
 
 .list-card :deep(.n-card__content) {

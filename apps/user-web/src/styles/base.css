@@ -360,16 +360,23 @@ body,
   box-shadow: var(--mg-shadow-sm);
 }
 
-/* ===== 列表卡 / 指标卡圆角口径（2026-11-27） =====
- * .list-card   = 列表容器卡 → --mg-radius-lg(14px)
- * .metric-card = 指标卡     → --mg-radius-md(10px)
- * 与 admin-web base.css 同源；页面 scoped 样式内不再复写 border-radius。 */
+/* ===== 列表卡 / 指标卡卡面口径（2026-11-27 定圆角，2026-12-10 补全卡面） =====
+ * .list-card   = 列表容器卡 → --mg-radius-lg(14px) + 卡内裁剪
+ * .metric-card = 指标卡     → bg / border / --mg-radius-md(10px) / --mg-shadow-xs
+ * 页面 scoped 样式内只写布局（padding / min-height / grid / flex），
+ * 不再复写背景、边框、圆角、阴影与 overflow；本节为唯一来源。
+ * 与 admin-web base.css 同源。 */
 .list-card {
+  min-width: 0;
+  overflow: hidden;
   border-radius: var(--mg-radius-lg);
 }
 
 .metric-card {
+  background: var(--mg-bg-surface);
+  border: 1px solid var(--mg-border);
   border-radius: var(--mg-radius-md);
+  box-shadow: var(--mg-shadow-xs);
 }
 
 /* =============================================================================

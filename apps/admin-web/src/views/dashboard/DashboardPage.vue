@@ -1383,8 +1383,6 @@ onMounted(() => {
 .metric-card {
   min-height: 132px;
   padding: 12px 16px;
-  border: 1px solid var(--mg-border);
-  background: var(--mg-bg-surface);
 }
 
 .metric-head {

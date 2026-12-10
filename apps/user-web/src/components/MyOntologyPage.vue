@@ -182,7 +182,6 @@ onMounted(load)
 .list-card {
   width: 100%;
   margin: 0;
-  overflow: hidden;
 }
 
 .list-card :deep(.n-card__content) {

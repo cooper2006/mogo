@@ -1675,7 +1675,6 @@ watch(() => orgFilters.value.keyword, () => {
   margin: 0;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
 }
 
 .step-overview {
@@ -1964,13 +1963,6 @@ watch(() => orgFilters.value.keyword, () => {
   height: 100%;
   display: flex;
   flex-direction: column;
-}
-
-.metric-card {
-  border: 1px solid var(--mg-border);
-  border-radius: var(--mg-radius-md);
-  background: var(--mg-bg-surface);
-  box-shadow: var(--mg-shadow-xs);
 }
 
 .metric-main {

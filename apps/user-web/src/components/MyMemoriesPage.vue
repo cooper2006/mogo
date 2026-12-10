@@ -347,12 +347,10 @@ async function requestPromote(row: MemoryItem) {
 <style scoped>
 .memories-page { display: grid; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; align-content: start; }
 .metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mg-density-grid-gap); }
-.metric-card { border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); box-shadow: var(--mg-shadow-xs); }
 .metric-label { color: var(--mg-text-2); font-size: 12px; line-height: 1.3; }
 .metric-value { color: var(--mg-text-1); font-size: 24px; font-weight: 600; line-height: 1.1; }
 .metric-value.danger { color: var(--mg-danger-text); }
 .metric-note { color: var(--mg-text-2); font-size: 12px; }
-.list-card { min-width: 0; }
 .hint { margin-bottom: 12px; }
 .filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .filter-left, .filter-right { flex-wrap: wrap; }

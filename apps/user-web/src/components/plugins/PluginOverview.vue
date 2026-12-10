@@ -27,7 +27,6 @@ const metrics = computed(() => [
 
 <style scoped>
 .metrics-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--mg-density-grid-gap)}
-.metric-card{border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-xs)}
 .metric-main{display:flex;align-items:flex-start;gap:12px}.metric-body{display:flex;flex-direction:column;gap:4px}
 .metric-icon{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center}
 .metric-icon :deep(svg){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
