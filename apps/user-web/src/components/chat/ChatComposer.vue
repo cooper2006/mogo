@@ -1091,7 +1091,7 @@ watch(() => props.allowSkills, (allowed) => {
       </div>
     </div>
   </div>
-  <n-modal v-model:show="organizationFeedbackVisible" preset="card" :title="selectedSkill?.name || 'Skill'" style="width:620px">
+  <n-modal v-model:show="organizationFeedbackVisible" preset="card" :title="selectedSkill?.name || 'Skill'" style="width:min(620px, calc(100vw - 32px))">
     <SkillFeedbackPanel v-if="selectedSkill?.sourceScope === 'organization'" resource-type="organization_skill" :resource-id="selectedSkill.id" />
   </n-modal>
 </template>

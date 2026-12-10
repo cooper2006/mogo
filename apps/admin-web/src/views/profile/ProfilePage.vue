@@ -1,5 +1,5 @@
 <template>
-  <div class="profile-page">
+  <div class="profile-page mg-page">
     <section class="profile-summary">
       <div class="avatar-editor">
         <button class="avatar-button" type="button" :disabled="uploadingAvatar" @click="openAvatarPicker">
@@ -351,7 +351,6 @@ onMounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
 }
 
 .profile-summary {

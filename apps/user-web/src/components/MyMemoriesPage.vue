@@ -74,7 +74,7 @@
 
     <MemoryDetailDialog v-model:show="detailVisible" :record="detailRecord" :projects="projects" />
 
-    <n-modal :show="editVisible" preset="card" :title="editingId ? t('编辑记忆') : t('新建记忆')" style="width: 520px" :bordered="false" @update:show="editVisible = $event">
+    <n-modal :show="editVisible" preset="card" :title="editingId ? t('编辑记忆') : t('新建记忆')" style="width: min(520px, calc(100vw - 32px))" :bordered="false" @update:show="editVisible = $event">
       <div class="field">
         <label class="field-label">{{ t('内容') }} <span class="required">*</span></label>
         <n-input v-model:value="form.content" type="textarea" :rows="4" :placeholder="t('记忆正文，服务端据此生成 L0/L1/L2 分层')" />

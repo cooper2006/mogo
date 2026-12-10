@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack user-page">
+  <div class="mg-page mg-page--wide user-page">
     <n-card class="user-card" :bordered="false" size="large">
       <div class="user-layout">
         <aside class="dept-panel">
@@ -136,7 +136,7 @@
     </n-card>
   </div>
 
-  <n-modal v-model:show="deptEditorVisible" preset="card" :title="deptEditorTitle" style="width: 520px">
+  <n-modal v-model:show="deptEditorVisible" preset="card" :title="deptEditorTitle" style="width: min(520px, calc(100vw - 32px))">
     <n-form :model="deptForm" label-placement="left" label-width="90">
       <n-form-item :label="t('部门名称')">
         <n-input v-model:value="deptForm.name" :placeholder="t('请输入部门名称')" />
@@ -156,7 +156,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="deptMoveVisible" preset="card" :title="t('移动部门')" style="width: 520px">
+  <n-modal v-model:show="deptMoveVisible" preset="card" :title="t('移动部门')" style="width: min(520px, calc(100vw - 32px))">
     <n-form :model="moveForm" label-placement="left" label-width="90">
       <n-form-item :label="t('目标上级')">
         <n-select v-model:value="moveForm.parentId" :options="moveDepartmentOptions" clearable :placeholder="t('根部门')" />
@@ -170,7 +170,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="userEditorVisible" preset="card" :title="userEditorTitle" style="width: 760px">
+  <n-modal v-model:show="userEditorVisible" preset="card" :title="userEditorTitle" style="width: min(760px, calc(100vw - 32px))">
     <n-form :model="userForm" label-placement="left" label-width="100">
       <EmployeeCredentialsFields
         v-model:login-name="userForm.loginName"
@@ -278,7 +278,7 @@
     @saved="handleBulkRolesSaved"
   />
 
-  <n-modal v-model:show="fieldManagerVisible" preset="card" :title="t('用户自定义字段')" style="width: 920px">
+  <n-modal v-model:show="fieldManagerVisible" preset="card" :title="t('用户自定义字段')" style="width: min(920px, calc(100vw - 32px))">
     <div class="toolbar compact-toolbar">
       <span class="section-muted">{{ t('固定字段外的扩展字段，动态渲染到用户资料。') }}</span>
       <n-button type="primary" size="small" @click="openCreateField">
@@ -294,7 +294,7 @@
     <n-data-table :columns="fieldColumns" :data="fieldDefs" :bordered="false" :pagination="{ pageSize: 8 }" />
   </n-modal>
 
-  <n-modal v-model:show="fieldEditorVisible" preset="card" :title="fieldEditorTitle" style="width: 620px">
+  <n-modal v-model:show="fieldEditorVisible" preset="card" :title="fieldEditorTitle" style="width: min(620px, calc(100vw - 32px))">
     <n-form :model="fieldForm" label-placement="left" label-width="90">
       <n-form-item :label="t('字段Key')"><n-input v-model:value="fieldForm.fieldKey" :disabled="fieldEditorMode === 'edit'" /></n-form-item>
       <n-form-item :label="t('字段名称')"><n-input v-model:value="fieldForm.label" /></n-form-item>
@@ -322,7 +322,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="inviteVisible" preset="card" :title="t('邀请用户')" style="width: 720px">
+  <n-modal v-model:show="inviteVisible" preset="card" :title="t('邀请用户')" style="width: min(720px, calc(100vw - 32px))">
     <n-form :model="inviteForm" label-placement="left" label-width="110">
       <n-grid :cols="2" :x-gap="12">
         <n-grid-item>

@@ -29,7 +29,7 @@
       </n-alert>
 
       <!-- 尚未创建灰度：显示创建表单 -->
-      <n-card v-if="!rollout && !loading" :title="t('创建灰度')" class="card">
+      <n-card v-if="!rollout && !loading" :title="t('创建灰度')" class="card" :bordered="false">
         <n-form label-placement="left" label-width="120">
           <n-form-item :label="t('候选版本号')">
             <n-input-number v-model:value="form.version" :min="1" :step="1" />
@@ -73,7 +73,7 @@
 
       <!-- 灰度进行中：状态 + 阶梯 + 影子统计 -->
       <template v-if="rollout">
-        <n-card class="card" :title="t('当前状态')">
+        <n-card class="card" :title="t('当前状态')" :bordered="false">
           <div class="stat-grid">
             <n-statistic :label="t('状态')" :value="rollout.state" />
             <n-statistic :label="t('流量比例')" :value="Math.round(rollout.traffic_ratio * 100) + '%'" />
@@ -92,7 +92,7 @@
           </div>
         </n-card>
 
-        <n-card class="card" :title="t('推进历史')">
+        <n-card class="card" :title="t('推进历史')" :bordered="false">
           <n-empty v-if="!rollout.ladder_history.length" :description="t('暂无推进记录')" />
           <n-timeline v-else>
             <n-timeline-item
@@ -110,7 +110,7 @@
           </n-timeline>
         </n-card>
 
-        <n-card class="card" :title="t('影子统计')">
+        <n-card class="card" :title="t('影子统计')" :bordered="false">
           <div class="stat-grid">
             <n-statistic :label="t('影子调用数')" :value="rollout.shadow_stats?.total ?? 0" />
             <n-statistic

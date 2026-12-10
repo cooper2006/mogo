@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack knowledge-page">
+  <div class="mg-page mg-page--wide knowledge-page">
     <div class="metrics-row">
       <n-card v-for="item in metricCards" :key="item.key" class="metric-card" :bordered="false" size="small">
         <div class="metric-main">
@@ -191,7 +191,7 @@
     </div>
   </div>
 
-  <n-modal v-model:show="uploadVisible" preset="card" :title="t('上传知识文档')" style="width: 720px">
+  <n-modal v-model:show="uploadVisible" preset="card" :title="t('上传知识文档')" style="width: min(720px, calc(100vw - 32px))">
     <div style="margin-bottom: 16px;">
       <div style="margin-bottom: 8px; font-weight: 600; font-size: 14px;">{{ t('目标目录') }}</div>
       <n-select v-model:value="uploadDirectoryId" :options="directoryOptionsWithRoot" />
@@ -278,7 +278,7 @@
   />
 
   <!-- 目录新建/编辑 Modal -->
-  <n-modal v-model:show="dirEditorVisible" preset="card" :title="dirEditorTitle" style="width: 520px">
+  <n-modal v-model:show="dirEditorVisible" preset="card" :title="dirEditorTitle" style="width: min(520px, calc(100vw - 32px))">
     <n-form :model="dirForm" label-placement="left" label-width="90">
       <n-form-item :label="t('目录名称')">
         <n-input v-model:value="dirForm.name" :placeholder="t('请输入目录名称')" />
@@ -296,7 +296,7 @@
   </n-modal>
 
   <!-- 目录移动 Modal -->
-  <n-modal v-model:show="dirMoveVisible" preset="card" :title="t('移动目录')" style="width: 520px">
+  <n-modal v-model:show="dirMoveVisible" preset="card" :title="t('移动目录')" style="width: min(520px, calc(100vw - 32px))">
     <n-form :model="moveForm" label-placement="left" label-width="90">
       <n-form-item :label="t('目标上级')">
         <n-select v-model:value="moveForm.parentId" :options="moveDirectoryOptions" clearable :placeholder="t('根目录')" />
@@ -310,7 +310,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="deleteConfirmVisible" preset="card" :title="t('删除知识文档')" style="width: 460px">
+  <n-modal v-model:show="deleteConfirmVisible" preset="card" :title="t('删除知识文档')" style="width: min(460px, calc(100vw - 32px))">
     <div class="delete-confirm">
       <div class="delete-confirm-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24">
@@ -336,7 +336,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="batchDeleteConfirmVisible" preset="card" :title="t('批量删除知识文档')" style="width: 480px">
+  <n-modal v-model:show="batchDeleteConfirmVisible" preset="card" :title="t('批量删除知识文档')" style="width: min(480px, calc(100vw - 32px))">
     <div class="delete-confirm">
       <div class="delete-confirm-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24">

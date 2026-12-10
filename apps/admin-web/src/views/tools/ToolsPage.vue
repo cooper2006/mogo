@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack tools-page">
+  <div class="mg-page mg-page--wide tools-page">
     <div class="metrics-row">
       <n-card v-for="item in metricCards" :key="item.label" class="metric-card" :bordered="false" size="small">
         <div class="metric-main">

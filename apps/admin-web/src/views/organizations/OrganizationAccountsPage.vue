@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack account-page">
+  <div class="mg-page mg-page--wide account-page">
     <n-card class="account-card" :bordered="false" size="large">
       <div class="toolbar">
         <n-space align="center" :size="10">
@@ -69,7 +69,7 @@
     </n-card>
   </div>
 
-  <n-modal v-model:show="groupManagerVisible" preset="card" :title="t('legacy.manage_groups')" style="width: 860px">
+  <n-modal v-model:show="groupManagerVisible" preset="card" :title="t('legacy.manage_groups')" style="width: min(860px, calc(100vw - 32px))">
     <div class="toolbar group-toolbar">
       <span class="section-muted">{{ t('legacy.simple_mode_add_edit_or_delete_account_groups') }}</span>
       <n-button type="primary" size="small" @click="openCreateGroup">
@@ -85,7 +85,7 @@
     <n-data-table :columns="groupColumns" :data="groups" :pagination="{ pageSize: 6 }" :bordered="false" />
   </n-modal>
 
-  <n-modal v-model:show="groupEditorVisible" preset="card" :title="groupEditorTitle" style="width: 560px">
+  <n-modal v-model:show="groupEditorVisible" preset="card" :title="groupEditorTitle" style="width: min(560px, calc(100vw - 32px))">
     <n-form :model="groupForm" label-placement="left" label-width="84">
       <n-form-item :label="t('legacy.group_name')">
         <n-input v-model:value="groupForm.name" :placeholder="t('legacy.example_org_operations_admin_group')" />
@@ -102,7 +102,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="accountEditorVisible" preset="card" :title="accountEditorTitle" style="width: 620px">
+  <n-modal v-model:show="accountEditorVisible" preset="card" :title="accountEditorTitle" style="width: min(620px, calc(100vw - 32px))">
     <n-form :model="accountForm" label-placement="left" label-width="84">
       <n-grid :cols="2" :x-gap="12">
         <n-grid-item>

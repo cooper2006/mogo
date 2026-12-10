@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" preset="card" :title="t('legacy.install_organization_skill_from_zip')" style="width: 620px" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('legacy.install_organization_skill_from_zip')" style="width: min(620px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <div class="zip-dropzone" :class="{ dragging }" @dragenter.prevent="dragging = true" @dragover.prevent @dragleave.prevent="dragging = false" @drop.prevent="onDrop" @click="input?.click()">
       <input ref="input" hidden type="file" accept=".zip,application/zip" @change="onChoose" />
       <strong>{{ file?.name || t('legacy.drop_a_zip_here_or_click_to_choose_a') }}</strong>

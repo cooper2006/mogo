@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack">
+  <div class="mg-page mg-page--wide">
     <PageIntro
       :title="t('legacy.organizations_users')"
       :description="t('legacy.control_organizations_departments_users_roles_and_permissions')"

@@ -1,5 +1,5 @@
 <template>
-  <div ref="pageRef" class="page-stack token-stats-page">
+  <div ref="pageRef" class="mg-page mg-page--wide token-stats-page">
 
     <div ref="metricsRef" class="metrics-row">
       <n-card class="metric-card metric-card-orange" :bordered="false">

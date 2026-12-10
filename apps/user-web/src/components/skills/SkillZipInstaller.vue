@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" preset="card" :title="t('skills.install_zip')" style="width: 620px" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('skills.install_zip')" style="width: min(620px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <div
       class="zip-dropzone"
       :class="{ dragging }"

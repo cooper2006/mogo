@@ -194,7 +194,7 @@
     </n-card>
   </div>
 
-  <n-modal v-model:show="createVisible" preset="card" :title="t('skills.btn_create')" style="width: 640px">
+  <n-modal v-model:show="createVisible" preset="card" :title="t('skills.btn_create')" style="width: min(640px, calc(100vw - 32px))">
     <n-form ref="createFormRef" :model="createForm" :rules="createRules" label-placement="left" label-width="92">
       <n-form-item :label="t('app.skill_form.skill_name')" path="name">
         <n-input v-model:value="createForm.name" maxlength="120" :placeholder="t('app.skill_form.skill_name_placeholder')" />
@@ -226,7 +226,7 @@
   <SkillZipInstaller v-model:show="installVisible" @installed="handleInstalled" />
 
   <SkillShareDialog v-model:show="shareVisible" :skill="sharingSkill" @shared="loadRows" />
-  <n-modal v-model:show="feedbackVisible" preset="card" :title="feedbackSkill?.name || t('skills.feedback.title')" style="width:680px">
+  <n-modal v-model:show="feedbackVisible" preset="card" :title="feedbackSkill?.name || t('skills.feedback.title')" style="width:min(680px, calc(100vw - 32px))">
     <SkillFeedbackDialog v-if="feedbackSkill" :skill="feedbackSkill" @read="handleFeedbackRead" @changed="handleFeedbackRead" />
   </n-modal>
   <SkillShareInstallDialog
@@ -249,7 +249,7 @@
     <SkillPackageDetails v-if="selectedPackage" :skill="selectedPackage" />
   </n-modal>
 
-  <n-modal v-model:show="editVisible" preset="card" :title="t('skills.edit_title')" style="width: 640px">
+  <n-modal v-model:show="editVisible" preset="card" :title="t('skills.edit_title')" style="width: min(640px, calc(100vw - 32px))">
     <n-form ref="editFormRef" :model="editForm" :rules="editRules" label-placement="left" label-width="92">
       <n-form-item :label="t('app.skill_form.skill_name')" path="name">
         <n-input v-model:value="editForm.name" maxlength="120" :placeholder="t('app.skill_form.skill_name_placeholder')" />

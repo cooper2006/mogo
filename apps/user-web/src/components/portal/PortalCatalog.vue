@@ -423,7 +423,7 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
   transition: border-color var(--mg-transition-base), box-shadow var(--mg-transition-base), transform var(--mg-transition-base);
 }
 
-.catalog-card :deep(.n-card-content) {
+.catalog-card :deep(.n-card__content) {
   padding: var(--mg-density-card-padding);
 }
 

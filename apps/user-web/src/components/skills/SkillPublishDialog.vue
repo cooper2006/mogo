@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" preset="card" :title="t('skills.publish.title')" style="width:520px" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('skills.publish.title')" style="width:min(520px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <n-form label-placement="top">
       <n-form-item :label="t('skills.publish.version')"><n-input v-model:value="version" :placeholder="suggestedVersion" /></n-form-item>
       <n-form-item :label="t('skills.publish.notes')"><n-input v-model:value="notes" type="textarea" :rows="4" maxlength="2000" show-count /></n-form-item>

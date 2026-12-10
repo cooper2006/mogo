@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard-page">
+  <div class="dashboard-page mg-page mg-page--wide">
     <n-spin :show="loading">
       <n-tabs v-model:value="activeTab" type="line" class="dash-tabs">
         <n-tab-pane name="overview" :tab="t('总览')">
@@ -942,7 +942,6 @@ onMounted(() => {
 <style scoped>
 .dashboard-page {
   height: 100%;
-  padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
   background: var(--mg-bg-app);
 }
 

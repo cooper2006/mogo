@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack skills-page" @dragover.prevent @drop.prevent="handlePageDrop">
+  <div class="mg-page mg-page--wide skills-page" @dragover.prevent @drop.prevent="handlePageDrop">
     <div class="metrics-row">
       <n-card v-for="item in metricCards" :key="item.key" class="metric-card" :bordered="false" size="small">
         <div class="metric-main">
@@ -158,7 +158,7 @@
     </n-card>
   </div>
 
-  <n-modal v-model:show="createVisible" preset="card" :title="t('创建 Skill')" style="width: 640px">
+  <n-modal v-model:show="createVisible" preset="card" :title="t('创建 Skill')" style="width: min(640px, calc(100vw - 32px))">
     <n-form ref="createFormRef" :model="createForm" :rules="createRules" label-placement="left" label-width="92">
       <n-form-item :label="t('技能名称')" path="name">
         <n-input v-model:value="createForm.name" maxlength="120" :placeholder="t('请输入技能名称')" />
@@ -200,11 +200,11 @@
     <SkillVersionHistory v-if="selectedPackage" ref="versionHistoryRef" :skill-id="selectedPackage.id" />
   </n-modal>
 
-  <n-modal v-model:show="feedbackVisible" preset="card" :title="`${feedbackSkill?.name || '技能'} · 评价`" style="width: 640px">
+  <n-modal v-model:show="feedbackVisible" preset="card" :title="`${feedbackSkill?.name || '技能'} · 评价`" style="width: min(640px, calc(100vw - 32px))">
     <OrganizationSkillFeedback v-if="feedbackVisible && feedbackSkill" :key="feedbackSkill.id" :skill-id="feedbackSkill.id" />
   </n-modal>
 
-  <n-modal v-model:show="editVisible" preset="card" :title="t('编辑 Skill 基础信息')" style="width: 640px">
+  <n-modal v-model:show="editVisible" preset="card" :title="t('编辑 Skill 基础信息')" style="width: min(640px, calc(100vw - 32px))">
     <n-form ref="editFormRef" :model="editForm" :rules="editRules" label-placement="left" label-width="92">
       <n-form-item :label="t('技能名称')" path="name">
         <n-input v-model:value="editForm.name" maxlength="120" :placeholder="t('请输入技能名称')" />

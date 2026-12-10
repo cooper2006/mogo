@@ -37,7 +37,7 @@ watch(() => props.show, (visible) => {
 </script>
 
 <template>
-  <n-modal :show="show" preset="card" :title="t('legacy.assign_position_roles_in_bulk')" style="width: 560px" @update:show="(value: boolean) => emit('update:show', value)">
+  <n-modal :show="show" preset="card" :title="t('legacy.assign_position_roles_in_bulk')" style="width: min(560px, calc(100vw - 32px))" @update:show="(value: boolean) => emit('update:show', value)">
     <n-alert type="info" :bordered="false">{{ t('legacy.replace_position_roles_for_the_selected_employees', { count: userIds.length }) }}</n-alert>
     <n-form label-placement="top" style="margin-top: 18px">
       <n-form-item :label="t('legacy.primary_position_role')" required><n-select v-model:value="primaryRoleId" :options="options" @update:value="syncPrimary" /></n-form-item>

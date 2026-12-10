@@ -16,6 +16,15 @@ import { iconPaths, type TableAction, type TableActionIcon } from './tableAction
 export type { TableAction, TableActionIcon, TableActionTone } from './tableActionIcons'
 
 function iconVNode(icon: TableActionIcon): VNode {
+  // 兜底：图标名未登记时退化为空路径，绝不让一个笔误把整行 render 打断
+  // （曾经 iconPaths['check'] 为 undefined，.map 抛错后按钮整批消失）。
+  const paths = iconPaths[icon] ?? []
+  if (import.meta.env.DEV && !iconPaths[icon]) {
+    // 类型收紧是第一道防线；这条告警兜住「icon 被声明成 string 绕过联合类型」的情况。
+    console.warn(
+      `[tableActions] 未登记的图标名 "${icon}"，已退化为无图标。可用图标：${Object.keys(iconPaths).join(', ')}`,
+    )
+  }
   return h('svg', {
     viewBox: '0 0 24 24',
     fill: 'none',
@@ -25,7 +34,7 @@ function iconVNode(icon: TableActionIcon): VNode {
     'stroke-linejoin': 'round',
     class: 'mg-action-icon',
     'aria-hidden': 'true',
-  }, iconPaths[icon].map((d) => h('path', { d })))
+  }, paths.map((d) => h('path', { d })))
 }
 
 /** 单个统一风格的操作按钮（VNode），供 render 列或 h() 内使用。 */

@@ -229,7 +229,7 @@ async function confirmPickModels() {
     </div>
   </section>
 
-  <n-modal v-model:show="pickerVisible" preset="card" :title="t('选择模型')" style="width: 640px">
+  <n-modal v-model:show="pickerVisible" preset="card" :title="t('选择模型')" style="width: min(640px, calc(100vw - 32px))">
     <n-spin :show="discoverLoading">
       <div v-if="discoveredModels.length" class="mg-picker-list">
         <button

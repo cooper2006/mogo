@@ -132,7 +132,7 @@ function resetFilters() {
 
 <style scoped>
 .list-card{width:100%;margin:0;flex:1;min-height:0;overflow:hidden;border:1px solid var(--mg-border);border-radius:var(--mg-radius-lg);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-card)}
-.list-card :deep(.n-card-content){height:100%;display:flex;flex-direction:column}
+.list-card :deep(.n-card__content){height:100%;display:flex;flex-direction:column}
 .list-heading-row{display:flex;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--mg-divider)}
 .list-heading{padding:8px 14px;border-radius:8px;background:var(--mg-brand-soft);color:var(--mg-brand-text);font-size:14px;font-weight:650}
 .list-filter-row{padding:0 44px 12px;margin:0 -44px 12px;border-bottom:1px solid var(--mg-divider)}

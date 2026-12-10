@@ -1,5 +1,5 @@
 <template>
-  <div class="health-page">
+  <div class="health-page mg-page">
     <n-card class="health-card" :bordered="false">
       <div class="page-head">
         <div>
@@ -64,7 +64,6 @@ onMounted(loadHealth);
 
 <style scoped>
 .health-page {
-  padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
 }
 
 .health-card {

@@ -1,5 +1,5 @@
 <template>
-  <div class="tenant-page">
+  <div class="tenant-page mg-page mg-page--wide">
     <n-card class="tenant-card" :bordered="false">
       <div class="page-head">
         <div>
@@ -96,7 +96,7 @@
       <TenantCreateForm ref="createFormRef" :submitting="submitting" @submit="submitCreate" @cancel="createVisible = false" />
     </n-modal>
 
-    <n-modal v-model:show="editVisible" preset="card" :title="t('编辑租户')" style="width: 520px">
+    <n-modal v-model:show="editVisible" preset="card" :title="t('编辑租户')" style="width: min(520px, calc(100vw - 32px))">
       <n-form label-placement="top">
         <n-form-item :label="t('租户名')">
           <n-input v-model:value="editForm.name" />
@@ -121,7 +121,7 @@
       </template>
     </n-modal>
 
-    <n-modal v-model:show="archiveVisible" preset="card" :title="t('归档租户')" style="width: 480px">
+    <n-modal v-model:show="archiveVisible" preset="card" :title="t('归档租户')" style="width: min(480px, calc(100vw - 32px))">
       <n-alert type="warning" :show-icon="true" class="modal-alert">
         {{ t('归档后该租户成员将无法登录，且不计入授权数；数据保留，可随时恢复。') }}
       </n-alert>
@@ -138,7 +138,7 @@
       </template>
     </n-modal>
 
-    <n-modal v-model:show="restoreVisible" preset="card" :title="t('恢复租户')" style="width: 480px">
+    <n-modal v-model:show="restoreVisible" preset="card" :title="t('恢复租户')" style="width: min(480px, calc(100vw - 32px))">
       <n-alert type="info" :show-icon="true" class="modal-alert">
         {{ t('恢复后该租户将重新可登录，并重新计入授权数。') }}
       </n-alert>
@@ -150,7 +150,7 @@
       </template>
     </n-modal>
 
-    <n-modal v-model:show="purgeVisible" preset="card" :title="t('彻底清理')" style="width: 520px">
+    <n-modal v-model:show="purgeVisible" preset="card" :title="t('彻底清理')" style="width: min(520px, calc(100vw - 32px))">
       <n-alert type="error" :show-icon="true" class="modal-alert">
         {{ t('彻底清理会永久删除该租户的数据库记录、向量与文件，且不可撤销。') }}
       </n-alert>
@@ -225,7 +225,7 @@
       </template>
     </n-modal>
 
-    <n-modal v-model:show="resetVisible" preset="card" :title="t('重置密码')" style="width: 460px">
+    <n-modal v-model:show="resetVisible" preset="card" :title="t('重置密码')" style="width: min(460px, calc(100vw - 32px))">
       <n-form label-placement="top">
         <n-form-item :label="t('新密码')">
           <n-input
@@ -251,7 +251,7 @@
       </template>
     </n-modal>
 
-    <n-modal v-model:show="progressVisible" preset="card" :title="t('清理进度')" style="width: 460px" :mask-closable="false">
+    <n-modal v-model:show="progressVisible" preset="card" :title="t('清理进度')" style="width: min(460px, calc(100vw - 32px))" :mask-closable="false">
       <n-list>
         <n-list-item v-for="item in progressItems" :key="item.key">
           <n-space justify="space-between" align="center" style="width: 100%">

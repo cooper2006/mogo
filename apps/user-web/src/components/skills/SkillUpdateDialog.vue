@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" preset="card" :title="t('skills.update.confirm_title')" style="width:560px" :mask-closable="!busy" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('skills.update.confirm_title')" style="width:min(560px, calc(100vw - 32px))" :mask-closable="!busy" @update:show="emit('update:show', $event)">
     <div v-if="item" class="update-details">
       <div class="skill-heading">
         <strong>{{ item.name }}</strong>

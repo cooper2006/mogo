@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack traffic-page">
+  <div class="mg-page mg-page--wide traffic-page">
     <div class="metrics-row">
       <n-card v-for="item in metricCards" :key="item.key" class="metric-card" :bordered="false" size="small">
         <div class="metric-main">
@@ -41,7 +41,7 @@
     </n-card>
   </div>
 
-  <n-modal v-model:show="settingsVisible" preset="card" :title="t('额度设置')" style="width: 760px">
+  <n-modal v-model:show="settingsVisible" preset="card" :title="t('额度设置')" style="width: min(760px, calc(100vw - 32px))">
     <n-form class="settings-form" label-placement="top">
       <n-grid :cols="2" :x-gap="14" :y-gap="10" responsive="screen">
         <n-grid-item>
@@ -108,7 +108,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="editorVisible" preset="card" :title="t('设置用户额度')" style="width: 560px">
+  <n-modal v-model:show="editorVisible" preset="card" :title="t('设置用户额度')" style="width: min(560px, calc(100vw - 32px))">
     <n-form :model="userForm" label-placement="left" label-width="110">
       <n-form-item :label="t('用户')">
         <div class="user-inline">
@@ -172,7 +172,7 @@
     </n-drawer-content>
   </n-drawer>
 
-  <n-modal v-model:show="projectEditorVisible" preset="card" :title="t('编辑项目额度')" style="width: 520px">
+  <n-modal v-model:show="projectEditorVisible" preset="card" :title="t('编辑项目额度')" style="width: min(520px, calc(100vw - 32px))">
     <n-form v-if="editingProject" class="settings-form" label-placement="top">
       <n-form-item :label="t('项目名称')">
         <div class="project-name-row">
@@ -194,7 +194,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="scopeVisible" preset="card" :title="t('部门额度')" style="width: 860px">
+  <n-modal v-model:show="scopeVisible" preset="card" :title="t('部门额度')" style="width: min(860px, calc(100vw - 32px))">
     <n-tabs v-model:value="scopeTab" type="line">
       <n-tab-pane name="team" :tab="t('部门额度')">
         <n-form label-placement="top" class="settings-form">

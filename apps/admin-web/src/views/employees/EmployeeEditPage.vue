@@ -1,5 +1,5 @@
 <template>
-  <div class="employee-edit-page">
+  <div class="employee-edit-page mg-page--flush">
     <n-card :bordered="false" class="content-card shell-card">
       <template #header>
         <div class="content-card-header">
@@ -383,7 +383,6 @@ onMounted(load);
   flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -405,7 +404,7 @@ onMounted(load);
   overflow-y: auto;
 }
 
-.content-card :deep(.n-card__header),
+.content-card :deep(.n-card-header),
 .content-card :deep(.n-card__footer) {
   padding-left: 28px;
   padding-right: 28px;

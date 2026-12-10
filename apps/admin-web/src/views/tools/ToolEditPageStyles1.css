@@ -68,7 +68,7 @@
   overflow: hidden;
 }
 
-.content-card :deep(.n-card__header),
+.content-card :deep(.n-card-header),
 .content-card :deep(.n-card__footer) {
   padding-left: 28px;
   padding-right: 28px;

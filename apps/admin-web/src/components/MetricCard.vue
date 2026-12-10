@@ -1,5 +1,5 @@
 <template>
-  <n-card :bordered="false" size="large">
+  <n-card :bordered="false" size="large" class="metric-card">
     <div class="metric-head">
       <span class="shell-card-title">{{ title }}</span>
       <n-tag size="small" :type="tagType">{{ trend || t('legacy.stable') }}</n-tag>

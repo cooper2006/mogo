@@ -111,7 +111,7 @@
     </n-drawer>
 
     <n-modal v-model:show="showManualCopy">
-      <n-card class="manual-copy-card" :title="t('deployment.manualCopyTitle')" closable @close="showManualCopy = false">
+      <n-card class="manual-copy-card" :title="t('deployment.manualCopyTitle')" closable :bordered="false" @close="showManualCopy = false">
         <p>{{ t('deployment.manualCopyHint') }}</p>
         <textarea ref="manualCopyField" readonly :value="manualCopyValue" @focus="selectManualCopy" @click="selectManualCopy"></textarea>
         <div class="manual-copy-actions"><n-button @click="selectManualCopy">{{ t('deployment.selectAll') }}</n-button></div>

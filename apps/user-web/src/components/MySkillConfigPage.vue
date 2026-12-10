@@ -1,5 +1,5 @@
 <template>
-  <div class="skill-config-page">
+  <div class="skill-config-page mg-page--flush">
     <n-spin :show="loading">
       <template v-if="skill">
         <template v-if="skill.type === 'workflow'">
@@ -2628,7 +2628,6 @@ watch(() => [props.userId, props.tenantId], () => {
 <style scoped>
 .skill-config-page {
   height: 100%;
-  padding: 0;
   color: var(--mg-text-1);
   overflow: hidden;
 }

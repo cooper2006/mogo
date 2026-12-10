@@ -62,7 +62,7 @@
     </n-card>
   </div>
 
-  <n-modal v-model:show="changeVisible" preset="card" :title="t('变更评级')" style="width: 620px">
+  <n-modal v-model:show="changeVisible" preset="card" :title="t('变更评级')" style="width: min(620px, calc(100vw - 32px))">
     <div v-if="changeTarget" class="change-meta">
       <div class="change-meta-row">
         <span>{{ t('资产') }}</span>
@@ -111,7 +111,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="settingsVisible" preset="card" :title="t('降级设置')" style="width: 560px">
+  <n-modal v-model:show="settingsVisible" preset="card" :title="t('降级设置')" style="width: min(560px, calc(100vw - 32px))">
     <n-form label-placement="left" label-width="110">
       <n-form-item :label="t('启用自动降级')">
         <n-switch v-model:value="settingsForm.enabled" />

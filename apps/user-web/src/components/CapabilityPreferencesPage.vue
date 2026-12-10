@@ -1,5 +1,5 @@
 <template>
-  <div class="capability-preferences">
+  <div class="capability-preferences mg-page">
     <header class="cp-head">
       <div>
         <h2 class="cp-title">{{ L.title }}</h2>
@@ -655,7 +655,6 @@ onMounted(async () => {
 .capability-preferences {
   height: 100%;
   overflow: auto;
-  padding: 20px 24px 40px;
   display: flex;
   flex-direction: column;
   gap: 14px;

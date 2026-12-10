@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack plugin-workspace">
+  <div class="mg-page mg-page--wide plugin-workspace">
     <PluginOverview :plugins="rows" />
     <PluginCatalog
       :plugins="rows"

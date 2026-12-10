@@ -298,7 +298,7 @@
   }
 
   .content-card :deep(.n-card__content),
-  .content-card :deep(.n-card__header),
+  .content-card :deep(.n-card-header),
   .content-card :deep(.n-card__footer) {
     padding-left: 14px;
     padding-right: 14px;

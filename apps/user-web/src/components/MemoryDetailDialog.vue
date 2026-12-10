@@ -2,7 +2,7 @@
   <!-- 017 T029：user 记忆详情弹窗。只读展示列表行字段（user 端无独立详情端点，
        不额外 fetch，避免编造路径）；project_id + project_owner_id 消歧回显项目名，
        查不到显示「已归档 / 已删除」。不含项目成员编辑（归 049 MemberPicker）。 -->
-  <n-modal :show="show" preset="card" :title="t('记忆详情')" style="width: 560px" :bordered="false" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('记忆详情')" style="width: min(560px, calc(100vw - 32px))" :bordered="false" @update:show="emit('update:show', $event)">
     <template v-if="record">
       <n-descriptions :column="1" label-placement="left" bordered size="small">
         <n-descriptions-item :label="t('范围')">

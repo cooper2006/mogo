@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" preset="card" :title="t('发布 Skill 版本')" style="width:560px" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('发布 Skill 版本')" style="width:min(560px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <n-form label-placement="top"><n-form-item :label="t('版本号（留空自动递增）')"><n-input v-model:value="version" placeholder="1.0.0" /></n-form-item><n-form-item :label="t('版本说明')"><n-input v-model:value="notes" type="textarea" :rows="4" maxlength="2000" show-count /></n-form-item></n-form>
     <!-- 032-eval-gate: 最近评测报告 + 试运行入口（phase1 无测试集 UI） -->
     <n-alert v-if="recent" :type="recent.passed ? 'success' : 'warning'" :title="recent.passed ? t('最近评测通过') : t('最近评测未通过')" style="margin-bottom:12px">

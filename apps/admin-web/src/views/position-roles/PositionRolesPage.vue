@@ -100,7 +100,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="page-stack position-role-page">
+  <div class="mg-page mg-page--wide position-role-page">
     <n-card class="position-role-card" :bordered="false" size="large">
       <div class="position-role-content">
         <div class="page-head"><PageIntro :title="t('legacy.position_roles')" :description="t('legacy.configure_visible_and_executable_agent_capabilities_by_employee_responsibili')" /><n-button type="primary" @click="openCreate">{{ t('legacy.create_position_role') }}</n-button></div>

@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack employees-page">
+  <div class="mg-page mg-page--wide employees-page">
     <n-card class="list-card shell-card" :bordered="false" size="large">
       <div class="list-filter-row">
         <n-space align="center" :size="10" class="filter-left">

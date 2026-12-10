@@ -161,7 +161,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="page-stack ontology-page">
+  <div class="mg-page mg-page--wide ontology-page">
     <n-card :bordered="false" size="large">
       <div class="ontology-content">
         <div class="page-head">

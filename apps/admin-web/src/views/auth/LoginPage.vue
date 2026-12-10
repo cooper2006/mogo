@@ -35,7 +35,7 @@
       </n-card>
     </div>
 
-    <n-modal v-model:show="tenantModalVisible" preset="card" :title="t('请选择要进入的企业')" style="width: 520px" :mask-closable="false">
+    <n-modal v-model:show="tenantModalVisible" preset="card" :title="t('请选择要进入的企业')" style="width: min(520px, calc(100vw - 32px))" :mask-closable="false">
       <div class="tenant-list">
         <button
           v-for="candidate in tenantCandidates"

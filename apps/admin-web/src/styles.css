@@ -35,7 +35,8 @@ body,
   color: var(--mg-text-1);
 }
 
-/* 兼容：旧页面仍在使用的容器别名，统一指向 token 化实现 */
+/* 兼容：页面根容器（.mg-page / 旧别名 .page-stack）的直接子项统一允许收缩，避免 flex 溢出 */
+.mg-page > *,
 .page-stack > * {
   min-width: 0;
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="tool-edit-page">
+  <div class="tool-edit-page mg-page--flush">
     <div class="edit-layout">
       <div class="edit-main">
         <n-card :bordered="false" class="step-overview shell-card">
@@ -1845,7 +1845,6 @@ watch(
   flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -1909,7 +1908,7 @@ watch(
   overflow: hidden;
 }
 
-.content-card :deep(.n-card__header),
+.content-card :deep(.n-card-header),
 .content-card :deep(.n-card__footer) {
   padding-left: 28px;
   padding-right: 28px;
@@ -2426,7 +2425,7 @@ watch(
   }
 
   .content-card :deep(.n-card__content),
-  .content-card :deep(.n-card__header),
+  .content-card :deep(.n-card-header),
   .content-card :deep(.n-card__footer) {
     padding-left: 14px;
     padding-right: 14px;

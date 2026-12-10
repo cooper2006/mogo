@@ -92,7 +92,7 @@ watch(() => props.show, (visible) => { if (visible) void load(); });
 </script>
 
 <template>
-  <n-modal :show="show" preset="card" :title="t('legacy.temporary_capability_authorization', { name: userName })" style="width: 720px" @update:show="(value: boolean) => emit('update:show', value)">
+  <n-modal :show="show" preset="card" :title="t('legacy.temporary_capability_authorization', { name: userName })" style="width: min(720px, calc(100vw - 32px))" @update:show="(value: boolean) => emit('update:show', value)">
     <n-spin :show="loading">
       <n-alert type="info" :bordered="false">{{ t('legacy.position_roles_remain_the_long_term_permission_baseline_use') }}</n-alert>
       <n-form label-placement="top" class="override-form">

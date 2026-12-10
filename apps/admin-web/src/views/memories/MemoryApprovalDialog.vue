@@ -49,7 +49,7 @@ async function submit() {
 </script>
 
 <template>
-  <n-modal :show="show" preset="card" :title="t('范围提升审批')" style="width: 480px" :bordered="false" @update:show="emit('update:show', $event)">
+  <n-modal :show="show" preset="card" :title="t('范围提升审批')" style="width: min(480px, calc(100vw - 32px))" :bordered="false" @update:show="emit('update:show', $event)">
     <n-descriptions :column="1" label-placement="left" size="small" bordered>
       <n-descriptions-item :label="t('记忆 ID')">{{ record?.memory_id || '-' }}</n-descriptions-item>
       <n-descriptions-item :label="t('当前范围')">{{ record?.scope || '-' }}</n-descriptions-item>

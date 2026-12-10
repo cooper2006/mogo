@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" preset="card" :title="t('skills.share.install_title')" style="width: 560px" :mask-closable="false" @update:show="close">
+  <n-modal :show="show" preset="card" :title="t('skills.share.install_title')" style="width: min(560px, calc(100vw - 32px))" :mask-closable="false" @update:show="close">
     <n-spin :show="loading">
       <div v-if="preview" class="preview-content">
         <div class="preview-title">{{ preview.name }}</div>

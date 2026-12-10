@@ -1,5 +1,5 @@
 <template>
-  <div class="plugins-page">
+  <div class="mg-page plugins-page">
     <DshPluginOverview :plugins="plugins" />
     <DshPluginCatalog :plugins="plugins" :loading="loading" :busy-id="busyId" :can-manage-access="Boolean(pluginAccess)" @reload="reload" @add="showInstall = true" @toggle="toggle" @remove="remove" @verify="verify" @access="openAccess" />
     <PluginInstallDialog v-model:show="showInstall" :installing="installing" @install="install" />
@@ -83,5 +83,4 @@ onMounted(reload)
 </script>
 
 <style scoped>
-.plugins-page{height:calc(100vh - 92px);min-height:0;display:flex;flex-direction:column;gap:16px}
 </style>

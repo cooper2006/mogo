@@ -178,7 +178,7 @@ onMounted(load)
   overflow: hidden;
 }
 
-.list-card :deep(.n-card-content) {
+.list-card :deep(.n-card__content) {
   display: flex;
   flex-direction: column;
 }

@@ -89,7 +89,7 @@
       </n-tab-pane>
 
       <n-tab-pane name="installs" :tab="t('已安装连接器')">
-        <n-card>
+        <n-card :bordered="false">
           <template #header>
             <div class="installs-toolbar">
               <span>{{ t('已安装连接器') }}</span>

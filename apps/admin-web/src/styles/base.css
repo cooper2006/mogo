@@ -93,13 +93,18 @@ a:hover {
   margin: 0;
 }
 
-/* 兼容旧类名：等价于 .mg-page，逐步收敛，勿在新页面使用 */
+/* 兼容：.page-stack 是 2026-11 前的页面根容器别名，现等价于 .mg-page--wide（撑满不封顶）。
+   全部页面已改用 .mg-page / .mg-page--wide，新页面不要再使用本类。 */
 .page-stack {
   display: flex;
   flex-direction: column;
   gap: var(--mg-space-4);
   min-width: 0;
   width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
   padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
 }
 
@@ -516,6 +521,12 @@ a:hover {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
+/* 相邻按钮间距：只命中 TableActionButtons 直挂的 .n-button。
+   actionButton/actionSpace 走 NSpace（按钮被 .n-space-item 包住），间距由 NSpace 自带，
+   直子选择器不会叠加，避免两套操作列各差一档。 */
+.mg-table-actions > .n-button + .n-button {
+  margin-left: 4px;
+}
 .mg-action-content {
   display: inline-flex;
   align-items: center;
@@ -582,13 +593,13 @@ a:hover {
   min-height: var(--mg-density-card-min-height);
 }
 /* 指标卡：.mg-stat（语义类）与 .metric-card（naive-ui n-card）两套写法都收紧。
- * n-card 的实际内边距落在 .n-card-content 上（naive-ui v2 的类名，无双下划线），
+ * n-card 的实际内边距落在 .n-card__content 上（naive-ui 2.40.3 源码 Card.mjs 实证，双下划线），
  * 不要再去覆写 .n-card 自身，否则会多叠一层 padding 反而变高。 */
 .mg-density-compact .mg-stat {
   padding-top: var(--mg-space-2);
   padding-bottom: var(--mg-space-2);
 }
-.mg-density-compact .metric-card .n-card-content {
+.mg-density-compact .metric-card .n-card__content {
   padding-top: var(--mg-space-2);
   padding-bottom: var(--mg-space-2);
 }

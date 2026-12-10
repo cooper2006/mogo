@@ -1,5 +1,5 @@
 <template>
-  <div class="page-stack model-page">
+  <div class="mg-page mg-page--wide model-page">
 
     <div class="metrics-row">
       <n-card v-for="item in metricCards" :key="item.key" class="metric-card" :bordered="false" size="small">
@@ -163,7 +163,7 @@
     />
   </div>
 
-  <n-modal v-model:show="editorVisible" preset="card" :title="editorTitle" style="width: 980px">
+  <n-modal v-model:show="editorVisible" preset="card" :title="editorTitle" style="width: min(980px, calc(100vw - 32px))">
     <div class="editor-layout" :class="{ 'single-column': editorMode === 'create' }">
       <n-form class="editor-form" :model="form" label-placement="left" label-width="96">
         <n-grid :cols="2" :x-gap="14">
@@ -287,7 +287,7 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="modelPickerVisible" preset="card" :title="t('选择模型')" style="width: 640px">
+  <n-modal v-model:show="modelPickerVisible" preset="card" :title="t('选择模型')" style="width: min(640px, calc(100vw - 32px))">
     <n-spin :show="discoverLoading">
       <div v-if="discoveredModels.length" class="model-picker-list">
         <button
