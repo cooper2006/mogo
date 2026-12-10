@@ -76,7 +76,7 @@ const {
   sentinelRef,
   revealMore,
   reset: resetReveal,
-} = useLazyReveal(filteredJobs, { root: listBodyRef, step: 2 })
+} = useLazyReveal(filteredJobs, { root: listBodyRef })
 // 改搜索词后回到第一批，避免落在上一轮的续渲位置
 watch(() => filterKeyword.value, () => resetReveal())
 

@@ -161,7 +161,7 @@ const {
   sentinelRef,
   revealMore,
   reset: resetReveal,
-} = useLazyReveal(appliedGroups, { step: 2 });
+} = useLazyReveal(appliedGroups);
 // 切 tab / 改状态筛选后回到第一批，避免落在上一轮的续渲位置
 watch([tab, filterStatus], () => resetReveal());
 

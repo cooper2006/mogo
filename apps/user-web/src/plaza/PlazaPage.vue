@@ -48,7 +48,7 @@ const {
   sentinelRef,
   revealMore,
   reset: resetReveal,
-} = useLazyReveal(filtered, { step: 2 })
+} = useLazyReveal(filtered)
 function setType(t: PlazaTemplateType | 'all') {
   assetType.value = t
   resetReveal()

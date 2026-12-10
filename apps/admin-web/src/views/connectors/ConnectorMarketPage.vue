@@ -276,7 +276,7 @@ const {
   sentinelRef,
   revealMore,
   reset: resetReveal,
-} = useLazyReveal(filtered, { step: 2 });
+} = useLazyReveal(filtered);
 // 改搜索词或分类后回到第一批，避免落在上一轮的续渲位置
 watch([keyword, category], () => resetReveal());
 
