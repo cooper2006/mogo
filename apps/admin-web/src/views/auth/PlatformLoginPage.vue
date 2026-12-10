@@ -75,7 +75,7 @@ async function handleLogin() {
 </script>
 
 <style scoped>
-/* design-token-ignore: 品牌深蓝渐变是刻意保留的登录页视觉，不随主题变化 */
+/* design-token-ignore: 品牌蓝面板是刻意保留的登录页视觉，不随主题变化 */
 .login-page {
   min-height: 100vh;
   display: grid;
@@ -93,10 +93,9 @@ async function handleLogin() {
 .login-copy {
   padding: 38px;
   border-radius: 28px;
-  background:
-    radial-gradient(circle at top left, rgba(112, 155, 255, 0.34), transparent 34%),
-    linear-gradient(135deg, #18306f, #2449a9 48%, #0d1d4f);
-  color: #effbf8;
+  /* 品牌蓝面板：底色即品牌图标 #366aff（与图标方块同色，图标融进背景），仅远端极轻下沉两档保文字对比度 */
+  background: linear-gradient(160deg, #366aff 0%, #366aff 42%, #2f57e2 82%, #2b4ed4 100%);
+  color: #fff;
   box-shadow: var(--mg-shadow-hero);
 }
 
@@ -104,7 +103,7 @@ async function handleLogin() {
   display: block;
   width: 88px;
   height: 88px;
-  filter: drop-shadow(0 10px 24px rgba(6, 20, 58, 0.34));
+  /* 底色与品牌图标同色，不加投影，避免图标方块周围出现暗晕 */
 }
 
 .login-copy h1 {
@@ -117,7 +116,7 @@ async function handleLogin() {
   margin: 0;
   font-size: 16px;
   line-height: 1.7;
-  color: rgba(239, 251, 248, 0.82);
+  color: #fff;
 }
 
 .login-card {
