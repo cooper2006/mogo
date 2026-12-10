@@ -270,7 +270,7 @@ import { createSkill, deleteSkill, fetchSkills, setSkillEnabled, updateSkill, ty
 import { type TrustLevel } from '@/api/trustRatings';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import SkillZipInstaller from './SkillZipInstaller.vue';
-import SkillPackageDetails from './SkillPackageDetails.vue';
+import SkillPackageDetails from '@/components/skills/SkillPackageDetails.vue';
 import SkillVersionHistory from './SkillVersionHistory.vue';
 import OrganizationSkillFeedback from './OrganizationSkillFeedback.vue';
 

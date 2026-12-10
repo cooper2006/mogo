@@ -63,7 +63,7 @@ import { t } from '@/composables/i18n'
 import { formatAdminDateTime } from '@/composables/adminTimezone'
 import { useLazyReveal } from '@/composables/useLazyReveal'
 import { DshPluginsIcon } from '@/icons/DshPluginsIcon'
-import PluginAvailability from './PluginAvailability.vue'
+import PluginAvailability from '@/components/plugins/PluginAvailability.vue'
 
 const props = defineProps<{ plugins: DshPlugin[]; loading: boolean; busyId: string; canManageAccess: boolean }>()
 const emit = defineEmits<{ reload: []; add: []; toggle: [plugin: DshPlugin, enabled: boolean]; remove: [plugin: DshPlugin]; verify: [plugin: DshPlugin]; access: [plugin: DshPlugin] }>()

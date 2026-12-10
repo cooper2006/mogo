@@ -17,7 +17,7 @@ import { t } from '@/composables/i18n'
 import { installDshPlugin, listDshPlugins, removeDshPlugin, setDshPluginEnabled, uploadDshPlugin, verifyDshPlugin, type DshPlugin } from '@/api/dsh-plugins'
 import DshPluginOverview from './DshPluginOverview.vue'
 import DshPluginCatalog from './DshPluginCatalog.vue'
-import PluginInstallDialog from './PluginInstallDialog.vue'
+import PluginInstallDialog from '@/components/plugins/PluginInstallDialog.vue'
 import ResourceAccessExtensionPanel from '@/components/resources/ResourceAccessExtensionPanel.vue'
 import adminProductUiExtension from '@mogo-admin-product-extension'
 

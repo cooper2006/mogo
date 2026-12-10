@@ -171,6 +171,9 @@ jobs:
         with:
           version: "10.14.0"
 
+      - name: Shared parity (admin-web ↔ user-web)
+        run: node scripts/check_web_shared_parity.mjs --strict
+
       - name: Build & typecheck user-web
         working-directory: apps/user-web
         run: pnpm install --frozen-lockfile && pnpm typecheck && pnpm build

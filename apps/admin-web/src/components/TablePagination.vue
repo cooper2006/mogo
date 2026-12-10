@@ -20,23 +20,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { NPagination } from 'naive-ui';
-import { t } from '@/composables/i18n';
+import { computed } from 'vue'
+import { NPagination } from 'naive-ui'
+import { t } from '@/composables/i18n'
 
 const props = withDefaults(
   defineProps<{
-    page: number;
-    pageSize: number;
-    total: number;
-    pageSizes?: number[];
-    showSizePicker?: boolean;
-    showTotal?: boolean;
-    size?: 'small' | 'medium' | 'large';
-    simple?: boolean;
-    pageSlot?: number;
-    hideWhenSingle?: boolean;
-    totalText?: string;
+    page: number
+    pageSize: number
+    total: number
+    pageSizes?: number[]
+    showSizePicker?: boolean
+    showTotal?: boolean
+    size?: 'small' | 'medium' | 'large'
+    simple?: boolean
+    pageSlot?: number
+    hideWhenSingle?: boolean
+    totalText?: string
   }>(),
   {
     pageSizes: () => [20, 50, 100],
@@ -48,15 +48,15 @@ const props = withDefaults(
     hideWhenSingle: false,
     totalText: '',
   },
-);
+)
 
 const emit = defineEmits<{
-  'update:page': [page: number];
-  'update:page-size': [pageSize: number];
-}>();
+  'update:page': [page: number]
+  'update:page-size': [pageSize: number]
+}>()
 
-const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)));
-const visible = computed(() => props.total > 0 && (!props.hideWhenSingle || pageCount.value > 1));
+const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
+const visible = computed(() => props.total > 0 && (!props.hideWhenSingle || pageCount.value > 1))
 </script>
 
 <style scoped>

@@ -1,0 +1,265 @@
+#!/usr/bin/env node
+/**
+ * MOGO 两前端同源文件一致性校验（Shared Parity）
+ *
+ * 背景：admin-web 与 user-web 是两个独立的 Vue 工程，没有 npm workspaces、
+ * 没有 packages/ 共享包、也没有 @mogo/* 路径别名，跨端复用只能靠"两份副本"。
+ * 两份副本的代价是漂移：只改一端时另一端会静默落后，表现为同一交互在管理端
+ * 与用户端行为不一致（分页页长、动作按钮间距、图标映射等）。
+ *
+ * 本脚本把"必须逐字节相同"的文件对登记成清单，逐对比对内容哈希：
+ *   - 已登记文件对内容不一致 → [error]
+ *   - 已登记文件对在某一端缺失 → [error]（文件被改名/移动后清单过期）
+ *   - 两端已 100% 相同但未登记     → [warn]（应登记，否则后续漂移无人察觉）
+ *
+ * 判定口径：只登记"设计上就应完全相同"的文件（纯工具函数、共享展示组件）。
+ * 业务语义不同、只是恰好同名的文件不登记——登记会产生无意义的强制同步。
+ *
+ * 用法：
+ *   node scripts/check_web_shared_parity.mjs           # 报告模式，始终退出 0
+ *   node scripts/check_web_shared_parity.mjs --strict  # 有 error 时退出 1（供 CI 使用）
+ *   node scripts/check_web_shared_parity.mjs --json    # 机器可读输出
+ *   node scripts/check_web_shared_parity.mjs --list    # 只打印已登记清单
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const APP_ROOTS = ['apps/admin-web/src', 'apps/user-web/src'];
+
+/**
+ * 两端必须逐字节相同的文件对。路径相对仓库根。
+ * label 用于报告，说明这对文件为什么必须同步。
+ */
+const SHARED_PAIRS = [
+  {
+    label: '共享分页组件（页长/跳页/共 N 条口径）',
+    admin: 'apps/admin-web/src/components/TablePagination.vue',
+    user: 'apps/user-web/src/components/TablePagination.vue',
+  },
+  {
+    label: '表格行内动作按钮（按钮间距与图标约定）',
+    admin: 'apps/admin-web/src/components/TableActionButtons.vue',
+    user: 'apps/user-web/src/components/TableActionButtons.vue',
+  },
+  {
+    label: 'Python 代码编辑器（CodeMirror 主题与补全）',
+    admin: 'apps/admin-web/src/components/PythonCodeEditor.vue',
+    user: 'apps/user-web/src/components/PythonCodeEditor.vue',
+  },
+  {
+    label: '懒加载可见性组合式函数',
+    admin: 'apps/admin-web/src/composables/useLazyReveal.ts',
+    user: 'apps/user-web/src/composables/useLazyReveal.ts',
+  },
+  {
+    label: '表格动作定义（动作键与语义）',
+    admin: 'apps/admin-web/src/utils/tableActions.ts',
+    user: 'apps/user-web/src/utils/tableActions.ts',
+  },
+  {
+    label: '表格动作图标映射（图标键必须两端齐全）',
+    admin: 'apps/admin-web/src/utils/tableActionIcons.ts',
+    user: 'apps/user-web/src/utils/tableActionIcons.ts',
+  },
+  {
+    label: '工作流章节结构定义',
+    admin: 'apps/admin-web/src/views/skills/workflowSectionStructure.ts',
+    user: 'apps/user-web/src/components/workflowSectionStructure.ts',
+  },
+  {
+    label: '工作流文本推断规则（关键字到章节的映射）',
+    admin: 'apps/admin-web/src/locales/workflowTextInferenceRules.ts',
+    user: 'apps/user-web/src/locales/workflowTextInferenceRules.ts',
+  },
+];
+
+const SCAN_EXT_RE = /\.(vue|ts|css)$/;
+
+function abs(rel) {
+  return path.join(repoRoot, rel);
+}
+
+function sha256(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function readLines(file) {
+  return fs.readFileSync(file, 'utf8').split('\n');
+}
+
+/** 返回首个不同行的 1 基行号；完全相同返回 0。 */
+function firstDiffLine(aLines, bLines) {
+  const max = Math.max(aLines.length, bLines.length);
+  for (let i = 0; i < max; i += 1) {
+    if ((aLines[i] ?? null) !== (bLines[i] ?? null)) return i + 1;
+  }
+  return 0;
+}
+
+function snippet(line) {
+  const text = (line ?? '').trim();
+  if (!text) return '(空行)';
+  return text.length > 72 ? `${text.slice(0, 72)}…` : text;
+}
+
+function walk(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else if (SCAN_EXT_RE.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+/** 目录树快照：相对路径 → 绝对路径。 */
+function snapshot(appRoot) {
+  const root = abs(appRoot);
+  const map = new Map();
+  for (const file of walk(root)) {
+    map.set(path.relative(root, file).split(path.sep).join('/'), file);
+  }
+  return map;
+}
+
+const findings = [];
+function report(level, message, detail) {
+  findings.push({ level, message, detail });
+}
+
+// ---- 已登记文件对 ----
+const registeredSamePath = new Set();
+const registeredBasenames = new Set();
+
+for (const pair of SHARED_PAIRS) {
+  const adminFile = abs(pair.admin);
+  const userFile = abs(pair.user);
+  const adminExists = fs.existsSync(adminFile);
+  const userExists = fs.existsSync(userFile);
+
+  if (!adminExists || !userExists) {
+    const missing = [!adminExists && pair.admin, !userExists && pair.user].filter(Boolean).join('、');
+    report('error', `${pair.label}：清单登记的文件不存在 → ${missing}`, '文件被改名或移动后必须同步更新本脚本清单');
+    continue;
+  }
+
+  const adminRel = path.posix.relative(APP_ROOTS[0], pair.admin);
+  const userRel = path.posix.relative(APP_ROOTS[1], pair.user);
+  if (adminRel === userRel) {
+    registeredSamePath.add(adminRel);
+  } else {
+    registeredBasenames.add(path.posix.basename(adminRel));
+  }
+
+  const adminHash = sha256(adminFile);
+  const userHash = sha256(userFile);
+  if (adminHash === userHash) continue;
+
+  const aLines = readLines(adminFile);
+  const uLines = readLines(userFile);
+  const line = firstDiffLine(aLines, uLines);
+  report(
+    'error',
+    `${pair.label}：两端副本已漂移（首个差异在第 ${line} 行）`,
+    `admin: ${snippet(aLines[line - 1])} ｜ user: ${snippet(uLines[line - 1])}\n       同步方式：以一端为准整体覆盖另一端，然后重跑本脚本`,
+  );
+}
+
+// ---- 未登记但两端已完全一致的同路径文件 ----
+const adminSnapshot = snapshot(APP_ROOTS[0]);
+const userSnapshot = snapshot(APP_ROOTS[1]);
+
+for (const [rel, adminFile] of [...adminSnapshot].sort()) {
+  const userFile = userSnapshot.get(rel);
+  if (!userFile) continue;
+  if (registeredSamePath.has(rel)) continue;
+  if (sha256(adminFile) !== sha256(userFile)) continue;
+  report(
+    'warn',
+    `两端已 100% 相同但未登记：${rel}`,
+    '若是设计上就应保持一致的文件，请登记到 SHARED_PAIRS，否则后续单侧修改无人察觉',
+  );
+}
+
+// ---- 未登记但两端已完全一致的跨目录同名文件 ----
+const byBasename = new Map();
+for (const [root, snap] of [
+  ['admin', adminSnapshot],
+  ['user', userSnapshot],
+]) {
+  for (const [rel, file] of snap) {
+    const name = path.posix.basename(rel);
+    if (!byBasename.has(name)) byBasename.set(name, { admin: [], user: [] });
+    byBasename.get(name)[root].push({ rel, file });
+  }
+}
+
+for (const [name, group] of [...byBasename].sort()) {
+  // 只在两端各自唯一时比较，避免同名文件互相错配产生噪音
+  if (group.admin.length !== 1 || group.user.length !== 1) continue;
+  if (registeredBasenames.has(name)) continue;
+  const a = group.admin[0];
+  const u = group.user[0];
+  if (path.posix.dirname(a.rel) === path.posix.dirname(u.rel)) continue; // 同路径已在上节处理
+  if (sha256(a.file) !== sha256(u.file)) continue;
+  report(
+    'warn',
+    `两端跨目录同名且已 100% 相同但未登记：${a.rel} ↔ ${u.rel}`,
+    '若是设计上就应保持一致的文件，请登记到 SHARED_PAIRS',
+  );
+}
+
+// ---- 输出 ----
+const args = process.argv.slice(2);
+const strict = args.includes('--strict');
+const json = args.includes('--json');
+const listOnly = args.includes('--list');
+
+const errors = findings.filter((f) => f.level === 'error');
+const warns = findings.filter((f) => f.level === 'warn');
+
+if (listOnly) {
+  console.log(`已登记的两端同源文件对：${SHARED_PAIRS.length} 组`);
+  for (const pair of SHARED_PAIRS) {
+    console.log(`\n- ${pair.label}`);
+    console.log(`  admin: ${pair.admin}`);
+    console.log(`  user : ${pair.user}`);
+  }
+} else if (json) {
+  console.log(
+    JSON.stringify(
+      {
+        pairs: SHARED_PAIRS.length,
+        errors: errors.length,
+        warns: warns.length,
+        findings,
+      },
+      null,
+      2,
+    ),
+  );
+} else {
+  console.log('MOGO 两前端同源文件一致性校验（Shared Parity）');
+  console.log('='.repeat(60));
+  console.log(`已登记 ${SHARED_PAIRS.length} 组必须逐字节相同的文件对。`);
+  if (!findings.length) {
+    console.log('未发现问题。');
+  }
+  for (const level of ['error', 'warn']) {
+    const group = findings.filter((f) => f.level === level);
+    if (!group.length) continue;
+    console.log(`\n[${level}] ${group.length} 项`);
+    for (const f of group) {
+      console.log(`  ${f.message}`);
+      if (f.detail) console.log(`       ${f.detail}`);
+    }
+  }
+  console.log(`\n汇总：error ${errors.length}，warn ${warns.length}`);
+  console.log('说明：error 项是两端副本已漂移或清单过期，会让同一交互在两端表现不一致。');
+}
+
+process.exit(strict && errors.length ? 1 : 0);

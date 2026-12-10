@@ -2,8 +2,7 @@
 export type TableActionIcon =
   | 'preview' | 'delete' | 'edit' | 'move' | 'publish' | 'clone'
   | 'change' | 'recalculate' | 'manage' | 'offline' | 'restore'
-  | 'detail' | 'approve' | 'archive' | 'share'
-  | 'check' | 'close'
+  | 'detail' | 'approve' | 'archive' | 'share' | 'check' | 'close'
 
 export type TableActionTone = 'default' | 'error' | 'primary' | 'warning' | 'success'
 
@@ -31,11 +30,11 @@ export const iconPaths: Record<TableActionIcon, string[]> = {
   restore: ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5', 'M12 8v5l3 2'],
   detail: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
   approve: ['M20 6L9 17l-5-5'],
-  // 审批决策按钮（061 审批中心）：check=通过，close=拒绝。
-  // 这两个名字一度未登记在此表，iconPaths[icon] 取到 undefined 后 .map 抛
-  // TypeError，导致 render 在「查看」之后中断，批准/拒绝按钮永远渲染不出来。
-  check: ['M20 6L9 17l-5-5'],
-  close: ['M18 6L6 18', 'M6 6l12 12'],
   archive: ['M3 5h18v4H3z', 'M5 9v11h14V9', 'M10 13h4'],
   share: ['M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M8.6 10.5l6.8-4', 'M8.6 13.5l6.8 4'],
+  // 审批决策按钮（061 审批中心）：check=通过，close=拒绝。
+  // 两端副本必须同步登记：漏登记时 iconPaths[icon] 取到 undefined，
+  // .map 会抛 TypeError 使渲染中断，按钮永远渲染不出来。
+  check: ['M20 6L9 17l-5-5'],
+  close: ['M18 6L6 18', 'M6 6l12 12'],
 }

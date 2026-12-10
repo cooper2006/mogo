@@ -14,10 +14,11 @@
 # 约定：所有目标退出码即门禁结论；-j 并行只在安全时开启。
 
 PYTHON ?= python3
+NODE   ?= node
 SHELL  ?= /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 
-.PHONY: help qa release-verify drift lint check-common compose-config clean clean-old-images
+.PHONY: help qa release-verify drift lint check-common check-web-parity compose-config clean clean-old-images
 
 help: ## 打印可用目标
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F ':.*?## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -45,6 +46,9 @@ check-pg-compat: ## 057 兼容层能力清单：聚合阶段 + cursor 方法双�
 
 check-sandbox-images: ## 062 T021：sandbox-manager 镜像 tag 与运行栈对齐机检
 	$(PYTHON) scripts/check_sandbox_image_alignment.py
+
+check-web-parity: ## 两前端同源文件一致性（分页/动作按钮/图标映射等 8 组必须逐字节相同）
+	$(NODE) scripts/check_web_shared_parity.mjs --strict
 
 env-sync-tag: ## 把 .env 的 MOGO_*_IMAGE tag 对齐到运行栈（默认）或 git HEAD
 	bash scripts/sync_env_image_tags.sh --from-running

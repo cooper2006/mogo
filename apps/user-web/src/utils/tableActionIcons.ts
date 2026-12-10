@@ -33,7 +33,8 @@ export const iconPaths: Record<TableActionIcon, string[]> = {
   archive: ['M3 5h18v4H3z', 'M5 9v11h14V9', 'M10 13h4'],
   share: ['M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M8.6 10.5l6.8-4', 'M8.6 13.5l6.8 4'],
   // 审批决策按钮（061 审批中心）：check=通过，close=拒绝。
-  // 与 admin-web 同源；这两个名字一度只在 admin 侧登记，user 侧取到 undefined 后 .map 会抛错。
+  // 两端副本必须同步登记：漏登记时 iconPaths[icon] 取到 undefined，
+  // .map 会抛 TypeError 使渲染中断，按钮永远渲染不出来。
   check: ['M20 6L9 17l-5-5'],
   close: ['M18 6L6 18', 'M6 6l12 12'],
 }

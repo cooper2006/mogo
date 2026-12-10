@@ -52,7 +52,7 @@ import { computed } from 'vue';
 import { NAlert, NDescriptions, NDescriptionsItem, NTag } from 'naive-ui';
 import type { SkillItem } from '@/api/skills';
 import { t } from '@/composables/i18n';
-import { localizeSkillInstallWarning } from './skillInstallError';
+import { localizeSkillInstallWarning } from '@/views/skills/skillInstallError';
 
 const props = defineProps<{ skill: SkillItem }>();
 
