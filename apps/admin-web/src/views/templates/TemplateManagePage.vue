@@ -195,6 +195,7 @@ onMounted(load);
         :data="templates"
         :loading="loading"
         :row-key="(row: TemplateSummary) => row.template_id"
+        :pagination="{ pageSize: 20 }"
       />
       <p v-if="error" style="color: #d03050">{{ error }}</p>
     </NCard>

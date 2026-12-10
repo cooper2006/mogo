@@ -249,7 +249,7 @@ onMounted(load);
           <NButton size="small" type="primary" @click="openCreate">{{ t('新建条目') }}</NButton>
         </NSpace>
       </NSpace>
-      <NDataTable :columns="columns" :data="rows" :loading="loading" :row-key="(row: EgressRule) => row.entry_id" size="small" />
+      <NDataTable :columns="columns" :data="rows" :loading="loading" :row-key="(row: EgressRule) => row.entry_id" size="small" :pagination="{ pageSize: 20 }" />
       <p v-if="!loading && !errorMsg && rows.length === 0" style="color: #888">{{ t('暂无白名单条目。空白单时所有出站调用将被拒绝，请先写入必需域名。') }}</p>
     </NCard>
 
