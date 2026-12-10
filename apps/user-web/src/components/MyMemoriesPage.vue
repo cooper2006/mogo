@@ -2,7 +2,7 @@
   <!-- 017 T029 — user「我的记忆」主页面（参考 MySkillsPage.vue / SkillViewTabs.vue 范式）。
        支持双 Tab、搜索、增删改、提升申请、通知提示；不含项目成员编辑（归 049）。
        不可见一律 404：失败统一用 memoryErrorText 显示，不泄露内容（T030）。 -->
-  <div class="mg-page memories-page">
+  <div ref="pageRef" class="mg-page memories-page">
     <div class="metrics-row">
       <n-card v-for="item in metrics" :key="item.label" class="metric-card" :bordered="false" size="small">
         <div class="metric-label">{{ item.label }}</div>
@@ -33,7 +33,7 @@
 
       <n-spin :show="loading">
         <div v-if="visibleRows.length" class="memory-grid">
-          <div v-for="row in visibleRows" :key="row.memory_id" class="memory-card">
+          <div v-for="row in revealedRows" :key="row.memory_id" class="memory-card">
             <div class="card-head">
               <n-tag size="small" :bordered="false" :type="row.scope === 'department' ? 'warning' : row.scope === 'project' ? 'info' : 'default'">
                 {{ scopeLabel(row.scope) }}
@@ -58,6 +58,9 @@
               </template>
             </div>
           </div>
+          <div ref="sentinelRef" class="mg-lazy-sentinel">
+            <button v-if="hasMoreLocal || hasMoreRemote" type="button" class="mg-lazy-more" @click="loadMore">{{ t('ui.load_more') }}</button>
+          </div>
         </div>
         <div v-else-if="!loading" class="mg-empty-state">
           <h3>{{ t('还没有记忆') }}</h3>
@@ -66,10 +69,6 @@
         </div>
         <n-empty v-else :description="t('加载中')" class="empty" />
       </n-spin>
-
-      <div v-if="hasMore" class="load-more">
-        <n-button :loading="loading" @click="load(false)">{{ t('加载更多') }}</n-button>
-      </div>
     </n-card>
 
     <MemoryDetailDialog v-model:show="detailVisible" :record="detailRecord" :projects="projects" />
@@ -116,12 +115,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   NAlert, NButton, NCard, NEmpty, NInput, NModal, NSelect, NSpace, NSpin, NTag,
   useDialog, useMessage, useNotification,
 } from 'naive-ui'
 import { t } from '../composables/i18n'
+import { useLazyReveal } from '../composables/useLazyReveal'
 import MemoryViewTabs from './MemoryViewTabs.vue'
 import MemoryDetailDialog from './MemoryDetailDialog.vue'
 import {
@@ -159,7 +159,8 @@ const saving = ref(false)
 const errorMsg = ref('')
 const all = ref<MemoryItem[]>([])
 const cursor = ref<string | undefined>(undefined)
-const hasMore = ref(false)
+const hasMoreRemote = ref(false)
+const pageRef = ref<HTMLElement | null>(null)
 const projects = ref<MemoryProjectView[]>([])
 const departments = ref<MemoryDepartmentNode[]>([])
 
@@ -215,6 +216,19 @@ const visibleRows = computed(() => {
   return base.filter((row) => matchKeyword(row, filters.keyword))
 })
 
+// 卡片延迟加载：数据仍由服务端分页（limit 30）取回，DOM 只渲染前 N 张，滚到哨兵再放行。
+// 与 MyToolsPage / MySkillsPage / PluginCatalog 同一口径（useLazyReveal 为两端同源文件）。
+const {
+  visible: revealedRows,
+  hasMore: hasMoreLocal,
+  sentinelRef,
+  revealMore,
+  reset: resetReveal,
+  count: revealCount,
+} = useLazyReveal(visibleRows, { root: pageRef })
+// 切换视图 / 改筛选后回到第一批，避免新条件落在上一轮的续渲位置上
+watch([() => filters.keyword, () => filters.scope, () => filters.status, activeView], () => resetReveal())
+
 function isThisMonth(value?: number | string): boolean {
   const d = toMemoryDate(value)
   if (!d) return false
@@ -253,7 +267,10 @@ async function load(reset = true) {
     ])
     all.value = reset ? res.items : [...all.value, ...res.items]
     cursor.value = res.next_cursor
-    hasMore.value = Boolean(res.next_cursor)
+    hasMoreRemote.value = Boolean(res.next_cursor)
+    // reset 回到第一批；追加则把新一批直接放行，避免「点了加载更多却看不到新条目」
+    if (reset) resetReveal()
+    else revealCount.value = all.value.length
     if (!notified) {
       notified = true
       if (shared.value.length) notification.info({ title: t('共享记忆'), content: t('有 {count} 条共享给你的记忆', { count: shared.value.length }), duration: 3000 })
@@ -263,7 +280,7 @@ async function load(reset = true) {
   } catch (error: any) {
     const e = normalizeMemoryError(error)
     errorMsg.value = e.notFound ? memoryErrorText(error) : memoryErrorText(error, t('加载失败'))
-    if (reset) { all.value = []; hasMore.value = false }
+    if (reset) { all.value = []; hasMoreRemote.value = false }
   } finally { loading.value = false }
 }
 async function loadAux() {
@@ -273,6 +290,12 @@ async function loadAux() {
     departments.value = d
   } catch { /* 只读辅助数据失败不阻断主列表（404 不泄露内容） */ }
 }
+/** 哨兵按钮：本地还有未渲染的卡片先放行一批，否则续拉服务端下一页 */
+function loadMore() {
+  if (hasMoreLocal.value) { revealMore(); return }
+  if (hasMoreRemote.value && !loading.value) load(false)
+}
+
 onMounted(() => load(true))
 
 function openDetail(row: MemoryItem) { detailRecord.value = row; detailVisible.value = true }
@@ -345,7 +368,7 @@ async function requestPromote(row: MemoryItem) {
 </script>
 
 <style scoped>
-.memories-page { display: grid; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; align-content: start; }
+.memories-page { display: grid; grid-auto-rows: max-content; gap: 16px; padding: var(--mg-space-4); height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; align-content: start; }
 .metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mg-density-grid-gap); }
 .metric-label { color: var(--mg-text-2); font-size: 12px; line-height: 1.3; }
 .metric-value { color: var(--mg-text-1); font-size: 24px; font-weight: 600; line-height: 1.1; }
@@ -383,7 +406,6 @@ async function requestPromote(row: MemoryItem) {
 .card-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--mg-text-2); font-size: 12px; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 2px; border-top: 1px solid var(--mg-border); padding-top: 8px; }
 .empty { padding: 40px 0; }
-.load-more { display: flex; justify-content: center; padding-top: 14px; }
 .field { margin-bottom: 12px; }
 .field-label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--mg-text-2); }
 .required { color: var(--mg-danger-text); }
