@@ -190,6 +190,7 @@ export const messages = {
 
   // === 平台控制台（租户管理 / 服务健康）===
   '平台控制台': { 'zh-CN': '平台控制台', 'en-US': 'Platform Console' },
+  '墨攻平台控制台': { 'zh-CN': '墨攻平台控制台', 'en-US': 'MOGO Platform Console' },
   '租户管理': { 'zh-CN': '租户管理', 'en-US': 'Tenant Management' },
   '服务健康': { 'zh-CN': '服务健康', 'en-US': 'Service Health' },
   '平台管理': { 'zh-CN': '平台管理', 'en-US': 'Platform' },
@@ -726,6 +727,7 @@ export const messages = {
   // === 登录 / 注册 / 邀请 (LoginPage, SetupPage, InviteAcceptPage) ===
   '统一运营控制台': { 'zh-CN': '统一运营控制台', 'en-US': 'Unified Operations Console' },
   '墨攻控制台': { 'zh-CN': '墨攻控制台', 'en-US': 'MOGO Console' },
+  '墨攻管理控制台': { 'zh-CN': '墨攻管理控制台', 'en-US': 'MOGO Admin Console' },
   '管理组织、模型与流程配置，确保平台运行稳定、可控、可追踪。': { 'zh-CN': '管理组织、模型与流程配置，确保平台运行稳定、可控、可追踪。', 'en-US': 'Manage organizations, models and process configurations to ensure stable, controlled and traceable operations.' },
   '输入密码': { 'zh-CN': '输入密码', 'en-US': 'Enter password' },
   '登录控制台': { 'zh-CN': '登录控制台', 'en-US': 'Sign In to Console' },

@@ -3,7 +3,7 @@
     <div class="login-panel">
       <div class="login-copy">
         <img class="login-logo" :src="brandLogo" alt="墨攻" />
-        <h1>{{ t('平台控制台') }}</h1>
+        <h1>{{ t('墨攻平台控制台') }}</h1>
         <p>{{ t('仅平台超级管理员可访问，用于管理各企业租户的生命周期。') }}</p>
       </div>
 
