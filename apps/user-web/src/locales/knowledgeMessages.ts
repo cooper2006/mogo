@@ -41,6 +41,8 @@ export const knowledgeMessages = {
   'knowledge.emptyActionBrowse': { zh: '也可以切到「我的知识」看看你自己整理的内容。', en: 'You can also switch to My knowledge to review what you have collected.' },
   'knowledge.org_preview_failed': { zh: '预览加载失败，文档可能尚未就绪', en: 'Failed to load preview; the document may not be ready' },
   'knowledge.total': { zh: '共 {count} 条', en: '{count} total' },
+  'knowledge.loaded_progress': { zh: '已加载 {loaded} / {total}', en: 'Loaded {loaded} / {total}' },
+  'knowledge.loaded_all': { zh: '已全部加载（共 {total} 条）', en: 'All {total} loaded' },
   'knowledge.new_share_feedback': { zh: '新分享的知识，并有 {count} 条新的评论或点赞', en: 'Newly shared, with {count} new comments or likes' },
   'knowledge.new_share': { zh: '新分享给你的知识', en: 'Newly shared with you' },
   'knowledge.new_feedback': { zh: '有 {count} 条新的评论或点赞', en: '{count} new comments or likes' },
