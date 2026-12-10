@@ -38,7 +38,7 @@ export async function fetchPlazaTemplates(
     code: number
     message: string
     data: { items: PlazaTemplateItem[]; total: number }
-  }>('/v1/plaza/templates', { params: params as Record<string, string> | undefined })
+  }>('/plaza/templates', { params: params as Record<string, string> | undefined })
   return data.data
 }
 
@@ -48,6 +48,6 @@ export async function fetchPlazaTemplate(templateId: string): Promise<PlazaTempl
     code: number
     message: string
     data: PlazaTemplateDetail
-  }>(`/v1/plaza/templates/${templateId}`)
+  }>(`/plaza/templates/${templateId}`)
   return data.data
 }
