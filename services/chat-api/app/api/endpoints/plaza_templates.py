@@ -13,6 +13,8 @@
 from __future__ import annotations
 
 from typing import Any, Optional
+from datetime import datetime, timezone
+
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -25,6 +27,17 @@ TEMPLATES_COLLECTION = "asset_templates"
 
 TEMPLATE_TYPES: tuple[str, ...] = ("employee_template", "sop_template")
 VISIBLE_STATES: tuple[str, ...] = ("published",)
+
+def _utc_iso(value: Any) -> str | None:
+    """时间字段 ISO-8601 序列化；容忍 panweidb 时间列读回字符串（同仓时间列口径）。"""
+    if isinstance(value, datetime):
+        moment = value
+        if value.tzinfo is not None:
+            moment = value.astimezone(timezone.utc).replace(tzinfo=None)
+        return moment.strftime("%Y-%m-%dT%H:%M:%S.%f") + "Z"
+    if isinstance(value, str) and value:
+        return value
+    return None
 
 
 def _db() -> Any:
@@ -42,7 +55,7 @@ def _serialize(row: dict[str, Any]) -> dict[str, Any]:
         "category": row.get("category") or "",
         "description": row.get("description") or "",
         "owner_id": row.get("owner_id") or "",
-        "updated_at": row.get("updated_at").isoformat() if row.get("updated_at") else None,
+        "updated_at": _utc_iso(row.get("updated_at")),
     }
 
 
