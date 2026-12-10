@@ -1,4 +1,4 @@
-import { h, type VNodeChild } from 'vue';
+import { h, type VNodeChild } from 'vue'
 
 /**
  * 状态标签渲染助手（界面设计方案 §5.3）
@@ -6,13 +6,15 @@ import { h, type VNodeChild } from 'vue';
  * 统一输出「圆点 + 文字 + 边框」的双通道标签，避免各页 NTag 只用颜色区分状态。
  * 样式来自 base.css §12.3 的 .mg-status--* 语义类，深浅主题自动跟随令牌。
  *
+ * 与 admin-web/src/composables/mgStatus.ts 同源（两端独立构建，故各自一份）。
+ *
  * 用法（表格列 render）：
  *   render: (row) => renderMgStatus(t('启用'), row.status === 'active' ? 'success' : 'neutral')
  */
-export type MgStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type MgStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
 export function renderMgStatus(label: string, tone: MgStatusTone = 'neutral'): VNodeChild {
-  return h('span', { class: `mg-status mg-status--${tone}` }, label);
+  return h('span', { class: `mg-status mg-status--${tone}` }, label)
 }
 
 /**
@@ -46,19 +48,22 @@ export const MG_STATUS_TONES = {
   archived: 'neutral',
   offline: 'neutral',
   revoked: 'neutral',
+  none: 'neutral',
   not_installed: 'neutral',
   default: 'neutral',
   failed: 'danger',
   error: 'danger',
   rejected: 'danger',
+  not_exposed: 'danger',
+  unsupported: 'danger',
   abnormal: 'danger',
   danger: 'danger',
   processing: 'info',
   info: 'info',
-} as const satisfies Record<string, MgStatusTone>;
+} as const satisfies Record<string, MgStatusTone>
 
 export function toneOfStatus(status: string): MgStatusTone {
-  return (MG_STATUS_TONES as Record<string, MgStatusTone>)[status] ?? 'neutral';
+  return (MG_STATUS_TONES as Record<string, MgStatusTone>)[status] ?? 'neutral'
 }
 
 /**
@@ -75,8 +80,8 @@ export const MG_TAG_TYPE_TONES = {
   warning: 'warning',
   info: 'info',
   default: 'neutral',
-} as const satisfies Record<string, MgStatusTone>;
+} as const satisfies Record<string, MgStatusTone>
 
 export function toneOfTagType(type: string): MgStatusTone {
-  return (MG_TAG_TYPE_TONES as Record<string, MgStatusTone>)[type] ?? 'neutral';
+  return (MG_TAG_TYPE_TONES as Record<string, MgStatusTone>)[type] ?? 'neutral'
 }

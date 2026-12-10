@@ -75,6 +75,36 @@ const SHARED_PAIRS = [
     admin: 'apps/admin-web/src/locales/workflowTextInferenceRules.ts',
     user: 'apps/user-web/src/locales/workflowTextInferenceRules.ts',
   },
+  {
+    label: 'Skill 脚本插件编排（生成/修复/校验流程与错误提示）',
+    admin: 'apps/admin-web/src/views/skills/useSkillScriptPlugin.ts',
+    user: 'apps/user-web/src/components/useSkillScriptPlugin.ts',
+  },
+  {
+    label: 'Skill 安装错误映射（错误码到可读文案）',
+    admin: 'apps/admin-web/src/views/skills/skillInstallError.ts',
+    user: 'apps/user-web/src/components/skills/skillInstallError.ts',
+  },
+  {
+    label: '工作流默认配置本地化（源文本翻译）',
+    admin: 'apps/admin-web/src/views/skills/workflowDefaultLocale.ts',
+    user: 'apps/user-web/src/components/workflowDefaultLocale.ts',
+  },
+  {
+    label: '工作流下拉选项与内容形式建议（中英文案必须一致）',
+    admin: 'apps/admin-web/src/locales/workflowSelectOptions.ts',
+    user: 'apps/user-web/src/locales/workflowSelectOptions.ts',
+  },
+  {
+    label: 'PDF.js 懒加载与 worker 配置',
+    admin: 'apps/admin-web/src/utils/pdfjs.ts',
+    user: 'apps/user-web/src/utils/pdfjs.ts',
+  },
+  {
+    label: '状态标签语义档映射（状态到 mg-status 色调）',
+    admin: 'apps/admin-web/src/composables/mgStatus.ts',
+    user: 'apps/user-web/src/composables/mgStatus.ts',
+  },
 ];
 
 const SCAN_EXT_RE = /\.(vue|ts|css)$/;

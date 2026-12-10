@@ -1,7 +1,7 @@
 import type { ComputedRef, Ref } from 'vue';
 import { useMessage } from 'naive-ui';
-import { t } from '../composables/i18n';
-import { checkScriptPlugin, fixScriptPlugin, generateScriptPlugin, type SkillItem, type ScriptPluginCheckIssue, type ScriptPluginCheckResult, type WorkflowNodeDraft, type WorkflowNodeType } from '../api/skills';
+import { t } from '@/composables/i18n';
+import { checkScriptPlugin, fixScriptPlugin, generateScriptPlugin, type SkillItem, type ScriptPluginCheckIssue, type ScriptPluginCheckResult, type WorkflowNodeDraft, type WorkflowNodeType } from '@/api/skills';
 
 export interface WorkflowStep {
   id: string;

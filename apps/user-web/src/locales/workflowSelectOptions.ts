@@ -15,7 +15,6 @@ export const publishChannelSuggestions: LocalizedSelectOption[] = [
   { value: 'zhihu', zh: '知乎', en: 'Zhihu' },
   { value: 'xiaohongshu', zh: '小红书', en: 'Xiaohongshu' },
 ];
-
 export const contentFormSuggestions: LocalizedSelectOption[] = [
   { value: 'article', zh: '文章', en: 'Article' },
   { value: 'report', zh: '报告', en: 'Report' },
