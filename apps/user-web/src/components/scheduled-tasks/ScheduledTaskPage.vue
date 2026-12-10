@@ -25,6 +25,7 @@ import {
 } from '../../api/scheduledTasks'
 import ScheduledTaskEditor from './ScheduledTaskEditor.vue'
 import { getLocale, t } from '../../composables/i18n'
+import { useLazyReveal } from '../../composables/useLazyReveal'
 import { formatScheduledInstant, formatScheduledWallTime } from './scheduledTaskTime'
 
 const props = defineProps<{
@@ -65,6 +66,19 @@ const filteredJobs = computed(() => {
       job.name.toLowerCase().includes(kw) || job.prompt.toLowerCase().includes(kw),
   )
 })
+const listBodyRef = ref<HTMLElement | null>(null)
+
+// 定时任务卡片延迟加载：数据已全量返回，DOM 只渲染前 N 张，列表内部滚到哨兵再放行。
+// 与 MyToolsPage / MySkillsPage / MyMemoriesPage 同一口径（useLazyReveal 为两端同源文件）。
+const {
+  visible: revealedJobs,
+  hasMore,
+  sentinelRef,
+  revealMore,
+  reset: resetReveal,
+} = useLazyReveal(filteredJobs, { root: listBodyRef, step: 2 })
+// 改搜索词后回到第一批，避免落在上一轮的续渲位置
+watch(() => filterKeyword.value, () => resetReveal())
 
 async function load(silent = false) {
   if (!props.token) return
@@ -255,11 +269,11 @@ watch(
       </div>
 
       <!-- 列表内容区 -->
-      <div class="list-body">
+      <div class="list-body" ref="listBodyRef">
         <n-spin :show="loading">
           <div v-if="filteredJobs.length" class="task-grid">
             <article
-              v-for="job in filteredJobs"
+              v-for="job in revealedJobs"
               :key="job.id"
               class="task-card"
               :class="{ 'task-card-disabled': !job.enabled }"
@@ -369,6 +383,9 @@ watch(
                 </div>
               </div>
             </article>
+              <div ref="sentinelRef" class="mg-lazy-sentinel">
+                <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+              </div>
           </div>
 
           <div v-else class="empty-shell">
@@ -485,6 +502,7 @@ watch(
   padding-top: 2px;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: var(--mg-density-grid-gap);
+  grid-auto-rows: max-content;
 }
 
 .task-card {

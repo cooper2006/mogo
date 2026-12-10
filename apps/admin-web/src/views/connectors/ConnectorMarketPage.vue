@@ -55,7 +55,7 @@
             <p>{{ t('connectorMarket.emptyHint') }}</p>
           </div>
           <div v-else class="cards">
-            <div v-for="template in filtered" :key="template.id" class="mg-grid-card card">
+            <div v-for="template in revealedTemplates" :key="template.id" class="mg-grid-card card">
               <div class="card-head">
                 <strong>{{ localize(template.name) }}</strong>
                 <n-tag size="small" :bordered="false">{{ categoryLabel(template.category) }}</n-tag>
@@ -83,6 +83,9 @@
                   {{ t('从模板创建') }}
                 </n-button>
               </div>
+            </div>
+            <div ref="sentinelRef" class="mg-lazy-sentinel">
+              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
             </div>
           </div>
         </n-spin>
@@ -157,13 +160,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import {
   NAlert, NButton, NCard, NDataTable, NEmpty, NForm, NFormItem, NInput, NModal,
   NSpin, NSwitch, NTabPane, NTabs, NTag, useMessage,
   type DataTableColumns,
 } from 'naive-ui';
 import TablePagination from '@/components/TablePagination.vue';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -264,6 +268,17 @@ const filtered = computed(() => {
     );
   });
 });
+// 模板目录可能上百条（仓库内 connector_templates/*.yaml 全量返回），DOM 只渲染前 N 张，滚到哨兵再放行。
+// 与 ToolsPage / ModelsPage / AssetsPage 同一口径（useLazyReveal 为两端同源文件）。
+const {
+  visible: revealedTemplates,
+  hasMore,
+  sentinelRef,
+  revealMore,
+  reset: resetReveal,
+} = useLazyReveal(filtered, { step: 2 });
+// 改搜索词或分类后回到第一批，避免落在上一轮的续渲位置
+watch([keyword, category], () => resetReveal());
 
 const installTitle = computed(() => (installTemplate.value ? localize(installTemplate.value.name) : ''));
 
@@ -382,6 +397,7 @@ onMounted(async () => {
   display: grid;
   padding-top: 2px;
   grid-template-columns: repeat(auto-fill, minmax(var(--mg-density-card-min-width), 1fr));
+  grid-auto-rows: max-content;
   gap: var(--mg-density-grid-gap);
 }
 .card {

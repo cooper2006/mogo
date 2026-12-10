@@ -111,4 +111,6 @@ export const adminUiMessages: Record<string, LabelMap> = {
     'zh-CN': '032-eval-gate：本 Skill 尚无评测报告，发布将进入 fail-closed 评测门禁（无测试集 / 样本不足 / LLM 超时都会阻断）。',
     'en-US': '032-eval-gate: this Skill has no evaluation report yet, so publishing goes through the fail-closed evaluation gate (a missing test set, insufficient samples, or an LLM timeout will all block it).',
   },
+  // ── 延迟加载「加载更多」（与 user 端同源口径 ui.load_more；补齐既有 6 页 fallback 显示原文的缺陷）──
+  'ui.load_more': { 'zh-CN': '加载更多', 'en-US': 'Load more' },
 };

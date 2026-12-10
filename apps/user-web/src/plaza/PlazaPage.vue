@@ -11,6 +11,7 @@ import {
   type PlazaTemplateItem,
   type PlazaTemplateType,
 } from '@/api/plazaTemplates'
+import { useLazyReveal } from '@/composables/useLazyReveal'
 
 const loading = ref(true)
 const error = ref('')
@@ -39,8 +40,18 @@ async function load() {
   }
 }
 
+// 卡片延迟加载：目录可能达数百条（后端 to_list(length=500) 无分页），DOM 只渲染前 N 张，滚到哨兵再放行。
+// 与 MyToolsPage / MySkillsPage / MyMemoriesPage 同一口径（useLazyReveal 为两端同源文件）。
+const {
+  visible: revealedItems,
+  hasMore,
+  sentinelRef,
+  revealMore,
+  reset: resetReveal,
+} = useLazyReveal(filtered, { step: 2 })
 function setType(t: PlazaTemplateType | 'all') {
   assetType.value = t
+  resetReveal()
   load()
 }
 
@@ -69,7 +80,7 @@ onMounted(load)
     <p v-else-if="filtered.length === 0" class="plaza-hint">{{ t('暂无模板') }}</p>
 
     <ul v-else class="plaza-grid">
-      <li v-for="item in filtered" :key="item.template_id" class="plaza-card">
+      <li v-for="item in revealedItems" :key="item.template_id" class="plaza-card">
         <div class="plaza-card-head">
           <span class="plaza-type">{{ typeLabels[item.asset_type] || item.asset_type }}</span>
           <span class="plaza-version">v{{ item.version }}</span>
@@ -81,6 +92,9 @@ onMounted(load)
           <span>分类：{{ item.category || '未分类' }}</span>
         </div>
         <button class="plaza-clone" @click="cloneHint">{{ t('复制到我的') }}</button>
+      </li>
+      <li ref="sentinelRef" class="mg-lazy-sentinel">
+        <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
       </li>
     </ul>
   </div>
@@ -129,6 +143,7 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--mg-space-4);
+  grid-auto-rows: max-content;
 }
 .plaza-card {
   border: 1px solid var(--mg-border);

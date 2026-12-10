@@ -52,6 +52,7 @@ import {
 } from '@/api/portal';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import { assetTypeLabel } from '@/api/assetTypes';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 
 const props = withDefaults(
   defineProps<{
@@ -152,6 +153,17 @@ const appliedGroups = computed<AppliedGroup[]>(() => {
   }
   return [...map.values()];
 });
+// 待审批按资产聚合，卡片可能很多（同资产多申领单），DOM 只渲染前 N 张，滚到哨兵再放行。
+// 与 ToolsPage / ModelsPage / AssetsPage 同一口径（useLazyReveal 为两端同源文件）。
+const {
+  visible: revealedGroups,
+  hasMore: hasMoreGroups,
+  sentinelRef,
+  revealMore,
+  reset: resetReveal,
+} = useLazyReveal(appliedGroups, { step: 2 });
+// 切 tab / 改状态筛选后回到第一批，避免落在上一轮的续渲位置
+watch([tab, filterStatus], () => resetReveal());
 
 /** 卡片对应的资产中心视图（评级 / 上架）。 */
 function groupAsset(group: AppliedGroup) {
@@ -376,7 +388,7 @@ defineExpose({ reload: load });
 
       <div v-if="tab === 'applied'" class="applied-grid">
         <NCard
-          v-for="group in appliedGroups"
+          v-for="group in revealedGroups"
           :key="`${group.type}:${group.key}`"
           size="small"
           :bordered="false"
@@ -404,6 +416,9 @@ defineExpose({ reload: load });
             <span v-else-if="item.status === 'applied'" class="mg-caption">{{ t('不可审批') }}</span>
           </div>
         </NCard>
+        <div v-if="hasMoreGroups" ref="sentinelRef" class="mg-lazy-sentinel">
+          <button v-if="hasMoreGroups" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+        </div>
         <NEmpty v-if="!appliedGroups.length" :description="rows.length ? t('该资产无申领记录') : t('没有待审批的申领')" />
       </div>
       <template v-else-if="filteredRows.length">
@@ -449,6 +464,7 @@ defineExpose({ reload: load });
   padding-top: 2px;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px;
+  grid-auto-rows: max-content;
   margin-top: 8px;
 }
 
