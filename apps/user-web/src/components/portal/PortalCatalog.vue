@@ -50,39 +50,41 @@
 
         <div ref="listBodyRef" class="list-body">
           <n-spin :show="loading">
-            <n-grid v-if="filteredItems.length" class="catalog-grid" :cols="gridCols" :x-gap="12" :y-gap="12" responsive="screen">
-              <n-gi v-for="item in filteredItems" :key="`${item.asset_type}:${item.asset_key}`">
-                <n-card
-                  :bordered="false"
-                  size="small"
-                  class="mg-grid-card catalog-card"
-                  hoverable
-                  @click="openDetail(item)"
-                >
-                  <div class="card-head">
-                    <strong>{{ item.name }}</strong>
-                    <n-tag size="tiny" :bordered="false">
-                      {{ catalogTypeLabel(item.asset_type) }}
-                    </n-tag>
-                  </div>
-                  <p class="card-desc mg-text-3">{{ item.description || t('portal.no_description') }}</p>
-                  <div class="card-meta">
+            <div v-if="filteredItems.length" class="catalog-grid">
+              <div
+                v-for="item in filteredItems"
+                :key="`${item.asset_type}:${item.asset_key}`"
+                class="mg-grid-card catalog-card"
+                role="button"
+                tabindex="0"
+                @click="openDetail(item)"
+                @keydown.enter="openDetail(item)"
+              >
+                <div class="card-head">
+                  <div class="card-tags">
+                    <n-tag size="tiny" :bordered="false">{{ catalogTypeLabel(item.asset_type) }}</n-tag>
                     <n-tag size="tiny" :bordered="false">{{ item.category === 'uncategorized' ? t('portal.category.uncategorized') : item.category }}</n-tag>
                     <n-tag v-if="item.rating" size="tiny" type="info" :bordered="false">
                       {{ t('portal.rating', { level: item.rating.level }) }}
                     </n-tag>
-                    <span v-if="item.is_low_quality" class="mg-status mg-status--warning">
-                      {{ t('portal.low_quality') }}
-                    </span>
-                    <span v-if="item.owner" class="mg-text-3">{{ t('portal.owner', { name: item.owner }) }}</span>
                   </div>
-                  <div v-if="item.effect?.effect_score != null" class="card-effect mg-text-3">
-                    {{ t('portal.effect_score', { score: Number(item.effect.effect_score).toFixed(2) }) }}
-                    <template v-if="item.effect.samples">{{ t('portal.effect_samples', { count: item.effect.samples }) }}</template>
-                  </div>
-                </n-card>
-              </n-gi>
-            </n-grid>
+                  <span v-if="item.is_low_quality" class="mg-status mg-status--warning">
+                    {{ t('portal.low_quality') }}
+                  </span>
+                </div>
+                <div class="card-title">{{ item.name }}</div>
+                <p class="card-desc">{{ item.description || t('portal.no_description') }}</p>
+                <div v-if="item.owner || item.effect?.effect_score != null" class="card-footrow">
+                  <span class="card-footnote">
+                    <template v-if="item.owner">{{ t('portal.owner', { name: item.owner }) }}</template>
+                    <template v-if="item.effect?.effect_score != null">
+                      <template v-if="item.owner"> · </template>{{ t('portal.effect_score', { score: Number(item.effect.effect_score).toFixed(2) }) }}
+                      <template v-if="item.effect.samples"> · {{ t('portal.effect_samples', { count: item.effect.samples }) }}</template>
+                    </template>
+                  </span>
+                </div>
+              </div>
+            </div>
             <div v-else-if="!loading && !error && !hasMore" class="mg-empty-state">
               <h3>{{ t('portal.emptyTitle') }}</h3>
               <p>{{ t('portal.emptyReason') }}</p>
@@ -90,9 +92,9 @@
             </div>
           </n-spin>
           <!-- 卡片网格用延迟加载（滚动到底自动续拉），不做分页器 -->
-          <div ref="sentinelRef" class="load-sentinel">
+          <div ref="sentinelRef" class="mg-lazy-sentinel">
             <span v-if="loadingMore" class="mg-caption">{{ t('ui.loading') }}</span>
-            <button v-else-if="hasMore" type="button" class="load-more-btn" @click="loadMore">
+            <button v-else-if="hasMore" type="button" class="mg-lazy-more" @click="loadMore">
               {{ t('ui.load_more') }}
             </button>
             <span v-else-if="items.length" class="mg-caption">{{ t('portal.loaded_all', { total }) }}</span>
@@ -125,14 +127,14 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NAlert, NButton, NCard, NGi, NGrid, NInput, NModal, NSelect, NSpace, NSpin, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NInput, NModal, NSelect, NSpace, NSpin, NTag } from 'naive-ui'
 import { useI18n } from '@/composables/i18n'
 import { fetchPortalCatalog, fetchPortalCategories, type PortalAssetType, type PortalCatalogItem, type PortalCategory } from '../../api/portal'
 import PortalDetail from './PortalDetail.vue'
 import MyRequests from './MyRequests.vue'
 
 const { t } = useI18n()
-/** 卡片网格按「滚动到底续拉」加载，单批 24 张（4 列 × 6 行，首屏不空、也不一次拉全量）。 */
+/** 卡片网格按「滚动到底续拉」加载，单批 24 张（首屏不空、也不一次拉全量）。 */
 const PAGE_SIZE = 24
 
 const tab = ref<'catalog' | 'mine'>('catalog')
@@ -206,8 +208,6 @@ const activeFilters = computed(() => {
   }
   return filters
 })
-
-const gridCols = '1 s:2 m:3 l:4'
 
 /** 请求代次：搜索/筛选会重置列表，旧请求回来时靠它丢弃结果，避免串页。 */
 let loadSeq = 0
@@ -405,88 +405,81 @@ defineExpose({ reload: load, isDirty: () => dirty.value })
   flex-direction: column;
 }
 
+/* 卡网格与其他卡片页（/plugins、/my-tools）同源：CSS grid + 密度变量，
+   不再用 n-grid 固定断点列数与 !important 间距覆写。 */
 .catalog-grid {
+  display: grid;
   padding-top: 2px;
-  /* n-grid 把 columnGap/rowGap 写成 inline style，普通 CSS 规则盖不住，
-     这里用 !important 把间距拉回密度变量，紧凑档才能收紧。 */
-  column-gap: var(--mg-density-grid-gap) !important;
-  row-gap: var(--mg-density-grid-gap) !important;
+  grid-template-columns: repeat(auto-fill, minmax(var(--mg-density-card-min-width), 1fr));
+  gap: var(--mg-density-grid-gap);
 }
 
-/* 卡片表面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；
-   留白基准与 MySkillsPage .skill-card 同源（padding 14、min-height 188、hover 上浮）。 */
+/* 卡面（10px 圆角 / 描边 / 阴影）由 base.css 的 .mg-grid-card 提供；
+   卡内留白（min-height/padding/gap）与 MyToolsPage .tool-card 同源，hover 抬升同源。 */
 .catalog-card {
   min-height: var(--mg-density-card-min-height);
-  cursor: pointer;
-  height: 100%;
-  transition: border-color var(--mg-transition-base), box-shadow var(--mg-transition-base), transform var(--mg-transition-base);
-}
-
-.catalog-card :deep(.n-card__content) {
   padding: var(--mg-density-card-padding);
+  gap: var(--mg-density-card-gap);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.catalog-card:hover {
+.catalog-card:hover,
+.catalog-card:focus-visible {
   border-color: rgba(54, 106, 255, 0.36);
   box-shadow: var(--mg-shadow-lg);
   transform: translateY(-2px);
 }
 
-.card-head {
+.card-head,
+.card-footrow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mg-space-2);
+  gap: 10px;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--mg-text-1);
+  font-size: 16px;
+  font-weight: 800;
 }
 
 .card-desc {
-  margin: var(--mg-space-1) 0 var(--mg-space-2);
-  font-size: var(--mg-font-size-xs);
-  min-height: 32px;
+  margin: 0;
+  color: var(--mg-text-2);
+  font-size: 13px;
+  line-height: 1.55;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 
-.card-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--mg-space-1);
-  font-size: var(--mg-font-size-xs);
+.card-footnote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mg-text-3);
+  font-size: 12px;
 }
 
-.card-effect {
-  margin-top: var(--mg-space-1);
-  font-size: var(--mg-font-size-xs);
+.card-footrow {
+  margin-top: auto;
+  min-height: 28px;
 }
 
-/* 延迟加载哨兵：滚到这里自动续拉；无 IntersectionObserver 时可点按钮手动加载 */
-.load-sentinel {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  padding: var(--mg-space-2) 0;
-}
-
-.load-more-btn {
-  padding: 4px 14px;
-  border: 1px solid var(--mg-border);
-  border-radius: var(--mg-radius-sm);
-  background: var(--mg-bg-surface);
-  color: var(--mg-text-2);
-  font-size: var(--mg-font-size-xs);
-  cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.load-more-btn:hover {
-  border-color: var(--mg-brand-soft-border);
-  background: var(--mg-brand-soft);
-  color: var(--mg-brand-text);
-}
+/* 延迟加载哨兵复用 base.css 的 .mg-lazy-sentinel/.mg-lazy-more：滚动到底自动续拉，按钮可手动加载 */
 
 @media (max-width: 768px) {
   .filter-toolbar {

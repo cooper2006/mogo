@@ -247,30 +247,29 @@ onMounted(loadAll);
     />
 
     <div v-else class="asset-grid">
-      <div v-for="row in visibleRows" :key="row.key" class="asset-card mg-grid-card">
-        <div class="asset-row">
-          <div class="asset-main">
-            <div class="asset-name">{{ row.name }}</div>
-            <div class="asset-meta mg-caption">
-              <span>{{ assetTypeLabel(row.assetType) }}</span>
-              <span aria-hidden="true">·</span>
-              <span>{{ row.kind }}</span>
-              <span aria-hidden="true">·</span>
-              <span>已授权 {{ row.grantCount }} 次</span>
-            </div>
-            <div v-if="row.recentGrant" class="asset-grant mg-caption">
-              最近申领：{{ row.recentGrant.asset_name }} · {{ formatAdminDateTime(row.recentGrant.granted_at || row.recentGrant.decided_at, '—') }}
-            </div>
-          </div>
-          <div class="asset-tags">
+      <div v-for="row in visibleRows" :key="row.key" class="mg-grid-card asset-card">
+        <div class="card-head">
+          <NTag size="small" :bordered="false">{{ assetTypeLabel(row.assetType) }}</NTag>
+          <div class="card-tags">
             <span class="mg-status" :class="row.listed ? 'mg-status--success' : 'mg-status--neutral'">{{ row.listed ? t('已上架') : t('未上架') }}</span>
             <NTag v-if="row.level" size="small" :bordered="false">评级 {{ row.level }}</NTag>
           </div>
         </div>
-        <div class="asset-actions">
-          <NButton size="tiny" quaternary @click="goTrustRating(row)">{{ t('评级') }}</NButton>
-          <NButton size="tiny" quaternary @click="goPortalListing(row)">{{ t('上架') }}</NButton>
-          <NButton size="tiny" quaternary @click="goPortalApproval(row)">{{ t('申领') }}</NButton>
+        <div class="card-title">{{ row.name }}</div>
+        <div class="card-desc">
+          <span>{{ row.kind }}</span>
+          <span aria-hidden="true">·</span>
+          <span>已授权 {{ row.grantCount }} 次</span>
+        </div>
+        <div class="card-footrow">
+          <div v-if="row.recentGrant" class="card-footnote">
+            最近申领：{{ row.recentGrant.asset_name }} · {{ formatAdminDateTime(row.recentGrant.granted_at || row.recentGrant.decided_at, '—') }}
+          </div>
+          <span class="card-actions">
+            <NButton size="tiny" quaternary @click="goTrustRating(row)">{{ t('评级') }}</NButton>
+            <NButton size="tiny" quaternary @click="goPortalListing(row)">{{ t('上架') }}</NButton>
+            <NButton size="tiny" quaternary @click="goPortalApproval(row)">{{ t('申领') }}</NButton>
+          </span>
         </div>
       </div>
       <div ref="sentinelRef" class="mg-lazy-sentinel">
@@ -338,13 +337,14 @@ onMounted(loadAll);
   display: grid;
   padding-top: 2px;
   gap: var(--mg-density-grid-gap);
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--mg-density-card-min-width), 1fr));
 }
 
 /* 网格卡表面统一走 base.css 的 .mg-grid-card（10px 圆角 + shadow-sm），
- * 此处只补网格卡基准留白（14px / gap 10）与 hover 抬升。
- * min-height 已移除——内容较少时卡片不再强制留白，密度更紧凑。 */
+ * 此处只补卡内语义词表（card-head/card-tags/card-title/card-desc/card-footrow）
+ * 与网格卡基准留白（min-height/padding/gap 三变量）及 hover 抬升，与 /tools 基准同源。 */
 .asset-card {
+  min-height: var(--mg-density-card-min-height);
   padding: var(--mg-density-card-padding);
   gap: var(--mg-density-card-gap);
   transition:
@@ -354,60 +354,63 @@ onMounted(loadAll);
 }
 
 .asset-card:hover {
-  /* 与 /tools、/skills、/employees 网格卡一致：hover 蓝色描边（soft-border #dbe6ff 太浅看不出） */
+  /* 与 /tools、/skills、/employees 网格卡一致：hover 蓝色描边 + 抬升 */
   border-color: rgba(54, 106, 255, 0.36);
   box-shadow: var(--mg-shadow-raised-hover);
   transform: translateY(-2px);
 }
 
-.asset-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--mg-space-4);
-}
-
-.asset-main {
-  min-width: 0;
-}
-
-.asset-name {
-  font-size: var(--mg-font-size-base);
-  font-weight: var(--mg-weight-medium);
-  color: var(--mg-text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.asset-meta {
+.card-head,
+.card-footrow {
   display: flex;
   align-items: center;
-  gap: var(--mg-space-1);
-  margin-top: var(--mg-space-1);
-  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.asset-grant {
-  margin-top: var(--mg-space-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.asset-tags {
+.card-tags {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  flex-shrink: 0;
 }
 
-.asset-actions {
+.card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--mg-text-1);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.card-desc {
+  display: flex;
+  align-items: center;
+  gap: var(--mg-space-1);
+  flex-wrap: wrap;
+  color: var(--mg-text-2);
+  font-size: 13px;
+}
+
+.card-footnote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mg-text-3);
+  font-size: 12px;
+}
+
+.card-actions {
   display: flex;
   align-items: center;
   gap: var(--mg-space-2);
+  flex-shrink: 0;
+}
+
+.card-footrow {
   margin-top: auto;
+  min-height: 28px;
   padding-top: var(--mg-space-3);
   border-top: 1px solid var(--mg-divider);
 }
