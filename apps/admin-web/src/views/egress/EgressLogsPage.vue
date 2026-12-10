@@ -143,14 +143,16 @@ onMounted(load);
 
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
 
-      <NDataTable
-        :columns="columns"
-        :data="rows"
-        :loading="loading"
-        :row-key="(row: EgressLogEntry) => row.action_id || row.occurred_at"
-        :pagination="false"
-        size="small"
-      />
+      <div class="table-scroll">
+        <NDataTable
+          :columns="columns"
+          :data="rows"
+          :loading="loading"
+          :row-key="(row: EgressLogEntry) => row.action_id || row.occurred_at"
+          :pagination="false"
+          size="small"
+        />
+      </div>
       <div class="pager-row">
         <span class="pager-total">{{ t('共 {count} 条', { count: total }) }}</span>
         <NPagination
@@ -199,7 +201,15 @@ onMounted(load);
   margin-left: auto;
 }
 
+/* 表格区自己滚动，分页行固定在卡片底部；否则 20 行表格会把分页器挤出被裁剪的卡片 */
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
 .pager-row {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;

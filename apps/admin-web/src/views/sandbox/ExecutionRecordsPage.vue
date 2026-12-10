@@ -161,15 +161,17 @@ onMounted(load);
         {{ t('数据库暂不可用，以下为降级空视图（非真实无记录）。') }}
       </p>
 
-      <NDataTable
-        :columns="columns"
-        :data="rows"
-        :loading="loading"
-        :row-key="(row: SandboxExecutionRecord) => row.record_id"
-        :pagination="false"
-        :remote="true"
-        size="small"
-      />
+      <div class="table-scroll">
+        <NDataTable
+          :columns="columns"
+          :data="rows"
+          :loading="loading"
+          :row-key="(row: SandboxExecutionRecord) => row.record_id"
+          :pagination="false"
+          :remote="true"
+          size="small"
+        />
+      </div>
       <div v-if="total > 0" class="pager-row">
         <span class="pager-total">{{ t('共 {count} 条', { count: total }) }}</span>
         <NPagination
@@ -220,7 +222,15 @@ onMounted(load);
   margin-left: auto;
 }
 
+/* 表格区自己滚动，分页行固定在卡片底部；否则 20 行表格会把分页器挤出被裁剪的卡片 */
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
 .pager-row {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
