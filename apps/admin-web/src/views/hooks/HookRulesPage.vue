@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   createHookRule,
@@ -17,6 +18,13 @@ import {
 const loading = ref(false);
 const rows = ref<HookRule[]>([]);
 const errorMsg = ref('');
+const page = ref(1);
+const pageSize = 20;
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(rows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
+});
 
 // 新建规则表单
 const form = ref({
@@ -182,7 +190,8 @@ onMounted(load);
     </NCard>
     <NCard class="list-card shell-card" :title="t('规则列表')" :bordered="false" size="large">
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
-      <NDataTable :columns="columns" :data="rows" :loading="loading" :pagination="{ pageSize: 20 }" size="small" />
+      <NDataTable :columns="columns" :data="pagedRows" :loading="loading" :pagination="false" size="small" />
+      <TablePagination :page="page" :page-size="pageSize" :total="rows.length" :show-size-picker="false" />
     </NCard>
   </div>
 </template>

@@ -29,13 +29,17 @@
       </div>
       <n-spin :show="loading">
         <n-data-table
+ v-if="todos.length"
+ :columns="columns"
+ :data="todos.slice((page - 1) * pageSize, page * pageSize)"
+ :bordered="false"
+ :pagination="false"
+ />
+        <TablePagination
           v-if="todos.length"
-          :columns="columns"
-          :data="todos"
-          :bordered="false"
-          size="small"
-          :paginate-single-page="false"
-          :pagination="pagination"
+          v-model:page="page"
+          v-model:page-size="pageSize"
+          :total="todos.length"
         />
         <div v-else-if="!loading" class="mg-empty-state">
           <h3>{{ t('orchestration.todos.emptyTitle') }}</h3>
@@ -112,19 +116,21 @@ import {
   type ApprovalDecision,
   type OrchestrationTodo,
 } from '../../api/orchestrationRuns'
+import TablePagination from '../TablePagination.vue'
 
 defineEmits<{ back: [] }>()
 
 const message = useMessage()
 const loading = ref(false)
 const todos = ref<OrchestrationTodo[]>([])
+const page = ref(1)
+const pageSize = ref(20)
 const modalOpen = ref(false)
 const modalDecision = ref<ApprovalDecision>('approve')
 const activeTodo = ref<OrchestrationTodo | null>(null)
 const reason = ref('')
 const submitting = ref(false)
 
-const pagination = { pageSize: 20, showSizePicker: true, pageSizes: [10, 20, 50] }
 
 const formatTime = (value?: string | null) => (value ? formatAppDateTime(value) : '--')
 

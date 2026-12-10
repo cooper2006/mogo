@@ -12,6 +12,7 @@ import {
   NAlert, NButton, NCard, NDataTable, NEmpty, NInput, NModal, NSelect,
   NSpace, NSwitch, NTag, useMessage,
 } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
@@ -56,6 +57,9 @@ const search = ref('');
 const onlyModified = ref(false);
 const showDiff = ref(false);
 const showReadonly = ref(false);
+const readonlyPage = ref(1);
+const readonlyPageSize = 10;
+const pagedReadonly = computed(() => menuCatalog.readonly.slice((readonlyPage.value - 1) * readonlyPageSize, readonlyPage.value * readonlyPageSize));
 const ready = ref(false);
 
 const tenantKey = computed(() => authStore.profile?.tenantId || '');
@@ -394,11 +398,12 @@ onBeforeRouteLeave(() => {
         <p class="menu-meta" style="margin: 0 0 12px">{{ t('以下为隐藏页面与旧路径重定向，仅用于查看现有 URL 与跳转目标，不能编入菜单树。') }}</p>
         <NDataTable
           :columns="readonlyColumns"
-          :data="menuCatalog.readonly"
-          :pagination="{ pageSize: 10 }"
+          :data="pagedReadonly"
+          :pagination="false"
           size="small"
           bordered
         />
+        <TablePagination v-model:page="readonlyPage" :page-size="readonlyPageSize" :total="menuCatalog.readonly.length" :show-size-picker="false" />
       </div>
       <div v-else class="menu-meta" style="padding: 4px 0">
         隐藏页面与旧路径重定向共 {{ menuCatalog.readonly.length }} 条，点击「展开」查看。
@@ -412,7 +417,7 @@ onBeforeRouteLeave(() => {
         { title: '字段', key: 'field', width: 90 },
         { title: '原值', key: 'from' },
         { title: '新值', key: 'to' },
-      ]" :data="diffLines" size="small" bordered :max-height="360" />
+      ]" :data="diffLines" size="small" bordered :max-height="360" :pagination="false" />
       <template #footer>
         <div class="menu-meta">共 {{ diffLines.length }} 项字段变更；保存后侧边栏立即生效。</div>
       </template>

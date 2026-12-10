@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { NAlert, NTable, useMessage } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { fetchInviteMembers, type InviteHistoryItem, type InviteMemberItem } from '@/api/directory';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { t } from '@/composables/i18n';
@@ -76,7 +77,16 @@ async function copy(value: string) {
     </div>
     <div class="member-footer">
       <span>{{ t('inviteHistory.attributed', { count: total }) }}</span>
-      <n-pagination v-if="total > pageSize" :page="page" :page-size="pageSize" :item-count="total" @update:page="changePage" />
+      <TablePagination
+        v-if="total > pageSize"
+        :page="page"
+        :page-size="pageSize"
+        :total="total"
+        :simple="true"
+        :show-size-picker="false"
+        :show-total="false"
+        @update:page="changePage"
+      />
     </div>
   </section>
 </template>

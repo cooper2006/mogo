@@ -100,11 +100,12 @@
           <n-data-table
             v-else
             :columns="installColumns"
-            :data="installs"
+            :data="pagedInstalls"
             :loading="installsLoading"
             :row-key="(row: ConnectorInstallDto) => row.toolId"
-            :pagination="{ pageSize: 20 }"
+            :pagination="false"
           />
+          <TablePagination :page="installPage" :page-size="installPageSize" :total="installs.length" :show-size-picker="false" :show-total="false" />
         </n-card>
       </n-tab-pane>
     </n-tabs>
@@ -162,6 +163,7 @@ import {
   NSpin, NSwitch, NTabPane, NTabs, NTag, useMessage,
   type DataTableColumns,
 } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -185,6 +187,9 @@ const catalog = ref<{ templates: ConnectorTemplateDto[]; categories: string[]; l
   loadIssues: [],
 });
 const installs = ref<ConnectorInstallDto[]>([]);
+const installPage = ref(1);
+const installPageSize = 20;
+const pagedInstalls = computed(() => installs.value.slice((installPage.value - 1) * installPageSize, installPage.value * installPageSize));
 
 // 已安装连接器表格列：与模板管理页（NDataTable 默认样式）保持一致。
 const installColumns: DataTableColumns<ConnectorInstallDto> = [

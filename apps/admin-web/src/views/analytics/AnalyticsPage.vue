@@ -112,13 +112,11 @@
         </div>
 
         <div ref="tablePaginationRef" class="table-pagination">
-          <div class="table-total">{{ t('共 {count} 条记录', { count: formatNumber(total) }) }}</div>
-          <n-pagination
+          <TablePagination
             :page="page"
             :page-size="pageSize"
-            :item-count="total"
-            :page-sizes="[20, 50, 100]"
-            show-size-picker
+            :total="total"
+            :total-text="t('共 {count} 条记录', { count: formatNumber(total) })"
             @update:page="handlePageChange"
             @update:page-size="handlePageSizeChange"
           />
@@ -139,18 +137,14 @@
             striped
             style="flex: 1 1 auto; min-height: 0;"
           />
-          <div class="drawer-pagination">
-            <div class="table-total">{{ t('共 {count} 条记录', { count: formatNumber(drawerTotal) }) }}</div>
-            <n-pagination
-              :page="drawerPage"
-              :page-size="drawerPageSize"
-              :item-count="drawerTotal"
-              :page-sizes="[10, 20, 50]"
-              show-size-picker
-              @update:page="handleDrawerPageChange"
-              @update:page-size="handleDrawerPageSizeChange"
-            />
-          </div>
+          <TablePagination
+            :page="drawerPage"
+            :page-size="drawerPageSize"
+            :total="drawerTotal"
+            :total-text="t('共 {count} 条记录', { count: formatNumber(drawerTotal) })"
+            @update:page="handleDrawerPageChange"
+            @update:page-size="handleDrawerPageSizeChange"
+          />
         </div>
       </n-drawer-content>
     </n-drawer>
@@ -257,6 +251,7 @@
 import type { DataTableColumns } from 'naive-ui';
 import { NButton, NTag, NTimeline, NTimelineItem, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime, formatAdminTime } from '@/composables/adminTimezone';
@@ -995,9 +990,6 @@ watch(
   flex: 0 0 auto;
   margin-top: auto;
   padding: 8px 12px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .table-body {
@@ -1124,16 +1116,6 @@ watch(
   flex-direction: column;
   gap: 12px;
   overflow: hidden;
-}
-
-.drawer-pagination {
-  flex: 0 0 auto;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--mg-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .chat-history-flow {

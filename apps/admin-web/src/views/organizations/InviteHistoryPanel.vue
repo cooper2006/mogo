@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { fetchOrgInviteHistory, revokeOrgInvite, type InviteHistoryItem } from '@/api/directory';
 import { t } from '@/composables/i18n';
 import InviteHistoryRow from './InviteHistoryRow.vue';
@@ -86,7 +87,16 @@ async function revoke(row: InviteHistoryItem) {
           </div>
           <div class="history-footer">
             <span>{{ t('inviteHistory.total', { count: total }) }}</span>
-            <n-pagination v-if="total > pageSize" :page="page" :page-size="pageSize" :item-count="total" @update:page="changePage" />
+            <TablePagination
+              v-if="total > pageSize"
+              :page="page"
+              :page-size="pageSize"
+              :total="total"
+              :simple="true"
+              :show-size-picker="false"
+              :show-total="false"
+              @update:page="changePage"
+            />
           </div>
         </template>
       </div>

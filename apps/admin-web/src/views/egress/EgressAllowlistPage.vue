@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import {
   NButton,
   NCard,
@@ -17,6 +17,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -32,6 +33,13 @@ const loading = ref(false);
 const saving = ref(false);
 const rows = ref<EgressRule[]>([]);
 const errorMsg = ref('');
+const page = ref(1);
+const pageSize = 20;
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(rows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
+});
 
 const scopeLabel: Record<EgressScope, string> = {
   platform: '平台',
@@ -249,7 +257,8 @@ onMounted(load);
           <NButton size="small" type="primary" @click="openCreate">{{ t('新建条目') }}</NButton>
         </NSpace>
       </NSpace>
-      <NDataTable :columns="columns" :data="rows" :loading="loading" :row-key="(row: EgressRule) => row.entry_id" size="small" :pagination="{ pageSize: 20 }" />
+      <NDataTable :columns="columns" :data="pagedRows" :loading="loading" :row-key="(row: EgressRule) => row.entry_id" size="small" :pagination="false" />
+      <TablePagination :page="page" :page-size="pageSize" :total="rows.length" :show-size-picker="false" />
       <p v-if="!loading && !errorMsg && rows.length === 0" style="color: #888">{{ t('暂无白名单条目。空白单时所有出站调用将被拒绝，请先写入必需域名。') }}</p>
     </NCard>
 

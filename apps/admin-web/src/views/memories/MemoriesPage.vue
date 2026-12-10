@@ -9,6 +9,7 @@ import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import MemoryDetailDrawer from './MemoryDetailDrawer.vue';
@@ -246,10 +247,7 @@ function batchArchive() {
             :row-key="(row: MemoryItem) => row.memory_id"
             v-model:checked-row-keys="checkedRowKeys"
           />
-          <div class="pager-row">
-            <span>{{ t('共 {count} 条', { count: total }) }}</span>
-            <n-pagination v-model:page="page" :page-size="pageSize" :item-count="total" />
-          </div>
+          <TablePagination v-model:page="page" :page-size="pageSize" :total="total" :show-size-picker="false" />
         </div>
 
         <!-- T027：可见范围 / 策略 / 配额配置（页面内折叠区块） -->
@@ -277,10 +275,9 @@ function batchArchive() {
 .metric-card strong { color: var(--mg-text-1); font-size: 24px; line-height: 1.2; }
 .metric-card strong.danger { color: var(--mg-danger-text); }
 .list-card { overflow: hidden; border: 1px solid var(--mg-border); }
-.toolbar, .pager-row { padding: 14px 16px; }
+.toolbar { padding: 14px 16px; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--mg-border); }
 .toolbar-left, .toolbar-right { flex-wrap: wrap; }
 .toolbar-right { margin-left: auto; }
-.pager-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--mg-border); }
 @media (max-width: 980px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .page-head, .toolbar { align-items: flex-start; flex-direction: column; } }
 </style>

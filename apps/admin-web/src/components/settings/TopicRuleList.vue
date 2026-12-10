@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/composables/i18n'
+import TablePagination from '@/components/TablePagination.vue'
 import type { TopicRule } from '@/api/topic-admission'
 
 type RuleStatus = 'all' | 'enabled' | 'disabled'
@@ -112,7 +113,15 @@ watch([query, status], () => {
     </div>
     <div ref="footerRef" class="rule-footer">
       <span>{{ t('taskAdmission.pagination', { from: rangeStart, to: rangeEnd, count: total }) }}</span>
-      <n-pagination v-if="pageCount > 1" :page="page" :page-size="PAGE_SIZE" :item-count="total" :page-slot="5" size="small" @update:page="changePage" />
+      <TablePagination
+        v-if="pageCount > 1"
+        :page="page"
+        :page-size="PAGE_SIZE"
+        :total="total"
+        :show-size-picker="false"
+        :show-total="false"
+        @update:page="changePage"
+      />
     </div>
   </div>
 </template>

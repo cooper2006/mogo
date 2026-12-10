@@ -3,11 +3,12 @@ import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 // 053-plaza-template-distribution —— 模板管理页（US1 / US2 / US3）。
 // 发布（032 门禁）、克隆入口；上架/下架统一走「资产上架」菜单（portal_listings 单源）。
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import {
   NCard, NButton, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NTooltip, useMessage,
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchTemplates, createTemplate, publishTemplate,
@@ -20,6 +21,13 @@ const loading = ref(true);
 const error = ref('');
 const templates = ref<TemplateSummary[]>([]);
 const assetType = ref<TemplateAssetType | 'all'>('all');
+const page = ref(1);
+const pageSize = 20;
+const pagedTemplates = computed(() => templates.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(templates, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
+});
 
 const typeOptions = [
   { label: t('全部'), value: 'all' },
@@ -192,11 +200,12 @@ onMounted(load);
       <NDataTable
         v-else
         :columns="columns"
-        :data="templates"
+        :data="pagedTemplates"
         :loading="loading"
         :row-key="(row: TemplateSummary) => row.template_id"
-        :pagination="{ pageSize: 20 }"
+        :pagination="false"
       />
+      <TablePagination v-else :page="page" :page-size="pageSize" :total="templates.length" :show-size-picker="false" />
       <p v-if="error" style="color: #d03050">{{ error }}</p>
     </NCard>
 

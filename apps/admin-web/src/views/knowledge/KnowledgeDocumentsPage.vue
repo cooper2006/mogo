@@ -173,17 +173,14 @@
                   class="documents-table"
                 />
               </div>
-              <div class="table-pagination">
-                <n-pagination
-                  v-model:page="pagination.page"
-                  v-model:page-size="pagination.pageSize"
-                  :item-count="pagination.total"
-                  :page-sizes="[10, 12, 20, 50]"
-                  show-size-picker
-                  @update:page="handlePageChange"
-                  @update:page-size="handlePageSizeChange"
-                />
-              </div>
+              <TablePagination
+                v-model:page="pagination.page"
+                v-model:page-size="pagination.pageSize"
+                :total="pagination.total"
+                :page-sizes="[10, 12, 20, 50]"
+                @update:page="handlePageChange"
+                @update:page-size="handlePageSizeChange"
+              />
             </n-spin>
           </div>
         </section>
@@ -444,6 +441,7 @@ import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmount
 import { useRouter } from 'vue-router';
 import type { DataTableColumns, DataTableRowKey, SelectOption, TreeOption } from 'naive-ui';
 import { NButton, NDropdown, NInputGroup, NProgress, NSpace, useDialog, useMessage } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { actionSpace } from '../../utils/tableActions';
 import axios from 'axios';
 import adminProductUiExtension from '@mogo-admin-product-extension';
@@ -2020,12 +2018,6 @@ watch(documents, syncProcessingPoll, { deep: true });
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.table-pagination {
-  display: flex;
-  justify-content: flex-end;
-  padding: 16px 2px 0;
 }
 
 .upload-picker {

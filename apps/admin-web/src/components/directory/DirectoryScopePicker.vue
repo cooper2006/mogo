@@ -38,7 +38,15 @@
             <n-empty v-if="!usersLoading && !users.length" :description="t('directoryScope.noUsers')" />
           </div>
         </n-spin>
-        <n-pagination :page="userPage" :page-size="20" :item-count="userTotal" :page-slot="5" @update:page="userPage = $event" />
+        <TablePagination
+          :page="userPage"
+          :page-size="20"
+          :total="userTotal"
+          :simple="true"
+          :show-size-picker="false"
+          :show-total="false"
+          @update:page="userPage = $event"
+        />
       </div>
       <div v-else class="scope-selection">
         <strong>{{ t('directoryScope.selected') }}</strong>
@@ -57,6 +65,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { TreeOption } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { fetchScopeDepartments, fetchScopeUsers, type DirectoryScope, type ScopeDepartment, type ScopeUser } from '@/api/directoryScope';
 import { t } from '@/composables/i18n';
 

@@ -2,7 +2,7 @@
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   NAlert,
@@ -20,6 +20,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchPortalListings,
@@ -99,6 +100,14 @@ const filteredRows = computed(() => {
     return rows.value.filter((row) => row.asset_type === qType && row.asset_key === qKey);
   }
   return rows.value;
+});
+
+const page = ref(1);
+const pageSize = 20;
+const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(filteredRows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
 });
 
 /** 045 FR-11：回跳资产中心，查看资产的评级 / 上架 / 申领全局视图。 */
@@ -332,7 +341,10 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
         </NSpace>
       </template>
 
-      <NDataTable v-if="filteredRows.length" :columns="columns" :data="filteredRows" :loading="loading" :bordered="false" size="small" :pagination="{ pageSize: 20 }" />
+      <template v-if="filteredRows.length">
+        <NDataTable :columns="columns" :data="pagedRows" :loading="loading" :bordered="false" size="small" :pagination="false" />
+        <TablePagination :page="page" :page-size="pageSize" :total="filteredRows.length" :show-size-picker="false" />
+      </template>
       <NEmpty v-else :description="rows.length ? t('该资产未上架') : t('还没有上架的资产')" />
     </NCard>
   </div>

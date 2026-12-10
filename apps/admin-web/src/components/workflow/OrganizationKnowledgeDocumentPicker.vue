@@ -33,8 +33,15 @@
       </div>
       <div class="picker-footer">
         <div class="footer-selection">{{ t('legacy.selected') }}<strong>{{ pendingName || t('legacy.none_selected') }}</strong></div>
-        <n-pagination :page="page" :page-size="pageSize" :item-count="total" simple
-          @update:page="setPage" />
+        <TablePagination
+          :page="page"
+          :page-size="pageSize"
+          :total="total"
+          :simple="true"
+          :show-size-picker="false"
+          :show-total="false"
+          @update:page="setPage"
+        />
         <n-button @click="visible = false">{{ t('legacy.cancel') }}</n-button>
         <n-button type="primary" :disabled="!pendingId" @click="confirm">{{ t('legacy.use_this_document') }}</n-button>
       </div>
@@ -44,6 +51,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import TablePagination from '@/components/TablePagination.vue';
 import { fetchDirectoryTree, type KnowledgeDirectoryNode } from '../../api/knowledge-directories';
 import { fetchKnowledgeDocument, fetchKnowledgeDocuments, type KnowledgeDocumentItem } from '../../api/knowledge-documents';
 import { t } from '../../composables/i18n';
@@ -155,5 +163,5 @@ watch(() => props.value, () => { void resolveSelected(); }, { immediate: true })
 .picker-footer { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding-top:15px; }
 .footer-selection { flex:1; min-width:130px; overflow:hidden; color:var(--mg-text-3); font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
 .footer-selection strong { color:var(--mg-text-1); }
-@media (max-width:650px) { .picker-filters { grid-template-columns:1fr auto; } .picker-filters > .n-select { grid-column:1 / -1; } .picker-filters > .n-input:first-child { grid-column:1; } .picker-footer .n-pagination { order:3; width:100%; } }
+@media (max-width:650px) { .picker-filters { grid-template-columns:1fr auto; } .picker-filters > .n-select { grid-column:1 / -1; } .picker-filters > .n-input:first-child { grid-column:1; } .picker-footer .mg-table-pagination { order:3; width:100%; } }
 </style>

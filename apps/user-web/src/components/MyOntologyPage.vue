@@ -49,16 +49,22 @@
         <n-data-table
           v-if="grants.length"
           :columns="columns"
-          :data="grants"
+          :data="grants.slice((page - 1) * pageSize, page * pageSize)"
           :loading="loading"
           :row-key="rowKey"
-          :pagination="pagination"
+          :pagination="false"
         />
         <div v-else-if="!loading && !degraded" class="mg-empty-state">
           <h3>{{ t('ontology_grant.emptyTitle') }}</h3>
           <p>{{ t('ontology_grant.emptyReason') }}</p>
           <p>{{ t('ontology_grant.emptyAction') }}</p>
         </div>
+        <TablePagination
+          v-if="grants.length"
+          v-model:page="page"
+          v-model:page-size="pageSize"
+          :total="grants.length"
+        />
     </n-card>
 
     <p class="footnote muted">
@@ -71,6 +77,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { formatAppDateTime } from '../composables/appTimezone'
 import { NAlert, NButton, NCard, NDataTable, NIcon, useMessage, type DataTableColumns } from 'naive-ui'
+import TablePagination from './TablePagination.vue'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../composables/i18n'
 import { renderMgStatus, type MgStatusTone } from '../composables/mgStatus'
@@ -88,9 +95,9 @@ const loading = ref(false)
 const grants = ref<MyOntologyGrant[]>([])
 const degraded = ref(false)
 const disabledCount = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 
-/** 授权条目随本体数 × 主体数增长，表格按页展示（与 ApprovalTodosPage 同口径）。 */
-const pagination = { pageSize: 20, showSizePicker: true, pageSizes: [10, 20, 50] }
 
 /** 访问模式 → 语义档：写入=警示（权限最高）、只读=成功、无=中性。 */
 const modeTone = (mode: OntologyAccessMode): MgStatusTone => {

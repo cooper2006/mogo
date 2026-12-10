@@ -10,7 +10,8 @@
       <div class="span-8">
         <n-card :bordered="false" size="large">
           <template #header>{{ t('legacy.organizations') }}</template>
-          <n-data-table :columns="columns" :data="rows" :pagination="{ pageSize: 5 }" />
+          <n-data-table :columns="columns" :data="pagedRows" :pagination="false" />
+          <TablePagination v-model:page="page" :page-size="pageSize" :total="rows.length" :show-size-picker="false" />
         </n-card>
       </div>
       <div class="span-4">
@@ -26,9 +27,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { t } from '@/composables/i18n';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
+
+const page = ref(1);
+const pageSize = 5;
 
 const columns = computed(() => [
   { title: t('legacy.organization_a3540e8'), key: 'name' },
@@ -43,6 +48,7 @@ const rows = computed(() => [
   { name: t('organizations.demo.sales'), code: 'sales', owner: t('organizations.demo.ownerChen'), policy: t('legacy.organization_isolation'), status: t('legacy.active') },
   { name: t('organizations.demo.delivery'), code: 'delivery', owner: t('organizations.demo.ownerLi'), policy: t('legacy.privileged_browser_automation'), status: t('legacy.pilot') },
 ]);
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
 
 const items = computed(() => [t('legacy.organization_a3540e8'), t('legacy.dept'), t('legacy.user_9ba763e'), t('legacy.role'), t('legacy.user_groups'), t('legacy.sign_in_methods')]);
 </script>

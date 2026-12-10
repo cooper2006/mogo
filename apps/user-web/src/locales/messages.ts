@@ -776,6 +776,7 @@ export const messages = {
   'portal.emptyAction': { zh: '试着放宽分类或资产类型，或者清空关键词重新浏览。', en: 'Broaden the category or asset type, or clear the keyword to browse again.' },
   'portal.load_failed': { zh: '加载门户目录失败，请稍后重试。', en: 'Failed to load the portal catalog. Please retry later.' },
   'portal.page_total': { zh: '共 {total} 个资产，当前展示前 {pageSize} 个，请用搜索 / 分类缩小范围。', en: '{total} assets in total; showing the first {pageSize}. Narrow the scope with search or category.' },
+  '共 {count} 条': { zh: '共 {count} 条', en: 'Total {count} items' },
   'portal.loaded_all': { zh: '已全部加载（共 {total} 个）', en: 'All {total} assets loaded' },
   'portal.detail_title': { zh: '资产详情', en: 'Asset details' },
   'portal.granted': { zh: '已开通', en: 'Granted' },

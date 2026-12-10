@@ -74,14 +74,15 @@
           </tbody>
         </n-table>
 
-        <div v-if="total > pageSize" class="pager">
-          <n-pagination
-            :page="query.page"
-            :page-size="pageSize"
-            :item-count="total"
-            @update:page="handlePageChange"
-          />
-        </div>
+        <TablePagination
+          v-if="total > pageSize"
+          :page="query.page"
+          :page-size="pageSize"
+          :total="total"
+          :show-size-picker="false"
+          :show-total="false"
+          @update:page="handlePageChange"
+        />
       </n-spin>
     </n-card>
 
@@ -277,6 +278,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { useMessage } from 'naive-ui';
 import axios from 'axios';
+import TablePagination from '@/components/TablePagination.vue';
 import TenantCreateForm from '@/components/platform/TenantCreateForm.vue';
 import {
   archiveTenant,
@@ -620,7 +622,6 @@ onMounted(loadTenants);
 
 <style scoped>
 .tenant-page {
-  padding: var(--mg-page-padding-y) var(--mg-page-padding-x);
 }
 
 .tenant-card {
@@ -715,12 +716,6 @@ onMounted(loadTenants);
   color: var(--mg-text-2);
   font-size: 13px;
   line-height: 1.7;
-}
-
-.pager {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
 }
 
 .modal-hint {

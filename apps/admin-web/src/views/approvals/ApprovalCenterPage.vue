@@ -18,9 +18,10 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 import { renderMgStatus, type MgStatusTone } from '@/composables/mgStatus';
-import { computed, h, onMounted, reactive, ref, watch } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag, useDialog, useMessage } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { actionSpace, type TableAction } from '../../utils/tableActions';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
@@ -46,14 +47,12 @@ const kernelEnabled = ref(false);
 const shadowOnly = ref(false);
 const deciding = ref(false);
 
-// 分页必须是稳定的响应式对象：`{ pageSize: 20 }` 这种内联字面量每次父组件
-// 渲染都会新建，naive-ui 无法把当前页码写回，表现为「翻页无效 / 永远第一页」。
-const pagination = reactive({
-  page: 1,
-  pageSize: 20,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50, 100],
-  showQuickJumper: true,
+const page = ref(1);
+const pageSize = 20;
+const pagedItems = computed(() => items.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(items, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
 });
 
 /** 045 互链：资产 → 申领聚焦。 */
@@ -321,13 +320,14 @@ onMounted(load);
           <NSpin :show="loading">
             <NDataTable
               :columns="columns"
-              :data="items"
+              :data="pagedItems"
               :row-key="(row: ApprovalTodo) => row.ticketId"
               :row-class-name="rowClassName"
-              :pagination="pagination"
+              :pagination="false"
               :bordered="false"
               :scroll-x="940"
             />
+            <TablePagination v-model:page="page" :page-size="pageSize" :total="items.length" />
             <div v-if="!loading && items.length === 0" class="mg-empty-state">
               <h3>{{ t('暂无待办') }}</h3>
               <p>{{ t('approvalCenter.emptyHint') }}</p>

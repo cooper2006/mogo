@@ -3,6 +3,7 @@ import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref } from 'vue';
 import { NAlert, NButton, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchOntologyCatalog,
@@ -28,6 +29,11 @@ const catalog = ref<OntologyCatalogItem[]>([]);
 const config = ref<OntologyPermissionConfig | null>(null);
 const userSummaries = ref<UserOntologyGrantSummary[]>([]);
 const userNameById = ref<Record<string, string>>({});
+const catalogPage = ref(1);
+const userPage = ref(1);
+const pageSize = 20;
+const pagedCatalog = computed(() => catalog.value.slice((catalogPage.value - 1) * pageSize, catalogPage.value * pageSize));
+const pagedUserSummaries = computed(() => userSummaries.value.slice((userPage.value - 1) * pageSize, userPage.value * pageSize));
 
 const enforcing = computed(() => Boolean(config.value?.enforce));
 
@@ -192,11 +198,12 @@ onMounted(load);
             <div class="table-card">
               <n-data-table
                 :columns="catalogColumns"
-                :data="catalog"
+                :data="pagedCatalog"
                 :loading="loading"
                 :bordered="false"
-                :pagination="{ pageSize: 20 }"
+                :pagination="false"
               />
+              <TablePagination :page="catalogPage" :page-size="pageSize" :total="catalog.length" :show-size-picker="false" />
             </div>
             <p class="muted hint">
               {{ t('清单聚合自 MOGO 侧业务实体索引的 ontology_id，并补上已授权但索引未出现的本体；本体 CRUD 不在 MOGO 侧。') }}
@@ -209,11 +216,12 @@ onMounted(load);
             <div class="table-card">
               <n-data-table
                 :columns="userSummaryColumns"
-                :data="userSummaries"
+                :data="pagedUserSummaries"
                 :loading="loading"
                 :bordered="false"
-                :pagination="{ pageSize: 20 }"
+                :pagination="false"
               />
+              <TablePagination :page="userPage" :page-size="pageSize" :total="userSummaries.length" :show-size-picker="false" />
             </div>
           </n-tab-pane>
         </n-tabs>

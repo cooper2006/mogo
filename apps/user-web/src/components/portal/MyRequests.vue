@@ -39,13 +39,12 @@
 
     <n-spin :show="loading">
       <n-data-table
-        v-if="items.length"
-        :columns="columns"
-        :data="items"
-        :bordered="false"
-        size="small"
-        :pagination="false"
-      />
+ v-if="items.length"
+ :columns="columns"
+ :data="items"
+ :bordered="false"
+ :pagination="false"
+ />
       <div v-else-if="!loading && !error" class="mg-empty-state">
         <h3>{{ t('portal.request.emptyTitle') }}</h3>
         <p>{{ t('portal.request.emptyReason') }}</p>
@@ -53,20 +52,22 @@
       </div>
     </n-spin>
 
-    <div v-if="total > pageSize" class="pager-row">
-      <n-pagination
-        v-model:page="page"
-        :page-size="pageSize"
-        :item-count="total"
-        @update:page="load"
-      />
-    </div>
+    <TablePagination
+      v-model:page="page"
+      :page-size="pageSize"
+      :total="total"
+      :show-size-picker="false"
+      :show-total="false"
+      :hide-when-single="true"
+      @update:page="load"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NAlert, NButton, NDataTable, NPagination, NSelect, NSpace, NSpin, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
+import { NAlert, NButton, NDataTable, NSelect, NSpace, NSpin, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
+import TablePagination from '../TablePagination.vue'
 import { useI18n } from '@/composables/i18n'
 import { formatAppDateTime } from '@/composables/appTimezone'
 import { renderMgStatus, type MgStatusTone } from '@/composables/mgStatus'
@@ -205,10 +206,5 @@ onMounted(load)
   justify-content: space-between;
   gap: var(--mg-space-3);
   margin-bottom: var(--mg-space-3);
-}
-.pager-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--mg-space-3);
 }
 </style>

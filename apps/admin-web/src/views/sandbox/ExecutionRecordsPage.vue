@@ -2,7 +2,8 @@
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NCard, NDataTable, NInput, NPagination, NSelect, NSpace, type DataTableColumns } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, type DataTableColumns } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -172,18 +173,14 @@ onMounted(load);
           size="small"
         />
       </div>
-      <div v-if="total > 0" class="pager-row">
-        <span class="pager-total">{{ t('共 {count} 条', { count: total }) }}</span>
-        <NPagination
-          :page="filters.page"
-          :page-size="filters.pageSize"
-          :item-count="total"
-          :show-size-picker="true"
-          :page-sizes="[20, 50, 100]"
-          @update:page="onPageChange"
-          @update:page-size="onPageSizeChange"
-        />
-      </div>
+      <TablePagination
+        v-if="total > 0"
+        :page="filters.page"
+        :page-size="filters.pageSize"
+        :total="total"
+        @update:page="onPageChange"
+        @update:page-size="onPageSizeChange"
+      />
       <p v-if="!loading && !errorMsg && !degraded && rows.length === 0" style="color: #888">
         {{ t('暂无执行记录。') }}
       </p>
@@ -229,20 +226,4 @@ onMounted(load);
   overflow: auto;
 }
 
-.pager-row {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--mg-divider, #eaeaea);
-}
-
-.pager-total {
-  color: var(--mg-text-3, #999);
-  font-size: var(--mg-font-size-sm, 12px);
-  white-space: nowrap;
-}
 </style>

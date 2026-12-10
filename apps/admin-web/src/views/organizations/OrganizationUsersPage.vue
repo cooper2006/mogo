@@ -127,10 +127,7 @@
             />
           </div>
 
-          <div class="pager-row">
-            <span class="pager-total">{{ t('共 {count} 条', { count: filteredUsers.length }) }}</span>
-            <n-pagination v-model:page="currentPage" :page-size="pageSize" :item-count="filteredUsers.length" />
-          </div>
+          <TablePagination v-model:page="currentPage" :page-size="pageSize" :total="filteredUsers.length" :show-size-picker="false" />
         </section>
       </div>
     </n-card>
@@ -291,7 +288,15 @@
         {{ t('新增字段') }}
       </n-button>
     </div>
-    <n-data-table :columns="fieldColumns" :data="fieldDefs" :bordered="false" :pagination="{ pageSize: 8 }" />
+    <n-data-table :columns="fieldColumns" :data="pagedFieldDefs" :bordered="false" :pagination="false" />
+    <TablePagination
+      v-model:page="fieldPage"
+      :page-size="fieldPageSize"
+      :total="fieldDefs.length"
+      :simple="true"
+      :show-size-picker="false"
+      :show-total="false"
+    />
   </n-modal>
 
   <n-modal v-model:show="fieldEditorVisible" preset="card" :title="fieldEditorTitle" style="width: min(620px, calc(100vw - 32px))">
@@ -405,6 +410,7 @@
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import { NTag, useDialog, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
@@ -557,6 +563,14 @@ watch(filteredUsers, (rows) => {
   if (currentPage.value > next) {
     currentPage.value = next;
   }
+});
+
+const fieldPage = ref(1);
+const fieldPageSize = 8;
+const pagedFieldDefs = computed(() => fieldDefs.value.slice((fieldPage.value - 1) * fieldPageSize, fieldPage.value * fieldPageSize));
+watch(fieldDefs, (list) => {
+  const next = Math.max(1, Math.ceil(list.length / fieldPageSize));
+  if (fieldPage.value > next) fieldPage.value = next;
 });
 
 watch([selectedDeptId, sourceFilter, statusFilter], async () => {
@@ -1674,21 +1688,6 @@ onMounted(async () => {
 :deep(.user-table .n-data-table-base-table-body) {
   height: 100%;
   max-width: 100%;
-}
-
-.pager-row {
-  margin-top: 10px;
-  border-top: 1px solid var(--mg-border);
-  padding-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.pager-total {
-  font-size: 12px;
-  color: var(--mg-text-2);
 }
 
 .source-tag {

@@ -37,8 +37,15 @@
       </div>
       <div class="picker-footer">
         <div class="footer-selection">{{ t('legacy.selected') }}<strong>{{ pendingName || t('legacy.none_selected') }}</strong></div>
-        <n-pagination :page="page" :page-size="pageSize" :item-count="total" simple
-          @update:page="setPage" />
+        <TablePagination
+          :page="page"
+          :page-size="pageSize"
+          :total="total"
+          :simple="true"
+          :show-size-picker="false"
+          :show-total="false"
+          @update:page="setPage"
+        />
         <n-button @click="visible = false">{{ t('legacy.cancel') }}</n-button>
         <n-button type="primary" :disabled="!pendingId" @click="confirm">{{ t('legacy.use_this_document') }}</n-button>
       </div>
@@ -54,6 +61,7 @@ import {
   fetchKnowledgeDirectories, searchSelectablePersonalKnowledge, fetchSelectablePersonalKnowledgeItem,
   type KnowledgeDirectory, type PersonalKnowledge,
 } from '../../api/personalKnowledge';
+import TablePagination from '../TablePagination.vue'
 
 const props = defineProps<{ value: string }>();
 const emit = defineEmits<{ 'update:value': [value: string] }>();
@@ -167,6 +175,7 @@ watch(() => props.value, () => { void resolveSelected(); }, { immediate: true })
 .document-status.ready { color:#258260; }
 .document-check { width:18px; color:#4775e7; font-weight:800; }
 .picker-footer { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding-top:15px; }
+.picker-footer .mg-table-pagination { margin-top:0; }
 .footer-selection { flex:1; min-width:130px; overflow:hidden; color:#738198; font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
 .footer-selection strong { color:#2e4263; }
 @media (max-width:650px) { .picker-filters { grid-template-columns:1fr auto; } .picker-filters > .n-select { grid-column:1 / -1; } .picker-filters > .n-input:first-child { grid-column:1; } .picker-footer .n-pagination { order:3; width:100%; } }

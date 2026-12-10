@@ -56,16 +56,7 @@
           :scrollbar-props="tableScrollbarProps"
         />
       </div>
-      <div class="pager-row">
-        <span class="pager-total">{{ t('legacy.total_items', { count: filteredAccounts.length }) }}</span>
-        <n-pagination
-          v-model:page="currentPage"
-          :page-size="pageSize"
-          :page-sizes="[10, 20, 50]"
-          :item-count="filteredAccounts.length"
-          show-size-picker
-        />
-      </div>
+      <TablePagination v-model:page="currentPage" :page-size="pageSize" :total="filteredAccounts.length" />
     </n-card>
   </div>
 
@@ -82,7 +73,15 @@
         {{ t('legacy.new_group') }}
       </n-button>
     </div>
-    <n-data-table :columns="groupColumns" :data="groups" :pagination="{ pageSize: 6 }" :bordered="false" />
+    <n-data-table :columns="groupColumns" :data="pagedGroups" :pagination="false" :bordered="false" />
+    <TablePagination
+      v-model:page="groupPage"
+      :page-size="groupPageSize"
+      :total="groups.length"
+      :simple="true"
+      :show-size-picker="false"
+      :show-total="false"
+    />
   </n-modal>
 
   <n-modal v-model:show="groupEditorVisible" preset="card" :title="groupEditorTitle" style="width: min(560px, calc(100vw - 32px))">
@@ -169,6 +168,7 @@
 <script setup lang="ts">
 import type { DataTableColumns } from 'naive-ui';
 import { useMessage } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { actionSpace, actionButton, type TableAction } from '../../utils/tableActions';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import axios from 'axios';
@@ -298,6 +298,14 @@ watch(filteredAccounts, (rows) => {
   if (currentPage.value > nextPageCount) {
     currentPage.value = nextPageCount;
   }
+});
+
+const groupPage = ref(1);
+const groupPageSize = 6;
+const pagedGroups = computed(() => groups.value.slice((groupPage.value - 1) * groupPageSize, groupPage.value * groupPageSize));
+watch(groups, (list) => {
+  const nextPageCount = Math.max(1, Math.ceil(list.length / groupPageSize));
+  if (groupPage.value > nextPageCount) groupPage.value = nextPageCount;
 });
 
 const groupColumns = computed<DataTableColumns<AccountGroupItem>>(() => [
@@ -588,21 +596,6 @@ onMounted(async () => {
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
-}
-
-.pager-row {
-  margin-top: 12px;
-  border-top: 1px solid var(--mg-border);
-  padding-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.pager-total {
-  font-size: 12px;
-  color: var(--mg-text-2);
 }
 
 :deep(.action-row) {

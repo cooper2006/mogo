@@ -3,6 +3,7 @@ import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NTag, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import AuditDetailDrawer from './AuditDetailDrawer.vue';
 import { fetchSystemAuditLogs, fetchSystemAuditOverview, type AuditCategory, type SystemAuditLog, type SystemAuditOverview } from '@/api/systemAudit';
@@ -197,7 +198,7 @@ function rowProps(row: SystemAuditLog) {
             :pagination="false"
             :row-props="rowProps"
           />
-          <div class="pager-row"><span>{{ t('共 {count} 条', { count: total }) }}</span><n-pagination v-model:page="page" :page-size="pageSize" :item-count="total" /></div>
+          <TablePagination v-model:page="page" :page-size="pageSize" :total="total" :show-size-picker="false" />
         </div>
       </div>
     </n-card>
@@ -212,15 +213,13 @@ function rowProps(row: SystemAuditLog) {
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .audit-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .audit-stats .mg-stat__value.danger { color: var(--mg-danger-text); }
-.pager-row { color: var(--mg-text-2); }
 .audit-table-card { overflow: hidden; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); }
 .audit-chips { padding: 0 16px 12px; margin-bottom: 0; }
 .audit-table-card :deep(.n-data-table-td) { font-variant-numeric: tabular-nums; }
-.toolbar, .pager-row { padding: 14px 16px; }
+.toolbar { padding: 14px 16px; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--mg-border); }
 .toolbar-left, .toolbar-right { flex-wrap: wrap; }
 .toolbar-right { margin-left: auto; }
-.pager-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--mg-border); }
 @media (max-width: 1180px) { .audit-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 980px) { .audit-stats { grid-template-columns: minmax(0, 1fr); } .page-head, .toolbar { align-items: flex-start; flex-direction: column; } }
 </style>

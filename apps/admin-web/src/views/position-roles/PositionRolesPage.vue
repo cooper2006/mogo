@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import { NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import RoleCapabilityEditor from './RoleCapabilityEditor.vue';
 import {
@@ -17,6 +18,13 @@ const dialog = useDialog();
 const loading = ref(false);
 const saving = ref(false);
 const roles = ref<PositionRole[]>([]);
+const page = ref(1);
+const pageSize = 20;
+const pagedRoles = computed(() => roles.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(roles, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
+});
 const editorVisible = ref(false);
 const editing = ref<PositionRole | null>(null);
 
@@ -104,7 +112,8 @@ onMounted(load);
     <n-card class="position-role-card" :bordered="false" size="large">
       <div class="position-role-content">
         <div class="page-head"><PageIntro :title="t('legacy.position_roles')" :description="t('legacy.configure_visible_and_executable_agent_capabilities_by_employee_responsibili')" /><n-button type="primary" @click="openCreate">{{ t('legacy.create_position_role') }}</n-button></div>
-        <div class="role-table-card"><n-data-table :columns="columns" :data="roles" :loading="loading" :bordered="false" :pagination="{ pageSize: 20 }" /></div>
+        <div class="role-table-card"><n-data-table :columns="columns" :data="pagedRoles" :loading="loading" :bordered="false" :pagination="false" /></div>
+        <TablePagination :page="page" :page-size="pageSize" :total="roles.length" :show-size-picker="false" />
       </div>
     </n-card>
     <n-drawer v-model:show="editorVisible" :width="720" placement="right">

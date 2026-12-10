@@ -256,15 +256,12 @@
               </div>
             </n-spin>
 
-            <n-pagination
+            <TablePagination
               v-if="chunkPagination.total > chunkPagination.pageSize"
               v-model:page="chunkPagination.page"
               v-model:page-size="chunkPagination.pageSize"
-              :item-count="chunkPagination.total"
-              :page-sizes="[10, 20, 50]"
-              size="small"
-              show-size-picker
-              class="chunks-pagination"
+              :total="chunkPagination.total"
+              :show-total="false"
               @update:page="loadChunks"
               @update:page-size="handleChunkPageSizeChange"
             />
@@ -325,6 +322,7 @@ import {
 } from '@/api/knowledge-documents';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
+import TablePagination from '@/components/TablePagination.vue';
 import FileIcon from '@/components/FileIcon.vue';
 import DocumentStatus from '@/components/DocumentStatus.vue';
 import NativeDocumentPreview from '@/components/NativeDocumentPreview.vue';
@@ -1417,11 +1415,6 @@ watch(documentId, (next, previous) => {
   color: var(--mg-text-2);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.chunks-pagination {
-  margin-top: 12px;
-  justify-content: flex-end;
 }
 
 .meta-list {

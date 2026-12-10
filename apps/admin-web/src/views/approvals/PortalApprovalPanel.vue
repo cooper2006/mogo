@@ -41,6 +41,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { actionSpace, type TableAction } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import {
   decidePortalApproval,
   fetchPortalApprovals,
@@ -112,6 +113,14 @@ const filteredRows = computed(() => {
     );
   }
   return rows.value;
+});
+
+const page = ref(1);
+const pageSize = 20;
+const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(filteredRows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
 });
 
 const focusHint = computed(() => {
@@ -397,7 +406,10 @@ defineExpose({ reload: load });
         </NCard>
         <NEmpty v-if="!appliedGroups.length" :description="rows.length ? t('该资产无申领记录') : t('没有待审批的申领')" />
       </div>
-      <NDataTable v-else-if="filteredRows.length" :columns="columns" :data="filteredRows" :loading="loading" :bordered="false" size="small" :pagination="{ pageSize: 20 }" />
+      <template v-else-if="filteredRows.length">
+        <NDataTable :columns="columns" :data="pagedRows" :loading="loading" :bordered="false" size="small" :pagination="false" />
+        <TablePagination :page="page" :page-size="pageSize" :total="filteredRows.length" :show-size-picker="false" />
+      </template>
       <NEmpty v-else :description="rows.length ? t('该资产无申领记录') : t('没有申领记录')" />
     </NCard>
 

@@ -32,12 +32,13 @@
             class="allocation-table"
             flex-height
             :columns="columns"
-            :data="users"
+            :data="pagedUsers"
             :bordered="false"
-            :pagination="pagination"
+            :pagination="false"
           />
         </n-spin>
       </div>
+      <TablePagination :page="page" :page-size="pageSize" :total="users.length" :show-size-picker="false" />
     </n-card>
   </div>
 
@@ -159,16 +160,16 @@
         </n-timeline>
         <n-empty v-if="!logs.length" :description="t('暂无分配记录')" />
       </n-spin>
-      <div v-if="logsTotal > logsPageSize" class="logs-pagination">
-        <span>{{ t('共 {count} 条记录', { count: logsTotal }) }}</span>
-        <n-pagination
-          v-model:page="logsPage"
-          :page-size="logsPageSize"
-          :item-count="logsTotal"
-          size="small"
-          @update:page="loadLogs"
-        />
-      </div>
+      <TablePagination
+        v-if="logsTotal > logsPageSize"
+        v-model:page="logsPage"
+        :page-size="logsPageSize"
+        :total="logsTotal"
+        :total-text="t('共 {count} 条记录', { count: logsTotal })"
+        :simple="true"
+        :show-size-picker="false"
+        @update:page="loadLogs"
+      />
     </n-drawer-content>
   </n-drawer>
 
@@ -283,7 +284,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { NButton, NCollapse, NCollapseItem, NPagination, NProgress, NSpace, NSpin, NTimeline, NTimelineItem, useMessage, type DataTableColumns } from 'naive-ui';
+import { NButton, NCollapse, NCollapseItem, NProgress, NSpace, NSpin, NTimeline, NTimelineItem, useMessage, type DataTableColumns } from 'naive-ui';
+import TablePagination from '@/components/TablePagination.vue';
 import { actionSpace } from '../../utils/tableActions';
 import { t } from '@/composables/i18n';
 import { formatAdminShortDateTime } from '@/composables/adminTimezone';
@@ -323,6 +325,13 @@ const editorVisible = ref(false);
 const logsVisible = ref(false);
 const overview = ref<TrafficAllocationOverview | null>(null);
 const users = ref<UserAllocationItem[]>([]);
+const page = ref(1);
+const pageSize = 12;
+const pagedUsers = computed(() => users.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(users, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
+});
 const logs = ref<AllocationLogItem[]>([]);
 const logsLoading = ref(false);
 const logsPage = ref(1);
@@ -573,8 +582,6 @@ const columns: DataTableColumns<UserAllocationItem> = [
     },
   },
 ];
-
-const pagination = { pageSize: 12 };
 
 function syncForms() {
   if (!overview.value) return;
@@ -1081,17 +1088,6 @@ onMounted(async () => {
 }
 
 .user-inline span {
-  color: var(--mg-text-2);
-  font-size: 12px;
-}
-
-.logs-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--mg-border);
   color: var(--mg-text-2);
   font-size: 12px;
 }

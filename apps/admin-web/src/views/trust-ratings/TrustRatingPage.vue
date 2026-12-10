@@ -51,14 +51,15 @@
             class="trust-table"
             flex-height
             :columns="columns"
-            :data="filteredRows"
+            :data="pagedRows"
             :bordered="false"
-            :pagination="pagination"
+            :pagination="false"
             :row-key="rowKey"
             :scroll-x="trustTableScrollX"
           />
         </n-spin>
       </div>
+      <TablePagination :page="page" :page-size="pageSize" :total="filteredRows.length" :show-size-picker="false" />
     </n-card>
   </div>
 
@@ -135,6 +136,7 @@ import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage, NButton, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
+import TablePagination from '@/components/TablePagination.vue';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import { fetchPortalApprovals, type PortalApprovalItem } from '@/api/portal';
 import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
@@ -300,6 +302,14 @@ const filteredRows = computed(() => {
   return result;
 });
 
+const page = ref(1);
+const pageSize = 12;
+const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(filteredRows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+  if (page.value > maxPage) page.value = maxPage;
+});
+
 const columns: DataTableColumns<TrustRating> = [
   {
     title: t('资产类型'),
@@ -395,8 +405,6 @@ const columns: DataTableColumns<TrustRating> = [
     },
   },
 ];
-
-const pagination = { pageSize: 12 };
 
 // 045：表格列较多，设定最小总宽；窄视口下横向滚动（滚动条由 naive 主题统一为
 // #8e8e93 / 8px），避免无宽列被挤成竖向逐字排列。数值 = 各列 width 之和。
