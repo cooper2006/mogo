@@ -105,6 +105,11 @@ const SHARED_PAIRS = [
     admin: 'apps/admin-web/src/composables/mgStatus.ts',
     user: 'apps/user-web/src/composables/mgStatus.ts',
   },
+  {
+    label: '原生文件预览的 markdown 分块与高亮定位',
+    admin: 'apps/admin-web/src/composables/useMarkdownPreviewBlocks.ts',
+    user: 'apps/user-web/src/composables/useMarkdownPreviewBlocks.ts',
+  },
 ];
 
 /**
