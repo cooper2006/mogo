@@ -88,10 +88,10 @@
         </n-space>
       </div>
 
-      <div class="list-body">
+      <div ref="listBodyRef" class="list-body">
         <n-spin :show="loading">
           <div v-if="filteredRows.length" class="tool-grid">
-            <div v-for="row in filteredRows" :key="row.id" class="mg-grid-card tool-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
+            <div v-for="row in visibleRows" :key="row.id" class="mg-grid-card tool-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
               <div class="card-head">
                 <n-tag :type="row.type === 'mcp' ? 'info' : 'success'" size="small" :bordered="false">
                   {{ row.type === 'mcp' ? t('MCP 服务') : t('HTTP 工具') }}
@@ -125,6 +125,9 @@
                 <div class="card-footnote">{{ t('最近测试：') }}{{ formatAdminDateTime(row.lastTestAt, row.lastTestMessage || t('暂无记录')) }}</div>
                 <TableActionButtons :actions="[{ label: t('删除'), icon: 'delete', tone: 'error', onClick: () => askRemove(row) }]" />
               </div>
+            </div>
+            <div ref="sentinelRef" class="mg-lazy-sentinel">
+              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
             </div>
           </div>
 
@@ -174,11 +177,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
 import TableActionButtons from '@/components/TableActionButtons.vue';
 import { t } from '@/composables/i18n';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { deleteTool, fetchTools, patchTool, type ExternalToolItem, type TestStatus, type ToolStatus, type ToolType } from '@/api/tools';
 import { mcpActivationError, toolStatusConfirmText } from '@/utils/toolActivation';
@@ -232,6 +236,9 @@ const filteredRows = computed(() => {
     return keywordHit && typeHit && statusHit && testHit;
   });
 });
+const listBodyRef = ref<HTMLElement | null>(null);
+const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows, { root: listBodyRef });
+watch([() => filters.value.keyword, () => filters.value.type, () => filters.value.status, () => filters.value.testStatus], reset);
 
 const metricCards = computed(() => {
   const total = rows.value.length;

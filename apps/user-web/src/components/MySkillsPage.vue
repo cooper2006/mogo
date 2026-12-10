@@ -51,11 +51,11 @@
         </div>
       </div>
 
-      <div class="list-body">
+      <div ref="listBodyRef" class="list-body">
         <n-spin v-if="activeView === 'mine'" :show="loading">
           <div v-if="filteredRows.length" class="skill-grid">
             <button
-              v-for="row in filteredRows"
+              v-for="row in visibleRows"
               :key="row.id"
               class="mg-grid-card skill-card"
               :class="{ 'skill-card-disabled': !row.enabled }"
@@ -124,6 +124,9 @@
                 </div>
               </div>
             </button>
+            <div ref="sentinelRef" class="mg-lazy-sentinel">
+              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+            </div>
           </div>
 
           <div v-else class="empty-shell">
@@ -308,6 +311,7 @@ import {
 import { createSkill, deleteSkill, fetchOrgSkills, fetchSkills, setSkillEnabled, updateSkill, type OrgSkillItem, type SkillItem, type SkillPayload, type SkillType } from '../api/skills';
 import { t } from '../composables/i18n';
 import { formatAppDateTime, parseAppDate } from '../composables/appTimezone';
+import { useLazyReveal } from '../composables/useLazyReveal';
 import SkillZipInstaller from './skills/SkillZipInstaller.vue';
 import SkillPackageDetails from './skills/SkillPackageDetails.vue';
 import SkillShareDialog from './skills/SkillShareDialog.vue';
@@ -446,6 +450,9 @@ const filteredRows = computed(() => {
     return keywordHit && typeHit;
   });
 });
+const listBodyRef = ref<HTMLElement | null>(null);
+const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows, { root: listBodyRef });
+watch([() => filters.value.keyword, () => filters.value.type], reset);
 
 const metricCards = computed(() => {
   const total = rows.value.length;

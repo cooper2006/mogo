@@ -18,10 +18,10 @@
         </n-space>
       </div>
     </div>
-    <div class="list-body">
+    <div ref="listBodyRef" class="list-body">
       <n-spin :show="loading">
         <div v-if="filtered.length" class="plugin-grid">
-          <article v-for="plugin in filtered" :key="plugin.id" class="plugin-card" :class="{ 'plugin-card-disabled': !plugin.enabled }">
+          <article v-for="plugin in visiblePlugins" :key="plugin.id" class="plugin-card" :class="{ 'plugin-card-disabled': !plugin.enabled }">
             <div class="card-head">
               <div class="card-tags">
                 <n-tag size="small" :bordered="false" type="info">{{ t('dshPlugins.engine') }}</n-tag>
@@ -48,16 +48,20 @@
         </div>
         <div v-else class="empty-shell"><DshPluginsIcon class="empty-icon" /><div class="empty-title">{{ t(plugins.length ? 'dshPlugins.noMatches' : 'dshPlugins.empty') }}</div><div class="empty-desc">{{ t(plugins.length ? 'dshPlugins.adjustFilters' : 'dshPlugins.emptyHint') }}</div><n-button v-if="!plugins.length" type="primary" @click="emit('add')">{{ t('dshPlugins.add') }}</n-button></div>
       </n-spin>
+      <div ref="sentinelRef" class="mg-lazy-sentinel">
+        <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+      </div>
     </div>
   </n-card>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { NButton, NCard, NInput, NPopconfirm, NSelect, NSpace, NSpin, NSwitch, NTag } from 'naive-ui'
 import type { DshPlugin } from '@/api/dsh-plugins'
 import { t } from '@/composables/i18n'
 import { formatAdminDateTime } from '@/composables/adminTimezone'
+import { useLazyReveal } from '@/composables/useLazyReveal'
 import { DshPluginsIcon } from '@/icons/DshPluginsIcon'
 import PluginAvailability from './PluginAvailability.vue'
 
@@ -77,6 +81,9 @@ const filtered = computed(() => {
     (!query || `${plugin.name} ${plugin.description} ${plugin.spec}`.toLocaleLowerCase().includes(query)),
   )
 })
+const listBodyRef = ref<HTMLElement | null>(null)
+const { visible: visiblePlugins, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filtered, { root: listBodyRef })
+watch([keyword, status], reset)
 </script>
 
 <style scoped>

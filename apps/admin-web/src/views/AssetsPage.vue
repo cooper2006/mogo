@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
 import PageIntro from '../components/PageIntro.vue';
@@ -175,6 +176,9 @@ async function loadAll() {
 const filteredRows = computed(() =>
   assetCategory.value === 'all' ? rows.value : rows.value.filter((r) => r.assetType === assetCategory.value),
 );
+/** 资产卡片走滚动延迟加载；root 不传，使用页面 viewport 滚动。 */
+const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows);
+watch(assetCategory, reset);
 
 const categorySummary = computed(() => {
   const base = Object.fromEntries(ASSET_TYPES.map((tp) => [tp, 0])) as Record<AssetType, number>;
@@ -243,7 +247,7 @@ onMounted(loadAll);
     />
 
     <div v-else class="asset-grid">
-      <div v-for="row in filteredRows" :key="row.key" class="asset-card mg-grid-card">
+      <div v-for="row in visibleRows" :key="row.key" class="asset-card mg-grid-card">
         <div class="asset-row">
           <div class="asset-main">
             <div class="asset-name">{{ row.name }}</div>
@@ -268,6 +272,9 @@ onMounted(loadAll);
           <NButton size="tiny" quaternary @click="goPortalListing(row)">{{ t('上架') }}</NButton>
           <NButton size="tiny" quaternary @click="goPortalApproval(row)">{{ t('申领') }}</NButton>
         </div>
+      </div>
+      <div ref="sentinelRef" class="mg-lazy-sentinel">
+        <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
       </div>
     </div>
   </div>

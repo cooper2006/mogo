@@ -43,10 +43,10 @@
           </div>
         </div>
 
-        <div class="list-body">
+        <div ref="listBodyRef" class="list-body">
           <n-spin v-if="activeView === 'mine'" :show="loading">
             <div v-if="filteredRows.length" class="tool-grid">
-              <button v-for="row in filteredRows" :key="row.id" class="mg-grid-card tool-card" type="button" @click="openEdit(row)">
+              <button v-for="row in visibleRows" :key="row.id" class="mg-grid-card tool-card" type="button" @click="openEdit(row)">
                 <div class="card-head">
                   <div class="card-tags">
                     <n-tag :type="row.type === 'mcp' ? 'info' : 'success'" size="small" :bordered="false">
@@ -83,6 +83,9 @@
                   </n-space>
                 </div>
               </button>
+              <div ref="sentinelRef" class="mg-lazy-sentinel">
+                <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+              </div>
             </div>
 
             <div v-else class="empty-shell">
@@ -459,6 +462,7 @@
 
 <script setup lang="ts">
 import { t } from '../composables/i18n'
+import { useLazyReveal } from '../composables/useLazyReveal'
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import {
   NAlert,
@@ -809,6 +813,9 @@ const filteredRows = computed(() => {
     })
     .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt))
 })
+const listBodyRef = ref<HTMLElement | null>(null)
+const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows, { root: listBodyRef })
+watch([() => filters.value.keyword, () => filters.value.type, () => filters.value.status], reset)
 
 const metricCards = computed(() => {
   const total = rows.value.length

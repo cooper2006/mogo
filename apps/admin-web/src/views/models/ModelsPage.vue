@@ -74,7 +74,7 @@
         </n-space>
       </div>
 
-      <div class="list-body">
+      <div ref="listBodyRef" class="list-body">
         <n-spin :show="loading">
           <div v-if="filteredInstances.length || filteredGroups.length" class="model-grid">
             <ModelGroupCard
@@ -88,7 +88,7 @@
               @edit-model="openGroupModelEdit"
             />
             <button
-              v-for="model in filteredStandaloneInstances"
+              v-for="model in visibleStandalone"
               :key="model.id"
               class="model-config-card"
               type="button"
@@ -137,6 +137,9 @@
               <div class="add-title">{{ t('新增模型') }}</div>
               <div class="add-copy">{{ t('配置 OpenAI、Azure OpenAI、通义千问、DeepSeek 或自定义兼容接口。') }}</div>
             </button>
+            <div ref="sentinelRef" class="mg-lazy-sentinel">
+              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+            </div>
           </div>
 
           <n-empty v-else :description="t('暂无模型配置')">
@@ -328,6 +331,7 @@ import axios from 'axios';
 import { NInputGroup, useDialog, useMessage } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
 import { t } from '@/composables/i18n';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import ImageModelRuntimeFields from '@/components/models/ImageModelRuntimeFields.vue';
 import {
@@ -519,6 +523,10 @@ const filteredInstances = computed(() => {
   });
 });
 const filteredStandaloneInstances = computed(() => filteredInstances.value.filter((item) => !item.groupId));
+/** 模型分组数量一般很少，整组展示；独立模型卡片走滚动延迟加载。 */
+const listBodyRef = ref<HTMLElement | null>(null);
+const { visible: visibleStandalone, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredStandaloneInstances, { root: listBodyRef });
+watch([() => filters.value.keyword, () => filters.value.providerId, () => filters.value.status], reset);
 const filteredGroups = computed(() => {
   const keyword = filters.value.keyword.trim().toLowerCase();
   return groups.value.filter((group) => {

@@ -797,3 +797,28 @@ a:hover {
     transition: none !important;
   }
 }
+
+/* ---------- 延迟加载哨兵（卡片网格 / 列表，配合 useLazyReveal）---------- */
+.mg-lazy-sentinel {
+  grid-column: 1 / -1;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mg-space-2) 0;
+}
+.mg-lazy-more {
+  padding: 4px 14px;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-bg-surface);
+  color: var(--mg-text-2);
+  font-size: var(--mg-font-size-xs);
+  cursor: pointer;
+  transition: color var(--mg-transition-fast), background-color var(--mg-transition-fast), border-color var(--mg-transition-fast);
+}
+.mg-lazy-more:hover {
+  border-color: var(--mg-brand-soft-border);
+  background: var(--mg-brand-soft);
+  color: var(--mg-brand-text);
+}

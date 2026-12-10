@@ -37,10 +37,10 @@
         </span>
       </div>
     </div>
-    <div class="list-body">
+    <div ref="listBodyRef" class="list-body">
       <n-spin :show="loading">
         <div v-if="filtered.length" class="plugin-grid">
-          <article v-for="plugin in filtered" :key="plugin.id" class="plugin-card" :class="{ 'plugin-card-disabled': !plugin.enabled }">
+          <article v-for="plugin in visiblePlugins" :key="plugin.id" class="plugin-card" :class="{ 'plugin-card-disabled': !plugin.enabled }">
             <div class="card-head">
               <div class="card-tags">
                 <n-tag size="small" :bordered="false" type="info">{{ t('plugins.dsh') }}</n-tag>
@@ -74,16 +74,20 @@
           <n-button v-else quaternary @click="resetFilters">{{ t('plugins.clearFilters') }}</n-button>
         </div>
       </n-spin>
+      <div ref="sentinelRef" class="mg-lazy-sentinel">
+        <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+      </div>
     </div>
   </n-card>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { NButton, NCard, NInput, NPopconfirm, NSelect, NSpace, NSpin, NSwitch, NTag } from 'naive-ui'
 import type { DshPlugin } from '../../api/dshPlugins'
 import { t } from '../../composables/i18n'
 import { formatAppDateTime } from '../../composables/appTimezone'
+import { useLazyReveal } from '../../composables/useLazyReveal'
 import PluginAvailability from './PluginAvailability.vue'
 
 const props = defineProps<{ plugins: DshPlugin[]; loading: boolean; busyId: string }>()
@@ -102,6 +106,9 @@ const filtered = computed(() => {
     (!query || `${plugin.name} ${plugin.description} ${plugin.spec}`.toLocaleLowerCase().includes(query)),
   )
 })
+const listBodyRef = ref<HTMLElement | null>(null)
+const { visible: visiblePlugins, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filtered, { root: listBodyRef })
+watch([keyword, scope], reset)
 
 /** 当前生效的筛选条件（chip 化展示，让用户随时知道「我在看什么」）。 */
 const activeFilters = computed(() => {

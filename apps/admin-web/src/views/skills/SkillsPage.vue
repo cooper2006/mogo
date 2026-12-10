@@ -44,11 +44,11 @@
         </n-space>
       </div>
 
-      <div class="list-body">
+      <div ref="listBodyRef" class="list-body">
         <n-spin :show="loading">
           <div v-if="filteredRows.length" class="skill-grid">
             <button
-              v-for="row in filteredRows"
+              v-for="row in visibleRows"
               :key="row.id"
               class="mg-grid-card skill-card"
               :class="{ 'skill-card-disabled': !row.enabled }"
@@ -135,6 +135,9 @@
                 </div>
               </div>
             </button>
+            <div ref="sentinelRef" class="mg-lazy-sentinel">
+              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
+            </div>
           </div>
 
           <div v-else class="empty-shell">
@@ -257,11 +260,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage, type FormInst, type FormRules } from 'naive-ui';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime, parseAdminDate } from '@/composables/adminTimezone';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 import { createSkill, deleteSkill, fetchSkills, setSkillEnabled, updateSkill, type SkillItem, type SkillPayload, type SkillType } from '@/api/skills';
 import { type TrustLevel } from '@/api/trustRatings';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
@@ -394,6 +398,9 @@ const filteredRows = computed(() => {
     return keywordHit && typeHit;
   });
 });
+const listBodyRef = ref<HTMLElement | null>(null);
+const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows, { root: listBodyRef });
+watch([() => filters.value.keyword, () => filters.value.type], reset);
 
 const metricCards = computed(() => {
   const total = rows.value.length;

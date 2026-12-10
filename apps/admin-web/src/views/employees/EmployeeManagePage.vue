@@ -12,10 +12,10 @@
         </n-space>
       </div>
 
-      <div class="list-body">
+      <div ref="listBodyRef" class="list-body">
         <n-spin :show="loading">
           <div v-if="filteredRows.length" class="employee-grid">
-            <div v-for="row in filteredRows" :key="row.id" class="employee-card mg-grid-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
+            <div v-for="row in visibleRows" :key="row.id" class="employee-card mg-grid-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
               <div class="card-head">
                 <span class="mg-status" :class="`mg-status--${statusTone(row.status)}`">
                   {{ statusLabel(row.status) }}
@@ -45,6 +45,9 @@
                 <div class="card-footnote">{{ t('成员 {count} · {time}', { count: row.memberUserIds.length, time: formatAdminDateTime(row.updatedAt, t('暂无记录')) }) }}</div>
                 <TableActionButtons :actions="cardActions(row)" />
               </div>
+            </div>
+            <div ref="sentinelRef" class="mg-lazy-sentinel">
+              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
             </div>
           </div>
 
@@ -88,12 +91,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
 import TableActionButtons from '@/components/TableActionButtons.vue';
 import type { TableAction } from '@/utils/tableActions';
 import { t } from '@/composables/i18n';
+import { useLazyReveal } from '@/composables/useLazyReveal';
 import type { MgStatusTone } from '@/composables/mgStatus';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
@@ -157,6 +161,9 @@ const filteredRows = computed(() => {
     return keywordHit && statusHit;
   });
 });
+const listBodyRef = ref<HTMLElement | null>(null);
+const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows, { root: listBodyRef });
+watch([() => filters.value.keyword, () => filters.value.status], reset);
 
 function statusLabel(status: EmployeeStatus): string {
   if (status === 'active') return t('启用');
