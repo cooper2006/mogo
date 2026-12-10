@@ -197,15 +197,15 @@ onMounted(load);
         </div>
       </template>
       <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
-      <NDataTable
-        v-else
+<NDataTable
+        v-if="loading || templates.length > 0"
         :columns="columns"
         :data="pagedTemplates"
         :loading="loading"
         :row-key="(row: TemplateSummary) => row.template_id"
         :pagination="false"
       />
-      <TablePagination v-else :page="page" :page-size="pageSize" :total="templates.length" :show-size-picker="false" />
+      <TablePagination v-if="templates.length > 0" :page="page" :page-size="pageSize" :total="templates.length" :show-size-picker="false" />
       <p v-if="error" style="color: #d03050">{{ error }}</p>
     </NCard>
 
