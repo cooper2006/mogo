@@ -5,6 +5,7 @@ import { taskAdmissionMessages } from './modules/taskAdmission';
 import { modelGroupMessages } from './modules/modelGroup';
 import { legacyMessages } from './modules/legacyMessages';
 import { adminUiMessages } from './modules/adminUiMessages';
+import { webSharedMessages } from './modules/webSharedMessages';
 // A1 合并回退修复：以下 locale 模块此前从未接入聚合入口，
 // 导致 t('deployment.refresh') 等直接回显原始 key。放在 spread 最前，
 // 让本文件内联条目与我方补充模块保持优先，不改变任何现有译文。
@@ -60,6 +61,7 @@ export const messages = {
   ...sandboxExecutionMessages,
   ...uncoveredMessages,
   ...dshPluginMessages,
+  ...webSharedMessages,
   ...skillDependencyMessages,
   ...taskAdmissionMessages,
   ...modelGroupMessages,

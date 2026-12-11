@@ -110,6 +110,41 @@ const SHARED_PAIRS = [
     admin: 'apps/admin-web/src/composables/useMarkdownPreviewBlocks.ts',
     user: 'apps/user-web/src/composables/useMarkdownPreviewBlocks.ts',
   },
+  {
+    label: '客户端 UUID 生成（RFC 4122 v4，双端同源纯函数）',
+    admin: 'apps/admin-web/src/utils/clientUuid.ts',
+    user: 'apps/user-web/src/utils/clientUuid.ts',
+  },
+  {
+    label: '插件安装对话框（在线安装/本地上传，i18n 命名空间 plugins.*）',
+    admin: 'apps/admin-web/src/components/plugins/PluginInstallDialog.vue',
+    user: 'apps/user-web/src/components/plugins/PluginInstallDialog.vue',
+  },
+  {
+    label: '插件可用性状态标签与诊断弹层（i18n 命名空间 plugins.availability.*）',
+    admin: 'apps/admin-web/src/components/plugins/PluginAvailability.vue',
+    user: 'apps/user-web/src/components/plugins/PluginAvailability.vue',
+  },
+  {
+    label: '技能包详情卡片（i18n 命名空间 skills.detail.*）',
+    admin: 'apps/admin-web/src/components/skills/SkillPackageDetails.vue',
+    user: 'apps/user-web/src/components/skills/SkillPackageDetails.vue',
+  },
+  {
+    label: 'MCP 工具启用校验与确认文案（i18n 命名空间 toolActivation.*）',
+    admin: 'apps/admin-web/src/utils/toolActivation.ts',
+    user: 'apps/user-web/src/utils/toolActivation.ts',
+  },
+  {
+    label: '技能包来源文案映射（i18n 命名空间 skills.detail.source_*）',
+    admin: 'apps/admin-web/src/components/skills/skillSourceLabel.ts',
+    user: 'apps/user-web/src/components/skills/skillSourceLabel.ts',
+  },
+  {
+    label: '技能安装错误文案映射 components 副本（i18n 键 skills.install_*）',
+    admin: 'apps/admin-web/src/components/skills/skillInstallError.ts',
+    user: 'apps/user-web/src/components/skills/skillInstallError.ts',
+  },
 ];
 
 /**

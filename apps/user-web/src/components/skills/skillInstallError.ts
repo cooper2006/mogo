@@ -1,4 +1,4 @@
-import { t } from '../../composables/i18n';
+import { t } from '@/composables/i18n';
 
 type ErrorDetail = { code?: string; file?: string; field?: string };
 

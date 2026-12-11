@@ -1,5 +1,5 @@
-import type { SkillItem } from '../../api/skills'
-import { t } from '../../composables/i18n'
+import type { SkillItem } from '@/api/skills'
+import { t } from '@/composables/i18n'
 
 export function skillSourceLabel(skill: SkillItem): string {
   const source = skill.packageSource

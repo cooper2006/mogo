@@ -55,8 +55,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NAlert, NDescriptions, NDescriptionsItem, NTag } from 'naive-ui';
-import type { SkillItem } from '../../api/skills';
-import { t } from '../../composables/i18n';
+import type { SkillItem } from '@/api/skills';
+import { t } from '@/composables/i18n';
 import { localizeSkillInstallWarning } from './skillInstallError';
 import { skillSourceLabel } from './skillSourceLabel';
 

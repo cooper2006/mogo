@@ -41,6 +41,7 @@ export interface SkillItem {
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
+  packageSource?: { kind?: string; mode?: string; fileName?: string; coordinate?: string; sender?: { userId?: string; displayName?: string; username?: string }; distributionId?: string; releaseId?: string };
   lifecycle?: { authoringMode: 'platform' | 'package'; publicationStatus: 'draft' | 'published' | 'package'; publishedVersion: string; publishedReleaseId: string; draftRevision: number; hasUnpublishedChanges: boolean };
   package?: SkillPackageInfo | null;
 }

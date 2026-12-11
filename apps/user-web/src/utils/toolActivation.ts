@@ -1,5 +1,5 @@
-import type { ExternalToolItem, ToolPayload } from '../api/tools';
-import { t } from '../composables/i18n';
+import type { ExternalToolItem, ToolPayload } from '@/api/tools';
+import { t } from '@/composables/i18n';
 
 export const MCP_ENABLED_TOOL_LIMIT = 50;
 

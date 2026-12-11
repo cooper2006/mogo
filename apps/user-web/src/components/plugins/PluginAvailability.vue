@@ -15,7 +15,7 @@
           <span>{{ availability?.checks?.[check] ? '✓' : '○' }}</span> {{ t(`plugins.check.${check}`) }}
         </div>
         <p v-if="availability?.discovered_tools?.length">{{ t('plugins.detectedToolsList', { names: availability.discovered_tools.join(', ') }) }}</p>
-        <n-button v-if="canVerify" size="small" :loading="busy" @click="emit('verify')">{{ t(status === 'failed' ? 'plugins.retryPreparation' : 'plugins.verify') }}</n-button>
+      <n-button v-if="canVerify !== false" size="small" :loading="busy" @click="emit('verify')">{{ t(status === 'failed' ? 'plugins.retryPreparation' : 'plugins.verify') }}</n-button>
       </div>
     </n-popover>
   </div>
@@ -24,9 +24,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NButton, NPopover } from 'naive-ui'
-import type { PluginAvailability as Assessment } from '../../api/dshPlugins'
-import { t } from '../../composables/i18n'
-import { toneOfStatus } from '../../composables/mgStatus'
+import type { PluginAvailability as Assessment } from '@/api/dshPlugins'
+import { t } from '@/composables/i18n'
+import { toneOfStatus } from '@/composables/mgStatus'
 
 const props = defineProps<{ availability?: Assessment; busy?: boolean; canVerify?: boolean }>()
 const emit = defineEmits<{ verify: [] }>()
@@ -40,4 +40,4 @@ const reason = computed(() => {
 })
 </script>
 
-<style scoped>.availability{display:flex;align-items:center;gap:8px}.diagnosis{font-size:12px;line-height:1.6;color:var(--mg-text-2)}.diagnosis p{margin:6px 0;overflow-wrap:anywhere;white-space:pre-line}.diagnosis strong{font-size:13px;color:var(--mg-text-1)}.check{display:flex;gap:5px}.next-step{color:var(--mg-warning-text)}</style>
+<style scoped>.availability{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.diagnosis{font-size:12px;line-height:1.6;color:var(--mg-text-2)}.diagnosis p{margin:6px 0;overflow-wrap:anywhere;white-space:pre-line}.diagnosis strong{font-size:13px;color:var(--mg-text-1)}.check{display:flex;gap:5px}.next-step{color:var(--mg-warning-text)}</style>
