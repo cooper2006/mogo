@@ -181,4 +181,13 @@ export const uiMissingMessages = {
     'zh-CN': '删除后不可恢复，该能力资产的评级与申领记录不再可查，确认删除？',
     'en-US': 'Deletion cannot be undone. Rating and claim records of this capability asset will no longer be traceable. Delete it?',
   },
+  '下线': { 'zh-CN': '下线', 'en-US': 'Take offline' },
+  '已下线': { 'zh-CN': '已下线', 'en-US': 'Offline' },
+  '已弃用': { 'zh-CN': '已弃用', 'en-US': 'Deprecated' },
+  '资产已下线': { 'zh-CN': '资产已下线', 'en-US': 'Asset taken offline' },
+  '下线失败': { 'zh-CN': '下线失败', 'en-US': 'Failed to take offline' },
+  '下线后该资产在用户端门户不可见，且可以删除，确认下线？': {
+    'zh-CN': '下线后该资产在用户端门户不可见，且可以删除，确认下线？',
+    'en-US': 'Once offline, the asset is hidden from the user portal and becomes deletable. Take it offline?',
+  },
 } satisfies Record<string, LabelMap>;

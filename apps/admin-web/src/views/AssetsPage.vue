@@ -6,7 +6,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { NButton, NTag, NSelect, NEmpty, NAffix, NPopconfirm, useMessage } from 'naive-ui';
 import PageIntro from '../components/PageIntro.vue';
-import { fetchCapabilities, fetchEmployeeAssets, fetchDagAssets, deleteCapability, type CapabilityAsset, type EmployeeAsset, type DagAsset } from '../api/capabilities';
+import { fetchCapabilities, fetchEmployeeAssets, fetchDagAssets, patchCapability, deleteCapability, type CapabilityAsset, type EmployeeAsset, type DagAsset } from '../api/capabilities';
 import { fetchTemplates, type TemplateSummary } from '../api/templates';
 import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
@@ -224,6 +224,32 @@ function deleteBlockedReason(row: AssetRow): string | null {
   return null;
 }
 
+/** 能力资产生命周期状态 → 展示文案（active / deprecated / offline）。 */
+function capabilityStateLabel(state?: string): string {
+  if (state === 'offline') return t('已下线');
+  if (state === 'deprecated') return t('已弃用');
+  return t('启用中');
+}
+
+/** 状态 → mg-status 修饰类：offline 中性、deprecated 警告、其余成功。 */
+function capabilityStateClass(state?: string): string {
+  if (state === 'offline') return 'mg-status--neutral';
+  if (state === 'deprecated') return 'mg-status--warning';
+  return 'mg-status--success';
+}
+
+/** 下线能力资产：后端要求租户管理员及以上；成功后删除按钮随 state 变为可用。 */
+async function takeOffline(row: AssetRow) {
+  try {
+    await patchCapability(row.assetKey, { state: 'offline' });
+    message.success(t('资产已下线'));
+    await loadAll();
+  } catch (error: any) {
+    const detail = error?.response?.data?.detail;
+    message.error(t('下线失败') + '：' + String(detail || error?.message || error));
+  }
+}
+
 onMounted(loadAll);
 </script>
 
@@ -274,6 +300,11 @@ onMounted(loadAll);
           <NTag size="small" :bordered="false">{{ assetTypeLabel(row.assetType) }}</NTag>
           <div class="card-tags">
             <span class="mg-status" :class="row.listed ? 'mg-status--success' : 'mg-status--neutral'">{{ row.listed ? t('已上架') : t('未上架') }}</span>
+            <span
+              v-if="row.assetType === 'capability_asset'"
+              class="mg-status"
+              :class="capabilityStateClass(row.state)"
+            >{{ capabilityStateLabel(row.state) }}</span>
             <NTag v-if="row.level" size="small" :bordered="false">评级 {{ row.level }}</NTag>
           </div>
         </div>
@@ -291,6 +322,25 @@ onMounted(loadAll);
             <NButton size="tiny" quaternary @click="goTrustRating(row)">{{ t('评级') }}</NButton>
             <NButton size="tiny" quaternary @click="goPortalListing(row)">{{ t('上架') }}</NButton>
             <NButton size="tiny" quaternary @click="goPortalApproval(row)">{{ t('申领') }}</NButton>
+            <NPopconfirm
+              v-if="row.assetType === 'capability_asset'"
+              :positive-text="t('下线')"
+              :negative-text="t('取消')"
+              :disabled="row.state === 'offline'"
+              @positive-click="takeOffline(row)"
+            >
+              <template #trigger>
+                <NButton
+                  size="tiny"
+                  quaternary
+                  :disabled="row.state === 'offline'"
+                  :title="row.state === 'offline' ? t('已下线') : ''"
+                >
+                  {{ t('下线') }}
+                </NButton>
+              </template>
+              {{ t('下线后该资产在用户端门户不可见，且可以删除，确认下线？') }}
+            </NPopconfirm>
             <NPopconfirm
               v-if="row.assetType === 'capability_asset'"
               :positive-text="t('删除')"
