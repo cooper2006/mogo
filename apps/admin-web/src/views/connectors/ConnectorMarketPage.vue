@@ -50,10 +50,7 @@
             </n-tag>
           </div>
 
-          <div v-if="!filtered.length && !loading" class="mg-empty-state">
-            <h3>{{ t('暂无匹配的模板') }}</h3>
-            <p>{{ t('connectorMarket.emptyHint') }}</p>
-          </div>
+          <EmptyState v-if="!filtered.length && !loading" :title="t('暂无匹配的模板')" :description="t('connectorMarket.emptyHint')" />
           <div v-else class="cards">
             <div v-for="template in revealedTemplates" :key="template.id" class="mg-grid-card card">
               <div class="card-head">
@@ -169,6 +166,7 @@ import {
 } from 'naive-ui';
 import { useRouter } from 'vue-router';
 import TablePagination from '@/components/TablePagination.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import { useLazyReveal } from '@/composables/useLazyReveal';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';

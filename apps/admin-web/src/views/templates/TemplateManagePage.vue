@@ -9,6 +9,7 @@ import {
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchTemplates, createTemplate, publishTemplate,
@@ -22,13 +23,7 @@ const loading = ref(true);
 const error = ref('');
 const templates = ref<TemplateSummary[]>([]);
 const assetType = ref<TemplateAssetType | 'all'>('all');
-const page = ref(1);
-const pageSize = 20;
-const pagedTemplates = computed(() => templates.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(templates, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows: pagedTemplates } = useClientPagination(templates, { pageSize: 20 });
 
 const typeOptions = [
   { label: t('全部'), value: 'all' },

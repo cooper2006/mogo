@@ -22,6 +22,8 @@ import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NButton, NCard, NDataTable, NEmpty, NSpin, NTabPane, NTabs, NTag, useDialog, useMessage } from 'naive-ui';
 import TablePagination from '@/components/TablePagination.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
+import EmptyState from '@/components/EmptyState.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { actionSpace, type TableAction } from '../../utils/tableActions';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
@@ -47,13 +49,7 @@ const kernelEnabled = ref(false);
 const shadowOnly = ref(false);
 const deciding = ref(false);
 
-const page = ref(1);
-const pageSize = 20;
-const pagedItems = computed(() => items.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(items, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows: pagedItems } = useClientPagination(items, { pageSize: 20 });
 
 /** 045 互链：资产 → 申领聚焦。 */
 const focusAsset = computed(() => {
@@ -330,10 +326,7 @@ onMounted(load);
               :scroll-x="940"
             />
             <TablePagination v-model:page="page" :page-size="pageSize" :total="items.length" />
-            <div v-if="!loading && items.length === 0" class="mg-empty-state">
-              <h3>{{ t('暂无待办') }}</h3>
-              <p>{{ t('approvalCenter.emptyHint') }}</p>
-            </div>
+            <EmptyState v-if="!loading && items.length === 0" :title="t('暂无待办')" :description="t('approvalCenter.emptyHint')" />
           </NSpin>
           <p v-if="errorMsg" class="mg-error">{{ errorMsg }}</p>
         </NCard>

@@ -45,11 +45,10 @@
  :bordered="false"
  :pagination="false"
  />
-      <div v-else-if="!loading && !error" class="mg-empty-state">
-        <h3>{{ t('portal.request.emptyTitle') }}</h3>
+      <EmptyState v-else-if="!loading && !error" :title="t('portal.request.emptyTitle')">
         <p>{{ t('portal.request.emptyReason') }}</p>
         <p>{{ t('portal.request.emptyAction') }}</p>
-      </div>
+      </EmptyState>
     </n-spin>
 
     <TablePagination
@@ -68,6 +67,7 @@
 import { h, onMounted, ref } from 'vue'
 import { NAlert, NButton, NDataTable, NSelect, NSpace, NSpin, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
 import TablePagination from '../TablePagination.vue'
+import EmptyState from '../EmptyState.vue'
 import { useI18n } from '@/composables/i18n'
 import { formatAppDateTime } from '@/composables/appTimezone'
 import { renderMgStatus, type MgStatusTone } from '@/composables/mgStatus'

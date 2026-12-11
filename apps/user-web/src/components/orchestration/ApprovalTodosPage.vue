@@ -31,7 +31,7 @@
         <n-data-table
  v-if="todos.length"
  :columns="columns"
- :data="todos.slice((page - 1) * pageSize, page * pageSize)"
+ :data="pagedTodos"
  :bordered="false"
  :pagination="false"
  />
@@ -41,11 +41,10 @@
           v-model:page-size="pageSize"
           :total="todos.length"
         />
-        <div v-else-if="!loading" class="mg-empty-state">
-          <h3>{{ t('orchestration.todos.emptyTitle') }}</h3>
+        <EmptyState v-else-if="!loading" :title="t('orchestration.todos.emptyTitle')">
           <p>{{ t('orchestration.todos.emptyReason') }}</p>
           <p>{{ t('orchestration.todos.emptyAction') }}</p>
-        </div>
+        </EmptyState>
       </n-spin>
     </n-card>
 
@@ -107,6 +106,7 @@ import {
 } from 'naive-ui'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../../composables/i18n'
+import EmptyState from '../EmptyState.vue'
 import { formatAppDateTime } from '../../composables/appTimezone'
 import { renderMgStatus, type MgStatusTone } from '../../composables/mgStatus'
 import {
@@ -117,14 +117,14 @@ import {
   type OrchestrationTodo,
 } from '../../api/orchestrationRuns'
 import TablePagination from '../TablePagination.vue'
+import { useClientPagination } from '../../composables/useClientPagination'
 
 defineEmits<{ back: [] }>()
 
 const message = useMessage()
 const loading = ref(false)
 const todos = ref<OrchestrationTodo[]>([])
-const page = ref(1)
-const pageSize = ref(20)
+const { page, pageSize, pagedRows: pagedTodos } = useClientPagination(todos, { pageSize: 20 })
 const modalOpen = ref(false)
 const modalDecision = ref<ApprovalDecision>('approve')
 const activeTodo = ref<OrchestrationTodo | null>(null)

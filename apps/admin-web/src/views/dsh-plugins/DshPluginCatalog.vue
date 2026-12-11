@@ -46,7 +46,12 @@
             </div>
           </article>
         </div>
-        <div v-else class="empty-shell"><DshPluginsIcon class="empty-icon" /><div class="empty-title">{{ t(plugins.length ? 'dshPlugins.noMatches' : 'dshPlugins.empty') }}</div><div class="empty-desc">{{ t(plugins.length ? 'dshPlugins.adjustFilters' : 'dshPlugins.emptyHint') }}</div><n-button v-if="!plugins.length" type="primary" @click="emit('add')">{{ t('dshPlugins.add') }}</n-button></div>
+        <EmptyState v-else variant="shell" :title="t(plugins.length ? 'dshPlugins.noMatches' : 'dshPlugins.empty')" :description="t(plugins.length ? 'dshPlugins.adjustFilters' : 'dshPlugins.emptyHint')">
+          <template #visual><DshPluginsIcon class="empty-icon" /></template>
+          <template #actions>
+            <n-button v-if="!plugins.length" type="primary" @click="emit('add')">{{ t('dshPlugins.add') }}</n-button>
+          </template>
+        </EmptyState>
       </n-spin>
       <div ref="sentinelRef" class="mg-lazy-sentinel">
         <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
@@ -64,6 +69,7 @@ import { formatAdminDateTime } from '@/composables/adminTimezone'
 import { useLazyReveal } from '@/composables/useLazyReveal'
 import { DshPluginsIcon } from '@/icons/DshPluginsIcon'
 import PluginAvailability from '@/components/plugins/PluginAvailability.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const props = defineProps<{ plugins: DshPlugin[]; loading: boolean; busyId: string; canManageAccess: boolean }>()
 const emit = defineEmits<{ reload: []; add: []; toggle: [plugin: DshPlugin, enabled: boolean]; remove: [plugin: DshPlugin]; verify: [plugin: DshPlugin]; access: [plugin: DshPlugin] }>()
@@ -91,6 +97,6 @@ watch([keyword, status], reset)
 .list-card :deep(.n-card__content){height:100%;display:flex;flex-direction:column}.filter-row{padding:0 44px 12px;margin:0 -44px 12px;border-bottom:1px solid var(--mg-divider)}.filter-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px}.filter-left,.filter-right{flex-wrap:wrap}.keyword-input{width:360px}.status-select{width:160px}.filter-toolbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .list-body{flex:1;min-height:0;overflow:auto}.plugin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:var(--mg-density-grid-gap)}.plugin-card{min-height:var(--mg-density-card-min-height);padding:var(--mg-density-card-padding);border:1px solid var(--mg-border);border-radius:var(--mg-radius-md);background:var(--mg-bg-surface);box-shadow:var(--mg-shadow-sm);display:flex;flex-direction:column;gap:var(--mg-density-card-gap);transition:border-color .2s,box-shadow .2s,transform .2s}.plugin-card:hover{border-color:rgba(54, 106, 255, 0.36);box-shadow:var(--mg-shadow-lg);transform:translateY(-2px)}.plugin-card-disabled{background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-subtle))}.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.card-tags{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.card-time{color:var(--mg-text-3);font-size:12px;white-space:nowrap}.card-title{color:var(--mg-text-1);font-size:16px;font-weight:800;overflow-wrap:anywhere}.card-desc{color:var(--mg-text-2);font-size:13px;line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.card-footrow{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.card-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.card-switch{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;background:var(--mg-brand-soft);border:1px solid var(--mg-brand-soft-border);color:var(--mg-brand-text);font-size:12px}.delete-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.delete-btn:hover{color:var(--mg-danger-text)}
 .plugin-grid{padding-top:2px}
-.empty-shell{min-height:320px;border:1px dashed var(--mg-border-strong);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:linear-gradient(180deg,var(--mg-bg-surface-hover),var(--mg-bg-surface))}.empty-icon{width:36px;height:36px;color:var(--mg-brand)}.empty-title{color:var(--mg-text-1);font-size:24px;font-weight:800}.empty-desc{color:var(--mg-text-3);font-size:14px}
+.empty-icon{width:36px;height:36px;color:var(--mg-brand)}
 @media(max-width:768px){.filter-row{padding:0 16px 12px;margin:0 -16px 12px}.keyword-input{width:min(360px,100%)}.plugin-grid{grid-template-columns:1fr}.card-time{display:none}}
 </style>

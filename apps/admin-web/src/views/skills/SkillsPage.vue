@@ -13,7 +13,7 @@
       </n-card>
     </div>
 
-    <n-card class="list-card shell-card" :bordered="false" size="large">
+    <ResourceListPanel>
       <div class="list-filter-row">
           <n-space align="center" :size="10" class="filter-left">
             <n-input v-model:value="filters.keyword" clearable :placeholder="t('搜索技能名称、描述')" class="keyword-input" />
@@ -140,22 +140,22 @@
             </div>
           </div>
 
-          <div v-else class="empty-shell">
-            <div class="empty-visual">
-              <span>SKILL</span>
-              <span>JSON</span>
-              <span>CFG</span>
-            </div>
-            <div class="empty-title">{{ t('暂未创建 Skill') }}</div>
-            <div class="empty-desc">{{ t('先创建基础字段，然后点击卡片进入配置页。') }}</div>
-            <n-space justify="center">
+          <EmptyState v-else variant="shell" :title="t('暂未创建 Skill')" :description="t('先创建基础字段，然后点击卡片进入配置页。')">
+            <template #visual>
+              <div class="empty-visual">
+                <span>SKILL</span>
+                <span>JSON</span>
+                <span>CFG</span>
+              </div>
+            </template>
+            <template #actions>
               <n-button @click="installVisible = true">{{ t('从 ZIP 安装') }}</n-button>
               <n-button type="primary" @click="openCreateModal">{{ t('创建 Skill') }}</n-button>
-            </n-space>
-          </div>
+            </template>
+          </EmptyState>
         </n-spin>
       </div>
-    </n-card>
+    </ResourceListPanel>
   </div>
 
   <n-modal v-model:show="createVisible" preset="card" :title="t('创建 Skill')" style="width: min(640px, calc(100vw - 32px))">
@@ -270,6 +270,8 @@ import { createSkill, deleteSkill, fetchSkills, setSkillEnabled, updateSkill, ty
 import { type TrustLevel } from '@/api/trustRatings';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import SkillZipInstaller from './SkillZipInstaller.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import SkillPackageDetails from '@/components/skills/SkillPackageDetails.vue';
 import SkillVersionHistory from './SkillVersionHistory.vue';
 import OrganizationSkillFeedback from './OrganizationSkillFeedback.vue';
@@ -847,18 +849,6 @@ onMounted(() => {
   opacity: 0.72;
 }
 
-.empty-shell {
-  min-height: 320px;
-  border: 1px dashed var(--mg-border);
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-  background: var(--mg-gradient-empty);
-}
 
 .empty-visual {
   display: flex;
@@ -878,17 +868,7 @@ onMounted(() => {
   font-size: 12px;
 }
 
-.empty-title {
-  color: var(--mg-text-1);
-  font-size: 24px;
-  line-height: 1.2;
-  font-weight: 800;
-}
 
-.empty-desc {
-  color: var(--mg-text-2);
-  font-size: 14px;
-}
 
 .edit-type-value {
   width: 100%;

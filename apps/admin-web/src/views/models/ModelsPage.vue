@@ -14,7 +14,7 @@
       </n-card>
     </div>
 
-    <n-card class="list-card shell-card" :bordered="false" size="large">
+    <ResourceListPanel>
       <n-alert
         v-if="orgQuota === 0 && !orgQuotaUnlimited && instances.length > 0"
         type="warning"
@@ -149,7 +149,7 @@
           </n-empty>
         </n-spin>
       </div>
-    </n-card>
+    </ResourceListPanel>
 
     <ModelGroupEditor
       v-model:show="groupEditorVisible"
@@ -330,6 +330,7 @@ import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { NInputGroup, useDialog, useMessage } from 'naive-ui';
 import PageIntro from '@/components/PageIntro.vue';
+import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import { t } from '@/composables/i18n';
 import { useLazyReveal } from '@/composables/useLazyReveal';
 import { formatAdminDateTime } from '@/composables/adminTimezone';

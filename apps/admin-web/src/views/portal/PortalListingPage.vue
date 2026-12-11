@@ -21,6 +21,7 @@ import {
 } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchPortalListings,
@@ -102,13 +103,7 @@ const filteredRows = computed(() => {
   return rows.value;
 });
 
-const page = ref(1);
-const pageSize = 20;
-const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(filteredRows, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows } = useClientPagination(filteredRows, { pageSize: 20 });
 
 /** 045 FR-11：回跳资产中心，查看资产的评级 / 上架 / 申领全局视图。 */
 function goAssetCenter() {

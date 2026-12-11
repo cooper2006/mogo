@@ -62,11 +62,11 @@
             <button v-if="hasMoreLocal || hasMoreRemote" type="button" class="mg-lazy-more" @click="loadMore">{{ t('ui.load_more') }}</button>
           </div>
         </div>
-        <div v-else-if="!loading" class="mg-empty-state">
-          <h3>{{ t('还没有记忆') }}</h3>
-          <p>{{ t('助手会在对话中逐步记住你的偏好与项目事实，也可以在这里手动添加。') }}</p>
-          <n-button type="primary" size="small" @click="openCreate">{{ t('添加第一条记忆') }}</n-button>
-        </div>
+        <EmptyState v-else-if="!loading" :title="t('还没有记忆')" :description="t('助手会在对话中逐步记住你的偏好与项目事实，也可以在这里手动添加。')">
+          <template #actions>
+            <n-button type="primary" size="small" @click="openCreate">{{ t('添加第一条记忆') }}</n-button>
+          </template>
+        </EmptyState>
         <n-empty v-else :description="t('加载中')" class="empty" />
       </n-spin>
     </n-card>
@@ -121,6 +121,7 @@ import {
   useDialog, useMessage, useNotification,
 } from 'naive-ui'
 import { t } from '../composables/i18n'
+import EmptyState from './EmptyState.vue'
 import { useLazyReveal } from '../composables/useLazyReveal'
 import MemoryViewTabs from './MemoryViewTabs.vue'
 import MemoryDetailDialog from './MemoryDetailDialog.vue'

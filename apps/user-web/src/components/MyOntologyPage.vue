@@ -49,16 +49,15 @@
         <n-data-table
           v-if="grants.length"
           :columns="columns"
-          :data="grants.slice((page - 1) * pageSize, page * pageSize)"
+          :data="pagedGrants"
           :loading="loading"
           :row-key="rowKey"
           :pagination="false"
         />
-        <div v-else-if="!loading && !degraded" class="mg-empty-state">
-          <h3>{{ t('ontology_grant.emptyTitle') }}</h3>
+        <EmptyState v-else-if="!loading && !degraded" :title="t('ontology_grant.emptyTitle')">
           <p>{{ t('ontology_grant.emptyReason') }}</p>
           <p>{{ t('ontology_grant.emptyAction') }}</p>
-        </div>
+        </EmptyState>
         <TablePagination
           v-if="grants.length"
           v-model:page="page"
@@ -78,8 +77,10 @@ import { computed, onMounted, ref } from 'vue'
 import { formatAppDateTime } from '../composables/appTimezone'
 import { NAlert, NButton, NCard, NDataTable, NIcon, useMessage, type DataTableColumns } from 'naive-ui'
 import TablePagination from './TablePagination.vue'
+import { useClientPagination } from '../composables/useClientPagination'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../composables/i18n'
+import EmptyState from './EmptyState.vue'
 import { renderMgStatus, type MgStatusTone } from '../composables/mgStatus'
 import {
   fetchMyOntologyGrants,
@@ -95,8 +96,7 @@ const loading = ref(false)
 const grants = ref<MyOntologyGrant[]>([])
 const degraded = ref(false)
 const disabledCount = ref(0)
-const page = ref(1)
-const pageSize = ref(20)
+const { page, pageSize, pagedRows: pagedGrants } = useClientPagination(grants, { pageSize: 20 })
 
 
 /** 访问模式 → 语义档：写入=警示（权限最高）、只读=成功、无=中性。 */

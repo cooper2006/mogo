@@ -145,6 +145,21 @@ const SHARED_PAIRS = [
     admin: 'apps/admin-web/src/components/skills/skillInstallError.ts',
     user: 'apps/user-web/src/components/skills/skillInstallError.ts',
   },
+  {
+    label: '统一空态组件（标题+说明+视觉/操作插槽，plain/shell 双变体）',
+    admin: 'apps/admin-web/src/components/EmptyState.vue',
+    user: 'apps/user-web/src/components/EmptyState.vue',
+  },
+  {
+    label: '客户端分页组合式函数（切片 + 页码钳制）',
+    admin: 'apps/admin-web/src/composables/useClientPagination.ts',
+    user: 'apps/user-web/src/composables/useClientPagination.ts',
+  },
+  {
+    label: '列表页外壳卡片（list-card shell-card + 插槽，纯布局）',
+    admin: 'apps/admin-web/src/components/ResourceListPanel.vue',
+    user: 'apps/user-web/src/components/ResourceListPanel.vue',
+  },
 ];
 
 /**

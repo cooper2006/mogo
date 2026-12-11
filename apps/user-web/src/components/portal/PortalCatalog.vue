@@ -85,11 +85,10 @@
                 </div>
               </div>
             </div>
-            <div v-else-if="!loading && !error && !hasMore" class="mg-empty-state">
-              <h3>{{ t('portal.emptyTitle') }}</h3>
+            <EmptyState v-else-if="!loading && !error && !hasMore" :title="t('portal.emptyTitle')">
               <p>{{ t('portal.emptyReason') }}</p>
               <p>{{ t('portal.emptyAction') }}</p>
-            </div>
+            </EmptyState>
           </n-spin>
           <!-- 卡片网格用延迟加载（滚动到底自动续拉），不做分页器 -->
           <div ref="sentinelRef" class="mg-lazy-sentinel">
@@ -132,6 +131,7 @@ import { useI18n } from '@/composables/i18n'
 import { fetchPortalCatalog, fetchPortalCategories, type PortalAssetType, type PortalCatalogItem, type PortalCategory } from '../../api/portal'
 import PortalDetail from './PortalDetail.vue'
 import MyRequests from './MyRequests.vue'
+import EmptyState from '../EmptyState.vue'
 
 const { t } = useI18n()
 /** 卡片网格按「滚动到底续拉」加载，单批 24 张（首屏不空、也不一次拉全量）。 */

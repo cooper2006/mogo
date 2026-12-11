@@ -22,7 +22,7 @@
       </div>
     </n-card>
 
-    <n-card class="list-card shell-card" :bordered="false" size="large">
+    <ResourceListPanel>
       <div class="list-filter-row">
         <div class="filter-toolbar">
           <n-space align="center" :size="10" class="filter-left">
@@ -60,7 +60,7 @@
         </n-spin>
       </div>
       <TablePagination :page="page" :page-size="pageSize" :total="filteredRows.length" :show-size-picker="false" />
-    </n-card>
+    </ResourceListPanel>
   </div>
 
   <n-modal v-model:show="changeVisible" preset="card" :title="t('变更评级')" style="width: min(620px, calc(100vw - 32px))">
@@ -137,6 +137,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useMessage, NButton, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
+import ResourceListPanel from '@/components/ResourceListPanel.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import { fetchPortalApprovals, type PortalApprovalItem } from '@/api/portal';
 import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
@@ -302,13 +304,7 @@ const filteredRows = computed(() => {
   return result;
 });
 
-const page = ref(1);
-const pageSize = 12;
-const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(filteredRows, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows } = useClientPagination(filteredRows, { pageSize: 12 });
 
 const columns: DataTableColumns<TrustRating> = [
   {

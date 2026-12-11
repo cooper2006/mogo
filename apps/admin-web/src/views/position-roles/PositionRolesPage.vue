@@ -5,6 +5,7 @@ import { computed, h, onMounted, ref, watch } from 'vue';
 import { NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import RoleCapabilityEditor from './RoleCapabilityEditor.vue';
 import {
@@ -18,13 +19,7 @@ const dialog = useDialog();
 const loading = ref(false);
 const saving = ref(false);
 const roles = ref<PositionRole[]>([]);
-const page = ref(1);
-const pageSize = 20;
-const pagedRoles = computed(() => roles.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(roles, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows: pagedRoles } = useClientPagination(roles, { pageSize: 20 });
 const editorVisible = ref(false);
 const editing = ref<PositionRole | null>(null);
 

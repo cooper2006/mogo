@@ -39,11 +39,10 @@
                   </div>
                 </article>
               </div>
-              <div v-else-if="!loading" class="mg-empty-state">
-                <h3>{{ t(view==='mine'?'knowledge.emptyTitleMine':view==='org'?'knowledge.emptyTitleOrg':'knowledge.emptyTitleShared') }}</h3>
+              <EmptyState v-else-if="!loading" :title="t(view==='mine'?'knowledge.emptyTitleMine':view==='org'?'knowledge.emptyTitleOrg':'knowledge.emptyTitleShared')">
                 <p>{{ t(view==='mine'?'knowledge.emptyReasonMine':view==='org'?'knowledge.emptyReasonOrg':'knowledge.emptyReasonShared') }}</p>
                 <p>{{ t(view==='mine'?'knowledge.emptyActionMine':'knowledge.emptyActionBrowse') }}</p>
-              </div>
+              </EmptyState>
             </n-spin>
             <!-- 延迟加载哨兵：滚到这里自动续拉；不支持 IntersectionObserver 时可点按钮 -->
             <div ref="sentinelRef" class="load-sentinel">
@@ -76,6 +75,7 @@ import { createKnowledgeDirectory, deleteKnowledgeDirectory, deletePersonalKnowl
 import { fetchKnowledgeSourcePreview } from '../api/knowledgeSources'
 import { useStatusPolling } from '../composables/useStatusPolling'
 import { t } from '../composables/i18n'
+import EmptyState from './EmptyState.vue'
 import KnowledgeDirectoryTree from './knowledge/KnowledgeDirectoryTree.vue'
 import KnowledgeDirectoryMoveDialog from './knowledge/KnowledgeDirectoryMoveDialog.vue'
 import KnowledgeResourceMoveDialog from './knowledge/KnowledgeResourceMoveDialog.vue'

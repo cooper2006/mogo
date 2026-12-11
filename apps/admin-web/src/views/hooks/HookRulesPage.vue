@@ -5,6 +5,7 @@ import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NModal, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   createHookRule,
@@ -18,13 +19,7 @@ import {
 const loading = ref(false);
 const rows = ref<HookRule[]>([]);
 const errorMsg = ref('');
-const page = ref(1);
-const pageSize = 20;
-const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(rows, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows } = useClientPagination(rows, { pageSize: 20 });
 
 // 新建规则表单
 const form = ref({

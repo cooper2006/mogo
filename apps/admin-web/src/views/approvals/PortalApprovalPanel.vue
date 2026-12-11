@@ -42,6 +42,7 @@ import {
 } from 'naive-ui';
 import { actionSpace, type TableAction } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
+import { useClientPagination } from '@/composables/useClientPagination';
 import {
   decidePortalApproval,
   fetchPortalApprovals,
@@ -116,13 +117,7 @@ const filteredRows = computed(() => {
   return rows.value;
 });
 
-const page = ref(1);
-const pageSize = 20;
-const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(filteredRows, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (page.value > maxPage) page.value = maxPage;
-});
+const { page, pageSize, pagedRows } = useClientPagination(filteredRows, { pageSize: 20 });
 
 const focusHint = computed(() => {
   if (props.focusRequestId) return `${t('已定位到申领单')} ${props.focusRequestId}`;

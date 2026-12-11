@@ -1,6 +1,6 @@
 <template>
   <div class="mg-page mg-page--wide employees-page">
-    <n-card class="list-card shell-card" :bordered="false" size="large">
+    <ResourceListPanel>
       <div class="list-filter-row">
         <n-space align="center" :size="10" class="filter-left">
           <n-input v-model:value="filters.keyword" clearable :placeholder="t('搜索员工名称或描述')" class="keyword-input" />
@@ -51,16 +51,14 @@
             </div>
           </div>
 
-          <div v-else class="empty-shell">
-            <div class="empty-title">{{ t('暂未配置数字员工') }}</div>
-            <div class="empty-desc">{{ t('创建第一个数字员工，为团队提供专属 Agent 能力。') }}</div>
-            <n-space justify="center">
+          <EmptyState v-else variant="shell" :title="t('暂未配置数字员工')" :description="t('创建第一个数字员工，为团队提供专属 Agent 能力。')">
+            <template #actions>
               <n-button type="primary" @click="goCreate">{{ t('新建数字员工') }}</n-button>
-            </n-space>
-          </div>
+            </template>
+          </EmptyState>
         </n-spin>
       </div>
-    </n-card>
+    </ResourceListPanel>
 
     <n-modal
       v-model:show="deleteConfirmVisible"
@@ -95,6 +93,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
 import TableActionButtons from '@/components/TableActionButtons.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import type { TableAction } from '@/utils/tableActions';
 import { t } from '@/composables/i18n';
 import { useLazyReveal } from '@/composables/useLazyReveal';
@@ -459,30 +459,8 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.empty-shell {
-  min-height: 320px;
-  border: 1px dashed var(--mg-border);
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-  background: var(--mg-gradient-empty);
-}
 
-.empty-title {
-  color: var(--mg-text-1);
-  font-size: 24px;
-  line-height: 1.2;
-  font-weight: 800;
-}
 
-.empty-desc {
-  color: var(--mg-text-2);
-  font-size: 14px;
-}
 
 @media (max-width: 1200px) {
   .employee-grid {
