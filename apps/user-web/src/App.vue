@@ -3740,7 +3740,7 @@ const chatPaneActions: AppChatPaneActions = {
               @open-code-file="openCodeFile"
             />
             </div>
-            <!-- 实时轨迹：>=1024px 常驻右侧并排，窄屏保持覆盖式，避免挤压对话区。 -->
+            <!-- Live trajectory pane: side-by-side on the right at >=1024px; overlay on narrow screens so it never squeezes the chat area. -->
             <div
               v-show="pane.activeView === 'trajectory'"
               class="mg-trajectory-sidecar absolute inset-0 z-10 flex flex-col lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[320px]"

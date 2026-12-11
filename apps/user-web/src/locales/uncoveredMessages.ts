@@ -226,4 +226,9 @@ export const uncoveredMessages = {
   '暂无在线成员': { zh: '暂无在线成员', en: 'No online members' },
   '分享链接': { zh: '分享链接', en: 'Share Link' },
   '该链接将在 5 分钟内有效，仅可一次性兑换。': { zh: '该链接将在 5 分钟内有效，仅可一次性兑换。', en: 'This link is valid for 5 minutes and can be redeemed only once.' },
+  // i18n 存量缺口补齐（2026-12-11）
+  '还没有记忆': { zh: '还没有记忆', en: 'No memories yet' },
+  '助手会在对话中逐步记住你的偏好与项目事实，也可以在这里手动添加。': { zh: '助手会在对话中逐步记住你的偏好与项目事实，也可以在这里手动添加。', en: 'The assistant gradually remembers your preferences and project facts as you chat. You can also add some manually here.' },
+  '添加第一条记忆': { zh: '添加第一条记忆', en: 'Add your first memory' },
+  '搜索名称、描述…': { zh: '搜索名称、描述…', en: 'Search by name or description…' },
 } as const

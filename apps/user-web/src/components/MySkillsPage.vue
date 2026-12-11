@@ -154,7 +154,7 @@
           <div class="list-filter-row">
             <div class="filter-toolbar">
               <n-space align="center" :size="10" class="filter-left">
-                <n-input v-model:value="orgFilters.keyword" clearable placeholder="搜索名称、描述…" class="keyword-input" />
+                <n-input v-model:value="orgFilters.keyword" clearable :placeholder="t('搜索名称、描述…')" class="keyword-input" />
               </n-space>
               <n-space :size="10" class="filter-right">
                 <n-button secondary @click="loadOrgRows()">
