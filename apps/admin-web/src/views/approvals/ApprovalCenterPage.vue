@@ -296,9 +296,11 @@ onMounted(load);
     <!-- 061 定向审批：从工具测试页跳来时提示可返回续测 -->
     <NAlert v-if="returnTo" type="info" :show-icon="true" style="margin-bottom: 12px">
       {{ t('你正从工具测试页跳转审批：批准 / 拒绝完成后会自动返回，并恢复测试上下文，可直接「携带审批重试」。') }}
-      <template #action>
+      <!-- naive-ui 2.45.3 的 AlertSlots 仅 default/icon/header，无 action；
+           旧版靠宽松类型放行。按钮改放默认插槽内并右对齐，保留原交互。 -->
+      <div class="alert-action-inline">
         <NButton size="small" tertiary @click="goBackToSource">{{ t('返回继续测试') }}</NButton>
-      </template>
+      </div>
     </NAlert>
 
     <NTabs v-model:value="activeTab" type="line" animated @update:value="onTabChange">
@@ -344,5 +346,10 @@ onMounted(load);
 .ticket-focused-row {
   background-color: var(--n-color-target-warning, rgba(247, 186, 0, 0.12)) !important;
   border-left: 3px solid var(--n-color-target-warning, var(--mg-warning-text));
+}
+.alert-action-inline {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 </style>
