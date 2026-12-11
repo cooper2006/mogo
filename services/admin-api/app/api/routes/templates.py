@@ -8,6 +8,7 @@
 * ``PATCH  /api/templates/{id}``           编辑模板草稿（管理员；非草稿原件只读 409）
 * ``POST   /api/templates/{id}/publish``    上架（门禁 + 审批接线）
 * ``POST   /api/templates/{id}/unpublish``  下架（不伤副本）
+* ``DELETE /api/templates/{id}``            删除模板（仅草稿/已撤回；已发布或在架 409）
 * ``POST   /api/templates/{id}/clone``      克隆到克隆者名下（US2）
 * ``POST   /api/templates/{id}/upgrade``    副本手动升级（US3）
 * ``GET    /api/templates/{id}/clones``     克隆记录查询
@@ -274,6 +275,46 @@ async def unpublish_endpoint(
     template = await _get_template_or_404(template_id, tenant_id)
     await unpublish_template(template, actor=_actor(current_user), repo=_repo())
     return {"code": 0, "message": "unpublished", "data": template.as_dict(include_content=False)}
+
+
+@router.delete("/{template_id}")
+async def delete_template_endpoint(
+    template_id: str,
+    current_user: dict[str, Any] = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Delete a template (admin side): drafts and withdrawn templates only.
+
+    Fail-closed guards:
+    * published templates must be withdrawn first -> 409 template_published_cannot_delete;
+    * templates still live on the portal must be delisted first
+      -> 409 template_listed_cannot_delete (keeps portal_listings orphan-free).
+
+    Clones and upgrade records are independent entities and are intentionally
+    not cascaded: deleting a template must not damage copies already claimed.
+    """
+    tenant_id = _tenant_id(current_user)
+    template = await _get_template_or_404(template_id, tenant_id)
+    if template.is_published:
+        raise HTTPException(status_code=409, detail="template_published_cannot_delete")
+    db = get_db()
+    listing_rows = await db["portal_listings"].find(
+        {
+            "tenant_id": tenant_id,
+            "asset_type": template.asset_type,
+            "asset_key": template_id,
+        }
+    ).to_list(length=10)
+    if any(not row.get("unpublished_at") for row in listing_rows):
+        raise HTTPException(status_code=409, detail="template_listed_cannot_delete")
+    repo = _repo()
+    deleted = await repo.delete_template(template_id, tenant_id=tenant_id)
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="template_not_found")
+    await repo.audit(
+        tenant_id=tenant_id, actor=_actor(current_user), action="delete",
+        detail={"template_id": template_id, "name": template.name, "state": template.state},
+    )
+    return {"code": 0, "message": "deleted", "data": {"template_id": template_id}}
 
 
 # ---------------------------------------------------------------------------

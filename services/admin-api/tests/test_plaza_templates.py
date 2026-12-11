@@ -109,6 +109,13 @@ class _FakeCollection:
         if upsert:
             self.docs.append(dict(doc))
 
+    async def delete_one(self, scope: dict):
+        for i, doc in enumerate(self.docs):
+            if self._match(doc, scope):
+                del self.docs[i]
+                return type("R", (), {"deleted_count": 1, "acknowledged": True})()
+        return type("R", (), {"deleted_count": 0, "acknowledged": True})()
+
 
 class _FakeDB:
     def __init__(self) -> None:
@@ -447,6 +454,7 @@ def test_templates_routes_mounted_without_double_prefix() -> None:
     assert not any(p.startswith("/api/v1/templates/templates") for p in paths)
     spec = app.openapi()
     assert "patch" in spec["paths"]["/api/v1/templates/{template_id}"]
+    assert "delete" in spec["paths"]["/api/v1/templates/{template_id}"]
 
 
 def test_management_list_includes_drafts(monkeypatch) -> None:
@@ -672,3 +680,102 @@ def test_update_template_validation_and_missing(monkeypatch) -> None:
 
     resp = client.patch("/api/v1/templates/tpl_missing", json={"name": "x"})
     assert resp.status_code == 404
+
+
+def _delete_app(monkeypatch, template, *, listings=None):
+    """挂载删除路由测试 app：stub 记录 delete / audit，portal_listings 用内存桩。"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_current_admin_user
+    from app.api.routes import templates as template_routes
+
+    class _StubRepo:
+        def __init__(self) -> None:
+            self.deleted: list[str] = []
+            self.actions: list[str] = []
+
+        async def get_template(self, template_id, *, tenant_id=None):
+            return template if template_id == template.template_id else None
+
+        async def delete_template(self, template_id, *, tenant_id):
+            self.deleted.append(template_id)
+            return 1
+
+        async def audit(self, *, tenant_id, actor, action, detail):
+            self.actions.append(action)
+
+    class _ListingsCollection:
+        def find(self, scope):
+            rows = [r for r in (listings or []) if all(r.get(k) == v for k, v in scope.items())]
+            return _Cursor(rows)
+
+    class _DB:
+        def __getitem__(self, name):
+            return _ListingsCollection()
+
+    stub = _StubRepo()
+    monkeypatch.setattr(template_routes, "_repo", lambda: stub)
+    monkeypatch.setattr(template_routes, "get_db", lambda: _DB())
+    app = FastAPI()
+    app.include_router(template_routes.router, prefix="/api/v1/templates")
+    app.dependency_overrides[get_current_admin_user] = lambda: {
+        "tenant_id": template.tenant_id,
+        "username": "op-1",
+    }
+    return TestClient(app), stub
+
+
+def test_delete_draft_template(monkeypatch) -> None:
+    """草稿可删：DELETE 200 且记 audit delete。"""
+    draft = _make_employee_template(state="draft")
+    client, stub = _delete_app(monkeypatch, draft)
+
+    resp = client.delete(f"/api/v1/templates/{draft.template_id}")
+    assert resp.status_code == 200
+    assert resp.json()["message"] == "deleted"
+    assert stub.deleted == [draft.template_id]
+    assert stub.actions == ["delete"]
+
+
+def test_delete_template_rejects_published(monkeypatch) -> None:
+    """已发布须先撤回：409 template_published_cannot_delete，不落删除。"""
+    published = _make_employee_template(state="published")
+    client, stub = _delete_app(monkeypatch, published)
+
+    resp = client.delete(f"/api/v1/templates/{published.template_id}")
+    assert resp.status_code == 409
+    assert "template_published_cannot_delete" in resp.text
+    assert stub.deleted == []
+
+
+def test_delete_template_rejects_listed(monkeypatch) -> None:
+    """门户在架须先下架：409 template_listed_cannot_delete（offline 但仍在架）。"""
+    offline = _make_employee_template(state="offline")
+    client, stub = _delete_app(
+        monkeypatch,
+        offline,
+        listings=[
+            {
+                "tenant_id": offline.tenant_id,
+                "asset_type": offline.asset_type,
+                "asset_key": offline.template_id,
+                "unpublished_at": None,
+            }
+        ],
+    )
+
+    resp = client.delete(f"/api/v1/templates/{offline.template_id}")
+    assert resp.status_code == 409
+    assert "template_listed_cannot_delete" in resp.text
+    assert stub.deleted == []
+
+
+def test_delete_template_not_found(monkeypatch) -> None:
+    """不存在的模板 → 404。"""
+    draft = _make_employee_template(state="draft")
+    client, stub = _delete_app(monkeypatch, draft)
+
+    resp = client.delete("/api/v1/templates/tpl_missing")
+    assert resp.status_code == 404
+    assert stub.deleted == []

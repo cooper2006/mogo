@@ -125,6 +125,18 @@ export const uiMissingMessages = {
     'zh-CN': '发布前需通过 032 评测门禁',
     'en-US': 'Must pass the 032 evaluation gate before publishing',
   },
+  '已发布模板不可删除，请先撤回': {
+    'zh-CN': '已发布模板不可删除，请先撤回',
+    'en-US': 'Published templates cannot be deleted; withdraw it first',
+  },
+  '门户在架模板不可删除，请先在「资产上架」下架': {
+    'zh-CN': '门户在架模板不可删除，请先在「资产上架」下架',
+    'en-US': 'Templates listed on the portal cannot be deleted; delist it under "Asset Listing" first',
+  },
+  '删除后不可恢复，已克隆副本不受影响，确认删除？': {
+    'zh-CN': '删除后不可恢复，已克隆副本不受影响，确认删除？',
+    'en-US': 'Deletion cannot be undone. Existing clones are unaffected. Delete this template?',
+  },
   // === 连接器市场（ConnectorMarketPage）===
   '共 {n} 个': { 'zh-CN': '共 {n} 个', 'en-US': '{n} in total' },
 } satisfies Record<string, LabelMap>;

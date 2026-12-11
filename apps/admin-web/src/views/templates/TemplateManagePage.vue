@@ -5,14 +5,14 @@ import { renderMgStatus } from '@/composables/mgStatus';
 // 发布（032 门禁）、克隆入口；上架/下架统一走「资产上架」菜单（portal_listings 单源）。
 import { computed, h, onMounted, ref, watch } from 'vue';
 import {
-  NCard, NButton, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NTooltip, useMessage,
+  NCard, NButton, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NPopconfirm, NTooltip, useMessage,
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchTemplates, createTemplate, publishTemplate,
-  fetchTemplate, updateTemplate,
+  fetchTemplate, updateTemplate, deleteTemplate,
   cloneTemplate, templateErrorReason,
   type TemplateSummary, type TemplateAssetType,
 } from '@/api/templates';
@@ -48,6 +48,13 @@ const typeStateLabels: Record<string, string> = {
   offline: '已撤回',
 };
 
+// 删除守卫（与后端 DELETE 端点一致）：已发布须先撤回，门户在架须先下架。
+function deleteBlockedReason(row: TemplateSummary): string | null {
+  if (row.state === 'published') return t('已发布模板不可删除，请先撤回');
+  if (row.listed === true) return t('门户在架模板不可删除，请先在「资产上架」下架');
+  return null;
+}
+
 const columns = [
   { title: '名称', key: 'name', width: 200 },
   { title: '类型', key: 'asset_type', width: 90, render: (row: TemplateSummary) => typeLabels[row.asset_type] || row.asset_type },
@@ -70,7 +77,7 @@ const columns = [
   },
   { title: '描述', key: 'description', minWidth: 240, ellipsis: { tooltip: true } },
   {
-    title: '操作', key: 'actions', width: 280,
+    title: '操作', key: 'actions', width: 360,
     render: (row: TemplateSummary) => h(NSpace, { wrap: true }, {
       default: () => [
         // 编辑（管理侧 US1）：草稿可改，非草稿原件只读（FR-003）。
@@ -99,6 +106,16 @@ const columns = [
         row.state === 'published'
           ? actionButton({ label: t('克隆'), icon: 'clone', onClick: () => openClone(row) })
           : null,
+        // 删除：仅草稿 / 已撤回可删；已发布须先撤回、门户在架须先下架（后端同样 fail-closed）。
+        deleteBlockedReason(row)
+          ? actionButton({
+            label: t('删除'), icon: 'delete', tone: 'error',
+            disabled: true, title: deleteBlockedReason(row) || undefined,
+          })
+          : h(NPopconfirm, { onPositiveClick: () => onDelete(row) }, {
+            trigger: () => actionButton({ label: t('删除'), icon: 'delete', tone: 'error' }),
+            default: () => t('删除后不可恢复，已克隆副本不受影响，确认删除？'),
+          }),
       ],
     }),
   },
@@ -221,6 +238,17 @@ async function onPublish(row: TemplateSummary) {
   }
 }
 
+// 删除（仅草稿 / 已撤回；已发布须先撤回、门户在架须先下架，后端同口径 409）。
+async function onDelete(row: TemplateSummary) {
+  try {
+    await deleteTemplate(row.template_id);
+    message.success('模板已删除');
+    await load();
+  } catch (e) {
+    message.error(templateErrorReason(e));
+  }
+}
+
 // 克隆
 const showClone = ref(false);
 const cloneTarget = ref<TemplateSummary | null>(null);
@@ -276,9 +304,9 @@ onMounted(load);
         </div>
       </template>
       <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
-      <!-- scroll-x = 200+90+60+110+110+240+280 = 1090; narrow viewports scroll instead of clipping -->
+      <!-- scroll-x = 200+90+60+110+110+240+360 = 1170; narrow viewports scroll instead of clipping -->
       <NDataTable
-        :scroll-x="1090"
+        :scroll-x="1170"
         v-if="loading || templates.length > 0"
         :columns="columns"
         :data="pagedTemplates"

@@ -112,6 +112,16 @@ export async function updateTemplate(templateId: string, payload: UpdateTemplate
   return data.data;
 }
 
+/**
+ * 删除模板（仅草稿 / 已撤回态）。
+ *
+ * 后端 fail-closed：已发布 → 409 template_published_cannot_delete；
+ * 门户在架 → 409 template_listed_cannot_delete；已克隆副本不级联删除。
+ */
+export async function deleteTemplate(templateId: string): Promise<void> {
+  await apiClient.delete(`/api/v1/templates/${templateId}`);
+}
+
 /** 上架（032 门禁 + 001 审批接线）。 */
 export async function publishTemplate(templateId: string): Promise<TemplateSummary> {
   const { data } = await apiClient.post<ApiEnvelope<TemplateSummary>>(

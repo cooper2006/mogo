@@ -63625,6 +63625,65 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Delete Template Endpoint",
+        "description": "Delete a template (admin side): drafts and withdrawn templates only.\n\nFail-closed guards:\n* published templates must be withdrawn first -> 409 template_published_cannot_delete;\n* templates still live on the portal must be delisted first\n  -> 409 template_listed_cannot_delete (keeps portal_listings orphan-free).\n\nClones and upgrade records are independent entities and are intentionally\nnot cascaded: deleting a template must not damage copies already claimed.",
+        "operationId": "delete_template_endpoint_api_v1_templates__template_id__delete",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Template Endpoint Api V1 Templates  Template Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/templates/{template_id}/publish": {

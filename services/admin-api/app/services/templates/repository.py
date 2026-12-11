@@ -133,6 +133,14 @@ class TemplateRepository:
             upsert=True,
         )
 
+    async def delete_template(self, template_id: str, *, tenant_id: str) -> int:
+        """Delete one template row within the tenant. Returns deleted row count."""
+        db = get_db()
+        result = await db[TEMPLATES_COLLECTION].delete_one(
+            {"template_id": template_id, "tenant_id": tenant_id}
+        )
+        return int(getattr(result, "deleted_count", 0) or 0)
+
     async def get_template(self, template_id: str, *, tenant_id: str | None = None) -> Optional[AssetTemplate]:
         db = get_db()
         query: dict[str, Any] = {"template_id": template_id}
