@@ -49,12 +49,12 @@ const typeStateLabels: Record<string, string> = {
 };
 
 const columns = [
-  { title: '名称', key: 'name' },
-  { title: '类型', key: 'asset_type', render: (row: TemplateSummary) => typeLabels[row.asset_type] || row.asset_type },
-  { title: '版本', key: 'version', width: 80 },
+  { title: '名称', key: 'name', width: 200 },
+  { title: '类型', key: 'asset_type', width: 90, render: (row: TemplateSummary) => typeLabels[row.asset_type] || row.asset_type },
+  { title: '版本', key: 'version', width: 60 },
   {
     // 发布态 = 模板自身 state（032 门禁结果）。
-    title: '发布状态', key: 'state', width: 100,
+    title: '发布状态', key: 'state', width: 110,
     render: (row: TemplateSummary) => renderMgStatus(
       typeStateLabels[row.state] || row.state,
       row.state === 'published' ? 'success' : row.state === 'offline' ? 'warning' : 'neutral',
@@ -62,16 +62,16 @@ const columns = [
   },
   {
     // 上架态 = portal_listings.published（单一数据源，与资产上架页一致）。
-    title: '上架状态', key: 'listed', width: 100,
+    title: '上架状态', key: 'listed', width: 110,
     render: (row: TemplateSummary) => renderMgStatus(
       row.listed === true ? t('已上架') : t('未上架'),
       row.listed === true ? 'success' : 'neutral',
     ),
   },
-  { title: '描述', key: 'description', ellipsis: { tooltip: true } },
+  { title: '描述', key: 'description', minWidth: 240, ellipsis: { tooltip: true } },
   {
-    title: '操作', key: 'actions', width: 240,
-    render: (row: TemplateSummary) => h(NSpace, null, {
+    title: '操作', key: 'actions', width: 280,
+    render: (row: TemplateSummary) => h(NSpace, { wrap: true }, {
       default: () => [
         // 编辑（管理侧 US1）：草稿可改，非草稿原件只读（FR-003）。
         h(NTooltip, null, {
