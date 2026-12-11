@@ -676,7 +676,7 @@ const columns = computed<DataTableColumns<KnowledgeDocumentItem>>(() => [
   {
     title: t('文档'),
     key: 'name',
-    width: 300,
+    minWidth: 280,
     fixed: 'left',
     render(row) {
       const documentName = formatDocumentDisplayName(row);
@@ -753,7 +753,7 @@ const columns = computed<DataTableColumns<KnowledgeDocumentItem>>(() => [
   {
     title: t('更新时间'),
     key: 'updatedAt',
-    width: 150,
+    width: 170,
     render(row) {
       return formatAdminDateTime(row.updatedAt, '-');
     },
@@ -761,7 +761,7 @@ const columns = computed<DataTableColumns<KnowledgeDocumentItem>>(() => [
   {
     title: t('操作'),
     key: 'actions',
-    width: 330,
+    width: 210,
     render(row) {
       return actionSpace([
         { label: t('预览'), icon: 'preview', onClick: () => openDetail(row) },

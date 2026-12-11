@@ -497,7 +497,7 @@ const drawerColumns = computed<DataTableColumns<TokenStatsItem>>(() => [
   {
     title: t('时间'),
     key: 'createdAt',
-    width: 150,
+    width: 170,
     render: (row) => formatTime(row.createdAt),
   },
   {
@@ -553,7 +553,7 @@ const drawerColumns = computed<DataTableColumns<TokenStatsItem>>(() => [
   {
     title: t('操作'),
     key: 'actions',
-    width: 150,
+    width: 110,
     fixed: 'right',
     render: (row) => actionSpace([
       { label: t('查看内容'), icon: 'preview', tone: 'primary', onClick: () => showPayloadDetails(row) },
@@ -608,7 +608,7 @@ const columns = computed<DataTableColumns<TokenStatsItem>>(() => [
   {
     title: t('时间'),
     key: 'createdAt',
-    width: 150,
+    width: 170,
     render: (row) => formatTime(row.createdAt),
   },
   {
@@ -670,7 +670,7 @@ const columns = computed<DataTableColumns<TokenStatsItem>>(() => [
   {
     title: t('操作'),
     key: 'actions',
-    width: 240,
+    width: 110,
     fixed: 'right',
     render: (row) => {
       const isMulti = row.calls && row.calls > 1;

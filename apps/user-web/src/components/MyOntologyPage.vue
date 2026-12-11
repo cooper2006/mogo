@@ -153,7 +153,7 @@ const columns: DataTableColumns<MyOntologyGrant> = [
   {
     title: t('ontology_grant.column_updated'),
     key: 'updatedAt',
-    width: 190,
+    width: 170,
     render: row => formatAppDateTime(row.updatedAt, '--'),
   },
 ]

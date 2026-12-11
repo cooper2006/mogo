@@ -127,7 +127,7 @@ const columns: DataTableColumns<MemoryItem> = [
     } },
   { title: t('创建时间'), key: 'created_at', width: 170, render: (row) => formatAdminDateTime(row.created_at, '-') },
   {
-    title: t('操作'), key: 'actions', width: 300,
+    title: t('操作'), key: 'actions', width: 260,
     render: (row) => {
       const archived = row.archived || row.status === 'archived';
       return actionSpace([

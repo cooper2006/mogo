@@ -296,20 +296,20 @@ const columns: DataTableColumns<PortalApprovalItem> = [
   {
     title: t('状态'),
     key: 'status',
-    width: 110,
+    width: 100,
     render: (row) => h(NTag, { size: 'small', bordered: false, type: statusTagType(row.status) }, { default: () => portalStatusLabel(row.status) }),
   },
   { title: t('申领理由'), key: 'reason', render: (row) => row.reason || '--' },
   {
     title: t('申请时间'),
     key: 'applied_at',
-    width: 180,
+    width: 170,
     render: (row) => formatAdminDateTime(row.applied_at, '--'),
   },
   {
     title: t('到期时间'),
     key: 'expires_at',
-    width: 180,
+    width: 170,
     render: (row) => formatAdminDateTime(row.expires_at, '--'),
   },
   {

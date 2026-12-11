@@ -154,17 +154,17 @@ const columns: DataTableColumns<PortalMyRequest> = [
   {
     title: t('portal.request.column.status'),
     key: 'status',
-    width: 130,
+    width: 100,
     render: row => renderMgStatus(t(`portal.status.${row.status}`), statusTone(row.status)),
   },
-  { title: t('portal.request.column.applied'), key: 'applied_at', width: 180, render: row => formatTime(row.applied_at) },
-  { title: t('portal.request.column.granted'), key: 'granted_at', width: 180, render: row => formatTime(row.granted_at) },
-  { title: t('portal.request.column.expires'), key: 'expires_at', width: 180, render: row => formatTime(row.expires_at) },
+  { title: t('portal.request.column.applied'), key: 'applied_at', width: 170, render: row => formatTime(row.applied_at) },
+  { title: t('portal.request.column.granted'), key: 'granted_at', width: 170, render: row => formatTime(row.granted_at) },
+  { title: t('portal.request.column.expires'), key: 'expires_at', width: 170, render: row => formatTime(row.expires_at) },
   { title: t('portal.request.column.reason'), key: 'reason', render: row => row.decided_reason || row.reason || t('portal.d.missing') },
   {
     title: t('portal.request.column.actions'),
     key: 'actions',
-    width: 100,
+    width: 110,
     render: row =>
       row.status === 'granted'
         ? h(NButton, { size: 'tiny', quaternary: true, type: 'warning', onClick: () => revoke(row) }, { default: () => t('portal.request.revoke_confirm') })

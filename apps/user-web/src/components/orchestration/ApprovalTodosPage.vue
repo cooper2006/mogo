@@ -190,13 +190,13 @@ const columns: DataTableColumns<OrchestrationTodo> = [
   {
     title: t('orchestration.todos.column_deadline'),
     key: 'deadline',
-    width: 200,
+    width: 170,
     render: (row) => renderMgStatus(deadlineLabel(row.deadline), deadlineTone(row.deadline)),
   },
   {
     title: t('orchestration.todos.column_actions'),
     key: 'actions',
-    width: 180,
+    width: 160,
     render: (row) => [
       h(
         NButton,

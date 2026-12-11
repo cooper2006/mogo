@@ -51,7 +51,7 @@ function deleteBlockedReason(row: TemplateSummary): string | null {
 }
 
 const columns = [
-  { title: '名称', key: 'name', width: 200 },
+  { title: '名称', key: 'name', minWidth: 200 },
   { title: '类型', key: 'asset_type', width: 90, render: (row: TemplateSummary) => typeLabels[row.asset_type] || row.asset_type },
   { title: '版本', key: 'version', width: 60 },
   {
@@ -72,7 +72,7 @@ const columns = [
   },
   { title: '描述', key: 'description', minWidth: 240, ellipsis: { tooltip: true } },
   {
-    title: '操作', key: 'actions', width: 360,
+    title: '操作', key: 'actions', width: 280,
     render: (row: TemplateSummary) => h(NSpace, { wrap: true }, {
       default: () => [
         // 编辑（管理侧 US1）：草稿可改，非草稿原件只读（FR-003）。
@@ -299,9 +299,9 @@ onMounted(load);
         </div>
       </template>
       <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
-      <!-- scroll-x = 200+90+60+110+110+240+360 = 1170; narrow viewports scroll instead of clipping -->
+      <!-- scroll-x = 200+90+60+110+110+240+280 = 1090; narrow viewports scroll instead of clipping -->
       <NDataTable
-        :scroll-x="1170"
+        :scroll-x="1090"
         v-if="loading || templates.length > 0"
         :columns="columns"
         :data="pagedTemplates"

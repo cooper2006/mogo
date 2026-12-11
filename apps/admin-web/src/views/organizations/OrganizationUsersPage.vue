@@ -698,7 +698,7 @@ const columns = computed<DataTableColumns<DirectoryUserItem>>(() => {
     {
       title: t('状态'),
       key: 'status',
-      width: 90,
+      width: 100,
       render: (row) => renderMgStatus(row.status === 'active' ? t('启用') : t('禁用'), row.status === 'active' ? 'success' : 'neutral'),
     },
     {
@@ -723,7 +723,7 @@ const columns = computed<DataTableColumns<DirectoryUserItem>>(() => {
     },
   ];
 });
-const userTableScrollX = computed(() => 1490 + fieldDefs.value.filter((field) => field.enabled).length * 140);
+const userTableScrollX = computed(() => 1764 + fieldDefs.value.filter((field) => field.enabled).length * 140);
 
 const fieldColumns = computed<DataTableColumns<UserFieldDef>>(() => [
   { title: t('字段Key'), key: 'fieldKey' },

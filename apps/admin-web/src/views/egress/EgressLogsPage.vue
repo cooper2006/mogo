@@ -69,7 +69,7 @@ const columns = computed<DataTableColumns<EgressLogEntry>>(() => [
   {
     title: '时间',
     key: 'occurred_at',
-    width: 175,
+    width: 170,
     render: (row) => formatAdminDateTime(row.occurred_at, '-'),
   },
   {

@@ -130,7 +130,7 @@ const columns = [
     // 再按管理员时区渲染，输出形如 2026/11/17 14:00。
     title: '截止时间',
     key: 'deadline',
-    width: 160,
+    width: 170,
     render: (row: ApprovalTodo) => formatAdminDateTime(row.deadline),
   },
   {

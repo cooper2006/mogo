@@ -391,7 +391,7 @@ const columns: DataTableColumns<TrustRating> = [
   {
     title: t('操作'),
     key: 'actions',
-    width: 240,
+    width: 210,
     render(row) {
       return actionSpace([
         { label: t('变更'), icon: 'change', onClick: () => openChange(row) },
@@ -404,7 +404,7 @@ const columns: DataTableColumns<TrustRating> = [
 
 // 045：表格列较多，设定最小总宽；窄视口下横向滚动（滚动条由 naive 主题统一为
 // #8e8e93 / 8px），避免无宽列被挤成竖向逐字排列。数值 = 各列 width 之和。
-const trustTableScrollX = 1600;
+const trustTableScrollX = 1570;
 
 /** 「管理」入口：技能跳技能配置页，模板跳模板管理页，其余跳资产中心。 */
 function manageAsset(row: TrustRating): void {

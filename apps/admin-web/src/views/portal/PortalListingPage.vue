@@ -233,7 +233,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
   {
     title: t('状态'),
     key: 'published',
-    width: 110,
+    width: 100,
     render: (row) =>
       renderMgStatus(row.published ? t('已上架') : t('已下架'), row.published ? 'success' : 'neutral'),
   },
@@ -251,7 +251,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
   {
     title: t('上架时间'),
     key: 'published_at',
-    width: 180,
+    width: 170,
     render: (row) => formatAdminDateTime(row.published_at, '--'),
   },
   {

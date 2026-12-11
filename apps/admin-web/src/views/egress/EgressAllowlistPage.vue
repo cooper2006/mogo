@@ -216,7 +216,7 @@ const columns = computed<DataTableColumns<EgressRule>>(() => [
   {
     title: '操作',
     key: 'actions',
-    width: 130,
+    width: 160,
     render: (row) =>
       h(NSpace, { size: 6, class: 'mg-table-actions' }, () => [
         actionButton({ label: '编辑', icon: 'edit', onClick: () => openEdit(row) }),

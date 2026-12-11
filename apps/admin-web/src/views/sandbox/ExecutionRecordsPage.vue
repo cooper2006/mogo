@@ -89,7 +89,7 @@ const columns = computed<DataTableColumns<SandboxExecutionRecord>>(() => [
   {
     title: t('完成时间'),
     key: 'finished_at',
-    width: 175,
+    width: 170,
     render: (row) => formatAdminDateTime(row.finished_at, '-'),
   },
   {
@@ -101,7 +101,7 @@ const columns = computed<DataTableColumns<SandboxExecutionRecord>>(() => [
   {
     title: t('状态'),
     key: 'status',
-    width: 120,
+    width: 100,
     render: (row) =>
       renderMgStatus(statusLabel(row), ({ warning: 'warning', success: 'success', error: 'danger' } as Record<string, 'warning' | 'success' | 'danger'>)[statusType(row)] || 'neutral'),
   },
