@@ -276,7 +276,9 @@ onMounted(load);
         </div>
       </template>
       <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
-<NDataTable
+      <!-- scroll-x = 200+90+60+110+110+240+280 = 1090; narrow viewports scroll instead of clipping -->
+      <NDataTable
+        :scroll-x="1090"
         v-if="loading || templates.length > 0"
         :columns="columns"
         :data="pagedTemplates"
