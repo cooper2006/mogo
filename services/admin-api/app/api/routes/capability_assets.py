@@ -28,6 +28,16 @@ router = APIRouter(prefix="/api/capabilities", tags=["capability-assets"])
 # Module-level singleton registry backed by MongoDB (FR-10).
 _registry = PersistedCapabilityRegistry()
 
+# Role names allowed to take a capability asset offline. ``get_current_admin_user``
+# resolves ``role_name`` (never ``role``) and rejects the platform tenant, so the
+# platform-level names are listed only for parity with the shared role-name sets
+# used by trust_ratings / memories / portal_admin. 2026-12-11: a tenant
+# administrator is the highest administrator inside a tenant, same as
+# ``full_access_admin``.
+_OFFLINE_ALLOWED_ROLE_NAMES = frozenset(
+    {"平台管理员", "平台超级管理员", "超级管理员", "full_access_admin", "租户管理员"}
+)
+
 
 def _get_registry() -> PersistedCapabilityRegistry:
     return _registry
@@ -424,7 +434,6 @@ async def edit_capability(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """Edit an existing capability asset (FR-5 / FR-6)."""
-    from app.core.db import get_db
     from datetime import datetime, timezone
     from app.services.capability_assets.contract import normalize_contract
 
@@ -485,8 +494,11 @@ async def edit_capability(
         new_state = str(payload["state"]).lower().strip()
         if new_state not in ASSET_STATES:
             raise HTTPException(status_code=400, detail=f"invalid state: {new_state!r}")
-        if new_state == "offline" and current_user.get("role") != "full_access_admin":
-            raise HTTPException(status_code=403, detail="offline requires full_access_admin role")
+        if (
+            new_state == "offline"
+            and str(current_user.get("role_name") or "") not in _OFFLINE_ALLOWED_ROLE_NAMES
+        ):
+            raise HTTPException(status_code=403, detail="offline requires tenant administrator role")
         asset.state = new_state
         changes["state"] = new_state
 

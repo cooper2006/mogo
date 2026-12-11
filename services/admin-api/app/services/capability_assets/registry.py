@@ -31,8 +31,10 @@ EMPLOYEE_ASSET_TYPE = "employee"
 # 045 四徽标语义沿用的资产类型全集（含模板 + 员工运行时实体）。
 ALL_ASSET_TYPES: tuple[str, ...] = TEMPLATE_ASSET_TYPES + (EMPLOYEE_ASSET_TYPE,)
 
-# Role allowed to approve taking an asset offline (clarify OQ-4).
-OFFLINE_APPROVER_ROLES = frozenset({"full_access_admin"})
+# Roles allowed to approve taking an asset offline (clarify OQ-4).
+# 2026-12-11: a tenant administrator is the highest administrator inside a
+# tenant, equivalent to ``full_access_admin``.
+OFFLINE_APPROVER_ROLES = frozenset({"full_access_admin", "租户管理员"})
 
 # Standards we can auto-discover a contract from (clarify OQ-2).
 AUTO_DISCOVERABLE_KINDS = frozenset({"rest", "mcp"})
