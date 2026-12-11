@@ -2,7 +2,7 @@
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref, watch } from 'vue';
-import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NModal, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
@@ -109,6 +109,62 @@ async function remove(rule: HookRule) {
   }
 }
 
+// 编辑弹窗：PATCH /hooks/rules/{id} 支持 scope / rule_type / rule_config / enabled，
+// 此前页面只用它切 enabled，改规则只能删了重建。
+const showEdit = ref(false);
+const savingEdit = ref(false);
+const editingRuleId = ref('');
+const editForm = ref({
+  scope: 'tenant' as 'tool' | 'session' | 'tenant',
+  rule_type: 'deny_tool' as HookRuleType,
+  tool: '',
+  fields: '',
+  enabled: true,
+});
+
+function openEdit(rule: HookRule) {
+  editingRuleId.value = rule.rule_id;
+  const cfg = (rule.rule_config ?? {}) as { tool?: unknown; fields?: unknown };
+  editForm.value = {
+    scope: (rule.scope as 'tool' | 'session' | 'tenant') || 'tenant',
+    rule_type: rule.rule_type,
+    tool: typeof cfg.tool === 'string' ? cfg.tool : '',
+    fields: Array.isArray(cfg.fields) ? cfg.fields.join(', ') : '',
+    enabled: rule.enabled,
+  };
+  showEdit.value = true;
+}
+
+async function submitEdit() {
+  const id = editingRuleId.value;
+  if (!id) return;
+  const cfg: Record<string, unknown> = {};
+  const tool = editForm.value.tool.trim();
+  if (tool) cfg.tool = tool;
+  if (editForm.value.rule_type === 'require_field') {
+    const fields = editForm.value.fields
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (fields.length) cfg.fields = fields;
+  }
+  savingEdit.value = true;
+  try {
+    await updateHookRule(id, {
+      scope: editForm.value.scope,
+      rule_type: editForm.value.rule_type,
+      rule_config: cfg,
+      enabled: editForm.value.enabled,
+    });
+    showEdit.value = false;
+    await load();
+  } catch (e) {
+    errorMsg.value = String(e);
+  } finally {
+    savingEdit.value = false;
+  }
+}
+
 const columns: DataTableColumns<HookRule> = [
   {
     title: '规则ID',
@@ -152,8 +208,9 @@ const columns: DataTableColumns<HookRule> = [
   {
     title: '操作',
     key: 'actions',
-    width: 110,
+    width: 170,
     render: (row) => actionSpace([
+      { label: t('编辑'), icon: 'edit', onClick: () => openEdit(row) },
       { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => remove(row) },
     ]),
   },
@@ -194,6 +251,42 @@ onMounted(load);
       <TablePagination :page="page" :page-size="pageSize" :total="rows.length" :show-size-picker="false" />
     </NCard>
   </div>
+  <NModal
+    v-model:show="showEdit"
+    preset="card"
+    :title="t('编辑规则')"
+    style="width: 560px"
+    :bordered="false"
+  >
+    <NSpace vertical :size="12">
+      <div class="edit-field">
+        <div class="mg-caption">{{ t('作用域') }}</div>
+        <NSelect v-model:value="editForm.scope" :options="scopeOptions" />
+      </div>
+      <div class="edit-field">
+        <div class="mg-caption">{{ t('规则类型') }}</div>
+        <NSelect v-model:value="editForm.rule_type" :options="ruleTypeOptions" />
+      </div>
+      <div class="edit-field">
+        <div class="mg-caption">{{ t('工具名（可选）') }}</div>
+        <NInput v-model:value="editForm.tool" :placeholder="t('留空表示匹配全部工具')" />
+      </div>
+      <div v-if="editForm.rule_type === 'require_field'" class="edit-field">
+        <div class="mg-caption">{{ t('要求字段（逗号分隔，如 query）') }}</div>
+        <NInput v-model:value="editForm.fields" :placeholder="t('如 query, filters')" />
+      </div>
+      <div class="edit-field edit-field--row">
+        <span class="mg-caption">{{ t('启用') }}</span>
+        <NSwitch v-model:value="editForm.enabled" />
+      </div>
+    </NSpace>
+    <template #footer>
+      <NSpace justify="end" :size="10">
+        <NButton @click="showEdit = false">{{ t('取消') }}</NButton>
+        <NButton type="primary" :loading="savingEdit" @click="submitEdit">{{ t('保存修改') }}</NButton>
+      </NSpace>
+    </template>
+  </NModal>
 </template>
 
 <style scoped>
@@ -227,3 +320,15 @@ onMounted(load);
   margin-left: auto;
 }
 </style>
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.edit-field--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}

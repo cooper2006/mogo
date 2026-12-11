@@ -162,3 +162,13 @@ export async function patchCapability(
   );
   return data.data;
 }
+
+/**
+ * `DELETE /api/v1/capabilities/:asset_id` — 删除能力资产（仅已下线且门户未在架）。
+ *
+ * 后端 fail-closed：非 offline 返回 409 `capability_active_cannot_delete`，
+ * 门户仍在架返回 409 `capability_listed_cannot_delete`。
+ */
+export async function deleteCapability(assetId: string): Promise<void> {
+  await apiClient.delete(`/api/v1/capabilities/${encodeURIComponent(assetId)}`);
+}

@@ -522,6 +522,60 @@ async def edit_capability(
     return {"code": 0, "message": "updated", "data": asset.as_dict()}
 
 
+@admin_router.delete("/{asset_id}")
+async def delete_capability(
+    asset_id: str,
+    current_user: dict[str, Any] = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """Delete a capability asset (admin side): offline assets only.
+
+    Fail-closed guards:
+    * assets that are still active must be taken offline first
+      -> 409 capability_active_cannot_delete;
+    * assets still live on the portal must be delisted first
+      -> 409 capability_listed_cannot_delete (keeps portal_listings orphan-free).
+
+    The deletion is tenant scoped: an asset id owned by another tenant is
+    reported as 404, never as a silent success.
+    """
+    from datetime import datetime, timezone
+
+    db = get_db()
+    tenant_id = str(current_user.get("tenant_id") or "default")
+    actor = str(current_user.get("user_id") or "admin")
+
+    query = {"asset_id": asset_id, "tenant_id": tenant_id}
+    row = await db[COLLECTION].find_one(query)
+    if row is None:
+        raise HTTPException(status_code=404, detail="capability_not_found")
+
+    state = str(row.get("state") or row.get("status") or "active")
+    if state != "offline":
+        raise HTTPException(status_code=409, detail="capability_active_cannot_delete")
+
+    listing_rows = await db["portal_listings"].find(
+        {"tenant_id": tenant_id, "asset_type": "capability_asset", "asset_key": asset_id}
+    ).to_list(length=10)
+    if any(not item.get("unpublished_at") for item in listing_rows):
+        raise HTTPException(status_code=409, detail="capability_listed_cannot_delete")
+
+    result = await db[COLLECTION].delete_one(query)
+    if not int(getattr(result, "deleted_count", 0) or 0):
+        raise HTTPException(status_code=404, detail="capability_not_found")
+
+    await _audit_write(db, {
+        "tenant_id": tenant_id,
+        "actor": actor,
+        "action": "capability.delete",
+        "target_type": "capability_asset",
+        "target_id": asset_id,
+        "details": {"name": row.get("name") or row.get("display_name"), "state": state},
+        "created_at": datetime.now(timezone.utc),
+    })
+
+    return {"code": 0, "message": "deleted", "data": {"asset_id": asset_id}}
+
+
 def _asset_to_row(asset: CapabilityAsset, *, tenant_id: str = "default") -> dict[str, Any]:
     from datetime import datetime, timezone
     return {

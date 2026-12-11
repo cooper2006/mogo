@@ -307,6 +307,47 @@
     </template>
   </n-modal>
 
+  <n-modal
+    v-model:show="editVisible"
+    preset="card"
+    :title="t('编辑知识文档')"
+    style="width: min(560px, calc(100vw - 32px))"
+  >
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <div>
+        <div style="margin-bottom: 8px; font-weight: 600; font-size: 14px;">{{ t('文档名称') }}</div>
+        <n-input v-model:value="editForm.name" :maxlength="120" show-count />
+      </div>
+      <div>
+        <div style="margin-bottom: 8px; font-weight: 600; font-size: 14px;">{{ t('描述') }}</div>
+        <n-input
+          v-model:value="editForm.description"
+          type="textarea"
+          :autosize="{ minRows: 2, maxRows: 4 }"
+        />
+      </div>
+      <div>
+        <div style="margin-bottom: 8px; font-weight: 600; font-size: 14px;">{{ t('所属目录') }}</div>
+        <n-select
+          v-model:value="editForm.directoryId"
+          :options="directoryOptionsWithRoot"
+          clearable
+          :placeholder="t('根目录')"
+        />
+      </div>
+      <div>
+        <div style="margin-bottom: 8px; font-weight: 600; font-size: 14px;">{{ t('标签（逗号分隔）') }}</div>
+        <n-input v-model:value="editForm.tags" :placeholder="t('如 制度, 流程')" />
+      </div>
+    </div>
+    <template #footer>
+      <n-space justify="end">
+        <n-button :disabled="editSubmitting" @click="closeEdit">{{ t('取消') }}</n-button>
+        <n-button type="primary" :loading="editSubmitting" @click="submitEdit">{{ t('保存修改') }}</n-button>
+      </n-space>
+    </template>
+  </n-modal>
+
   <n-modal v-model:show="deleteConfirmVisible" preset="card" :title="t('删除知识文档')" style="width: min(460px, calc(100vw - 32px))">
     <div class="delete-confirm">
       <div class="delete-confirm-icon" aria-hidden="true">
@@ -454,6 +495,7 @@ import {
   fetchKnowledgeDocuments,
   fetchKnowledgeDocumentStats,
   retryKnowledgeDocumentParse,
+  updateKnowledgeDocument,
   uploadKnowledgeDocument,
   type KnowledgeDocumentItem,
   type KnowledgeDocumentStats,
@@ -501,6 +543,15 @@ const uploadDragging = ref(false);
 const deleteConfirmVisible = ref(false);
 const deleteSubmitting = ref(false);
 const deleteTarget = ref<KnowledgeDocumentItem | null>(null);
+const editVisible = ref(false);
+const editSubmitting = ref(false);
+const editTarget = ref<KnowledgeDocumentItem | null>(null);
+const editForm = ref({
+  name: '',
+  description: '',
+  directoryId: null as string | null,
+  tags: '',
+});
 const batchDeleteConfirmVisible = ref(false);
 const batchDeleteSubmitting = ref(false);
 const selectedDocumentKeys = ref<DataTableRowKey[]>([]);
@@ -710,10 +761,11 @@ const columns = computed<DataTableColumns<KnowledgeDocumentItem>>(() => [
   {
     title: t('操作'),
     key: 'actions',
-    width: 250,
+    width: 330,
     render(row) {
       return actionSpace([
         { label: t('预览'), icon: 'preview', onClick: () => openDetail(row) },
+        { label: t('编辑'), icon: 'edit', onClick: () => openEdit(row) },
         { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => confirmDelete(row) },
       ]);
     },
@@ -1159,6 +1211,59 @@ async function closeFloatPanel() {
 
 function openDetail(row: KnowledgeDocumentItem) {
   void router.push({ name: 'ResourceKnowledgeDocumentDetail', params: { id: row.id } });
+}
+
+// 编辑弹窗：PUT /knowledge/documents/{id} 支持 name/description/directoryId/tags，
+// 此前 updateKnowledgeDocument 零调用，文档改名只能删了重传。状态由行内原值回填，不在弹窗里改。
+
+function openEdit(row: KnowledgeDocumentItem) {
+  editTarget.value = row;
+  editForm.value = {
+    name: row.name,
+    description: row.description || '',
+    directoryId: row.directoryId ?? null,
+    tags: (row.tags || []).join(', '),
+  };
+  editVisible.value = true;
+}
+
+function closeEdit() {
+  if (editSubmitting.value) return;
+  editVisible.value = false;
+  editTarget.value = null;
+}
+
+async function submitEdit() {
+  const target = editTarget.value;
+  if (!target || editSubmitting.value) return;
+  const name = editForm.value.name.trim();
+  if (!name) {
+    message.warning(t('文档名称不能为空'));
+    return;
+  }
+  editSubmitting.value = true;
+  try {
+    await updateKnowledgeDocument(target.id, {
+      name,
+      description: editForm.value.description.trim(),
+      directoryId: editForm.value.directoryId || null,
+      knowledgeBaseId: target.knowledgeBaseId,
+      tags: editForm.value.tags
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      status: target.status,
+    });
+    message.success(t('文档已更新'));
+    editVisible.value = false;
+    editTarget.value = null;
+    await reload();
+    await loadDirectories();
+  } catch (error) {
+    message.error(readError(error, t('更新失败')));
+  } finally {
+    editSubmitting.value = false;
+  }
 }
 
 function confirmDelete(row: KnowledgeDocumentItem) {

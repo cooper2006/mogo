@@ -144,4 +144,41 @@ export const uiMissingMessages = {
     'zh-CN': '删除后不可恢复，已绑定该连接器的员工将失去调用能力，确认删除？',
     'en-US': 'Deletion cannot be undone. Employees bound to this connector will lose access. Delete it?',
   },
+  // === 钩子规则（HookRulesPage）===
+  '编辑规则': { 'zh-CN': '编辑规则', 'en-US': 'Edit rule' },
+  '规则类型': { 'zh-CN': '规则类型', 'en-US': 'Rule type' },
+  '留空表示匹配全部工具': {
+    'zh-CN': '留空表示匹配全部工具',
+    'en-US': 'Leave empty to match all tools',
+  },
+  '如 query, filters': { 'zh-CN': '如 query, filters', 'en-US': 'e.g. query, filters' },
+  '保存修改': { 'zh-CN': '保存修改', 'en-US': 'Save changes' },
+  // === 知识文档（KnowledgeDocumentsPage）===
+  '编辑知识文档': { 'zh-CN': '编辑知识文档', 'en-US': 'Edit knowledge document' },
+  '文档名称': { 'zh-CN': '文档名称', 'en-US': 'Document name' },
+  '描述': { 'zh-CN': '描述', 'en-US': 'Description' },
+  '所属目录': { 'zh-CN': '所属目录', 'en-US': 'Directory' },
+  '标签（逗号分隔）': { 'zh-CN': '标签（逗号分隔）', 'en-US': 'Tags (comma separated)' },
+  '如 制度, 流程': { 'zh-CN': '如 制度, 流程', 'en-US': 'e.g. policy, process' },
+  '文档名称不能为空': { 'zh-CN': '文档名称不能为空', 'en-US': 'Document name is required' },
+  '文档已更新': { 'zh-CN': '文档已更新', 'en-US': 'Document updated' },
+  '更新失败': { 'zh-CN': '更新失败', 'en-US': 'Update failed' },
+  // === 资产中心（AssetsPage）===
+  '资产已删除': { 'zh-CN': '资产已删除', 'en-US': 'Asset deleted' },
+  '仅能力资产支持在此删除': {
+    'zh-CN': '仅能力资产支持在此删除',
+    'en-US': 'Only capability assets can be deleted here',
+  },
+  '请先下线该能力资产再删除': {
+    'zh-CN': '请先下线该能力资产再删除',
+    'en-US': 'Take this capability asset offline before deleting it',
+  },
+  '门户在架资产不可删除，请先在「资产上架」下架': {
+    'zh-CN': '门户在架资产不可删除，请先在「资产上架」下架',
+    'en-US': 'Assets listed on the portal cannot be deleted; delist it under "Asset Listing" first',
+  },
+  '删除后不可恢复，该能力资产的评级与申领记录不再可查，确认删除？': {
+    'zh-CN': '删除后不可恢复，该能力资产的评级与申领记录不再可查，确认删除？',
+    'en-US': 'Deletion cannot be undone. Rating and claim records of this capability asset will no longer be traceable. Delete it?',
+  },
 } satisfies Record<string, LabelMap>;

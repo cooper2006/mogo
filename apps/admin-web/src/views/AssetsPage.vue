@@ -4,9 +4,9 @@ import { useLazyReveal } from '@/composables/useLazyReveal';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { NButton, NTag, NSelect, NEmpty, NAffix } from 'naive-ui';
+import { NButton, NTag, NSelect, NEmpty, NAffix, NPopconfirm, useMessage } from 'naive-ui';
 import PageIntro from '../components/PageIntro.vue';
-import { fetchCapabilities, fetchEmployeeAssets, fetchDagAssets, type CapabilityAsset, type EmployeeAsset, type DagAsset } from '../api/capabilities';
+import { fetchCapabilities, fetchEmployeeAssets, fetchDagAssets, deleteCapability, type CapabilityAsset, type EmployeeAsset, type DagAsset } from '../api/capabilities';
 import { fetchTemplates, type TemplateSummary } from '../api/templates';
 import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
@@ -31,6 +31,7 @@ interface AssetRow {
   listed: boolean;                   // 是否上架门户（FR-3）
   grantCount: number;                // 已授权 grant 次数（FR-5）
   recentGrant: PortalApprovalItem | null; // 最近一次申领明细（FR-5）
+  state?: string;                    // 能力资产状态（active/deprecated/offline），删除前置判定
 }
 
 const router = useRouter();
@@ -39,6 +40,7 @@ const error = ref('');
 const rows = ref<AssetRow[]>([]);
 const assetCategory = ref<AssetType | 'all'>('all');
 const showRegister = ref(false);
+const message = useMessage();
 
 /** 类型下拉 = 六类存储类型（四面统一口径，标签取 assetTypes 单一口径）。 */
 const categoryOptions = ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value }));
@@ -118,6 +120,7 @@ async function loadAll() {
         listed: listingMap.get(key)?.published === true,
         grantCount: grantMap.get(key)?.length ?? 0,
         recentGrant: grantMap.get(key)?.[0] ?? null,
+        state: c.state,
       });
     });
     // 051 决策 #2：数字员工并入资产中心同一坐标系（asset_type=employee）。
@@ -202,6 +205,25 @@ function goPortalApproval(row: AssetRow) {
   });
 }
 
+/** 删除能力资产：仅「已下线 + 门户未在架」可删，与后端 fail-closed 守卫同口径。 */
+async function removeCapability(row: AssetRow) {
+  try {
+    await deleteCapability(row.assetKey);
+    message.success(t('资产已删除'));
+    await loadAll();
+  } catch (error: any) {
+    const detail = error?.response?.data?.detail;
+    message.error(t('删除失败') + '：' + String(detail || error?.message || error));
+  }
+}
+
+function deleteBlockedReason(row: AssetRow): string | null {
+  if (row.assetType !== 'capability_asset') return t('仅能力资产支持在此删除');
+  if (row.state !== 'offline') return t('请先下线该能力资产再删除');
+  if (row.listed) return t('门户在架资产不可删除，请先在「资产上架」下架');
+  return null;
+}
+
 onMounted(loadAll);
 </script>
 
@@ -269,6 +291,26 @@ onMounted(loadAll);
             <NButton size="tiny" quaternary @click="goTrustRating(row)">{{ t('评级') }}</NButton>
             <NButton size="tiny" quaternary @click="goPortalListing(row)">{{ t('上架') }}</NButton>
             <NButton size="tiny" quaternary @click="goPortalApproval(row)">{{ t('申领') }}</NButton>
+            <NPopconfirm
+              v-if="row.assetType === 'capability_asset'"
+              :positive-text="t('删除')"
+              :negative-text="t('取消')"
+              :disabled="!!deleteBlockedReason(row)"
+              @positive-click="removeCapability(row)"
+            >
+              <template #trigger>
+                <NButton
+                  size="tiny"
+                  quaternary
+                  type="error"
+                  :disabled="!!deleteBlockedReason(row)"
+                  :title="deleteBlockedReason(row) || ''"
+                >
+                  {{ t('删除') }}
+                </NButton>
+              </template>
+              {{ t('删除后不可恢复，该能力资产的评级与申领记录不再可查，确认删除？') }}
+            </NPopconfirm>
           </span>
         </div>
       </div>
