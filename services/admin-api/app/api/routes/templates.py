@@ -5,6 +5,7 @@
 * ``GET    /api/templates``            广场目录（租户内，FR-008）
 * ``GET    /api/templates/{id}``       模板详情（含版本序列 + 克隆记录）
 * ``POST   /api/templates``            创建模板草稿（管理员）
+* ``PATCH  /api/templates/{id}``           编辑模板草稿（管理员；非草稿原件只读 409）
 * ``POST   /api/templates/{id}/publish``    上架（门禁 + 审批接线）
 * ``POST   /api/templates/{id}/unpublish``  下架（不伤副本）
 * ``POST   /api/templates/{id}/clone``      克隆到克隆者名下（US2）
@@ -70,6 +71,12 @@ class UpgradePayload(BaseModel):
     operator_id: str = Field(..., min_length=1, max_length=128)
     target_type: str = Field(..., max_length=64)
     target_key: str = Field(..., min_length=1, max_length=256)
+
+class UpdateTemplatePayload(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    category: Optional[str] = Field(default=None, max_length=64)
+    content: Optional[dict[str, Any]] = None
 
 
 def _tenant_id(user: dict[str, Any]) -> str:
@@ -204,6 +211,39 @@ async def create_template(
         detail={"template_id": template.template_id, "asset_type": payload.asset_type},
     )
     return {"code": 0, "message": "created", "data": template.as_dict(include_content=False)}
+
+
+@router.patch("/{template_id}")
+async def update_template(
+    template_id: str,
+    payload: UpdateTemplatePayload,
+    current_user: dict[str, Any] = Depends(get_current_admin_user),
+) -> dict[str, Any]:
+    """编辑模板（管理侧 US1）：草稿态可改 名称 / 描述 / 分类 / 内容。
+
+    原件只读（FR-003）：非草稿（published / offline）一律 409 fail-closed；
+    已发版本的内容快照（versions）不变，副本引用不受影响。
+    """
+    tenant_id = _tenant_id(current_user)
+    template = await _get_template_or_404(template_id, tenant_id)
+    if template.is_readonly:
+        raise HTTPException(status_code=409, detail="template_readonly")
+    if payload.name is not None:
+        template.name = payload.name
+    if payload.description is not None:
+        template.description = payload.description
+    if payload.category is not None:
+        template.category = payload.category
+    if payload.content is not None:
+        template.content = dict(payload.content)
+    template.updated_at = utcnow()
+    repo = _repo()
+    await repo.save_template(template)
+    await repo.audit(
+        tenant_id=tenant_id, actor=_actor(current_user), action="edit",
+        detail={"template_id": template_id},
+    )
+    return {"code": 0, "message": "updated", "data": template.as_dict(include_content=False)}
 
 
 @router.post("/{template_id}/publish")

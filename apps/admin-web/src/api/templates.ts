@@ -99,6 +99,19 @@ export async function createTemplate(payload: CreateTemplatePayload): Promise<Te
   return data.data;
 }
 
+export interface UpdateTemplatePayload {
+  name?: string;
+  description?: string;
+  category?: string;
+  content?: Record<string, unknown>;
+}
+
+/** 编辑模板草稿（原件只读 FR-003：非草稿态 409）。 */
+export async function updateTemplate(templateId: string, payload: UpdateTemplatePayload): Promise<TemplateSummary> {
+  const { data } = await apiClient.patch<ApiEnvelope<TemplateSummary>>(`/api/v1/templates/${templateId}`, payload);
+  return data.data;
+}
+
 /** 上架（032 门禁 + 001 审批接线）。 */
 export async function publishTemplate(templateId: string): Promise<TemplateSummary> {
   const { data } = await apiClient.post<ApiEnvelope<TemplateSummary>>(

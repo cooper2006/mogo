@@ -12,6 +12,7 @@ import TablePagination from '@/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import {
   fetchTemplates, createTemplate, publishTemplate,
+  fetchTemplate, updateTemplate,
   cloneTemplate, templateErrorReason,
   type TemplateSummary, type TemplateAssetType,
 } from '@/api/templates';
@@ -69,9 +70,20 @@ const columns = [
   },
   { title: '描述', key: 'description', ellipsis: { tooltip: true } },
   {
-    title: '操作', key: 'actions', width: 180,
+    title: '操作', key: 'actions', width: 240,
     render: (row: TemplateSummary) => h(NSpace, null, {
       default: () => [
+        // 编辑（管理侧 US1）：草稿可改，非草稿原件只读（FR-003）。
+        h(NTooltip, null, {
+          trigger: () => actionButton({
+            label: t('编辑'), icon: 'edit',
+            disabled: row.readonly,
+            onClick: () => openEdit(row),
+          }),
+          default: () => row.readonly
+            ? '非草稿模板原件只读，不可编辑'
+            : '编辑名称 / 描述 / 内容 JSON',
+        }),
         // 发布（032 门禁）留在本页，恒显入口：已发布时置灰并说明；
         // 上架/下架统一走「资产上架」菜单。
         h(NTooltip, null, {
@@ -126,6 +138,73 @@ async function onCreate() {
     await load();
   } catch (e) {
     message.error(templateErrorReason(e));
+  }
+}
+
+// 编辑（原件只读 FR-003：仅草稿可改）；内容 JSON 惰性取自详情接口。
+const showEdit = ref(false);
+const editTarget = ref<TemplateSummary | null>(null);
+const editForm = ref({ name: '', description: '', contentJson: '' });
+const editContentLoading = ref(false);
+const editSaving = ref(false);
+const editTitle = '编辑模板';
+const editHint = computed(() => editTarget.value
+  ? `正在编辑「${editTarget.value.name}」，非草稿原件只读，保存后生效。`
+  : '');
+
+function openEdit(row: TemplateSummary) {
+  editTarget.value = row;
+  editForm.value = { name: row.name, description: row.description, contentJson: '' };
+  showEdit.value = true;
+  editContentLoading.value = true;
+  fetchTemplate(row.template_id)
+    .then((detail) => {
+      editForm.value.contentJson = JSON.stringify(detail.content ?? {}, null, 2);
+    })
+    .catch(() => {
+      // 内容保持留空，保存时沿用原内容。
+    })
+    .finally(() => {
+      editContentLoading.value = false;
+    });
+}
+
+async function onEdit() {
+  const target = editTarget.value;
+  if (!target) return;
+  const name = editForm.value.name.trim();
+  if (!name) {
+    message.warning('请填写模板名称');
+    return;
+  }
+  let content: Record<string, unknown> | undefined;
+  const raw = editForm.value.contentJson.trim();
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('content must be a JSON object');
+      }
+      content = parsed as Record<string, unknown>;
+    } catch {
+      message.warning('内容 JSON 格式不正确，须为 JSON 对象');
+      return;
+    }
+  }
+  editSaving.value = true;
+  try {
+    await updateTemplate(target.template_id, {
+      name,
+      description: editForm.value.description,
+      ...(content ? { content } : {}),
+    });
+    message.success('模板已更新');
+    showEdit.value = false;
+    await load();
+  } catch (e) {
+    message.error(templateErrorReason(e));
+  } finally {
+    editSaving.value = false;
   }
 }
 
@@ -229,6 +308,33 @@ onMounted(load);
       </template>
     </NModal>
 
+    <NModal v-model:show="showEdit" :title="editTitle" preset="card" style="width: 640px">
+      <p v-if="editTarget">{{ editHint }}</p>
+      <NForm style="margin-top: 12px">
+        <NFormItem label="名称">
+          <NInput v-model:value="editForm.name" :maxlength="200" />
+        </NFormItem>
+        <NFormItem label="描述">
+          <NInput v-model:value="editForm.description" type="textarea" :rows="3" />
+        </NFormItem>
+        <NFormItem label="内容 JSON">
+          <NInput
+            v-model:value="editForm.contentJson"
+            class="tpl-edit-json"
+            type="textarea"
+            :rows="10"
+            :disabled="editContentLoading"
+          />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="showEdit = false">{{ t('取消') }}</NButton>
+          <NButton type="primary" :loading="editSaving" @click="onEdit">{{ t('保存') }}</NButton>
+        </NSpace>
+      </template>
+    </NModal>
+
     <NModal v-model:show="showClone" :title="t('克隆模板')" preset="card" style="width: 520px">
       <p v-if="cloneTarget">将克隆「{{ cloneTarget.name }}」到你名下（副本可改，原件只读）。</p>
       <NForm style="margin-top: 12px">
@@ -278,5 +384,9 @@ onMounted(load);
 
 .tpl-toolbar__right {
   margin-left: auto;
+}
+.tpl-edit-json :deep(.n-base-textarea__textarea) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
 }
 </style>

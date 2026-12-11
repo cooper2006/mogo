@@ -445,6 +445,8 @@ def test_templates_routes_mounted_without_double_prefix() -> None:
     assert "/api/v1/templates/{template_id}/clone" in paths
     assert "/api/v1/templates/{template_id}/publish" in paths
     assert not any(p.startswith("/api/v1/templates/templates") for p in paths)
+    spec = app.openapi()
+    assert "patch" in spec["paths"]["/api/v1/templates/{template_id}"]
 
 
 def test_management_list_includes_drafts(monkeypatch) -> None:
@@ -591,3 +593,82 @@ def test_timestamp_text_from_panweidb_serializes_as_iso(monkeypatch) -> None:
     )
     upgrade.created_at = "2026-12-02T08:09:40.283000+00:00"  # type: ignore[assignment]
     assert upgrade.as_dict()["created_at"] == "2026-12-02T08:09:40.283000Z"
+
+
+# ---------------------------------------------------------------------------
+# PATCH /api/v1/templates/{id}：管理侧编辑（原件只读 FR-003：仅草稿可改）
+# ---------------------------------------------------------------------------
+
+
+def _patch_app(monkeypatch, template):
+    """以指定模板桩 repo 挂载路由测试 app；stub 记录 save / audit。"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_current_admin_user
+    from app.api.routes import templates as template_routes
+
+    class _StubRepo:
+        def __init__(self) -> None:
+            self.saved: list[AssetTemplate] = []
+            self.actions: list[str] = []
+
+        async def get_template(self, template_id, *, tenant_id=None):
+            return template if template_id == template.template_id else None
+
+        async def save_template(self, tpl):
+            self.saved.append(tpl)
+
+        async def audit(self, *, tenant_id, actor, action, detail):
+            self.actions.append(action)
+
+    stub = _StubRepo()
+    monkeypatch.setattr(template_routes, "_repo", lambda: stub)
+    app = FastAPI()
+    app.include_router(template_routes.router, prefix="/api/v1/templates")
+    app.dependency_overrides[get_current_admin_user] = lambda: {
+        "tenant_id": template.tenant_id,
+        "username": "op-1",
+    }
+    return TestClient(app), stub
+
+
+def test_update_draft_template_via_patch(monkeypatch) -> None:
+    """草稿：PATCH 可改 名称 / 描述 / 分类 / 内容，保存并记 audit edit。"""
+    draft = _make_employee_template(state="draft")
+    client, stub = _patch_app(monkeypatch, draft)
+
+    resp = client.patch(
+        f"/api/v1/templates/{draft.template_id}",
+        json={"name": "财务员工 v2", "description": "调整", "category": "finance", "content": {"model": "gpt-x"}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["message"] == "updated"
+    assert resp.json()["data"]["name"] == "财务员工 v2"
+    assert resp.json()["data"]["description"] == "调整"
+    assert resp.json()["data"]["category"] == "finance"
+    assert len(stub.saved) == 1
+    assert "edit" in stub.actions
+
+
+def test_update_template_rejects_non_draft(monkeypatch) -> None:
+    """原件只读（FR-003）：published / offline 不可编辑，一律 409 fail-closed。"""
+    for state in ("published", "offline"):
+        template = _make_employee_template(state=state)
+        client, stub = _patch_app(monkeypatch, template)
+        resp = client.patch(f"/api/v1/templates/{template.template_id}", json={"name": "不应变更"})
+        assert resp.status_code == 409
+        assert stub.saved == []
+
+
+def test_update_template_validation_and_missing(monkeypatch) -> None:
+    """name 为空 → 422；不存在的模板 → 404。"""
+    draft = _make_employee_template(state="draft")
+    client, stub = _patch_app(monkeypatch, draft)
+
+    resp = client.patch(f"/api/v1/templates/{draft.template_id}", json={"name": ""})
+    assert resp.status_code == 422
+    assert stub.saved == []
+
+    resp = client.patch("/api/v1/templates/tpl_missing", json={"name": "x"})
+    assert resp.status_code == 404
