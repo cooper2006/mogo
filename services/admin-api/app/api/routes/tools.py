@@ -343,6 +343,10 @@ async def delete_tool(tool_id: str, current_user: dict = Depends(get_current_adm
     result = await db.external_tools.delete_one(organization_tool_query(tenant_id, _id=str(tool_id)))
     if not result.deleted_count:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="工具连接不存在")
+    # Keep connector-market bookkeeping consistent: the install record is a
+    # pointer to this tool, so drop it together instead of leaving an orphan
+    # that would keep the template flagged as installed.
+    await db["connector_installs"].delete_many({"tenant_id": tenant_id, "tool_id": str(tool_id)})
     return {"id": tool_id}
 
 

@@ -107,6 +107,7 @@
             :loading="installsLoading"
             :row-key="(row: ConnectorInstallDto) => row.toolId"
             :pagination="false"
+            :scroll-x="940"
           />
           <TablePagination :page="installPage" :page-size="installPageSize" :total="installs.length" :show-size-picker="false" :show-total="false" />
         </n-card>
@@ -163,18 +164,22 @@
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import {
   NAlert, NButton, NCard, NDataTable, NEmpty, NForm, NFormItem, NInput, NModal,
-  NSpin, NSwitch, NTabPane, NTabs, NTag, useMessage,
+  NPopconfirm, NSpace, NSpin, NSwitch, NTabPane, NTabs, NTag, useMessage,
   type DataTableColumns,
 } from 'naive-ui';
+import { useRouter } from 'vue-router';
 import TablePagination from '@/components/TablePagination.vue';
 import { useLazyReveal } from '@/composables/useLazyReveal';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
+import { actionButton } from '@/utils/tableActions';
+import { deleteTool } from '@/api/tools';
 import {
   fetchConnectorCatalog, fetchConnectorInstalls, installConnectorTemplate,
   type ConnectorInstallDto, type ConnectorTemplateDto,
 } from '@/api/connectorMarket';
 
+const router = useRouter();
 const message = useMessage();
 const { locale } = useLocale();
 
@@ -200,6 +205,7 @@ const installColumns: DataTableColumns<ConnectorInstallDto> = [
   {
     title: t('名称'),
     key: 'name',
+    minWidth: 200,
     render: (row) => row.name || row.toolId,
   },
   {
@@ -228,6 +234,29 @@ const installColumns: DataTableColumns<ConnectorInstallDto> = [
     key: 'installedAt',
     width: 180,
     render: (row) => formatAdminDateTime(row.installedAt, '—'),
+  },
+  {
+    title: t('操作'),
+    key: 'actions',
+    width: 160,
+    render: (row) => h(
+      NSpace,
+      { size: 6, class: 'mg-table-actions' },
+      {
+        default: () => [
+          // 编辑复用工具编辑页：已安装连接器就是 external_tools 记录，避免另造表单。
+          actionButton({
+            label: t('编辑'), icon: 'edit',
+            onClick: () => router.push(`/tools/${row.toolId}/edit`),
+          }),
+          // 删除走工具删除接口（后端同时清理 connector_installs，模板标记随之回落）。
+          h(NPopconfirm, { onPositiveClick: () => removeInstall(row) }, {
+            trigger: () => actionButton({ label: t('删除'), icon: 'delete', tone: 'error' }),
+            default: () => t('删除后不可恢复，已绑定该连接器的员工将失去调用能力，确认删除？'),
+          }),
+        ],
+      },
+    ),
   },
 ];
 
@@ -317,6 +346,18 @@ async function refreshCurrent() {
     return;
   }
   await load();
+}
+
+/** 删除已安装连接器：与工具管理页共用 DELETE /api/v1/tools/{id}，后端联动清理安装记录。 */
+async function removeInstall(row: ConnectorInstallDto) {
+  try {
+    await deleteTool(row.toolId);
+    message.success(t('连接器已删除'));
+    // 目录的「已安装」标记与安装计数依赖 installs，两处一起刷新。
+    await Promise.all([loadInstalls(), load()]);
+  } catch (error: any) {
+    message.error(t('删除失败') + '：' + detailOf(error));
+  }
 }
 
 function detailOf(error: any): string {

@@ -139,4 +139,9 @@ export const uiMissingMessages = {
   },
   // === 连接器市场（ConnectorMarketPage）===
   '共 {n} 个': { 'zh-CN': '共 {n} 个', 'en-US': '{n} in total' },
+  '连接器已删除': { 'zh-CN': '连接器已删除', 'en-US': 'Connector deleted' },
+  '删除后不可恢复，已绑定该连接器的员工将失去调用能力，确认删除？': {
+    'zh-CN': '删除后不可恢复，已绑定该连接器的员工将失去调用能力，确认删除？',
+    'en-US': 'Deletion cannot be undone. Employees bound to this connector will lose access. Delete it?',
+  },
 } satisfies Record<string, LabelMap>;
