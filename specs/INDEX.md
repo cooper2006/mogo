@@ -879,3 +879,34 @@
 **同期未处理（留档）**：`PlatformLoginPage.vue` 的深海军蓝面板带 `design-token-ignore` 注释，属「刻意保留」未对齐品牌蓝；11-30 存量 md 解析失败（`FileNotFoundError(storage_key)`、`HTTP Error 308`）与 `intro-v4.pptx` 未选 embedding 模型仍为数据侧遗留，均不在 spec 层登记。
 
 **本轮明确不做**：不改任何 `checklists/requirements.md` 勾选（reviewer-owned）；不改 `plan.md` / `quickstart.md`；不重写原 FR / SC 编号；不把界面视觉细节写进任何特性的 FR（无载体，统一留 `docs/design-system.md`）。
+
+## 二十五、2026-12-11 spec 反向刷新（两端 web 共享组件/表格列宽/i18n 命名空间收敛登记）
+
+> **性质**：沿用 §二十四 的「反向刷新」口径——代码先落地、spec 事后回填。本轮只追加「只登记事实」项（不写回任何特体的原 FR / SC / tasks），不新增特性目录（磁盘仍 67）。§二十四 及其上方各节按「留档不回改」原则保持原样。
+
+**回填清单（无）**
+
+本轮未对任何特性追加「落地更正」节（无 FR 载体）。
+
+**只登记事实、不写回 spec 的项（67 个特性均无对应 FR 载体）**
+
+| 事实 | 说明 | 提交 |
+|---|---|---|
+| 两端 web 同源组件统一（parity 门禁 `scripts/check_web_shared_parity.mjs`） | 25 组文件对逐字节相同（TablePagination、TableActionButtons、PythonCodeEditor、useLazyReveal、tableActions、tableActionIcons、workflowSectionStructure、workflowTextInferenceRules、useSkillScriptPlugin、skillInstallError（views/skills / components/skills 两组）、workflowDefaultLocale、workflowSelectOptions、pdfjs、mgStatus、useMarkdownPreviewBlocks、clientUuid、PluginInstallDialog、PluginAvailability、SkillPackageDetails、toolActivation、skillSourceLabel、EmptyState（plain/shell 双变体）、useClientPagination（切片+页码钳制）、ResourceListPanel）；另有 9 个 base.css 同源样式片段（`.n-data-table .n-data-table-th`、`.n-data-table .n-data-table-td`、`.n-data-table .n-data-table-tr:hover .n-data-table-td`、`.n-data-table-td`、`.n-data-table td.num`、`.mg-table-actions`、`.mg-grid-card`、`.list-card`、`.metric-card`） | `908c7bfe`（22 组）`d773b7e8`（+3 组：EmptyState / useClientPagination / ResourceListPanel） |
+| i18n 命名空间收敛（user 端 canonical） | admin 端新建 `apps/admin-web/src/locales/modules/webSharedMessages.ts`（62 键）；4 组件（PluginInstallDialog、PluginAvailability、SkillPackageDetails、toolActivation）+ 2 helper（skillSourceLabel、skillInstallError）cp 覆盖；`PluginInstallDialog` emit 统一为单参 `install(source)`；`PluginAvailability` 验证按钮 `v-if="canVerify !== false"` | `908c7bfe` |
+| i18n 71 条存量缺口清零 + 零引用死代码归档 | 双端 i18n key 门禁清零 71 条存量缺口；零引用死代码归档至 `docs/pending-review/dead-code-archive-2026-12-11`（admin/user 的 `composables/virtual.ts`、`utils/http/optimize.ts`、`components/OptimizedImage.vue`，admin 的 `components/TokenInput.vue`） | `fdadd605` `36d7f985` |
+| 表格列宽统一口径 | 时间/日期列 **170**；状态/标签列 **100**（L1–L4 评级保留 **90**）；操作列按按钮数 **110/160/210/260/280**（1/2/3/4/4+tooltip）；主文本列 `minWidth` 自适应；收敛至 16 个页面 / 35 处列宽；同步修正 TemplateManage（1170→1090）、TrustRating（1600→1570）、OrganizationUsers（1490→1764）的 scroll-x 与列和一致 | `1026f9d5` |
+| 两端核心依赖版本统一（精确锁定，去掉 `^`） | Vue **3.5.43** + naive-ui **2.45.3** | `98b2ce30` |
+
+**刻意不登记（design 上即该不同，不动）**
+
+- uiDensity 存储键：`askai-admin-density` / `askai.user-density`（两端互不干扰）；
+- `.shell-card`（admin flex column vs user 块级）；
+- NDataTable vs 手写 grid（MyKnowledgePage）；
+- TokenInput（admin 零引用、user 3 处）；
+- i18n.ts（admin 端 localStorage 持久化 vs user 端跟随系统）；
+- 同名但语义不同的文件。
+
+**计数重扫（2026-12-11）**：磁盘 **67 个特性目录**；五件套 `spec.md` / `plan.md` / `tasks.md` / `checklists/requirements.md` / `quickstart.md` **67/67**；`Status` = **Implemented 66 / Design Baseline 1（017）/ Draft 0**；tasks 合计 **1981/1993（99.40%）**，12 项未勾仍为 017 4 + 024 7 + 066 1。任务合计口径较 §二十四 的 **1975/1987** 更正为 **1981/1993**（`specs/028-user-web-trajectory-tab/tasks.md` 已补全 +6，无未勾变化）。本轮**无特性增减、无 Status 变更**。
+
+**本轮明确不做**：不改任何 `checklists/requirements.md` 勾选（reviewer-owned）；不改 `plan.md` / `quickstart.md`；不重写原 FR / SC 编号；不把界面视觉细节写进任何特性的 FR（统一口径登记于 `scripts/check_web_shared_parity.mjs` 与 `scripts/check_web_i18n_keys.mjs`）。
