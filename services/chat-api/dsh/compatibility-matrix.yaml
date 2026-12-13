@@ -1,6 +1,6 @@
 schema_version: mogo.dsh-compatibility-matrix.v1
 active_release:
-  dsh_release_train: 0.2.3-alpha.4
+  dsh_release_train: 0.3.0-rc.1
   node_runtime: "^22.19.0 || >=24.0.0"
   host_protocol: askai.dsh-host.v1
   host_overlay: askai-dsh-host-v1
@@ -27,7 +27,7 @@ active_release:
   # `@deepseek-ai/dsh-agent-preset-registry` 提供。required_presets 保留
   # askai-enterprise + code 两个 ASKAI 直接消费预设；standard/ptc/minimal/cordis
   # 为 registry train 下的上游内置 preset，无需 ASKAI 在 required_presets 中声明。
-  # 0.2.3-alpha.4 train 沿用同一 preset 机制，未再变更。
+  # 0.3.0-rc.1 train 沿用同一 preset 机制，未再变更。
   required_presets: [askai-enterprise, code]
   code_model_tools: [read, write, edit, glob, grep, bash, skill, todo_write, subagent]
   code_capabilities:
@@ -67,8 +67,21 @@ active_release:
     - "@deepseek-ai/dsh-cordis-host-runner"
 
 supported_releases:
+  - dsh_release_train: 0.3.0-rc.1
+    # 当前 active 列车：0.3.0 为跨 minor 版本升级，cordis 对齐到 4.2.0，
+    # 新增 dsh-client-ui-exec-host / dsh-latest-reminder / dsh-sdk-preset 等模块。
+    source_ref: npm dist-tags.next
+    node_runtime: "^22.19.0 || >=24.0.0"
+    host_protocol: askai.dsh-host.v1
+    host_overlay: askai-dsh-host-v1
+    old_session_resume: verified
+    # 0.3.0-rc.1 通过发布准入门禁（单一列车、供应链哈希、内核握手、
+    # SBOM 一致性、老会话恢复实测）后晋升为 production（active_release）；
+    # 回滚目标为上一 production 列车 0.2.3-alpha.4。
+    status: production
+    rollback: 0.2.3-alpha.4
   - dsh_release_train: 0.2.3-alpha.4
-    # 当前 active 列车：session 层拆分为 session-store / session-data-persisted
+    # 上一 active 列车：session 层拆分为 session-store / session-data-persisted
     # 等独立模块（@deepseek-ai/dsh-session 不再是可挂载插件），cordis 对齐到
     # 4.2.0-alpha.3，tool-web 改为按 search provider 就绪状态动态注册 web_search。
     source_ref: npm dist-tags.alpha
@@ -76,10 +89,9 @@ supported_releases:
     host_protocol: askai.dsh-host.v1
     host_overlay: askai-dsh-host-v1
     old_session_resume: verified
-    # 0.2.3-alpha.4 通过发布准入门禁（单一列车、供应链哈希、内核握手、
-    # SBOM 一致性、老会话恢复实测）后晋升为 production（active_release）；
-    # 回滚目标为上一 production 列车 0.2.2-rc.5。
-    status: production
+    # 0.3.0-rc.1 晋升 active 后，0.2.3-alpha.4 降级为 approved_rollback_target，
+    # 保留 0.3.0 列车出问题时的一键回滚链。
+    status: rollback
     rollback: 0.2.2-rc.5
   - dsh_release_train: 0.2.2-rc.5
     source_ref: npm dist-tags.latest / next
@@ -87,8 +99,7 @@ supported_releases:
     host_protocol: askai.dsh-host.v1
     host_overlay: askai-dsh-host-v1
     old_session_resume: verified
-    # 0.2.3-alpha.4 晋升 active 后，0.2.2-rc.5 降级为 approved_rollback_target，
-    # 保留 0.2.3 列车出问题时的一键回滚链。
+    # 0.3.0-rc.1 晋升 active 后，0.2.2-rc.5 保持为 approved_rollback_target。
     status: rollback
     rollback: 0.2.2-rc.2
   - dsh_release_train: 0.2.2-rc.2
