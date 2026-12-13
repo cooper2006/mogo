@@ -631,7 +631,7 @@ onMounted(() => {
    内部滚动容器 .n-data-table-base-table-body 高度塌缩为 0 且 overflow:hidden，
    数据行被整体裁掉——页面表现为「表头可见、表格无数据行」。
    这里显式把高度与 flex 布局逐层透传，与其它列表页保持一致。 */
-.list-card :deep(.n-card__content) {
+.list-card :deep(.n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;

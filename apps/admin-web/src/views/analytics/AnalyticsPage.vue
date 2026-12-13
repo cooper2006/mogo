@@ -751,7 +751,7 @@ function recalcTableHeight() {
 
   const tableCardOuterHeight = Math.max(0, pageHeight - metricsHeight - sectionGaps);
 
-  const tableContentEl = tableRootEl.querySelector('.n-card__content') as HTMLElement | null;
+  const tableContentEl = tableRootEl.querySelector('.n-card-content') as HTMLElement | null;
   if (!tableContentEl) {
     return;
   }
@@ -865,7 +865,7 @@ watch(
   border: 0;
 }
 
-.metric-card :deep(.n-card__content) {
+.metric-card :deep(.n-card-content) {
   position: relative;
   z-index: 1;
   padding: 20px 20px 18px !important;
@@ -939,7 +939,7 @@ watch(
   min-height: 0;
 }
 
-.list-card :deep(.n-card__content) {
+.list-card :deep(.n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1051,7 +1051,7 @@ watch(
     gap: 10px;
   }
 
-  .metric-card :deep(.n-card__content) {
+  .metric-card :deep(.n-card-content) {
     padding: 16px 18px 14px !important;
   }
 
@@ -1070,7 +1070,7 @@ watch(
     min-height: 86px;
   }
 
-  .metric-card :deep(.n-card__content) {
+  .metric-card :deep(.n-card-content) {
     padding: 12px 18px 10px !important;
   }
 
@@ -1096,7 +1096,7 @@ watch(
     height: 32px;
   }
 
-  .list-card :deep(.n-card__content) {
+  .list-card :deep(.n-card-content) {
     padding: 12px 20px 10px !important;
   }
 

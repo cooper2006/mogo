@@ -394,7 +394,7 @@ onMounted(load);
   overflow: hidden;
 }
 
-.content-card :deep(.n-card__content) {
+.content-card :deep(.n-card-content) {
   padding-left: 28px;
   padding-right: 28px;
   display: flex;

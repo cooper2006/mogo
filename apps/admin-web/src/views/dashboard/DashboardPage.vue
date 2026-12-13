@@ -1261,12 +1261,12 @@ onMounted(() => {
   height: clamp(380px, 38vh, 420px);
 }
 
-.activity-panel :deep(.n-card__content) {
+.activity-panel :deep(.n-card-content) {
   min-height: 0;
   overflow: hidden;
 }
 
-.todo-panel :deep(.n-card__content) {
+.todo-panel :deep(.n-card-content) {
   min-height: 0;
   overflow-y: auto;
 }
@@ -1735,8 +1735,8 @@ onMounted(() => {
     height: auto;
   }
 
-  .activity-panel :deep(.n-card__content),
-  .todo-panel :deep(.n-card__content) {
+  .activity-panel :deep(.n-card-content),
+  .todo-panel :deep(.n-card-content) {
     overflow-y: visible;
   }
 

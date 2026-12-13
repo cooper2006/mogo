@@ -908,7 +908,7 @@ onMounted(async () => {
   box-shadow: var(--mg-shadow-card);
 }
 
-.list-card :deep(.n-card__content) {
+.list-card :deep(.n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;

@@ -13,8 +13,8 @@ html.platform-desktop.theme-dark .detail-modal {
   border: 1px solid #40536f !important;
 }
 
-html.platform-desktop.theme-dark .skill-details-modal .n-card__content,
-html.platform-desktop.theme-dark .detail-modal .n-card__content {
+html.platform-desktop.theme-dark .skill-details-modal .n-card-content,
+html.platform-desktop.theme-dark .detail-modal .n-card-content {
   background: transparent !important;
 }
 

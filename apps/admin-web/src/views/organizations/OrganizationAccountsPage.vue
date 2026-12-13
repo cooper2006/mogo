@@ -574,7 +574,7 @@ onMounted(async () => {
   height: 100%;
 }
 
-:deep(.account-card .n-card__content) {
+:deep(.account-card .n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;

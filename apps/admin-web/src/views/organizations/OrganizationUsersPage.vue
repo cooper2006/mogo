@@ -1526,7 +1526,7 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-:deep(.user-card .n-card__content) {
+:deep(.user-card .n-card-content) {
   height: 100%;
   min-width: 0;
   overflow: hidden;

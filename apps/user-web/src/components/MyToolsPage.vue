@@ -1696,7 +1696,7 @@ watch(() => orgFilters.value.keyword, () => {
   gap: 16px;
 }
 
-.editor-card :deep(.n-card__content) {
+.editor-card :deep(.n-card-content) {
   height: 100%;
   min-height: 0;
   display: flex;
@@ -1716,7 +1716,7 @@ watch(() => orgFilters.value.keyword, () => {
   overflow: hidden;
 }
 
-.debug-card :deep(.n-card__content) {
+.debug-card :deep(.n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1959,7 +1959,7 @@ watch(() => orgFilters.value.keyword, () => {
   gap: 4px;
 }
 
-.list-card :deep(.n-card__content) {
+.list-card :deep(.n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;

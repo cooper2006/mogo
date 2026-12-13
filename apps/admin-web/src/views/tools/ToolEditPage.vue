@@ -1854,7 +1854,7 @@ watch(
   margin: 0 auto;
 }
 
-.step-overview :deep(.n-card__content) {
+.step-overview :deep(.n-card-content) {
   padding: 16px 20px;
 }
 
@@ -1898,7 +1898,7 @@ watch(
   overflow: hidden;
 }
 
-.content-card :deep(.n-card__content) {
+.content-card :deep(.n-card-content) {
   padding-left: 28px;
   padding-right: 28px;
   display: flex;
@@ -2179,7 +2179,7 @@ watch(
   top: 12px;
 }
 
-.aside-card :deep(.n-card__content) {
+.aside-card :deep(.n-card-content) {
   height: 100%;
   box-sizing: border-box;
 }
@@ -2424,7 +2424,7 @@ watch(
     gap: 12px;
   }
 
-  .content-card :deep(.n-card__content),
+  .content-card :deep(.n-card-content),
   .content-card :deep(.n-card-header),
   .content-card :deep(.n-card__footer) {
     padding-left: 14px;

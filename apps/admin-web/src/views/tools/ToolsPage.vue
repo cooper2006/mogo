@@ -375,7 +375,7 @@ onMounted(loadRows);
   min-height: 0;
 }
 
-.list-card :deep(.n-card__content) {
+.list-card :deep(.n-card-content) {
   height: 100%;
   display: flex;
   flex-direction: column;
