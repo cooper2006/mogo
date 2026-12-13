@@ -57,7 +57,6 @@
       :total="total"
       :show-size-picker="false"
       :show-total="false"
-      :hide-when-single="true"
       @update:page="load"
     />
   </div>

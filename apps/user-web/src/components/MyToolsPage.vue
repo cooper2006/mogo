@@ -1697,7 +1697,6 @@ watch(() => orgFilters.value.keyword, () => {
 }
 
 .editor-card :deep(.n-card-content) {
-  height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;

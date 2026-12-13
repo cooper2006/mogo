@@ -337,7 +337,18 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
       </template>
 
       <template v-if="filteredRows.length">
-        <NDataTable :columns="columns" :data="pagedRows" :loading="loading" :bordered="false" size="small" :pagination="false" />
+        <div class="table-area">
+          <NDataTable
+            class="listing-table"
+            :columns="columns"
+            :data="pagedRows"
+            :loading="loading"
+            :bordered="false"
+            size="small"
+            :pagination="false"
+            flex-height
+          />
+        </div>
         <TablePagination :page="page" :page-size="pageSize" :total="filteredRows.length" :show-size-picker="false" />
       </template>
       <NEmpty v-else :description="rows.length ? t('该资产未上架') : t('还没有上架的资产')" />
@@ -354,9 +365,29 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
 }
 
 .list-card :deep(.n-card-content) {
-  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.table-area {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+:deep(.table-area .n-data-table) {
+  height: 100%;
+}
+
+.listing-table,
+:deep(.listing-table .n-data-table-wrapper),
+:deep(.listing-table .n-data-table-base-table),
+:deep(.listing-table .n-data-table-base-table-body) {
+  height: 100%;
+  min-height: 0;
 }
 
 .form-hint {

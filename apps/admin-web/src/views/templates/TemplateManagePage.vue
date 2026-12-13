@@ -299,17 +299,22 @@ onMounted(load);
         </div>
       </template>
       <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
-      <!-- scroll-x = 200+90+60+110+110+240+280 = 1090; narrow viewports scroll instead of clipping -->
-      <NDataTable
-        :scroll-x="1090"
-        v-if="loading || templates.length > 0"
-        :columns="columns"
-        :data="pagedTemplates"
-        :loading="loading"
-        :row-key="(row: TemplateSummary) => row.template_id"
-        :pagination="false"
-      />
-      <TablePagination v-if="templates.length > 0" :page="page" :page-size="pageSize" :total="templates.length" :show-size-picker="false" />
+      <template v-if="loading || templates.length > 0">
+        <!-- scroll-x = 200+90+60+110+110+240+280 = 1090; narrow viewports scroll instead of clipping -->
+        <div class="table-area">
+          <NDataTable
+            class="template-table"
+            :scroll-x="1090"
+            :columns="columns"
+            :data="pagedTemplates"
+            :loading="loading"
+            :row-key="(row: TemplateSummary) => row.template_id"
+            :pagination="false"
+            flex-height
+          />
+        </div>
+        <TablePagination v-if="templates.length > 0" :page="page" :page-size="pageSize" :total="templates.length" :show-size-picker="false" />
+      </template>
       <p v-if="error" style="color: #d03050">{{ error }}</p>
     </NCard>
 
@@ -388,9 +393,29 @@ onMounted(load);
 }
 
 .list-card :deep(.n-card-content) {
-  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.table-area {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+:deep(.table-area .n-data-table) {
+  height: 100%;
+}
+
+.template-table,
+:deep(.template-table .n-data-table-wrapper),
+:deep(.template-table .n-data-table-base-table),
+:deep(.template-table .n-data-table-base-table-body) {
+  height: 100%;
+  min-height: 0;
 }
 
 .tpl-toolbar {

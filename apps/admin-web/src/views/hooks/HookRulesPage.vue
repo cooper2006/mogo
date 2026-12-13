@@ -242,7 +242,17 @@ onMounted(load);
     </NCard>
     <NCard class="list-card shell-card" :title="t('规则列表')" :bordered="false" size="large">
       <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
-      <NDataTable :columns="columns" :data="pagedRows" :loading="loading" :pagination="false" size="small" />
+      <div class="table-area">
+        <NDataTable
+          class="rule-table"
+          :columns="columns"
+          :data="pagedRows"
+          :loading="loading"
+          :pagination="false"
+          size="small"
+          flex-height
+        />
+      </div>
       <TablePagination :page="page" :page-size="pageSize" :total="rows.length" :show-size-picker="false" />
     </NCard>
   </div>
@@ -293,9 +303,29 @@ onMounted(load);
 }
 
 .list-card :deep(.n-card-content) {
-  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.table-area {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+:deep(.table-area .n-data-table) {
+  height: 100%;
+}
+
+.rule-table,
+:deep(.rule-table .n-data-table-wrapper),
+:deep(.rule-table .n-data-table-base-table),
+:deep(.rule-table .n-data-table-base-table-body) {
+  height: 100%;
+  min-height: 0;
 }
 
 .rule-toolbar {
