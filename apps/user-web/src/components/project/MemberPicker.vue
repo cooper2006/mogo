@@ -144,7 +144,7 @@ function memberLabel(id: string): string {
   <NModal
     :show="show"
     preset="card"
-    :title="`成员 · ${projectTitle}`"
+    :title="`${t('members.label')} · ${projectTitle}`"
     class="w-[720px] max-w-[92vw]"
     :bordered="false"
     @update:show="close"
@@ -185,7 +185,7 @@ function memberLabel(id: string): string {
           </label>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-1.5">
-          <span class="text-[12px] text-gray-500">已选 {{ selected.length }} 人</span>
+          <span class="text-[12px] text-gray-500">{{ t('members.selected_count', { count: selected.length }) }}</span>
           <span
             v-for="id in selected"
             :key="id"
@@ -199,7 +199,7 @@ function memberLabel(id: string): string {
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <NButton size="small" @click="close">{{ readonly ? '关闭' : '取消' }}</NButton>
+        <NButton size="small" @click="close">{{ readonly ? t('关闭') : t('取消') }}</NButton>
         <NButton v-if="!readonly" size="small" type="primary" :loading="saving" @click="save">{{ t('保存') }}</NButton>
       </div>
     </template>

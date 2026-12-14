@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import type { AssetType } from './assetTypes';
+import { t } from '../composables/i18n';
 
 /**
  * 037 统一门户 —— 管理侧 API 客户端（上架 / 下架 / 审批队列 / 批准拒绝 / 回收）。
@@ -100,7 +101,8 @@ export async function revokePortalGrant(requestId: string, reason = ''): Promise
   return data;
 }
 
-export const PORTAL_STATUS_LABELS: Record<PortalRequestStatus, string> = {
+/** 申领单状态 → i18n key（key 即中文原文，经 t() 输出当前语言）。 */
+const PORTAL_STATUS_KEYS: Record<PortalRequestStatus, string> = {
   applied: '待审批',
   approved: '已批准',
   rejected: '已拒绝',
@@ -109,7 +111,11 @@ export const PORTAL_STATUS_LABELS: Record<PortalRequestStatus, string> = {
   expired: '已到期',
 };
 
+/** 兼容既有导出：值为中文 key，展示时请走 portalStatusLabel()。 */
+export const PORTAL_STATUS_LABELS = PORTAL_STATUS_KEYS;
+
 export function portalStatusLabel(status?: string): string {
   if (!status) return '';
-  return PORTAL_STATUS_LABELS[status as PortalRequestStatus] || status;
+  const key = PORTAL_STATUS_KEYS[status as PortalRequestStatus];
+  return key ? t(key) : status;
 }

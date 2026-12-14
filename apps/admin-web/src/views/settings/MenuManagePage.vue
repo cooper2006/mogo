@@ -284,8 +284,8 @@ onBeforeRouteLeave(() => {
   <div class="mg-page mg-page--wide">
     <PageIntro
       :title="t('菜单管理')"
-      description="集中配置侧边栏菜单的显示、顺序、名称与图标；路由与 URL 保持不变。"
-      :tags="['055 · 菜单管理', '租户级默认方案']"
+      :description="t('集中配置侧边栏菜单的显示、顺序、名称与图标；路由与 URL 保持不变。')"
+      :tags="[t('055 · 菜单管理'), t('租户级默认方案')]"
     >
       <template #actions>
         <NSpace>
@@ -318,14 +318,14 @@ onBeforeRouteLeave(() => {
               style="width: 240px"
             />
             <NButton size="small" :type="onlyModified ? 'primary' : 'default'" @click="onlyModified = !onlyModified">{{ t('仅看已修改') }}</NButton>
-            <NTag size="small" :bordered="false">已修改 {{ modifiedCount }} 项</NTag>
-            <span v-if="menuStore.updatedAt" class="menu-meta">上次保存：{{ formatAdminDateTime(menuStore.updatedAt) }}</span>
+            <NTag size="small" :bordered="false">{{ t('已修改 {count} 项', { count: modifiedCount }) }}</NTag>
+            <span v-if="menuStore.updatedAt" class="menu-meta">{{ t('上次保存：{time}', { time: formatAdminDateTime(menuStore.updatedAt) }) }}</span>
           </NSpace>
-          <span class="menu-meta">共 {{ menuCatalog.nodes.length }} 个可管理节点 / {{ menuCatalog.readonly.length }} 条只读路由</span>
+          <span class="menu-meta">{{ t('共 {nodes} 个可管理节点 / {routes} 条只读路由', { nodes: menuCatalog.nodes.length, routes: menuCatalog.readonly.length }) }}</span>
         </div>
       </template>
 
-      <NEmpty v-if="ready && !displayRows.length" description="没有匹配的菜单项" />
+      <NEmpty v-if="ready && !displayRows.length" :description="t('没有匹配的菜单项')" />
 
       <div v-else class="menu-tree">
         <div
@@ -390,7 +390,7 @@ onBeforeRouteLeave(() => {
         <div class="menu-toolbar">
           <span class="menu-card-title">{{ t('只读路由') }}</span>
           <NButton size="small" @click="showReadonly = !showReadonly">
-            {{ showReadonly ? '收起' : '展开' }}
+            {{ showReadonly ? t('收起') : t('展开') }}
           </NButton>
         </div>
       </template>
@@ -406,20 +406,20 @@ onBeforeRouteLeave(() => {
         <TablePagination v-model:page="readonlyPage" :page-size="readonlyPageSize" :total="menuCatalog.readonly.length" :show-size-picker="false" />
       </div>
       <div v-else class="menu-meta" style="padding: 4px 0">
-        隐藏页面与旧路径重定向共 {{ menuCatalog.readonly.length }} 条，点击「展开」查看。
+        {{ t('隐藏页面与旧路径重定向共 {count} 条，点击「展开」查看。', { count: menuCatalog.readonly.length }) }}
       </div>
     </NCard>
 
     <NModal v-model:show="showDiff" :title="t('变更预览')" preset="card" style="width: 720px">
-      <NEmpty v-if="!diffLines.length" description="当前没有未保存的变更" />
+      <NEmpty v-if="!diffLines.length" :description="t('当前没有未保存的变更')" />
       <NDataTable v-else :columns="[
-        { title: '路径', key: 'key', width: 220 },
-        { title: '字段', key: 'field', width: 90 },
-        { title: '原值', key: 'from' },
-        { title: '新值', key: 'to' },
+        { title: t('路径'), key: 'key', width: 220 },
+        { title: t('字段'), key: 'field', width: 90 },
+        { title: t('原值'), key: 'from' },
+        { title: t('新值'), key: 'to' },
       ]" :data="diffLines" size="small" bordered :max-height="360" :pagination="false" />
       <template #footer>
-        <div class="menu-meta">共 {{ diffLines.length }} 项字段变更；保存后侧边栏立即生效。</div>
+        <div class="menu-meta">{{ t('共 {count} 项字段变更；保存后侧边栏立即生效。', { count: diffLines.length }) }}</div>
       </template>
     </NModal>
   </div>

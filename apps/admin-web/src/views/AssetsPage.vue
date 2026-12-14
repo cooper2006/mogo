@@ -255,7 +255,7 @@ onMounted(loadAll);
 
 <template>
   <div class="mg-page">
-    <PageIntro :title="t('资产中心')" description="统一查看技能与能力资产的上架、评级与申领状态。" />
+    <PageIntro :title="t('资产中心')" :description="t('统一查看技能与能力资产的上架、评级与申领状态。')" />
 
     <NAffix :offset-distance="80">
       <div class="filter-bar">
@@ -263,7 +263,7 @@ onMounted(loadAll);
           <div class="mg-caption">{{ t('资产类型') }}</div>
           <NSelect
             v-model:value="assetCategory"
-            :options="[{ label: '全部', value: 'all' }, ...categoryOptions]"
+            :options="[{ label: t('全部'), value: 'all' }, ...categoryOptions]"
             style="width: 160px"
           />
         </div>
@@ -290,7 +290,7 @@ onMounted(loadAll);
 
     <NEmpty
       v-else-if="filteredRows.length === 0"
-      description="暂无资产，请调整筛选或先在各管理页上架资产。"
+      :description="t('暂无资产，请调整筛选或先在各管理页上架资产。')"
       class="state-block"
     />
 
@@ -305,18 +305,18 @@ onMounted(loadAll);
               class="mg-status"
               :class="capabilityStateClass(row.state)"
             >{{ capabilityStateLabel(row.state) }}</span>
-            <NTag v-if="row.level" size="small" :bordered="false">评级 {{ row.level }}</NTag>
+            <NTag v-if="row.level" size="small" :bordered="false">{{ t('评级 {level}', { level: row.level }) }}</NTag>
           </div>
         </div>
         <div class="card-title">{{ row.name }}</div>
         <div class="card-desc">
           <span>{{ row.kind }}</span>
           <span aria-hidden="true">·</span>
-          <span>已授权 {{ row.grantCount }} 次</span>
+          <span>{{ t('已授权 {count} 次', { count: row.grantCount }) }}</span>
         </div>
         <div class="card-footrow">
           <div v-if="row.recentGrant" class="card-footnote">
-            最近申领：{{ row.recentGrant.asset_name }} · {{ formatAdminDateTime(row.recentGrant.granted_at || row.recentGrant.decided_at, '—') }}
+            {{ t('最近申领：') }}{{ row.recentGrant.asset_name }} · {{ formatAdminDateTime(row.recentGrant.granted_at || row.recentGrant.decided_at, '—') }}
           </div>
           <span class="card-actions">
             <NButton size="tiny" quaternary @click="goTrustRating(row)">{{ t('评级') }}</NButton>

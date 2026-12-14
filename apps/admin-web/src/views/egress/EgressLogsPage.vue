@@ -20,11 +20,11 @@ const filters = reactive({
 });
 const total = ref(0);
 
-const eventOptions = [
-  { label: '全部判定', value: '' },
-  { label: 'allowed（放行）', value: 'egress.allowed' },
-  { label: 'denied（拒绝）', value: 'egress.denied' },
-];
+const eventOptions = computed(() => [
+  { label: t('全部判定'), value: '' },
+  { label: t('allowed（放行）'), value: 'egress.allowed' },
+  { label: t('denied（拒绝）'), value: 'egress.denied' },
+]);
 
 async function load() {
   loading.value = true;
@@ -67,38 +67,38 @@ function onPageSizeChange(pageSize: number) {
 
 const columns = computed<DataTableColumns<EgressLogEntry>>(() => [
   {
-    title: '时间',
+    title: t('时间'),
     key: 'occurred_at',
     width: 170,
     render: (row) => formatAdminDateTime(row.occurred_at, '-'),
   },
   {
-    title: '租户',
+    title: t('租户'),
     key: 'tenant_id',
     width: 100,
     render: (row) => row.tenant_id,
   },
   {
-    title: '工具/能力',
+    title: t('工具/能力'),
     key: 'capability',
     width: 140,
     render: (row) => row.details?.capability || '—',
   },
   {
-    title: '目标 URL',
+    title: t('目标 URL'),
     key: 'url',
     minWidth: 200,
     render: (row) => urlOf(row),
   },
   {
-    title: '判定结果',
+    title: t('判定结果'),
     key: 'event',
     width: 130,
     render: (row) =>
       renderMgStatus(row.event === 'egress.allowed' ? 'allowed' : 'denied', row.event === 'egress.allowed' ? 'success' : 'danger'),
   },
   {
-    title: '原因',
+    title: t('原因'),
     key: 'reason',
     minWidth: 200,
     render: (row) => row.details?.reason || '—',
@@ -112,8 +112,8 @@ onMounted(load);
   <div class="page-container mg-page--wide">
     <PageIntro
       :title="t('出站审计日志')"
-      description="运行时出站判定（egress.allowed / egress.denied）的审计轨迹：未命中白名单的出站调用被拒并落此记录。"
-      :tags="['038 出站沙箱', '审计']"
+      :description="t('运行时出站判定（egress.allowed / egress.denied）的审计轨迹：未命中白名单的出站调用被拒并落此记录。')"
+      :tags="[t('038 出站沙箱'), t('审计')]"
     />
     <NCard class="list-card shell-card" :bordered="false" size="large">
       <div class="toolbar-row">

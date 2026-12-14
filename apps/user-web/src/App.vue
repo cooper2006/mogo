@@ -774,14 +774,18 @@ function formatRelativeTime(iso?: string | null): string {
   const normalized = /Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : iso + 'Z'
   const then = new Date(normalized).getTime()
   if (Number.isNaN(then)) return ''
+  const isEn = locale.value === 'en'
   const diffMinutes = Math.floor((Date.now() - then) / 60000)
-  if (diffMinutes < 1) return '刚刚'
-  if (diffMinutes < 60) return `${diffMinutes} 分钟前`
+  if (diffMinutes < 1) return isEn ? 'Just now' : '刚刚'
+  if (diffMinutes < 60) return isEn ? `${diffMinutes} min ago` : `${diffMinutes} 分钟前`
   const hours = Math.floor(diffMinutes / 60)
-  if (hours < 24) return `${hours} 小时前`
+  if (hours < 24) return isEn ? `${hours} hr ago` : `${hours} 小时前`
   const days = Math.floor(hours / 24)
-  if (days < 7) return `${days} 天前`
-  return new Date(normalized).toLocaleDateString(locale.value === 'en' ? 'en-US' : 'zh-CN', { month: 'numeric', day: 'numeric' })
+  if (days < 7) return isEn ? `${days} ${days > 1 ? 'days' : 'day'} ago` : `${days} 天前`
+  const date = new Date(then)
+  return isEn
+    ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : `${date.getMonth() + 1}月${date.getDate()}日`
 }
 
 function currentProjectIdentity(): string {
@@ -2775,7 +2779,7 @@ const chatPaneActions: AppChatPaneActions = {
           >
             <div class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-gray-400">{{ locale === 'en' ? 'Grouping' : '分组方式' }}</div>
             <button
-              v-for="opt in ([{ value: 'workspace', label: '按项目' }, { value: 'tree', label: '按项目树' }, { value: 'list', label: '单列表' }] as const)"
+              v-for="opt in ([{ value: 'workspace', label: locale === 'en' ? 'By project' : '按项目' }, { value: 'tree', label: locale === 'en' ? 'By project tree' : '按项目树' }, { value: 'list', label: locale === 'en' ? 'Single list' : '单列表' }] as const)"
               :key="opt.value"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-100"
@@ -2788,7 +2792,7 @@ const chatPaneActions: AppChatPaneActions = {
             <div class="my-1 border-t border-gray-100"></div>
             <div class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-gray-400">{{ locale === 'en' ? 'Sorting' : '排序方式' }}</div>
             <button
-              v-for="opt in ([{ value: 'manual', label: '手动排序' }, { value: 'recent', label: '最近更新' }] as const)"
+              v-for="opt in ([{ value: 'manual', label: locale === 'en' ? 'Manual order' : '手动排序' }, { value: 'recent', label: locale === 'en' ? 'Recently updated' : '最近更新' }] as const)"
               :key="opt.value"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-100"
@@ -2801,7 +2805,7 @@ const chatPaneActions: AppChatPaneActions = {
             <div class="my-1 border-t border-gray-100"></div>
             <div class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-gray-400">{{ locale === 'en' ? 'Filter sessions' : '筛选会话' }}</div>
             <button
-              v-for="opt in ([{ value: 'hide_archived', label: '隐藏已归档' }, { value: 'all', label: '全部对话（显示已归档）' }, { value: 'archived_only', label: '仅显示已归档' }] as const)"
+              v-for="opt in ([{ value: 'hide_archived', label: locale === 'en' ? 'Hide archived' : '隐藏已归档' }, { value: 'all', label: locale === 'en' ? 'All conversations (with archived)' : '全部对话（显示已归档）' }, { value: 'archived_only', label: locale === 'en' ? 'Archived only' : '仅显示已归档' }] as const)"
               :key="opt.value"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-100"

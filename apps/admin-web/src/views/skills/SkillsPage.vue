@@ -192,7 +192,7 @@
   <n-modal
     v-model:show="detailsVisible"
     preset="card"
-    :title="selectedPackage?.name || '技能'"
+    :title="selectedPackage?.name || t('技能')"
     style="width: 620px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px)"
     content-style="max-height: calc(100vh - 120px); overflow-y: auto"
   >
@@ -200,7 +200,7 @@
     <SkillVersionHistory v-if="selectedPackage" ref="versionHistoryRef" :skill-id="selectedPackage.id" />
   </n-modal>
 
-  <n-modal v-model:show="feedbackVisible" preset="card" :title="`${feedbackSkill?.name || '技能'} · 评价`" style="width: min(640px, calc(100vw - 32px))">
+  <n-modal v-model:show="feedbackVisible" preset="card" :title="`${feedbackSkill?.name || t('技能')} · ${t('评价')}`" style="width: min(640px, calc(100vw - 32px))">
     <OrganizationSkillFeedback v-if="feedbackVisible && feedbackSkill" :key="feedbackSkill.id" :skill-id="feedbackSkill.id" />
   </n-modal>
 

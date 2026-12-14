@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../composables/i18n'
+import { t, getLocale } from '../composables/i18n'
 /**
  * /research 竞品深度调研页（子路由接入墨攻平台，产品经理拍板的部署形态）。
  * 输入竞品名 → 一次交互 → 综合判断 + 四章分栏渲染；数据层见 researchService.ts（mock 先行）。
@@ -65,7 +65,7 @@ async function regenerate() {
                     autocomplete="off"
                 />
                 <button class="rp-btn" type="submit" :disabled="!canSubmit">
-                    {{ loading ? '调研生成中…' : '开始调研' }}
+                    {{ loading ? t('research.generating') : t('research.start') }}
                 </button>
                 <button v-if="report && !loading" class="rp-btn rp-btn-secondary" type="button" @click="regenerate" :disabled="loading">{{ t('再生成') }}</button>
             </form>
@@ -98,13 +98,13 @@ async function regenerate() {
                         <p class="rp-section-body">{{ s.body }}</p>
                     </div>
                     <footer class="rp-sources">
-                        数据源：{{ researchSources[key].join(' · ') }}
+                        {{ t('research.sources_prefix') }}{{ researchSources[key].join(' · ') }}
                     </footer>
                 </article>
             </section>
 
             <footer class="rp-meta">
-                生成时间：{{ new Date(report.generatedAt).toLocaleString('zh-CN') }}
+                {{ t('research.generated_at_prefix') }}{{ new Date(report.generatedAt).toLocaleString(getLocale() === 'en' ? 'en-US' : 'zh-CN') }}
                 <span v-if="report.mock">（mock）</span>
             </footer>
         </template>

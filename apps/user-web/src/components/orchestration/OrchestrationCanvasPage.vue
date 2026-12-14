@@ -5,7 +5,7 @@ import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
 import { NButton, NSelect, NInput, NTag, NAlert, NSpin, NDivider } from 'naive-ui'
-import { t } from '../../composables/i18n'
+import { t, translateSourceText } from '../../composables/i18n'
 import {
   canvasToEngineDocument,
   engineDocumentToCanvas,
@@ -362,8 +362,10 @@ function nodeKind(nodeProps: { data?: unknown }): string {
   return canvasOf(nodeProps)?.kind || ''
 }
 
+/** 节点标签优先用画布保存的文本；旧数据里的默认中文标签按 i18n 目录翻译。 */
 function nodeLabel(nodeProps: { data?: unknown }): string {
-  return canvasOf(nodeProps)?.data?.label || ''
+  const label = canvasOf(nodeProps)?.data?.label || ''
+  return label ? translateSourceText(label) : ''
 }
 
 function nodeCondition(nodeProps: { data?: unknown }): string {

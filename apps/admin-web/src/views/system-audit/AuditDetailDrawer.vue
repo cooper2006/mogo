@@ -14,8 +14,8 @@ const detailRows = computed(() => Object.entries(props.record?.details || {}).fi
     <n-drawer-content :title="t('legacy.audit_details')" closable>
       <n-descriptions v-if="record" :column="1" label-placement="left" bordered>
         <n-descriptions-item :label="t('legacy.time')">{{ formatAdminDateTime(record.occurredAt, '-') }}</n-descriptions-item>
-        <n-descriptions-item :label="t('legacy.module')">{{ record.module }}</n-descriptions-item>
-        <n-descriptions-item :label="t('legacy.actions')">{{ record.action }}</n-descriptions-item>
+        <n-descriptions-item :label="t('legacy.module')">{{ record.module ? t(record.module) : '-' }}</n-descriptions-item>
+        <n-descriptions-item :label="t('legacy.actions')">{{ record.action ? t(record.action) : '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('legacy.actor')">{{ record.actor || '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('legacy.object')">{{ record.target || '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('legacy.result')">

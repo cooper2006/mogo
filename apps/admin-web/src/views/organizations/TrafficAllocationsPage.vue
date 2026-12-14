@@ -288,7 +288,7 @@ import { NButton, NCollapse, NCollapseItem, NProgress, NSpace, NSpin, NTimeline,
 import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import { actionSpace } from '../../utils/tableActions';
-import { t } from '@/composables/i18n';
+import { t, useLocale } from '@/composables/i18n';
 import { formatAdminShortDateTime } from '@/composables/adminTimezone';
 import {
   deleteTeamQuotaPolicy,
@@ -399,8 +399,15 @@ const periodOptions = computed(() => [
   { label: t('自然日重置（每天 00:00）'), value: 'daily' },
   { label: t('自然小时重置（每小时整点）'), value: 'hourly' },
 ]);
+const { locale } = useLocale();
 function formatTokens(value: number) {
   const amount = Number(value || 0);
+  if (locale.value === 'en-US') {
+    if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1)}B`;
+    if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1)}M`;
+    if (amount >= 1_000) return `${(amount / 1_000).toFixed(1)}K`;
+    return amount.toLocaleString('en-US');
+  }
   if (amount >= 100000000) return `${(amount / 100000000).toFixed(1)} 亿`;
   if (amount >= 10000) return `${(amount / 10000).toFixed(1)} 万`;
   return amount.toLocaleString('zh-CN');
@@ -424,7 +431,7 @@ function percent(row: UserAllocationItem) {
 function formatDelta(value: number) {
   const amount = Number(value || 0);
   if (amount === 0) return t('额度未变化');
-  return `${amount > 0 ? '+' : ''}${formatTokens(amount)} 词元`;
+  return `${amount > 0 ? '+' : ''}${formatTokens(amount)} ${t('词元')}`;
 }
 
 function isQuotaBlank(value: unknown) {
@@ -468,7 +475,7 @@ function buildUsedMetricCard(org?: TrafficAllocationOverview['orgPolicy']): Metr
     key: 'used',
     label: t('本周期已用'),
     value: formatTokens(org?.usedTokens || 0),
-    note: org?.unlimited ? t('不限额度') : `${t('剩余')} ${formatTokens(org?.remainingTokens || 0)} 词元`,
+    note: org?.unlimited ? t('不限额度') : `${t('剩余')} ${formatTokens(org?.remainingTokens || 0)} ${t('词元')}`,
     icon: '<svg viewBox="0 0 24 24"><path d="M12 3v18M6 8h9a3 3 0 0 1 0 6H9" /></svg>',
   };
 }
@@ -490,7 +497,7 @@ function buildAssignedMetricCard(overviewDoc?: TrafficAllocationOverview | null)
     key: 'policy',
     label: t('自定义额度用户'),
     value: String(overviewDoc?.assignedPolicyCount || 0),
-    note: `${t('已分配专属额度')} ${formatTokens(overviewDoc?.assignedTokens || 0)} 词元`,
+    note: `${t('已分配专属额度')} ${formatTokens(overviewDoc?.assignedTokens || 0)} ${t('词元')}`,
     icon: '<svg viewBox="0 0 24 24"><path d="m9 12 2 2 4-5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>',
   };
 }

@@ -86,22 +86,22 @@ function goBackToSource() {
   if (returnTo.value) router.push(returnTo.value);
 }
 
-const sourceTypeLabel: Record<ApprovalSourceType, string> = {
-  tool: '工具审批',
-  portal: '申领审批',
-  sop: 'SOP 运行',
-};
+const sourceTypeLabel = computed<Record<ApprovalSourceType, string>>(() => ({
+  tool: t('工具审批'),
+  portal: t('申领审批'),
+  sop: t('SOP 运行'),
+}));
 const sourceTypeType: Record<ApprovalSourceType, 'info' | 'warning' | 'success'> = {
   tool: 'info',
   portal: 'warning',
   sop: 'success',
 };
-const stateLabel: Record<string, string> = {
-  pending: '待审批',
-  approved: '已批准',
-  denied: '已驳回',
-  cancelled: '已取消',
-};
+const stateLabel = computed<Record<string, string>>(() => ({
+  pending: t('待审批'),
+  approved: t('已批准'),
+  denied: t('已驳回'),
+  cancelled: t('已取消'),
+}));
 const stateTone: Record<string, MgStatusTone> = {
   pending: 'warning',
   approved: 'success',
@@ -109,39 +109,39 @@ const stateTone: Record<string, MgStatusTone> = {
   cancelled: 'neutral',
 };
 
-const columns = [
+const columns = computed(() => [
   {
-    title: '来源',
+    title: t('来源'),
     key: 'sourceType',
     width: 110,
     render: (row: ApprovalTodo) =>
       h(
         NTag,
         { size: 'small', bordered: false, type: sourceTypeType[row.sourceType] || 'default' },
-        { default: () => sourceTypeLabel[row.sourceType] || row.sourceType },
+        { default: () => sourceTypeLabel.value[row.sourceType] || row.sourceType },
       ),
   },
   // 来源 ID 是可长可短的技术标识（gate-xxxxxxxxxxxx），必须限宽 + 省略号，
   // 否则它会挤占后续列宽——操作列被压到一个按钮宽，批准/拒绝按钮被裁掉。
-  { title: '来源 ID', key: 'sourceId', width: 200, ellipsis: { tooltip: true } },
-  { title: '审批人', key: 'approverId', width: 120, ellipsis: { tooltip: true } },
+  { title: t('来源 ID'), key: 'sourceId', width: 200, ellipsis: { tooltip: true } },
+  { title: t('审批人'), key: 'approverId', width: 120, ellipsis: { tooltip: true } },
   {
     // 后端返回的是 naive UTC ISO（无 Z 后缀），formatAdminDateTime 会补 Z
     // 再按管理员时区渲染，输出形如 2026/11/17 14:00。
-    title: '截止时间',
+    title: t('截止时间'),
     key: 'deadline',
     width: 170,
     render: (row: ApprovalTodo) => formatAdminDateTime(row.deadline),
   },
   {
-    title: '状态',
+    title: t('状态'),
     key: 'state',
     width: 100,
     render: (row: ApprovalTodo) =>
-      renderMgStatus(stateLabel[row.state] || row.state, stateTone[row.state] || 'neutral'),
+      renderMgStatus(stateLabel.value[row.state] || row.state, stateTone[row.state] || 'neutral'),
   },
   {
-    title: '操作',
+    title: t('操作'),
     key: 'actions',
     // 三个按钮（查看/批准/拒绝）实测约 230px，留 250 防止 ellipsis 裁切。
     width: 250,
@@ -150,19 +150,19 @@ const columns = [
       // icon 一旦退化成 string 就绕过了 TableActionIcon 联合类型检查，
       // 写错图标名（如曾经的 'check'）编译期不报错、运行时 .map 崩掉整行。
       const actions: TableAction[] = [
-        { label: '查看', icon: 'detail', tone: 'primary', onClick: () => openDetail(row) },
+        { label: t('查看'), icon: 'detail', tone: 'primary', onClick: () => openDetail(row) },
       ];
       // 061：待审批的 tool / sop 票据可直接批准或拒绝（走管理端 JWT 决策入口）。
       if (row.state === 'pending' && (row.sourceType === 'tool' || row.sourceType === 'sop')) {
         actions.push(
-          { label: '批准', icon: 'check', tone: 'success', onClick: () => handleDecide(row, true) },
-          { label: '拒绝', icon: 'close', tone: 'error', onClick: () => handleDecide(row, false) },
+          { label: t('批准'), icon: 'check', tone: 'success', onClick: () => handleDecide(row, true) },
+          { label: t('拒绝'), icon: 'close', tone: 'error', onClick: () => handleDecide(row, false) },
         );
       }
       return actionSpace(actions);
     },
   },
-];
+]);
 
 /** 061：深链 ticket_id 命中行添加高亮类，便于用户定位。 */
 const rowClassName = (row: ApprovalTodo) =>
@@ -177,7 +177,7 @@ async function load() {
     kernelEnabled.value = res.kernelEnabled;
     shadowOnly.value = res.shadowOnly;
   } catch (e: any) {
-    errorMsg.value = e?.message || '加载失败';
+    errorMsg.value = e?.message || t('加载失败');
   } finally {
     loading.value = false;
   }
@@ -222,9 +222,9 @@ function openDetail(row: ApprovalTodo) {
 
 /** 061：管理端 JWT 审批决策（批准 / 拒绝），带二次确认。 */
 function handleDecide(row: ApprovalTodo, approved: boolean) {
-  const label = approved ? '批准' : '拒绝';
+  const label = approved ? t('批准') : t('拒绝');
   dialog.warning({
-    title: `${label}审批`,
+    title: t('{action}审批', { action: label }),
     content: `${t('确定要{action}票据 {ticket} 吗？', { action: label, ticket: row.ticketId })}`,
     positiveText: label,
     negativeText: t('取消'),
@@ -236,7 +236,7 @@ function handleDecide(row: ApprovalTodo, approved: boolean) {
         message.success(t('已{action}票据 {ticket}，当前状态：{state}', {
           action: label,
           ticket: row.ticketId,
-          state: stateLabel[result.data.state] || result.data.state,
+          state: stateLabel.value[result.data.state] || result.data.state,
         }));
         if (returnTo.value) {
           // 从工具测试页跳来的定向审批：完成后直接回原页，

@@ -138,8 +138,8 @@ onMounted(load);
   <div class="page-container mg-page--wide">
     <PageIntro
       :title="t('Sandbox 执行记录')"
-      description="运行时沙箱代码执行（每一步 call）的审计轨迹：agent、退出码、耗时、镜像与拒绝状态。"
-      :tags="['③ 执行隔离', '审计']"
+      :description="t('运行时沙箱代码执行（每一步 call）的审计轨迹：agent、退出码、耗时、镜像与拒绝状态。')"
+      :tags="[t('③ 执行隔离'), t('审计')]"
     />
     <NCard class="list-card shell-card" :bordered="false" size="large">
       <div class="toolbar-row">

@@ -86,10 +86,10 @@ onMounted(load)
           <span class="plaza-version">v{{ item.version }}</span>
         </div>
         <h3>{{ item.name }}</h3>
-        <p class="plaza-desc">{{ item.description || '（无描述）' }}</p>
+        <p class="plaza-desc">{{ item.description || t('plaza.no_description') }}</p>
         <div class="plaza-meta">
-          <span>上架者：{{ item.owner_id || '—' }}</span>
-          <span>分类：{{ item.category || '未分类' }}</span>
+          <span>{{ t('plaza.owner_prefix') }}{{ item.owner_id || '—' }}</span>
+          <span>{{ t('plaza.category_prefix') }}{{ item.category || t('plaza.uncategorized') }}</span>
         </div>
         <button class="plaza-clone" @click="cloneHint">{{ t('复制到我的') }}</button>
       </li>

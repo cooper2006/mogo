@@ -36,17 +36,17 @@ const rows = ref<EgressRule[]>([]);
 const errorMsg = ref('');
 const { page, pageSize, pagedRows } = useClientPagination(rows, { pageSize: 20 });
 
-const scopeLabel: Record<EgressScope, string> = {
-  platform: '平台',
-  tenant: '租户',
-  tool: '工具',
-};
+const scopeLabel = computed<Record<EgressScope, string>>(() => ({
+  platform: t('平台'),
+  tenant: t('租户'),
+  tool: t('工具'),
+}));
 
-const scopeOptions: { label: string; value: EgressScope }[] = [
-  { label: 'platform（平台默认）', value: 'platform' },
-  { label: 'tenant（租户级）', value: 'tenant' },
-  { label: 'tool（工具例外）', value: 'tool' },
-];
+const scopeOptions = computed<{ label: string; value: EgressScope }[]>(() => [
+  { label: t('platform（平台默认）'), value: 'platform' },
+  { label: t('tenant（租户级）'), value: 'tenant' },
+  { label: t('tool（工具例外）'), value: 'tool' },
+]);
 
 async function load() {
   loading.value = true;
@@ -106,8 +106,8 @@ function openEdit(rule: EgressRule) {
 }
 
 function validate(): string {
-  if (!form.match_domain.trim()) return '域名后缀不能为空（例如 api.example.com）';
-  if (form.scope === 'tool' && !form.tool_id.trim()) return '工具级条目需要填写工具 ID';
+  if (!form.match_domain.trim()) return t('域名后缀不能为空（例如 api.example.com）');
+  if (form.scope === 'tool' && !form.tool_id.trim()) return t('工具级条目需要填写工具 ID');
   return '';
 }
 
@@ -167,31 +167,31 @@ const scopeTagType = (scope: EgressScope) =>
 
 const columns = computed<DataTableColumns<EgressRule>>(() => [
   {
-    title: '作用域',
+    title: t('作用域'),
     key: 'scope',
     width: 110,
-    render: (row) => h(NTag, { size: 'small', type: scopeTagType(row.scope) }, () => scopeLabel[row.scope] ?? row.scope),
+    render: (row) => h(NTag, { size: 'small', type: scopeTagType(row.scope) }, () => scopeLabel.value[row.scope] ?? row.scope),
   },
   {
-    title: '域名后缀',
+    title: t('域名后缀'),
     key: 'match_domain',
     minWidth: 180,
     render: (row) => row.match_domain,
   },
   {
-    title: '路径前缀',
+    title: t('路径前缀'),
     key: 'path_prefix',
     width: 130,
-    render: (row) => (row.path_prefix ? `/${row.path_prefix}` : '全部路径'),
+    render: (row) => (row.path_prefix ? `/${row.path_prefix}` : t('全部路径')),
   },
   {
-    title: '工具 ID',
+    title: t('工具 ID'),
     key: 'tool_id',
     width: 110,
     render: (row) => (row.scope === 'tool' ? row.tool_id : '—'),
   },
   {
-    title: '启用',
+    title: t('启用'),
     key: 'enabled',
     width: 80,
     render: (row) =>
@@ -202,30 +202,30 @@ const columns = computed<DataTableColumns<EgressRule>>(() => [
       }),
   },
   {
-    title: '说明',
+    title: t('说明'),
     key: 'note',
     minWidth: 160,
     render: (row) => row.note || '—',
   },
   {
-    title: '更新时间',
+    title: t('更新时间'),
     key: 'updated_at',
     width: 170,
     render: (row) => formatAdminDateTime(row.updated_at, '-'),
   },
   {
-    title: '操作',
+    title: t('操作'),
     key: 'actions',
     width: 160,
     render: (row) =>
       h(NSpace, { size: 6, class: 'mg-table-actions' }, () => [
-        actionButton({ label: '编辑', icon: 'edit', onClick: () => openEdit(row) }),
+        actionButton({ label: t('编辑'), icon: 'edit', onClick: () => openEdit(row) }),
         h(
           NPopconfirm,
           { onPositiveClick: () => remove(row) },
           {
-            trigger: () => actionButton({ label: '删除', icon: 'delete', tone: 'error' }),
-            default: () => `确认删除条目 ${row.match_domain}？`,
+            trigger: () => actionButton({ label: t('删除'), icon: 'delete', tone: 'error' }),
+            default: () => t('确认删除条目 {domain}？', { domain: row.match_domain }),
           },
         ),
       ]),
@@ -239,14 +239,14 @@ onMounted(load);
   <div class="page-container mg-page--wide">
     <PageIntro
       :title="t('出站访问控制')"
-      description="出站白名单（platform / tenant / tool 三层并集）：未命中任一层的出站调用一律拒绝（fail-closed），命中/拒绝均落审计。域名后缀匹配覆盖全部子域，可附加路径前缀。"
-      :tags="['038 出站沙箱', '默认拒绝', 'SSRF 防护']"
+      :description="t('出站白名单（platform / tenant / tool 三层并集）：未命中任一层的出站调用一律拒绝（fail-closed），命中/拒绝均落审计。域名后缀匹配覆盖全部子域，可附加路径前缀。')"
+      :tags="[t('038 出站沙箱'), t('默认拒绝'), t('SSRF 防护')]"
     />
     <p v-if="errorMsg" style="color: #d03050">{{ errorMsg }}</p>
 
     <NCard class="list-card shell-card" :bordered="false" size="large">
       <NSpace justify="space-between" align="center" style="margin-bottom: 12px">
-        <span>允许列表（{{ rows.length }} 条）</span>
+        <span>{{ t('允许列表（{count} 条）', { count: rows.length }) }}</span>
         <NSpace>
           <NButton size="small" @click="load">{{ t('刷新') }}</NButton>
           <NButton size="small" type="primary" @click="openCreate">{{ t('新建条目') }}</NButton>
@@ -260,26 +260,26 @@ onMounted(load);
     <NModal
       v-model:show="showModal"
       preset="card"
-      :title="editingId ? '编辑出站条目' : '新建出站条目'"
+      :title="editingId ? t('编辑出站条目') : t('新建出站条目')"
       style="width: 560px"
     >
       <NForm label-placement="left" label-width="96px" size="small">
-        <NFormItem label="作用域">
+        <NFormItem :label="t('作用域')">
           <NSelect v-model:value="form.scope" :options="scopeOptions" :disabled="Boolean(editingId)" />
         </NFormItem>
-        <NFormItem label="域名后缀">
+        <NFormItem :label="t('域名后缀')">
           <NInput v-model:value="form.match_domain" :placeholder="t('如 api.example.com（覆盖其全部子域）')" />
         </NFormItem>
-        <NFormItem v-if="form.scope === 'tool'" label="工具 ID">
+        <NFormItem v-if="form.scope === 'tool'" :label="t('工具 ID')">
           <NInput v-model:value="form.tool_id" :placeholder="t('绑定工具 ID（仅该工具生效）')" />
         </NFormItem>
-        <NFormItem label="路径前缀">
+        <NFormItem :label="t('路径前缀')">
           <NInput v-model:value="form.path_prefix" :placeholder="t('可选，如 v1（不填则匹配该域全部路径）')" />
         </NFormItem>
-        <NFormItem label="启用">
+        <NFormItem :label="t('启用')">
           <NSwitch v-model:value="form.enabled" />
         </NFormItem>
-        <NFormItem label="说明">
+        <NFormItem :label="t('说明')">
           <NInput v-model:value="form.note" type="textarea" :rows="2" :placeholder="t('备注（可选）')" />
         </NFormItem>
       </NForm>

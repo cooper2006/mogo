@@ -30,17 +30,17 @@ const form = ref({
   enabled: true,
 });
 
-const ruleTypeOptions = [
-  { label: 'deny_tool（拒绝工具）', value: 'deny_tool' },
-  { label: 'require_field（要求字段）', value: 'require_field' },
-  { label: 'observe（观察）', value: 'observe' },
-];
+const ruleTypeOptions = computed(() => [
+  { label: t('deny_tool（拒绝工具）'), value: 'deny_tool' },
+  { label: t('require_field（要求字段）'), value: 'require_field' },
+  { label: t('observe（观察）'), value: 'observe' },
+]);
 
-const scopeOptions = [
-  { label: 'tool（工具级）', value: 'tool' },
-  { label: 'session（会话级）', value: 'session' },
-  { label: 'tenant（租户级）', value: 'tenant' },
-];
+const scopeOptions = computed(() => [
+  { label: t('tool（工具级）'), value: 'tool' },
+  { label: t('session（会话级）'), value: 'session' },
+  { label: t('tenant（租户级）'), value: 'tenant' },
+]);
 
 async function load() {
   loading.value = true;
@@ -160,32 +160,32 @@ async function submitEdit() {
   }
 }
 
-const columns: DataTableColumns<HookRule> = [
+const columns = computed<DataTableColumns<HookRule>>(() => [
   {
-    title: '规则ID',
+    title: t('规则ID'),
     key: 'rule_id',
     minWidth: 120,
   },
   {
-    title: '作用域',
+    title: t('作用域'),
     key: 'scope',
     width: 90,
     render: (row) => h(NTag, { size: 'small' }, () => row.scope),
   },
   {
-    title: '类型',
+    title: t('类型'),
     key: 'rule_type',
     width: 120,
     render: (row) => renderMgStatus(row.rule_type, row.rule_type === 'deny_tool' ? 'danger' : 'info'),
   },
   {
-    title: '配置',
+    title: t('配置'),
     key: 'rule_config',
     minWidth: 160,
     render: (row) => JSON.stringify(row.rule_config ?? {}),
   },
   {
-    title: '启用',
+    title: t('启用'),
     key: 'enabled',
     width: 70,
     render: (row) =>
@@ -196,12 +196,12 @@ const columns: DataTableColumns<HookRule> = [
       }),
   },
   {
-    title: '租户',
+    title: t('租户'),
     key: 'tenant_id',
     width: 100,
   },
   {
-    title: '操作',
+    title: t('操作'),
     key: 'actions',
     width: 170,
     render: (row) => actionSpace([
@@ -209,7 +209,7 @@ const columns: DataTableColumns<HookRule> = [
       { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => remove(row) },
     ]),
   },
-];
+]);
 
 onMounted(load);
 </script>

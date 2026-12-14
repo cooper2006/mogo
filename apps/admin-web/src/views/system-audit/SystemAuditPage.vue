@@ -23,13 +23,13 @@ const selected = ref<SystemAuditLog | null>(null);
 const detailVisible = ref(false);
 const overview = ref<SystemAuditOverview>({ managementOperations: 0, failedOperations: 0, agentActivities: 0, permissionDenials: 0 });
 
-const categoryOptions = [
+const categoryOptions = computed(() => [
   { label: t('管理操作'), value: 'management' },
   { label: t('Agent 活动'), value: 'agent' },
   { label: t('历史记录'), value: 'legacy' },
-];
-const resultOptions = [{ label: t('成功'), value: 'success' }, { label: t('失败 / 拒绝'), value: 'failed' }];
-const moduleOptions = [
+]);
+const resultOptions = computed(() => [{ label: t('成功'), value: 'success' }, { label: t('失败 / 拒绝'), value: 'failed' }]);
+const moduleOptions = computed(() => [
   { label: t('模型中心'), value: 'models' },
   { label: t('Skill 管理'), value: 'skills' },
   { label: t('工具与 MCP'), value: 'tools' },
@@ -43,14 +43,16 @@ const moduleOptions = [
   // feature="049" 的 project.member.granted/revoked 事件；value 需与后端
   // feature_audit_bridge 写入审计的 module 字段对齐。仅新增过滤项，不重写页面。
   { label: t('记忆管理'), value: 'memories' },
-];
-const actionLabels: Record<string, string> = {
+]);
+const actionLabels = computed<Record<string, string>>(() => ({
   create_or_execute: t('新增 / 执行'), update: t('修改'), delete: t('删除'),
   'capability.used': t('使用能力'), 'capability.denied': t('权限拒绝'),
   create: t('创建'), copy: t('复制'), enable: t('启用'), disable: t('停用'), assign: t('分配岗位'), bulk_assign: t('批量分配岗位'),
   grant_override: t('创建临时授权'), revoke_override: t('撤销临时授权'),
-};
+}));
 const categoryLabel = (value: AuditCategory) => ({ management: t('管理操作'), agent: t('Agent 活动'), legacy: t('历史记录') }[value]);
+/** 审计 module 由后端写入中文标签，前端复用同一套 i18n key 映射；未知值原样显示。 */
+const moduleLabel = (value: string) => (value ? t(value) : '-');
 
 const metrics = computed(() => [
   { label: t('管理操作'), value: overview.value.managementOperations, hint: t('近 24 小时') },
@@ -61,16 +63,16 @@ const metrics = computed(() => [
 
 function openDetail(row: SystemAuditLog) { selected.value = row; detailVisible.value = true; }
 
-const columns: DataTableColumns<SystemAuditLog> = [
+const columns = computed<DataTableColumns<SystemAuditLog>>(() => [
   { title: t('时间'), key: 'occurredAt', width: 170, render: row => formatAdminDateTime(row.occurredAt, '-') },
   { title: t('类型'), key: 'category', width: 140, render: row => h(NTag, { bordered: false, type: row.category === 'agent' ? 'info' : 'default' }, { default: () => categoryLabel(row.category) }) },
-  { title: t('模块'), key: 'module', width: 150, ellipsis: { tooltip: true } },
-  { title: t('操作'), key: 'action', width: 150, render: row => actionLabels[row.action] || row.action },
+  { title: t('模块'), key: 'module', width: 150, ellipsis: { tooltip: true }, render: row => moduleLabel(row.module) },
+  { title: t('操作'), key: 'action', width: 150, render: row => actionLabels.value[row.action] || row.action },
   { title: t('操作者 / 员工'), key: 'actor', width: 160, ellipsis: { tooltip: true } },
   { title: t('对象'), key: 'target', ellipsis: { tooltip: true } },
   { title: t('结果'), key: 'result', width: 90, render: row => renderMgStatus(row.result === 'success' ? t('成功') : t('失败'), row.result === 'success' ? 'success' : 'danger') },
   { title: t('操作'), key: 'detail', width: 100, render: row => actionSpace([{ label: t('详情'), icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]) },
-];
+]);
 
 async function load() {
   loading.value = true;
@@ -101,7 +103,7 @@ const activeChips = computed(() => {
     });
   }
   if (result.value) {
-    const label = resultOptions.find((item) => item.value === result.value)?.label || result.value;
+    const label = resultOptions.value.find((item) => item.value === result.value)?.label || result.value;
     chips.push({
       key: 'result',
       label: `${t('结果')}：${label}`,
@@ -109,7 +111,7 @@ const activeChips = computed(() => {
     });
   }
   if (module.value) {
-    const label = moduleOptions.find((item) => item.value === module.value)?.label || module.value;
+    const label = moduleOptions.value.find((item) => item.value === module.value)?.label || module.value;
     chips.push({
       key: 'module',
       label: `${t('模块')}：${label}`,

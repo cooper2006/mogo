@@ -277,7 +277,7 @@ onMounted(load);
   <div class="mg-page mg-page--wide">
     <PageIntro
       :title="t('模板管理')"
-      description="员工 / SOP 模板发布（032 门禁）与克隆副本；上架/下架统一在「资产上架」菜单操作。"
+      :description="t('员工 / SOP 模板发布（032 门禁）与克隆副本；上架/下架统一在「资产上架」菜单操作。')"
     />
     <NCard class="list-card shell-card" :bordered="false" size="large">
       <template #header>
@@ -298,7 +298,7 @@ onMounted(load);
           </NSpace>
         </div>
       </template>
-      <NEmpty v-if="!loading && templates.length === 0" description="暂无模板" />
+      <NEmpty v-if="!loading && templates.length === 0" :description="t('暂无模板')" />
       <template v-if="loading || templates.length > 0">
         <!-- scroll-x = 200+90+60+110+110+240+280 = 1090; narrow viewports scroll instead of clipping -->
         <div class="table-area">
@@ -320,13 +320,13 @@ onMounted(load);
 
     <NModal v-model:show="showCreate" :title="t('新建模板')" preset="card" style="width: 520px">
       <NForm>
-        <NFormItem label="名称">
+        <NFormItem :label="t('名称')">
           <NInput v-model:value="createForm.name" :placeholder="t('如：合同审查 SOP')" />
         </NFormItem>
-        <NFormItem label="类型">
+        <NFormItem :label="t('类型')">
           <NSelect v-model:value="createForm.asset_type" :options="typeOptions" />
         </NFormItem>
-        <NFormItem label="描述">
+        <NFormItem :label="t('描述')">
           <NInput v-model:value="createForm.description" type="textarea" />
         </NFormItem>
       </NForm>
@@ -341,13 +341,13 @@ onMounted(load);
     <NModal v-model:show="showEdit" :title="editTitle" preset="card" style="width: 640px">
       <p v-if="editTarget">{{ editHint }}</p>
       <NForm style="margin-top: 12px">
-        <NFormItem label="名称">
+        <NFormItem :label="t('名称')">
           <NInput v-model:value="editForm.name" :maxlength="200" />
         </NFormItem>
-        <NFormItem label="描述">
+        <NFormItem :label="t('描述')">
           <NInput v-model:value="editForm.description" type="textarea" :rows="3" />
         </NFormItem>
-        <NFormItem label="内容 JSON">
+        <NFormItem :label="t('内容 JSON')">
           <NInput
             v-model:value="editForm.contentJson"
             class="tpl-edit-json"
@@ -366,12 +366,12 @@ onMounted(load);
     </NModal>
 
     <NModal v-model:show="showClone" :title="t('克隆模板')" preset="card" style="width: 520px">
-      <p v-if="cloneTarget">将克隆「{{ cloneTarget.name }}」到你名下（副本可改，原件只读）。</p>
+        <p v-if="cloneTarget">{{ t('将克隆「{name}」到你名下（副本可改，原件只读）。', { name: cloneTarget.name }) }}</p>
       <NForm style="margin-top: 12px">
-        <NFormItem label="克隆者 ID">
+          <NFormItem :label="t('克隆者 ID')">
           <NInput v-model:value="cloneForm.cloner_id" :placeholder="t('克隆者标识')" />
         </NFormItem>
-        <NFormItem label="副本名称">
+          <NFormItem :label="t('副本名称')">
           <NInput v-model:value="cloneForm.name" :placeholder="t('留空则沿用模板名（自动去重）')" />
         </NFormItem>
       </NForm>

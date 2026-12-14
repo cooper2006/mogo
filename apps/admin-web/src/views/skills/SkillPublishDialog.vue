@@ -4,10 +4,10 @@
     <!-- 032-eval-gate: 最近评测报告 + 试运行入口（phase1 无测试集 UI） -->
     <n-alert v-if="recent" :type="recent.passed ? 'success' : 'warning'" :title="recent.passed ? t('最近评测通过') : t('最近评测未通过')" style="margin-bottom:12px">
       <div class="eval-metrics">
-        <span>引用支撑 {{ fmt(recent.metrics?.citation_support) }}</span>
-        <span>拒答正确 {{ fmt(recent.metrics?.refusal_accuracy) }}</span>
-        <span>任务成功 {{ fmt(recent.metrics?.task_success) }}</span>
-        <span class="eval-dry">耗时 {{ recent.durationMs }}ms · {{ recent.dryRun ? t('试运行') : t('正式') }}</span>
+        <span>{{ t('引用支撑') }} {{ fmt(recent.metrics?.citation_support) }}</span>
+        <span>{{ t('拒答正确') }} {{ fmt(recent.metrics?.refusal_accuracy) }}</span>
+        <span>{{ t('任务成功') }} {{ fmt(recent.metrics?.task_success) }}</span>
+        <span class="eval-dry">{{ t('耗时') }} {{ recent.durationMs }}ms · {{ recent.dryRun ? t('试运行') : t('正式') }}</span>
       </div>
       <div v-if="!recent.passed && recent.blockedReason" class="eval-blocked">{{ recent.blockedReason }}</div>
     </n-alert>

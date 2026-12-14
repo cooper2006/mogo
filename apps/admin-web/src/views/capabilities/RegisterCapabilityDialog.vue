@@ -102,7 +102,7 @@ async function submit() {
           <NInput v-model:value="(form.contract as any).input" type="textarea" :rows="2" placeholder='{"param_name": "description"}' />
           <NInput v-model:value="(form.contract as any).output" type="textarea" :rows="2" placeholder='{"field": "schema"}' />
           <NInput v-model:value="(form.contract as any).errors" type="textarea" :rows="2" placeholder='{"error_code": "reason"}' />
-          <NInput v-model:value="(form.contract as any).sla" type="textarea" :rows="2" placeholder='{"latency_ms": "上限", "availability": "百分比"}' />
+          <NInput v-model:value="(form.contract as any).sla" type="textarea" :rows="2" placeholder='{"latency_ms": 1200, "availability": 99.9}' />
         </div>
         <div class="mg-hint">{{ t('契约四段：input / output / errors / sla（均为空对象即可）') }}</div>
       </NFormItem>
