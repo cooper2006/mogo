@@ -86,9 +86,16 @@ function openApproval(row: MemoryItem) { approvalRecord.value = row; approvalVis
 
 const columns: DataTableColumns<MemoryItem> = [
   { type: 'selection' },
-  { title: t('范围'), key: 'scope', width: 100, render: (row) => h(NTag, { bordered: false, size: 'small', type: scopeTagType(row.scope) }, { default: () => scopeLabel(row.scope) }) },
+  {
+    title: t('范围'), key: 'scope', width: 110,
+    // 原「范围」与「实际范围」两列在列表里恒等（实测全表同值），2026-12-14 合并为一列：
+    // 优先展示解析后的实际范围，缺失时回落到声明范围。详情抽屉仍分别展示两者。
+    render: (row) => {
+      const scope = row.actual_scope || row.scope;
+      return h(NTag, { bordered: false, size: 'small', type: scopeTagType(scope) }, { default: () => scopeLabel(scope) });
+    },
+  },
   { title: t('内容摘要'), key: 'content', ellipsis: { tooltip: true }, render: (row) => row.l0_summary || row.content || '-' },
-  { title: t('实际范围'), key: 'actual_scope', width: 110, render: (row) => row.actual_scope ? scopeLabel(row.actual_scope) : '-' },
   { title: t('解析来源'), key: 'resolved_from', width: 130, render: (row) => row.resolved_from || '-' },
   {
     title: t('项目 / 部门归属'), key: 'project', width: 180, ellipsis: { tooltip: true },
