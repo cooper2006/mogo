@@ -141,6 +141,7 @@ import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import { fetchPortalApprovals, type PortalApprovalItem } from '@/api/portal';
+import { fetchUsers, type DirectoryUserItem } from '@/api/directory';
 import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
 import { t } from '@/composables/i18n';
 import PageIntro from '@/components/PageIntro.vue';
@@ -170,6 +171,16 @@ const rows = ref<TrustRating[]>([]);
 const distribution = ref<Record<TrustLevel, number> | null>(null);
 const settings = ref<TrustRatingSettings | null>(null);
 const approvalRows = ref<PortalApprovalItem[]>([]);
+
+/** 负责人 ID → 姓名（组织通讯录解析，未命中时回落原始 ID，不丢可追溯性）。 */
+const userNameById = ref<Record<string, string>>({});
+
+/** 负责人展示：优先姓名，其次登录名，最后原始 ID（后端存的是用户 ID）。 */
+function ownerDisplayName(row: TrustRating): string {
+  const id = row.owner_id || row.created_by || '';
+  if (!id) return '—';
+  return userNameById.value[id] || id;
+}
 
 /** 045 FR-10：按 `asset_type:asset_key` 聚合最近申领（申请数 + 最近申请时间）。 */
 const approvalStats = computed(() => {
@@ -374,7 +385,7 @@ const columns: DataTableColumns<TrustRating> = [
     title: t('Owner'),
     key: 'owner_id',
     width: 120,
-    render: (row) => row.owner_id || row.created_by || '—',
+    render: (row) => ownerDisplayName(row),
   },
   {
     title: t('更新时间'),
@@ -453,10 +464,22 @@ async function loadApprovals() {
   }
 }
 
+/** 拉取组织通讯录，构建用户 ID → 姓名映射（失败不影响主列表）。 */
+async function loadUsers() {
+  try {
+    const users = await fetchUsers({});
+    userNameById.value = Object.fromEntries(
+      users.map((user: DirectoryUserItem) => [user.id, user.name || user.loginName || user.id]),
+    );
+  } catch {
+    userNameById.value = {};
+  }
+}
+
 async function loadAll() {
   loading.value = true;
   try {
-    await Promise.all([loadList(), loadDistribution(), loadSettings(), loadApprovals()]);
+    await Promise.all([loadList(), loadDistribution(), loadSettings(), loadApprovals(), loadUsers()]);
   } finally {
     loading.value = false;
   }
