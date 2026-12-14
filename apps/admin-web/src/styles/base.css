@@ -297,6 +297,7 @@ a:hover {
 .mg-text-3,
 .mg-caption,
 .stat-footnote { color: var(--mg-text-3); }
+.mg-text-4 { color: var(--mg-text-4); }
 
 .mg-caption {
   font-size: var(--mg-font-size-xs);

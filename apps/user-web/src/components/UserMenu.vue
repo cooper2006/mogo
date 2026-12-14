@@ -2,7 +2,7 @@
 import type { Locale } from '../composables/i18n'
 import { t } from '../composables/i18n'
 import type { DensityMode } from '../composables/uiDensity'
-import type { TenantCandidate } from '../api/auth'
+import type { BillingSummary, TenantCandidate } from '../api/auth'
 
 defineProps<{
   isLoggedIn: boolean
@@ -41,7 +41,7 @@ defineProps<{
   quotaUsedPercent: number
   quotaTotalLabel: string
   quotaUsedPercentLabel: string
-  billingSummary: any
+  billingSummary: BillingSummary | null
   billingSummaryLoading: boolean
   billingSummaryLoaded: boolean
   formatExactTokenAmount: (n: number, locale: 'zh' | 'en') => string
@@ -159,7 +159,7 @@ const emit = defineEmits<{
                @click="handleSwitchTenant(tenant.tenantId)"
              >
                <span class="block whitespace-normal break-words font-medium">{{ tenant.orgName || tenant.tenantId }}</span>
-               <span v-if="isEnterpriseTenant(tenant)" class="mt-0.5 block text-[11px] font-normal mg-text-4">
+               <span v-if="isEnterpriseTenant(tenant)" class="mt-0.5 block text-[11px] font-normal mg-text-3">
                  {{ t('ui.enterprise_space') }}
                </span>
              </button>

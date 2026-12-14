@@ -2746,7 +2746,7 @@ const chatPaneActions: AppChatPaneActions = {
         <span>{{ locale === 'en' ? 'Project' : '项目' }}</span>
         <!-- 搜索会话 -->
         <span
-          class="mg-side-action ml-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="mg-side-action ml-auto"
           role="button" tabindex="0"
           :aria-label="locale === 'en' ? 'Search conversations' : '搜索会话'"
           :title="locale === 'en' ? 'Search conversations' : '搜索会话'"
@@ -2758,7 +2758,7 @@ const chatPaneActions: AppChatPaneActions = {
         <!-- 展示偏好（分组/排序/筛选） -->
         <span
           v-if="canUseCode"
-          class="mg-side-action relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="mg-side-action relative"
           role="button" tabindex="0"
           :aria-label="locale === 'en' ? 'Display options' : '展示选项'"
           :title="locale === 'en' ? 'Display options' : '展示选项'"
@@ -2815,7 +2815,7 @@ const chatPaneActions: AppChatPaneActions = {
         </span>
         <span
           v-if="canUseCode && capabilities.localWorkspacePicker"
-          class="mg-side-action mg-side-action--brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="mg-side-action mg-side-action--brand"
           role="button" tabindex="0"
           :aria-label="locale === 'en' ? 'New project' : '新建项目'"
           :title="locale === 'en' ? 'New project' : '新建项目'"
@@ -2864,7 +2864,7 @@ const chatPaneActions: AppChatPaneActions = {
             <template v-if="group.id !== DEFAULT_PROJECT_ID">
               <button
                 type="button"
-                class="mg-side-action ml-1 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                class="mg-side-action ml-1 shrink-0"
                 :title="locale === 'en' ? 'Add session' : '增加会话'"
                 @click.stop="handleAddSessionToProject(group.id)"
               >
@@ -2873,7 +2873,7 @@ const chatPaneActions: AppChatPaneActions = {
               <div class="relative shrink-0">
                 <button
                   type="button"
-                  class="mg-side-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                  class="mg-side-action"
                   :title="locale === 'en' ? 'Project actions' : '项目操作'"
                   @click.stop="toggleProjectMenu(group.id)"
                 >
@@ -3010,10 +3010,12 @@ const chatPaneActions: AppChatPaneActions = {
                 type="button"
                 class="shrink-0 overflow-hidden rounded-md p-0 text-gray-400 opacity-0 transition-all hover:bg-gray-200 hover:text-red-500 group-hover:w-6 group-hover:p-1 group-hover:opacity-100"
                 :class="deletingSessionId === session.id ? 'w-6 !p-1 !opacity-100 text-red-500' : 'w-0'"
+                :aria-label="locale === 'en' ? 'Delete chat' : '删除对话'"
+                :title="locale === 'en' ? 'Delete chat' : '删除对话'"
                 :disabled="deletingSessionId === session.id"
                 @click.stop="handleDeleteSession(session.id)"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
               </button>
             </div>
           </div>

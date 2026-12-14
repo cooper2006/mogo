@@ -1,21 +1,12 @@
 import { computed, type Ref } from 'vue'
-import { fetchOrgBilling, type UserProfile } from '../api/auth'
+import { fetchOrgBilling, type BillingSummary, type UserProfile } from '../api/auth'
 import { t } from './i18n'
 import { formatQuotaUsagePercent, quotaUsagePercent } from '../utils/tokenNumberFormat'
-
-type BillingSummary = {
-  edition?: string
-  tier?: string
-  totalPoints?: number
-  usedPoints?: number
-  remainingPoints?: number
-  quotaSource?: string
-} | null
 
 type BillingSummaryOptions = {
   profile: Ref<UserProfile | null>
   token: Ref<string>
-  summary: Ref<BillingSummary>
+  summary: Ref<BillingSummary | null>
   loading: Ref<boolean>
   loaded: Ref<boolean>
   enterpriseSpace: Ref<boolean>
@@ -50,7 +41,7 @@ export function useBillingSummary(options: BillingSummaryOptions) {
     options.loading.value = true
     try {
       const result = await fetchOrgBilling(options.token.value)
-      if (result.ok) options.summary.value = result.data
+      if (result.ok && result.data) options.summary.value = result.data
     } finally {
       options.loading.value = false
       options.loaded.value = true

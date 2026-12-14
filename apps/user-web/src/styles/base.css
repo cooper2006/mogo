@@ -236,6 +236,7 @@ body {
 .mg-text-1 { color: var(--mg-text-1); }
 .mg-text-2 { color: var(--mg-text-2); }
 .mg-text-3 { color: var(--mg-text-3); }
+.mg-text-4 { color: var(--mg-text-4); }
 
 .mg-caption {
   font-size: var(--mg-font-size-xs);

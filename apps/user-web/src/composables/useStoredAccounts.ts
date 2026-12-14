@@ -29,11 +29,9 @@ export function useStoredAccounts(options: {
 
   function loadUserProfile(): void {
     const raw = localStorage.getItem(options.profileKey)
-    console.log('[auth] loadUserProfile raw:', raw)
     if (!raw) return
     try {
       const parsed = JSON.parse(raw)
-      console.log('[auth] loadUserProfile parsed:', parsed)
       if (parsed && typeof parsed === 'object') options.profile.value = parsed
     } catch (error) {
       console.warn('[auth] loadUserProfile parse failed:', error)

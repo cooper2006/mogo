@@ -53,6 +53,18 @@ export type UserProfile = {
   agentPolicy?: AgentPolicySnapshot
 }
 
+/** 组织配额/计费摘要（GET /quota/me 的 data），供用量展示与额度判断使用。 */
+export type BillingSummary = {
+  edition?: 'community' | 'cloud'
+  tier?: 'community' | 'free' | 'plus' | 'pro' | 'enterprise'
+  totalPoints?: number | string
+  usedPoints?: number | string
+  remainingPoints?: number | string | null
+  unlimited?: boolean
+  quotaSource?: string
+  spaceType?: 'personal' | 'enterprise'
+}
+
 export type AgentCapabilityKey =
   | 'content_generation'
   | 'image_generation'
@@ -367,7 +379,7 @@ export async function logoutWithToken(token: string): Promise<void> {
   }
 }
 
-export async function fetchOrgBilling(token: string): Promise<{ ok: boolean; data?: any; message?: string }> {
+export async function fetchOrgBilling(token: string): Promise<{ ok: boolean; data?: BillingSummary; message?: string }> {
   try {
     const response = await client.get('/quota/me', {
       headers: { Authorization: `Bearer ${token}` }

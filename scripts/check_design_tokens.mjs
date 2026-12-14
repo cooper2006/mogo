@@ -6,10 +6,14 @@
  *
  * 检查项：
  *   R1 [error] admin-web 未安装 Tailwind，template 里出现 Tailwind 工具类 → 类名完全不生效
- *   R2 [error] <style> 段有硬编码色值，且既没有深色主题覆盖、也没有引用设计令牌
+ *   R2 [error] 样式（<style> 块或独立 .css）有硬编码色值，且既无深色主题覆盖、也未引用设计令牌
  *              → 深色主题下必然出现白底黑字 / 低对比文本
- *   R3 [warn]  <style> 段存在硬编码色值（浅色可用，但无法跟随主题）
+ *   R3 [warn]  样式有硬编码色值，且有深色覆盖但整块未引用设计令牌
  *   R4 [warn]  页面自写 h1/h2 标题块（应改用 PageIntro / .mg-page-head）
+ *   R6 [warn]  逐声明检测：声明值含 hex 但该声明未用 var(--mg-*)，暴露 R2/R3 的
+ *              「整块用了令牌就整块放过」盲区；独立 .css 同样纳入扫描
+ *              （tokens.css / style.css / windows-dark/ / design-token-ignore 豁免）
+ *              先以 warn 出清单，分批迁移后再考虑升级为 error
  *
  * 用法：
  *   node scripts/check_design_tokens.mjs           # 报告模式，始终退出 0
@@ -56,13 +60,23 @@ const STYLE_RE = /<style[^>]*>([\s\S]*?)<\/style>/g;
 const TEMPLATE_RE = /<template>([\s\S]*)<\/template>/;
 const CLASS_ATTR_RE = /\bclass="([^"]*)"|:class="([^"]*)"/g;
 
+/**
+ * 收集待巡检的样式来源：.vue（含 <style> 块）与独立 .css。
+ * 排除：tokens.css（令牌定义本身）、style.css（Tailwind 任意值覆盖，
+ * 选择器里的 #xxx 是刻意保留的）、windows-dark/（深色覆盖目录，单独治理）。
+ */
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === 'dist') continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out);
-    else if (entry.name.endsWith('.vue')) out.push(full);
+    if (entry.isDirectory()) {
+      if (entry.name === 'windows-dark') continue;
+      walk(full, out);
+    } else if (/\.(vue|css)$/.test(entry.name)) {
+      if (entry.name === 'tokens.css' || entry.name === 'style.css') continue;
+      out.push(full);
+    }
   }
   return out;
 }
@@ -175,15 +189,24 @@ for (const app of APPS) {
       }
     }
 
-    // ---- R2 / R3: 硬编码色值 ----
-    const styleBlocks = [...text.matchAll(STYLE_RE)].map((m) => m[1]);
-    if (!styleBlocks.length) continue;
-    const css = styleBlocks.join('\n');
+    // ---- R2 / R3 / R6: 硬编码色值 ----
+    // .vue 取所有 <style> 块；.css 整份文件即样式来源。
+    const isCss = absFile.endsWith('.css');
+    const blocks = isCss
+      ? [{ css: text, start: 0 }]
+      : [...text.matchAll(STYLE_RE)].map((m) => ({
+          css: m[1],
+          start: m.index + m[0].indexOf(m[1]),
+        }));
+    if (!blocks.length) continue;
+
+    const css = blocks.map((b) => b.css).join('\n');
     const hexes = css.match(HEX_RE) || [];
     if (!hexes.length) continue;
 
     const hasDarkOverride = app.darkSelectors.some((sel) => css.includes(sel));
     const usesTokens = css.includes('var(--mg-');
+    const styleLine = isCss ? 1 : lineOf(text, text.indexOf('<style'));
 
     if (!hasDarkOverride && !usesTokens) {
       addFinding(
@@ -191,8 +214,8 @@ for (const app of APPS) {
         'R2',
         'error',
         relFile,
-        lineOf(text, text.indexOf('<style')),
-        `style 段有 ${hexes.length} 处硬编码色值，且无深色主题覆盖、未引用设计令牌`,
+        styleLine,
+        `样式有 ${hexes.length} 处硬编码色值，且无深色主题覆盖、未引用设计令牌`,
         [...new Set(hexes.map((h) => h.toLowerCase()))].slice(0, 8).join(', '),
       );
     } else if (!usesTokens) {
@@ -201,12 +224,63 @@ for (const app of APPS) {
         'R3',
         'warn',
         relFile,
-        lineOf(text, text.indexOf('<style')),
-        `style 段有 ${hexes.length} 处硬编码色值（建议迁移到 var(--mg-*)）`,
+        styleLine,
+        `样式有 ${hexes.length} 处硬编码色值（建议迁移到 var(--mg-*)）`,
         [...new Set(hexes.map((h) => h.toLowerCase()))].slice(0, 8).join(', '),
       );
     }
+
+    // R6 [warn]：逐声明检测，暴露「块里用了令牌、但个别声明仍写死 hex」的盲区
+    for (const b of blocks) {
+      for (const d of findHardcodedHex(b.css, text, b.start)) {
+        addFinding(
+          app,
+          'R6',
+          'warn',
+          relFile,
+          d.line,
+          `硬编码色值 ${d.hex} 未走设计令牌（深浅主题不跟随）`,
+          d.decl.slice(0, 90),
+        );
+      }
+    }
   }
+}
+
+/**
+ * R6：逐 CSS 声明检测硬编码色值。
+ * 原 R2/R3 以「整个 <style> 块是否出现 var(--mg-)」判定，导致混用令牌的块里
+ * 所有硬编码 hex 被整块放过。这里改为按声明检查：声明值含 hex、且该声明未引用
+ * 任何 var(--mg-*)、且不在 design-token-ignore 行/注释中 → 记一条。
+ */
+function findHardcodedHex(css, text, blockStart) {
+  const out = [];
+  const hexRe = /#[0-9a-fA-F]{3,8}\b/g;
+  let m;
+  while ((m = hexRe.exec(css)) !== null) {
+    const idx = m.index;
+    // 定位该 hex 所在的 CSS 声明边界
+    const declStart = Math.max(css.lastIndexOf(';', idx), css.lastIndexOf('{', idx));
+    let declEnd = css.indexOf(';', idx);
+    const braceEnd = css.indexOf('}', idx);
+    if (declEnd === -1 || (braceEnd !== -1 && braceEnd < declEnd)) declEnd = braceEnd;
+    if (declEnd === -1) declEnd = css.length;
+    const decl = css.slice(declStart + 1, declEnd);
+    // 该声明已引用令牌 → 视为已令牌化，跳过
+    if (/var\(\s*--mg-/.test(decl)) continue;
+    const lineStart = css.lastIndexOf('\n', idx) + 1;
+    const nl = css.indexOf('\n', idx);
+    const lineEnd = nl === -1 ? css.length : nl;
+    const line = css.slice(lineStart, lineEnd);
+    if (line.includes('design-token-ignore')) continue;
+    // 注释里的 hex（如示例/说明）跳过
+    const before = css.slice(lineStart, idx);
+    if (before.includes('/*') && !before.includes('*/')) continue;
+    // 展示用的声明去掉注释块，避免 detail 里带上一整段 /* ... */
+    const displayDecl = decl.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    out.push({ line: lineOf(text, blockStart + idx), hex: m[0], decl: displayDecl });
+  }
+  return out;
 }
 
 function lineOf(text, index) {
