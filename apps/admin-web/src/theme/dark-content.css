@@ -1,3 +1,12 @@
+/* design-token-ignore
+ * 深色补丁层：本文件色值刻意独立于 --mg-* token 体系，原因：
+ *   1. 覆盖对象是「外部/生成内容里的内联 style」(code[style]/th[style]/td[style])
+ *      与 Naive UI 组件内部 --n-* 变量——内联样式优先级最高，必须用独立色值 + !important 覆盖；
+ *   2. 这些色值只在 html.dark 命中、无浅色语义，做成 token 会破坏「浅深双取值都有意义」；
+ *   3. 取值经真实渲染调校（commit 7ac532a4 / 9ea15f25），替换有视觉回归风险。
+ * 门禁 check_design_tokens.mjs 当前只扫 .vue 的 <style>，本注释用于将来扩范围时显式豁免。
+ * 决策记录见 pending-review/README-naive-overrides.md。
+ */
 /* Content generated with inline styles needs explicit dark overrides. */
 html.dark .markdown-body code[style] {
   background: #26364a !important;

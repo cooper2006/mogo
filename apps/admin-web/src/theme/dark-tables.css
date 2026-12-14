@@ -1,3 +1,10 @@
+/* design-token-ignore
+ * 深色补丁层：.n-data-table-* 用的是 naive 的 --n-merged-td-color（变量，非硬编码）；
+ * .knowledge-layout 的 #192333 是刻意独立于 token 色板的补丁背景值——深色 token 段
+ * (tokens.css:255+) 用另一套色板，无语义等价物，替换会变色且需跨端视觉验收。
+ * 门禁 check_design_tokens.mjs 当前只扫 .vue 的 <style>，本注释用于将来扩范围时显式豁免。
+ * 决策记录见 pending-review/README-naive-overrides.md。
+ */
 /* A flex-height table's empty area is not a table cell, so DataTable theme
    colors alone do not cover the space below its header. */
 html.dark .n-data-table-base-table-body,

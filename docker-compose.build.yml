@@ -101,6 +101,11 @@ services:
 
   document-worker:
     pull_policy: build
+    # 复用 document-api 的构建产物（同一 image、不同 command），本身不单独构建。
+    # 补一个与 docker-compose.yml 同名的 image 变量，让本文件可独立通过
+    # `docker compose -f docker-compose.build.yml config` 校验；叠加 base 时值一致，
+    # 不改变任何实际行为（真正的构建定义仍只由 document-api 提供）。
+    image: ${MOGO_DOCUMENT_WORKER_IMAGE:-ghcr.io/mogoai/document-parser:${MOGO_VERSION:-latest}}
 
   user-web:
     pull_policy: build
