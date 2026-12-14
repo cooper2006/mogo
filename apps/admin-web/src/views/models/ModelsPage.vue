@@ -90,7 +90,7 @@
             <button
               v-for="model in visibleStandalone"
               :key="model.id"
-              class="model-config-card"
+              class="model-config-card mg-grid-card"
               type="button"
               @click="openEdit(model)"
             >
@@ -132,7 +132,7 @@
               </div>
             </button>
 
-            <button class="model-config-card add-model-card" type="button" @click="openCreate">
+            <button class="model-config-card add-model-card mg-grid-card" type="button" @click="openCreate">
               <div class="add-symbol">+</div>
               <div class="add-title">{{ t('新增模型') }}</div>
               <div class="add-copy">{{ t('配置 OpenAI、Azure OpenAI、通义千问、DeepSeek 或自定义兼容接口。') }}</div>
@@ -1143,17 +1143,14 @@ onMounted(reload);
 }
 
 .model-config-card {
-  min-height: 220px;
-  padding: 14px;
-  border: 1px solid rgba(28, 45, 82, 0.1);
-  border-radius: var(--mg-radius-md);
-  background: var(--mg-bg-surface);
+  min-height: var(--mg-density-card-min-height);
+  padding: var(--mg-density-card-padding);
   color: inherit;
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--mg-density-card-gap);
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease,

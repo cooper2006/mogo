@@ -11,7 +11,7 @@ const provider = computed(() => props.providers.find((item) => item.id === props
 </script>
 
 <template>
-  <section class="model-group-card" :class="{ 'is-disabled': group.status === 'disabled' }">
+  <section class="model-group-card mg-grid-card" :class="{ 'is-disabled': group.status === 'disabled' }">
     <div class="group-head">
       <span class="group-badge">{{ t('modelGroup.badge') }}</span>
       <span class="group-count">{{ group.status === 'disabled' ? `${t('modelGroup.disabled')} · ` : '' }}{{ t('modelGroup.count', { count: models.length }) }}</span>
@@ -33,8 +33,7 @@ const provider = computed(() => props.providers.find((item) => item.id === props
 </template>
 
 <style scoped>
-.model-group-card { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 220px; padding: 16px; margin: 0 10px 10px 0; border: 1px solid var(--mg-border-strong); border-radius: var(--mg-radius-md); background: var(--mg-bg-surface); box-shadow: 5px 5px 0 0 var(--mg-brand-soft), 10px 10px 0 0 var(--mg-brand-soft), var(--mg-shadow-raised); }
-.model-group-card.is-disabled { border-color: var(--mg-border-strong); box-shadow: 5px 5px 0 0 var(--mg-neutral-bg), 10px 10px 0 0 var(--mg-neutral-bg), var(--mg-shadow-raised); }
+.model-group-card { min-height: var(--mg-density-card-min-height); padding: var(--mg-density-card-padding); display: flex; flex-direction: column; gap: var(--mg-density-card-gap); }
 .group-head, .group-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .group-badge { padding: 3px 8px; border-radius: 5px; color: var(--mg-brand-text); background: var(--mg-brand-soft); font-size: 11px; font-weight: 700; }
 .group-count, .group-provider, .group-empty { color: var(--mg-text-3); font-size: 12px; }
