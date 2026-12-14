@@ -246,7 +246,8 @@ function assetTypeTagType(type: TrustAssetType): 'info' | 'success' | 'warning' 
   return 'warning';
 }
 
-/** 资产显示名：技能取技能名；其余先查资产中心目录，再回落上架清单名（后端解析）。 */
+/** 资产显示名：技能取技能名；其余先查资产中心目录，再回落上架清单名（后端解析）。
+ *  查不到名称时才回退显示 asset_key（否则表格里只显示无意义的 32 位 id）。 */
 function assetDisplayName(row: TrustRating): string {
   const key = `${row.asset_type}:${row.asset_key}`;
   let name = '';
@@ -255,7 +256,7 @@ function assetDisplayName(row: TrustRating): string {
   } else {
     name = catalog.byKey.value.get(key)?.name || catalog.listingByKey.value.get(key)?.name || '';
   }
-  return name ? `${name}（${row.asset_key}）` : row.asset_key;
+  return name || row.asset_key;
 }
 
 const distributionCards = computed(() =>
