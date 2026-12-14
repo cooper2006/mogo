@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List
 import httpx
 
 from app.services.http_proxy_policy import should_trust_environment_proxy
+from app.services.outbound_url_policy import request_with_outbound_policy
 
 
 MCP_PROTOCOL_VERSION = "2025-06-18"
@@ -44,13 +45,16 @@ class StreamableHttpMcpClient:
         self._timeout = timeout
         self._transport = transport
 
+    async def _post(self, client: httpx.AsyncClient, **kwargs) -> httpx.Response:
+        return await request_with_outbound_policy(client, "POST", self._endpoint, **kwargs)
+
     async def call(self, method: str, params: Dict[str, Any] | None = None) -> Dict[str, Any]:
         if not self._endpoint:
             raise McpTransportError("MCP 服务地址不能为空")
 
         async with httpx.AsyncClient(
             timeout=self._timeout,
-            follow_redirects=True,
+            follow_redirects=False,
             transport=self._transport,
             trust_env=should_trust_environment_proxy(self._endpoint),
         ) as client:
@@ -80,7 +84,7 @@ class StreamableHttpMcpClient:
                 "clientInfo": {"name": "MOGO", "version": MCP_CLIENT_VERSION},
             },
         }
-        response = await client.post(self._endpoint, json=payload, headers=headers)
+        response = await self._post(client, json=payload, headers=headers)
         if response.status_code in _LEGACY_INITIALIZE_HTTP_STATUSES:
             return None
         self._raise_for_http_error(response)
@@ -99,8 +103,8 @@ class StreamableHttpMcpClient:
         return response.headers.get("Mcp-Session-Id", "").strip(), negotiated_version
 
     async def _notify_initialized(self, client: httpx.AsyncClient, headers: Dict[str, str]) -> None:
-        response = await client.post(
-            self._endpoint,
+        response = await self._post(
+            client,
             json={"jsonrpc": "2.0", "method": "notifications/initialized"},
             headers=headers,
         )
@@ -114,8 +118,8 @@ class StreamableHttpMcpClient:
         headers: Dict[str, str],
     ) -> Dict[str, Any]:
         request_id = uuid.uuid4().hex
-        response = await client.post(
-            self._endpoint,
+        response = await self._post(
+            client,
             json={"jsonrpc": "2.0", "id": request_id, "method": method, "params": params},
             headers=headers,
         )

@@ -18,6 +18,11 @@ from app.security.service_token import ServiceTokenHeader
 from pydantic import BaseModel, Field, ConfigDict
 
 from app.core.config import get_settings
+from app.core.token_claims import (
+    ADMIN_SSO_TICKET_AUDIENCE,
+    ADMIN_SSO_TICKET_ISSUER,
+    ADMIN_SSO_TICKET_TYPE,
+)
 from app.core.db import get_db
 from app.core.end_user_auth import build_session_token, hash_password, parse_and_verify_session_token, verify_password
 # 022 FR-1（T009）：注册链路统一口令策略（与 admin-api 共用同一套模块）
@@ -833,6 +838,9 @@ def _create_admin_token(subject: dict, secret: str, expires_in_seconds: int = AD
             "session_id": session_id,
         },
         "exp": expires_at,
+        "typ": ADMIN_SSO_TICKET_TYPE,
+        "iss": ADMIN_SSO_TICKET_ISSUER,
+        "aud": ADMIN_SSO_TICKET_AUDIENCE,
     }
     encoded_payload = base64.urlsafe_b64encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -1136,19 +1144,8 @@ async def admin_sso(
     token, expires_at, session_id = _create_admin_token(
         subject, jwt_secret, expires_in_seconds=ADMIN_SSO_TOKEN_TTL_SECONDS
     )
-    
-    # 3. 在后台活跃 session 表 (admin_sessions) 写入授权，允许直接握手通过
-    admin_session = {
-        "session_id": session_id,
-        "username": username,
-        "token_expires_at": expires_at,
-        "user_agent": "AskAgentic SSO Portal",
-        "ip": "127.0.0.1",
-        "status": "active",
-        "created_at": _now()
-    }
-    await db[ADMIN_SESSION_COLLECTION].insert_one(admin_session)
-    
+    # 票据只是一次性凭证，不在此预激活 admin session；实际会话由
+    # admin-api 的 /auth/sso/exchange 验签后创建。
     return ApiResponse(
         code=0,
         message="单点登录凭证授权成功",

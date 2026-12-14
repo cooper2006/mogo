@@ -41,8 +41,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Secret pattern scan (full tree)
         run: scripts/check-secrets.sh --all
+      - name: Git history secret regression (known leaks warn, new leaks fail)
+        run: python3 scripts/check_git_history_secrets.py
+      - name: Local env file permissions (skips absent CI files)
+        run: bash scripts/check_local_env_permissions.sh
       - name: Build-critical action pinning
         run: python3 scripts/check_action_pinning.py
       # The base-image bundle is the supply chain of the offline build: it

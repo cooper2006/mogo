@@ -248,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import DOMPurify from 'dompurify';
 import type { DataTableColumns } from 'naive-ui';
 import { NButton, NTag, NTimeline, NTimelineItem, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
@@ -404,10 +405,26 @@ function downloadDocument(doc: any) {
   }
 }
 
+// Escape all model-controlled text before Markdown markup is generated.
+function escapeMarkdownText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function sanitizeRenderedMarkdown(html: string): string {
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ['style'],
+  });
+}
+
 // 简易 Markdown 解析器，支持列表、粗体、斜体、代码块及表格转换
 function renderMarkdown(text?: string): string {
   if (!text) return '';
-  let html = text;
 
   const blockPlaceholders: string[] = [];
   const stashBlock = (blockHtml: string) => {
@@ -416,16 +433,10 @@ function renderMarkdown(text?: string): string {
     return key;
   };
 
-  // 1. 处理代码块 (```)
-  html = html.replace(/```([a-zA-Z0-9_-]*)\s*([\s\S]*?)```/g, (_m, lang, code) => {
+  let html = text.replace(/```([a-zA-Z0-9_-]*)\s*([\s\S]*?)```/g, (_m, lang, code) => {
     const content = String(code || '').trim();
-    const escaped = content
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-    const languageLabel = lang ? lang.toUpperCase() : 'TEXT';
+    const escaped = escapeMarkdownText(content);
+    const languageLabel = lang ? escapeMarkdownText(String(lang).toUpperCase()) : 'TEXT';
     const blockHtml = `
       <div style="margin: 12px 0; background-color: #1e1e1e; border: 1px solid #333; overflow: hidden; font-family: monospace;">
         <div style="background-color: #2d2d2d; padding: 4px 12px; font-size: 11px; color: #aaa; border-bottom: 1px solid #333; display: flex; justify-content: space-between;">
@@ -439,6 +450,8 @@ function renderMarkdown(text?: string): string {
     return stashBlock(blockHtml);
   });
 
+  html = escapeMarkdownText(html);
+
   // 2. 行内代码
   html = html.replace(/`([^`]+)`/g, '<code style="font-family: monospace; font-size: 12px; background-color: #f5f5f5; color: #c7254e; padding: 2px 4px; border: 1px solid #e1e1e8; border-radius: 0px;">$1</code>');
 
@@ -449,8 +462,8 @@ function renderMarkdown(text?: string): string {
   html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
 
   // 5. 表格处理
-  html = html.replace(/\|(.+)\|/g, (match, content) => {
-    const cells = content.split('|').map((c: string) => c.trim()).filter((c: string) => c);
+  html = html.replace(/\|(.+)\|/g, (_match, content) => {
+    const cells = String(content).split('|').map((c: string) => c.trim()).filter((c: string) => c);
     const cellTags = cells.map((c: string) => `<td style="border: 1px solid #ddd; padding: 6px 12px;">${c}</td>`).join('');
     return `<tr>${cellTags}</tr>`;
   });
@@ -490,7 +503,7 @@ function renderMarkdown(text?: string): string {
     html = html.replace(`__BLOCK_PLACEHOLDER_${idx}__`, block);
   });
 
-  return html;
+  return sanitizeRenderedMarkdown(html);
 }
 
 const drawerColumns = computed<DataTableColumns<TokenStatsItem>>(() => [

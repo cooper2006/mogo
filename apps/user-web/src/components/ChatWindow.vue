@@ -1590,7 +1590,13 @@ async function renderMermaidBlocks() {
       const preview = raw.length > 800 ? raw.slice(0, 800) + '…' : raw
       block.dataset.rendered = 'false'
       block.classList.remove('mermaid')
-      block.innerHTML = `<div class="text-xs text-red-600 mb-2">${t('chat.mermaid_error')}</div><pre class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs overflow-auto whitespace-pre-wrap">${preview}</pre>`
+      const error = document.createElement('div')
+      error.className = 'text-xs text-red-600 mb-2'
+      error.textContent = t('chat.mermaid_error')
+      const pre = document.createElement('pre')
+      pre.className = 'bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs overflow-auto whitespace-pre-wrap'
+      pre.textContent = preview
+      block.replaceChildren(error, pre)
     }
   }
 }
@@ -1889,20 +1895,30 @@ function renderChartAsTable(canvas: HTMLCanvasElement, payload: ChartPayload, ta
   if (!container) return
   const header1 = payload.xField || (locale.value === 'zh' ? '项' : 'Item')
   const header2 = payload.yField || (locale.value === 'zh' ? '内容' : 'Content')
-  const rowsHtml = tableRows
-    .map(([a, b]) => `<tr><td class="border border-gray-300 px-3 py-2">${a}</td><td class="border border-gray-300 px-3 py-2">${b}</td></tr>`)
-    .join('')
-  container.innerHTML = `
-    <table class="w-full text-sm border border-gray-300 border-collapse">
-      <thead>
-        <tr>
-          <th class="border border-gray-300 px-3 py-2 text-left">${header1}</th>
-          <th class="border border-gray-300 px-3 py-2 text-left">${header2}</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-  `
+  const table = document.createElement('table')
+  table.className = 'w-full text-sm border border-gray-300 border-collapse'
+  const thead = document.createElement('thead')
+  const headerRow = document.createElement('tr')
+  for (const label of [header1, header2]) {
+    const th = document.createElement('th')
+    th.className = 'border border-gray-300 px-3 py-2 text-left'
+    th.textContent = String(label)
+    headerRow.appendChild(th)
+  }
+  thead.appendChild(headerRow)
+  const tbody = document.createElement('tbody')
+  for (const [key, value] of tableRows) {
+    const row = document.createElement('tr')
+    for (const cellValue of [key, value]) {
+      const td = document.createElement('td')
+      td.className = 'border border-gray-300 px-3 py-2'
+      td.textContent = String(cellValue)
+      row.appendChild(td)
+    }
+    tbody.appendChild(row)
+  }
+  table.append(thead, tbody)
+  container.replaceChildren(table)
 }
 
 /** 解析图表类型：仅支持五种内置类型，其余回退 line。 */

@@ -524,7 +524,13 @@ services:
       - ./deploy/panweidb/entrypoint.sh:/usr/local/bin/mogo-panweidb-entrypoint.sh:ro
     # 镜像自带 entrypoint 会去起 systemd（数据库进程并不会跟着起来），必须换掉。
     entrypoint: ["bash", "/usr/local/bin/mogo-panweidb-entrypoint.sh"]
-    privileged: true
+    # SEC-20261214-09: entrypoint 只做解包/chown/su/gs_ctl，不需要全权 privileged。
+    # 实测最小集：CHOWN/FOWNER/DAC_OVERRIDE（卷属主与配置写权限）、SETUID/SETGID（su）、
+    # SYS_RESOURCE（omm PAM 会话限制）。`docker run --cap-drop ALL` 冒烟已验证。
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, SYS_RESOURCE]
+    cap_drop:
+      - ALL
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
       # 只探 TCP：gs_ctl status 依赖口令/环境，端口可达才是「库能提供服务」的准确信号。
       test: ["CMD-SHELL", "python3 -c \"import socket,sys;sys.exit(0 if socket.create_connection(('127.0.0.1',5432),3) else 1)\""]
@@ -758,6 +764,9 @@ services:
     tmpfs:
       - /tmp:rw,nosuid,nodev,size=512m,mode=1777
     environment:
+      # SEC-20261214-02/05: 出站私钥隔离与 SSRF 豁免只认生产档位；
+      # 缺省与 MOGO_PROFILE 同源，未设置时按生产 fail-closed。
+      APP_ENV: ${MOGO_APP_ENV:-${MOGO_PROFILE:-prod}}
       OPENAI_API_KEY: ""
       MONGODB_URI: ${MOGO_MONGODB_URI:-mongodb://mongo:27017}
       MONGODB_DB: ${MOGO_MONGODB_DB:-mogo_dev}
@@ -905,7 +914,8 @@ services:
       MOGO_DEPLOYMENT_STATUS_ROOT: /deployment
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
-      - /var/run/docker.sock:/var/run/docker.sock
+      # SEC-20261214-09: Docker socket 等同宿主机 root；部署时可指向只读 API 代理。
+      - ${MOGO_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       - ./.movo-runtime:/deployment:ro
       - sandbox-workspaces:/workspaces:ro
     depends_on:
@@ -960,7 +970,9 @@ services:
       # 062：共享包源卷；准备容器经此卷落盘 pip/npm/apt 缓存。
       - offline-packages:/offline-packages
       # DinD：仅 sandbox-manager 持有 docker.sock，用于拉起隔离容器。
-      - /var/run/docker.sock:/var/run/docker.sock
+      # DinD：仅 sandbox-manager 持有 docker.sock，用于拉起隔离容器。
+      # SEC-20261214-09: 同上，生产建议指向受限 docker-socket-proxy。
+      - ${MOGO_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
     depends_on:
       bootstrap:
         condition: service_completed_successfully

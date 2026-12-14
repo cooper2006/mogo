@@ -153,6 +153,7 @@ def test_legacy_direct_jsonrpc_endpoint_remains_compatible_when_initialize_is_re
 
 
 def test_loopback_mcp_bypasses_system_proxy(monkeypatch):
+    monkeypatch.setenv("MOGO_ALLOW_PRIVATE_OUTBOUND", "1")
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))

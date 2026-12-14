@@ -203,13 +203,13 @@ def test_result_for_unknown_task_is_none() -> None:
 # --- FR-2 / FR-10: inbound JSON-RPC surface --------------------------------
 
 
-def _patch_auth(monkeypatch):
+def _patch_auth(monkeypatch, tenant_id: str = "default"):
     """Mock _resolve_session_user on the auth module so the endpoint's local
     import picks up the fake (no DB needed)."""
     from app.api.endpoints import auth as auth_mod
 
     async def _fake(authorization=None):
-        return {"user": {"_id": "u-test"}, "tenant_id": "default"}
+        return {"user": {"_id": "u-test"}, "tenant_id": tenant_id}
 
     monkeypatch.setattr(auth_mod, "_resolve_session_user", _fake)
 
@@ -383,8 +383,23 @@ class _FakeColl:
         self._rows = rows
 
     def find(self, flt: dict):
-        rows = [r for r in self._rows if all(r.get(k) == v for k, v in flt.items())]
-        return _FakeCursor(rows)
+        return _FakeCursor([r for r in self._rows if self._matches(r, flt)])
+
+    @staticmethod
+    def _matches(row: dict, flt: dict) -> bool:
+        for key, expected in flt.items():
+            if key == "$and":
+                if not all(_FakeColl._matches(row, item) for item in expected):
+                    return False
+            elif key == "$or":
+                if not any(_FakeColl._matches(row, item) for item in expected):
+                    return False
+            elif isinstance(expected, dict) and "$exists" in expected:
+                if (key in row) != expected["$exists"]:
+                    return False
+            elif row.get(key) != expected:
+                return False
+        return True
 
 
 class _FakeDB:
@@ -402,12 +417,12 @@ def test_agent_card_built_only_from_a2a_exposed_assets(monkeypatch):
     import app.api.endpoints.a2a as a2a_endpoint
     from fastapi import HTTPException
 
-    _patch_auth(monkeypatch)
+    _patch_auth(monkeypatch, "t1")
     monkeypatch.setattr(
         "app.core.db.get_db",
         lambda: _FakeDB([
             {"key": "tool.alpha", "display_name": "Alpha Tool", "endpoint": "/alpha",
-             "a2a_exposed": True},
+             "tenant_id": "t1", "a2a_exposed": True},
             # NOT a2a_exposed -> must not appear.
             {"key": "tool.hidden", "display_name": "Hidden", "endpoint": "/h",
              "a2a_exposed": False},
@@ -416,7 +431,7 @@ def test_agent_card_built_only_from_a2a_exposed_assets(monkeypatch):
 
     async def _call():
         return await a2a_endpoint.get_agent_card(
-            "agent-1", tenant_id="t1", authorization="Bearer test"
+            "agent-1", authorization="Bearer test"
         )
 
     result = asyncio.run(_call())
@@ -426,18 +441,43 @@ def test_agent_card_built_only_from_a2a_exposed_assets(monkeypatch):
     assert result["data"]["url"] == "/a2a/t1/agent-1"
 
 
+def test_agent_card_scopes_assets_to_identity_tenant(monkeypatch):
+    """AgentCard tenant comes from the caller identity, never from a client hint."""
+    import asyncio
+    import app.api.endpoints.a2a as a2a_endpoint
+
+    _patch_auth(monkeypatch, "tenant-owner")
+    monkeypatch.setattr(
+        "app.core.db.get_db",
+        lambda: _FakeDB([
+            {"key": "tool.mine", "tenant_id": "tenant-owner", "a2a_exposed": True},
+            {"key": "tool.theirs", "tenant_id": "tenant-other", "a2a_exposed": True},
+            {"key": "tool.legacy", "a2a_exposed": True},
+        ]),
+    )
+
+    async def _call():
+        return await a2a_endpoint.get_agent_card(
+            "agent-1", authorization="Bearer test"
+        )
+
+    result = asyncio.run(_call())
+    assert [skill["id"] for skill in result["data"]["skills"]] == ["tool.mine"]
+    assert result["data"]["url"] == "/a2a/tenant-owner/agent-1"
+
+
 def test_agent_card_404_when_no_exposed_capability(monkeypatch):
     """Honest 404 when no asset is explicitly marked a2a_exposed (018 FR-12)."""
     import asyncio
     import app.api.endpoints.a2a as a2a_endpoint
     from fastapi import HTTPException
 
-    _patch_auth(monkeypatch)
+    _patch_auth(monkeypatch, "t1")
     monkeypatch.setattr("app.core.db.get_db", lambda: _FakeDB([]))
 
     async def _call():
         return await a2a_endpoint.get_agent_card(
-            "agent-1", tenant_id="t1", authorization="Bearer test"
+            "agent-1", authorization="Bearer test"
         )
 
     with pytest.raises(HTTPException) as exc_info:
@@ -451,7 +491,7 @@ def test_agent_card_503_when_registry_unreachable(monkeypatch):
     import app.api.endpoints.a2a as a2a_endpoint
     from fastapi import HTTPException
 
-    _patch_auth(monkeypatch)
+    _patch_auth(monkeypatch, "t1")
 
     def _boom():
         raise RuntimeError("MongoDB is not initialized")
@@ -460,7 +500,7 @@ def test_agent_card_503_when_registry_unreachable(monkeypatch):
 
     async def _call():
         return await a2a_endpoint.get_agent_card(
-            "agent-1", tenant_id="t1", authorization="Bearer test"
+            "agent-1", authorization="Bearer test"
         )
 
     with pytest.raises(HTTPException) as exc_info:

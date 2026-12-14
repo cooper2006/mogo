@@ -16,6 +16,16 @@ from pydantic import BaseModel, Field, ConfigDict
 from app.api.deps import get_authenticated_admin
 from app.api.time_utils import utc_iso
 from app.core.config import settings
+from app.core.token_claims import (
+    ADMIN_ACCESS_TOKEN_TYPE,
+    ADMIN_SSO_TICKET_AUDIENCE,
+    ADMIN_SSO_TICKET_ISSUER,
+    ADMIN_SSO_TICKET_TYPE,
+    MFA_PENDING_TOKEN_AUDIENCE,
+    MFA_PENDING_TOKEN_ISSUER,
+    MFA_PENDING_TOKEN_TYPE,
+    PORTAL_SSO_TICKET_TYPE,
+)
 from app.core.db import get_db
 from app.core.security import (
     ABSOLUTE_TIMEOUT_SECONDS,
@@ -24,6 +34,7 @@ from app.core.security import (
     create_refresh_token,
     create_recovery_token,
     decode_access_token,
+    decode_mfa_pending_token,
     decode_refresh_token,
     hash_recovery_token,
     mask_identifier,
@@ -380,6 +391,9 @@ async def _issue_login_response(user: dict[str, Any], tenant_id: str, request: R
                 "mfa_pending": True,
             },
             expires_in_seconds=300,  # 5-minute window for MFA completion
+            token_type=MFA_PENDING_TOKEN_TYPE,
+            issuer=MFA_PENDING_TOKEN_ISSUER,
+            audience=MFA_PENDING_TOKEN_AUDIENCE,
         )
         return {
             "mfaRequired": True,
@@ -482,7 +496,14 @@ def _verify_sso_token(sso_token: str) -> dict[str, Any]:
 
     if not hmac.compare_digest(sig_expected, encoded_signature):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证签名无效")
-
+    if payload.get("typ") != ADMIN_SSO_TICKET_TYPE:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证类型无效")
+    if payload.get("iss") != ADMIN_SSO_TICKET_ISSUER:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证签发方无效")
+    if payload.get("aud") != ADMIN_SSO_TICKET_AUDIENCE:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证受众无效")
+    if payload.get("typ") in {ADMIN_ACCESS_TOKEN_TYPE, PORTAL_SSO_TICKET_TYPE}:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证类型无效")
     expires_at = int(payload.get("exp") or 0)
     if expires_at <= int(time.time()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证已过期，请重新进入")
@@ -517,21 +538,38 @@ async def exchange_sso_token(
     tenant_id = str(subject.get("tenant_id") or "default")
     db = get_db()
 
-    # 一次性幂等：同一 session_id 只能换票一次。
-    already = await db["admin_sessions"].find_one(
-        {"session_id": session_id, "exchanged": True}
-    )
-    if already:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="该 SSO 凭证已使用，请重新进入管理台",
-        )
-
     account = await db["admin_accounts"].find_one({"username": username, "tenant_id": tenant_id})
     if not account or str(account.get("status") or "") != "active":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="该账号不存在或已停用",
+        )
+
+    # 一次性幂等：先用 $setOnInsert 保证票据对应的 session 文档存在，再用
+    # exchanged != True 条件原子领取，消除 check-then-act 并发重放窗口。
+    sessions = db["admin_sessions"]
+    await sessions.update_one(
+        {"session_id": session_id},
+        {
+            "$setOnInsert": {
+                "session_id": session_id,
+                "username": username,
+                "tenant_id": tenant_id,
+                "status": "pending",
+                "created_at": _now(),
+                "exchanged": False,
+            }
+        },
+        upsert=True,
+    )
+    claim = await sessions.update_one(
+        {"session_id": session_id, "exchanged": {"$ne": True}},
+        {"$set": {"exchanged": True, "exchanged_at": _now()}},
+    )
+    if not getattr(claim, "matched_count", 0):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="该 SSO 凭证已使用，请重新进入管理台",
         )
 
     access_token, expires_at, admin_session_id = create_access_token(
@@ -541,15 +579,6 @@ async def exchange_sso_token(
             "org_name": subject.get("org_name") or str(account.get("org_name") or ""),
             "tenant_id": tenant_id,
         }
-    )
-
-    # 标记票据已消费。upsert=True：SSO 票据对应的会话文档由 chat-api 在
-    # 签发时写入，本服务只做消费标记；若文档缺失（例如签发端未注册会话）
-    # 也要留下幂等凭据，否则重放检查会失效。
-    await db["admin_sessions"].update_one(
-        {"session_id": session_id},
-        {"$set": {"exchanged": True, "exchanged_at": _now()}},
-        upsert=True,
     )
     await create_session(
         admin_session_id,
@@ -951,7 +980,7 @@ async def mfa_verify(payload: MfaVerifyRequest, request: Request) -> dict[str, o
     from app.core.db import get_db as _get_db
 
     try:
-        decoded = decode_access_token(payload.token)
+        decoded = decode_mfa_pending_token(payload.token)
     except ValueError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="mfaToken expired or invalid")
 

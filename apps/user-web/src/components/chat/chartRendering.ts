@@ -249,28 +249,38 @@ export async function renderChartBlocks(
 
     try {
       if (renderAsTable) {
-        const container = canvas.parentElement
-        if (container) {
-          const header1 = payload.xField || chatChromeMessages.chartItem[locale]
-          const header2 = payload.yField || chatChromeMessages.chartContent[locale]
-          const rowsHtml = tableRows
-            .map(([a, b]) => `<tr><td class="border border-gray-300 px-3 py-2">${a}</td><td class="border border-gray-300 px-3 py-2">${b}</td></tr>`)
-            .join('')
-          container.innerHTML = `
-            <table class="w-full text-sm border border-gray-300 border-collapse">
-              <thead>
-                <tr>
-                  <th class="border border-gray-300 px-3 py-2 text-left">${header1}</th>
-                  <th class="border border-gray-300 px-3 py-2 text-left">${header2}</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-          `
+          const container = canvas.parentElement
+          if (container) {
+            const header1 = payload.xField || chatChromeMessages.chartItem[locale]
+            const header2 = payload.yField || chatChromeMessages.chartContent[locale]
+            const table = document.createElement('table')
+            table.className = 'w-full text-sm border border-gray-300 border-collapse'
+            const thead = document.createElement('thead')
+            const headerRow = document.createElement('tr')
+            for (const label of [header1, header2]) {
+              const th = document.createElement('th')
+              th.className = 'border border-gray-300 px-3 py-2 text-left'
+              th.textContent = String(label)
+              headerRow.appendChild(th)
+            }
+            thead.appendChild(headerRow)
+            const tbody = document.createElement('tbody')
+            for (const [key, value] of tableRows) {
+              const row = document.createElement('tr')
+              for (const cellValue of [key, value]) {
+                const td = document.createElement('td')
+                td.className = 'border border-gray-300 px-3 py-2'
+                td.textContent = String(cellValue)
+                row.appendChild(td)
+              }
+              tbody.appendChild(row)
+            }
+            table.append(thead, tbody)
+            container.replaceChildren(table)
+          }
+          canvas.dataset.rendered = 'true'
+          continue
         }
-        canvas.dataset.rendered = 'true'
-        continue
-      }
       const resolvedType = type === 'bar' || type === 'line' || type === 'pie' || type === 'scatter' || type === 'sankey'
         ? type
         : 'line'

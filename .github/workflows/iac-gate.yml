@@ -27,9 +27,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          head="${{ github.event.pull_request.head.sha }}"
+          base="${BASE_SHA}"
+          head="${HEAD_SHA}"
           changed=$(gh api \
             "repos/${REPO}/compare/${base}...${head}" \
             --jq '.files[].filename' 2>/dev/null || echo "")
@@ -51,12 +53,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          body="${{ github.event.pull_request.body }}"
+          body="${PR_BODY}"
           # pull_request body 可能为空字符串；用 API 取更稳妥
           if [[ -z "${body}" ]]; then
             body=$(gh api \
-              "repos/${REPO}/pulls/${{ github.event.pull_request.number }}" \
+              "repos/${REPO}/pulls/${PR_NUMBER}" \
               --jq '.body' 2>/dev/null || echo "")
           fi
           declare -A keywords=( [plan]="计划输出" [actual]="实际变更" [table]="Planned output" )

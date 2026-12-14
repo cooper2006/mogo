@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Body, HTTPException
+from fastapi import Body, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -7,6 +7,8 @@ import os
 from typing import Any
 
 from app.api.router import api_router
+from app.api.deps import get_current_platform_admin
+from app.core.tenant_identity import is_platform_tenant_id
 from app.core.config import settings
 from app.core.error_handler import register_error_handlers
 from app.middleware.cors import build_cors_middleware_kwargs
@@ -208,18 +210,31 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
 
     @app.post("/admin/log-level", tags=["system"])
-    async def set_log_level(body: dict = Body(...)) -> dict[str, Any]:
+    async def set_log_level(
+        body: dict = Body(...),
+        _platform_admin: dict = Depends(get_current_platform_admin),
+    ) -> dict[str, Any]:
         """023 T017 / FR-2：运行时切换日志级别。
 
-        仅允许 DEBUG/INFO/WARNING/ERROR/CRITICAL；
-        非法值返回 400，不修改当前级别。
+        仅平台超级管理员可调用；仅允许 DEBUG/INFO/WARNING/ERROR/CRITICAL；
+        非法值返回 400，不修改当前级别。生产档位禁止切到 DEBUG。
         """
+        if not is_platform_tenant_id(str(_platform_admin.get("tenant_id", ""))):
+            raise HTTPException(
+                status_code=403,
+                detail="Platform administrator privileges are required",
+            )
         level = str(body.get("level", "")).upper()
         valid = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
         if level not in valid:
             raise HTTPException(
                 status_code=400,
                 detail=f"invalid log level '{level}'; must be one of {sorted(valid)}",
+            )
+        if level == "DEBUG" and resolve_runtime_profile() == "prod":
+            raise HTTPException(
+                status_code=403,
+                detail="debug logging is disabled in production",
             )
         import logging as _logging
         _logging.getLogger().setLevel(level)

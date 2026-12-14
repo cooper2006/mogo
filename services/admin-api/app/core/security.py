@@ -9,6 +9,17 @@ import time
 import uuid
 
 from app.core.config import settings
+from app.core.token_claims import (
+    ADMIN_ACCESS_TOKEN_AUDIENCE,
+    ADMIN_ACCESS_TOKEN_ISSUER,
+    ADMIN_ACCESS_TOKEN_TYPE,
+    MFA_PENDING_TOKEN_AUDIENCE,
+    MFA_PENDING_TOKEN_ISSUER,
+    MFA_PENDING_TOKEN_TYPE,
+    REFRESH_TOKEN_AUDIENCE,
+    REFRESH_TOKEN_ISSUER,
+    REFRESH_TOKEN_TYPE,
+)
 
 # QF-350: refresh token TTL (14 days)
 REFRESH_TOKEN_TTL_SECONDS = 14 * 24 * 3600
@@ -37,7 +48,14 @@ def verify_password(password: str, password_hash: str, salt: str) -> bool:
     return secrets.compare_digest(computed_hash, password_hash)
 
 
-def create_access_token(subject: dict[str, object], expires_in_seconds: int | None = None) -> tuple[str, int, str]:
+def create_access_token(
+    subject: dict[str, object],
+    expires_in_seconds: int | None = None,
+    *,
+    token_type: str = ADMIN_ACCESS_TOKEN_TYPE,
+    issuer: str = ADMIN_ACCESS_TOKEN_ISSUER,
+    audience: str = ADMIN_ACCESS_TOKEN_AUDIENCE,
+) -> tuple[str, int, str]:
     expires_at = int(time.time()) + int(expires_in_seconds or settings.access_token_ttl_seconds)
     session_id = str(uuid.uuid4())
     payload = {
@@ -46,6 +64,9 @@ def create_access_token(subject: dict[str, object], expires_in_seconds: int | No
             "session_id": session_id,
         },
         "exp": expires_at,
+        "typ": token_type,
+        "iss": issuer,
+        "aud": audience,
     }
     encoded_payload = base64.urlsafe_b64encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -59,7 +80,8 @@ def create_access_token(subject: dict[str, object], expires_in_seconds: int | No
     return f"{encoded_payload}.{encoded_signature}", expires_at, session_id
 
 
-def decode_access_token(token: str) -> dict[str, object]:
+def _decode_signed_payload(token: str) -> dict[str, object]:
+    """验证 HMAC 签名与过期时间，不假定令牌用途。"""
     try:
         encoded_payload, encoded_signature = token.split(".", 1)
     except ValueError as exc:
@@ -78,6 +100,32 @@ def decode_access_token(token: str) -> dict[str, object]:
     payload = json.loads(payload_raw)
     if int(payload.get("exp", 0)) < int(time.time()):
         raise ValueError("Token expired")
+    return payload
+
+
+def decode_access_token(token: str) -> dict[str, object]:
+    payload = _decode_signed_payload(token)
+    if payload.get("typ") != ADMIN_ACCESS_TOKEN_TYPE:
+        raise ValueError("Invalid token type")
+    if payload.get("iss") != ADMIN_ACCESS_TOKEN_ISSUER:
+        raise ValueError("Invalid token issuer")
+    if payload.get("aud") != ADMIN_ACCESS_TOKEN_AUDIENCE:
+        raise ValueError("Invalid token audience")
+    return payload
+
+
+def decode_mfa_pending_token(token: str) -> dict[str, object]:
+    """Decode a short-lived MFA challenge token; access tokens are rejected."""
+    payload = _decode_signed_payload(token)
+    if payload.get("typ") != MFA_PENDING_TOKEN_TYPE:
+        raise ValueError("Invalid token type")
+    if payload.get("iss") != MFA_PENDING_TOKEN_ISSUER:
+        raise ValueError("Invalid token issuer")
+    if payload.get("aud") != MFA_PENDING_TOKEN_AUDIENCE:
+        raise ValueError("Invalid token audience")
+    subject = payload.get("sub")
+    if not isinstance(subject, dict) or not subject.get("mfa_pending"):
+        raise ValueError("Invalid mfaToken")
     return payload
 
 
@@ -116,7 +164,9 @@ def create_refresh_token(
         "exp": expires_at,
         "jti": token_id,
         "fid": fam,
-        "typ": "refresh",
+        "typ": REFRESH_TOKEN_TYPE,
+        "iss": REFRESH_TOKEN_ISSUER,
+        "aud": REFRESH_TOKEN_AUDIENCE,
     }
     encoded_payload = base64.urlsafe_b64encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -132,9 +182,13 @@ def create_refresh_token(
 
 def decode_refresh_token(token: str) -> dict[str, object]:
     """Decode and validate a refresh token."""
-    payload = decode_access_token(token)
-    if str(payload.get("typ")) != "refresh":
+    payload = _decode_signed_payload(token)
+    if str(payload.get("typ")) != REFRESH_TOKEN_TYPE:
         raise ValueError("Not a refresh token")
+    if payload.get("iss") != REFRESH_TOKEN_ISSUER:
+        raise ValueError("Invalid refresh token issuer")
+    if payload.get("aud") != REFRESH_TOKEN_AUDIENCE:
+        raise ValueError("Invalid refresh token audience")
     if not payload.get("jti"):
         raise ValueError("Missing token ID")
     if not payload.get("fid"):
@@ -197,9 +251,12 @@ def constant_time_bool(condition: bool) -> bool:
 
     QF-357: register/recover endpoints must not leak account existence.
     """
-    # Use hmac.compare_digest to prevent timing attacks.
-    # Convert bool to a constant-length comparison.
-    return hmac.compare_digest(b"1" if condition else b"0", b"1" if condition else b"0")
+    # compare_digest itself is constant-time; the compared bytes must not be
+    # produced by a Python conditional on the secret-dependent condition.
+    return hmac.compare_digest(
+        int(bool(condition)).to_bytes(1, "big"),
+        b"\x01",
+    )
 
 
 def constant_time_equals(candidate: str, expected: str) -> bool:

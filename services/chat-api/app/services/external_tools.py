@@ -28,6 +28,7 @@ from app.services.external_tool_limits import MCP_ENABLED_TOOL_LIMIT, enabled_mc
 from app.services.http_proxy_policy import should_trust_environment_proxy
 from app.services.mcp_call_result import build_mcp_call_outcome
 from app.services.mcp_streamable_http import StreamableHttpMcpClient
+from app.services.outbound_url_policy import request_with_outbound_policy
 
 
 TOOL_TYPES = {"http", "mcp"}
@@ -695,10 +696,17 @@ class ExternalToolService:
         body = resolved.get("body")
         async with httpx.AsyncClient(
             timeout=timeout,
-            follow_redirects=True,
+            follow_redirects=False,
             trust_env=should_trust_environment_proxy(url),
         ) as client:
-            response = await client.request(method, url, params=query or None, json=body if body not in ("", None) else None, headers=headers)
+            response = await request_with_outbound_policy(
+                client,
+                method,
+                url,
+                params=query or None,
+                json=body if body not in ("", None) else None,
+                headers=headers,
+            )
         content_type = response.headers.get("content-type", "")
         try:
             parsed_body: Any = response.json() if "json" in content_type else response.text
@@ -735,10 +743,16 @@ class ExternalToolService:
         }
         async with httpx.AsyncClient(
             timeout=timeout,
-            follow_redirects=True,
+            follow_redirects=False,
             trust_env=should_trust_environment_proxy(gateway_url),
         ) as client:
-            response = await client.post(gateway_url, json=payload, headers=resolved.get("headers") or None)
+            response = await request_with_outbound_policy(
+                client,
+                "POST",
+                gateway_url,
+                json=payload,
+                headers=resolved.get("headers") or None,
+            )
         content_type = response.headers.get("content-type", "")
         try:
             parsed_body: Any = response.json() if "json" in content_type else response.text

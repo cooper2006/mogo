@@ -15,6 +15,7 @@ def test_proxy_policy_keeps_remote_proxy_and_bypasses_loopback():
 
 
 def test_direct_http_tool_reaches_loopback_despite_system_proxy(monkeypatch):
+    monkeypatch.setenv("MOGO_ALLOW_PRIVATE_OUTBOUND", "1")
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             body = json.dumps({"marker": "MVO-HTTP-1028"}).encode()

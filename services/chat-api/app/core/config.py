@@ -1,6 +1,7 @@
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 from functools import lru_cache
+import hmac
 import os
 from pathlib import Path
 from app.core.sandbox_env import sandbox_env
@@ -353,6 +354,37 @@ class Settings(BaseSettings):
                 return True
         return value
 
+    def enforce_production_portal_sso_secret(self) -> None:
+        """生产环境强制门户 SSO 票据密钥独立；需在 secret-file 回退后调用。"""
+        if str(self.APP_ENV or "").strip().lower() not in {"prod", "production"}:
+            return
+        portal_secret = str(getattr(self, "PORTAL_SSO_SECRET", "") or "")
+        if not portal_secret:
+            raise ValueError("PORTAL_SSO_SECRET must be configured in production")
+        for name, value in (
+            ("END_USER_AUTH_SECRET", self.END_USER_AUTH_SECRET),
+            ("ASKAI_ADMIN_JWT_SECRET", self.ASKAI_ADMIN_JWT_SECRET),
+        ):
+            if value and hmac.compare_digest(portal_secret, str(value)):
+                raise ValueError(
+                    f"PORTAL_SSO_SECRET must not equal {name} in production"
+                )
+
+    @model_validator(mode="after")
+    def _reject_explicit_portal_sso_secret_collision(self):
+        # 直接构造 Settings 时只拦截「显式配置复用」；空值与 secret-file 回退
+        # 顺序由 get_settings() 中的 enforce_production_portal_sso_secret() 统一兜底。
+        if str(self.APP_ENV or "").strip().lower() in {"prod", "production"}:
+            portal_secret = str(getattr(self, "PORTAL_SSO_SECRET", "") or "")
+            if portal_secret and portal_secret != str(self.END_USER_AUTH_SECRET or ""):
+                if self.ASKAI_ADMIN_JWT_SECRET and hmac.compare_digest(
+                    portal_secret, str(self.ASKAI_ADMIN_JWT_SECRET)
+                ):
+                    raise ValueError(
+                        "PORTAL_SSO_SECRET must not equal ASKAI_ADMIN_JWT_SECRET in production"
+                    )
+        return self
+
     def allowed_origins_list(self) -> list[str]:
         return [
             origin.strip()
@@ -449,15 +481,37 @@ MAX_END_USER_TOKEN_TTL_SECONDS = 3600
 def get_settings():
     """返回进程级单例配置；首次调用即启动校验（超过 1h TTL 告警）。"""
     s = Settings()
+@lru_cache()
+def get_settings():
+    """返回进程级单例配置；首次调用即启动校验（超过 1h TTL 告警）。"""
+    s = Settings()
     # Fix for Docker seccomp filtering environment variables
     # Read all secrets from file as fallback when env vars are unavailable
-    if not s.ADMIN_BACKEND_SERVICE_TOKEN or not s.END_USER_AUTH_SECRET:
+    if (
+        not s.ADMIN_BACKEND_SERVICE_TOKEN
+        or not s.END_USER_AUTH_SECRET
+        or not s.ASKAI_ADMIN_JWT_SECRET
+        or not s.PORTAL_SSO_SECRET
+    ):
         from_file = _read_secret_file()
         if from_file:
             if not s.ADMIN_BACKEND_SERVICE_TOKEN:
                 s.ADMIN_BACKEND_SERVICE_TOKEN = from_file.get("ADMIN_BACKEND_SERVICE_TOKEN", "")
             if not s.END_USER_AUTH_SECRET:
                 s.END_USER_AUTH_SECRET = from_file.get("END_USER_AUTH_SECRET", "")
+            if not s.ASKAI_ADMIN_JWT_SECRET:
+                s.ASKAI_ADMIN_JWT_SECRET = from_file.get("ASKAI_ADMIN_JWT_SECRET", "")
+            file_portal_secret = from_file.get("PORTAL_SSO_SECRET", "")
+            # 字段校验器把空值回退到 END_USER_AUTH_SECRET；若文件提供了独立密钥，
+            # 必须在生产隔离校验前覆盖这个回退值。
+            if file_portal_secret and (
+                not s.PORTAL_SSO_SECRET
+                or s.PORTAL_SSO_SECRET == s.END_USER_AUTH_SECRET
+            ):
+                s.PORTAL_SSO_SECRET = file_portal_secret
+    # 生产隔离校验必须在所有回退之后执行，否则 secret-file 中独立配置的
+    # 门户 SSO 密钥会被误判为缺失或与 END_USER_AUTH_SECRET 相同。
+    s.enforce_production_portal_sso_secret()
     if s.END_USER_AUTH_TOKEN_TTL_SECONDS > MAX_END_USER_TOKEN_TTL_SECONDS:
         import logging
 

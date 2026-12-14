@@ -23,6 +23,14 @@ import pytest
 from app.api.routes import auth as auth_routes
 from app.api.routes.auth import SSOExchangeRequest, _verify_sso_token
 from fastapi import HTTPException
+from app.core.security import decode_access_token
+from app.core.token_claims import (
+    ADMIN_ACCESS_TOKEN_TYPE,
+    ADMIN_SSO_TICKET_AUDIENCE,
+    ADMIN_SSO_TICKET_ISSUER,
+    ADMIN_SSO_TICKET_TYPE,
+    PORTAL_SSO_TICKET_TYPE,
+)
 
 
 FIXED_NOW = 1_700_000_000.0
@@ -42,12 +50,15 @@ def _b64decode(raw: str) -> bytes:
 def _sign_sso_token(
     *,
     username: str = USERNAME,
+    secret: str = SECRET,
     tenant_id: str = TENANT,
     session_id: str = "sso-sess-1",
     role_name: str = "租户管理员",
     org_name: str = "测试组织",
     expires_at: int = int(FIXED_NOW) + 60,
-    secret: str = SECRET,
+    token_type: str = ADMIN_SSO_TICKET_TYPE,
+    issuer: str = ADMIN_SSO_TICKET_ISSUER,
+    audience: str = ADMIN_SSO_TICKET_AUDIENCE,
 ) -> str:
     """按 chat-api `_create_admin_token` 的格式签一枚 SSO 票据。"""
     payload = {
@@ -59,6 +70,9 @@ def _sign_sso_token(
             "session_id": session_id,
         },
         "exp": expires_at,
+        "typ": token_type,
+        "iss": issuer,
+        "aud": audience,
     }
     encoded_payload = _b64encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -86,6 +100,13 @@ def _matches(doc: dict, query: dict) -> bool:
     return True
 
 
+class _UpdateResult:
+    def __init__(self, matched_count: int = 0, upserted_count: int = 0) -> None:
+        self.matched_count = matched_count
+        self.upserted_count = upserted_count
+        self.modified_count = matched_count
+
+
 class FakeCollection:
     def __init__(self, name: str) -> None:
         self.name = name
@@ -100,15 +121,22 @@ class FakeCollection:
     async def insert_one(self, doc: dict) -> None:
         self.docs.append(dict(doc))
 
-    async def update_one(self, query: dict, update: dict, upsert: bool = False) -> None:
+    async def update_one(self, query, update, upsert=False):
         for doc in self.docs:
             if _matches(doc, query or {}):
                 doc.update(update.get("$set", {}))
-                return
+                return _UpdateResult(matched_count=1)
         if upsert:
-            merged = dict(query)
+            merged = {
+                k: v
+                for k, v in (query or {}).items()
+                if not isinstance(v, dict)
+            }
+            merged.update(update.get("$setOnInsert", {}))
             merged.update(update.get("$set", {}))
             self.docs.append(merged)
+            return _UpdateResult(upserted_count=1)
+        return _UpdateResult()
 
     async def update_many(self, query: dict, update: dict, upsert: bool = False) -> None:
         for doc in self.docs:
@@ -219,7 +247,13 @@ def test_verify_rejects_malformed_token(aligned_secret, token: str) -> None:
 
 def test_verify_rejects_missing_session_id(aligned_secret) -> None:
     """票据里没有 session_id 时无法做一次性幂等，必须拒绝。"""
-    payload = {"sub": {"username": USERNAME, "tenant_id": TENANT}, "exp": int(FIXED_NOW) + 60}
+    payload = {
+        "sub": {"username": USERNAME, "tenant_id": TENANT},
+        "exp": int(FIXED_NOW) + 60,
+        "typ": ADMIN_SSO_TICKET_TYPE,
+        "iss": ADMIN_SSO_TICKET_ISSUER,
+        "aud": ADMIN_SSO_TICKET_AUDIENCE,
+    }
     encoded = _b64encode(json.dumps(payload, separators=(",", ":")).encode())
     sig = _b64encode(
         hmac.new(SECRET.encode(), encoded.encode(), hashlib.sha256).digest()
@@ -228,11 +262,74 @@ def test_verify_rejects_missing_session_id(aligned_secret) -> None:
         _verify_sso_token(f"{encoded}.{sig}")
 
 
+
+@pytest.mark.parametrize(
+    "claims",
+    [
+        pytest.param(
+            {
+                "token_type": ADMIN_ACCESS_TOKEN_TYPE,
+                "issuer": ADMIN_SSO_TICKET_ISSUER,
+                "audience": ADMIN_SSO_TICKET_AUDIENCE,
+            },
+            id="wrong-type",
+        ),
+        pytest.param(
+            {
+                "token_type": ADMIN_SSO_TICKET_TYPE,
+                "issuer": "evil-issuer",
+                "audience": ADMIN_SSO_TICKET_AUDIENCE,
+            },
+            id="wrong-issuer",
+        ),
+        pytest.param(
+            {
+                "token_type": ADMIN_SSO_TICKET_TYPE,
+                "issuer": ADMIN_SSO_TICKET_ISSUER,
+                "audience": "evil-audience",
+            },
+            id="wrong-audience",
+        ),
+        pytest.param(
+            {
+                "token_type": PORTAL_SSO_TICKET_TYPE,
+                "issuer": ADMIN_SSO_TICKET_ISSUER,
+                "audience": ADMIN_SSO_TICKET_AUDIENCE,
+            },
+            id="portal-ticket-as-admin-ticket",
+        ),
+    ],
+)
+def test_verify_rejects_wrong_token_claims(aligned_secret, fixed_clock, claims) -> None:
+    token = _sign_sso_token(**claims)
+    with pytest.raises(HTTPException) as excinfo:
+        _verify_sso_token(token)
+    assert excinfo.value.status_code == 401
+
+
+
+
+def test_verify_rejects_token_without_claims(aligned_secret, fixed_clock) -> None:
+    payload = {
+        "sub": {"username": USERNAME, "tenant_id": TENANT, "session_id": "sso-sess-1"},
+        "exp": int(FIXED_NOW) + 60,
+    }
+    encoded = _b64encode(json.dumps(payload, separators=(",", ":")).encode())
+    signature = _b64encode(
+        hmac.new(SECRET.encode(), encoded.encode(), hashlib.sha256).digest()
+    )
+    with pytest.raises(HTTPException) as excinfo:
+        _verify_sso_token(f"{encoded}.{signature}")
+    assert excinfo.value.status_code == 401
+def test_access_token_decoder_rejects_sso_ticket(aligned_secret, fixed_clock) -> None:
+    """SSO 票据即使签名正确，也不能作为管理端 access token 使用。"""
+    ticket = _sign_sso_token()
+    with pytest.raises(ValueError, match="Invalid token type"):
+        decode_access_token(ticket)
+
+
 # ---------------------------------------------------------------------------
 # POST /auth/sso/exchange
-# ---------------------------------------------------------------------------
-
-
 def test_exchange_issues_admin_token_and_registers_session(
     fake_db, aligned_secret, fixed_clock
 ) -> None:

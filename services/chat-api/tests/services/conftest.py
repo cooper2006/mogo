@@ -1,6 +1,7 @@
 """In-memory GridFS stand-in for Skill service tests with fake Mongo collections."""
 
 from __future__ import annotations
+import socket
 
 import io
 
@@ -39,3 +40,18 @@ def skill_gridfs(monkeypatch):
     from app.services.skill_packages import archive_store
 
     monkeypatch.setattr(archive_store, 'AsyncIOMotorGridFSBucket', FakeGridFSBucket)
+
+
+@pytest.fixture(autouse=True)
+def _resolve_reserved_test_hosts(monkeypatch):
+    """Give RFC 6761 .test names a public DNS answer for MockTransport tests."""
+    original = socket.getaddrinfo
+
+    def fake_getaddrinfo(host, port, *args, **kwargs):
+        if isinstance(host, str) and host.lower().endswith(".test"):
+            return [
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))
+            ]
+        return original(host, port, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)

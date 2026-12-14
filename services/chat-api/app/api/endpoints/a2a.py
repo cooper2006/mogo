@@ -14,7 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Header, HTTPException
 
-from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
+from app.core.tenant import add_tenant_scope, resolve_tenant_id
 
 from app.a2a.protocol import (
     JsonRpcError,
@@ -36,7 +36,6 @@ _lifecycle = TaskLifecycle()
 @router.get("/agents/{agent_id}/card")
 async def get_agent_card(
     agent_id: str,
-    tenant_id: str = DEFAULT_TENANT_ID,
     authorization: str = Header(default=""),
 ) -> dict[str, Any]:
     """Return the A2A AgentCard for an agent (FR-1 / FR-8 / FR-12).
@@ -50,11 +49,14 @@ async def get_agent_card(
     from app.a2a.agent_card import build_agent_card
     from app.core.db import get_db
 
-    await _resolve_session_user(authorization)
+    identity = await _resolve_session_user(authorization)
+    caller_tenant_id = resolve_tenant_id(dict(identity or {}).get("tenant_id"))
 
     try:
         db = get_db()
-        rows = await db["capability_assets"].find({"a2a_exposed": True}).to_list(length=500)
+        rows = await db["capability_assets"].find(
+            add_tenant_scope({"a2a_exposed": True}, caller_tenant_id)
+        ).to_list(length=500)
     except Exception:
         raise HTTPException(status_code=503, detail="capability_registry_unavailable")
 
@@ -73,7 +75,7 @@ async def get_agent_card(
     card = build_agent_card(
         agent_id=agent_id,
         name=str(agent_id),
-        tenant_id=tenant_id,
+        tenant_id=caller_tenant_id,
         capabilities=skills,
         a2a_exposed=True,
     )

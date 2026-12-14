@@ -24,6 +24,11 @@ import uuid
 from typing import Any
 
 from app.core.config import get_settings
+from app.core.token_claims import (
+    PORTAL_SSO_TICKET_AUDIENCE,
+    PORTAL_SSO_TICKET_ISSUER,
+    PORTAL_SSO_TICKET_TYPE,
+)
 
 #: 029：票据只用于一次性 POST 换票，窗口固定 60 秒（与 022 admin_sso 保持一致）。
 PORTAL_SSO_TOKEN_TTL_SECONDS = 60
@@ -62,7 +67,13 @@ def create_portal_ticket(
         "tenant_id": str(tenant_id or ""),
         "session_id": session_id,
     }
-    payload = {"sub": subject, "exp": expires_at}
+    payload = {
+        "sub": subject,
+        "exp": expires_at,
+        "typ": PORTAL_SSO_TICKET_TYPE,
+        "iss": PORTAL_SSO_TICKET_ISSUER,
+        "aud": PORTAL_SSO_TICKET_AUDIENCE,
+    }
     encoded_payload = _b64url_encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     )
@@ -111,7 +122,12 @@ def verify_portal_ticket(secret: str, token: str) -> dict[str, Any]:
         raise PortalTicketInvalid("missing_exp")
     if int(time.time()) >= int(exp):
         raise PortalTicketInvalid("expired")
-
+    if payload.get("typ") != PORTAL_SSO_TICKET_TYPE:
+        raise PortalTicketInvalid("invalid_type")
+    if payload.get("iss") != PORTAL_SSO_TICKET_ISSUER:
+        raise PortalTicketInvalid("invalid_issuer")
+    if payload.get("aud") != PORTAL_SSO_TICKET_AUDIENCE:
+        raise PortalTicketInvalid("invalid_audience")
     sub = payload.get("sub")
     if not isinstance(sub, dict) or not sub.get("user_id"):
         raise PortalTicketInvalid("missing_subject")
