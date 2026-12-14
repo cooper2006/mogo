@@ -3,7 +3,7 @@ import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NTag, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import AuditDetailDrawer from './AuditDetailDrawer.vue';
 import { fetchSystemAuditLogs, fetchSystemAuditOverview, type AuditCategory, type SystemAuditLog, type SystemAuditOverview } from '@/api/systemAudit';

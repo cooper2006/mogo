@@ -14,7 +14,16 @@ export default defineConfig({
             '@': fileURLToPath(new URL('./src', import.meta.url)),
             '@mogo-product-extension': configuredProductExtension || communityProductExtension,
             '@mogo-user-web': fileURLToPath(new URL('./src', import.meta.url)),
+            // 双端共享源码：packages/shared-ui 为唯一数据源，改这里两端同时生效。
+            '@mogo/shared-ui': fileURLToPath(new URL('../../packages/shared-ui/src', import.meta.url)),
             'vue': fileURLToPath(new URL('./node_modules/vue', import.meta.url)),
+            // 共享组件从 packages/ 引入的编辑器依赖：显式指向本 app 的 node_modules
+            // （从 packages/ 目录向上找不到 apps/*/node_modules）。
+            'codemirror': fileURLToPath(new URL('./node_modules/codemirror', import.meta.url)),
+            '@codemirror/state': fileURLToPath(new URL('./node_modules/@codemirror/state', import.meta.url)),
+            '@codemirror/commands': fileURLToPath(new URL('./node_modules/@codemirror/commands', import.meta.url)),
+            '@codemirror/view': fileURLToPath(new URL('./node_modules/@codemirror/view', import.meta.url)),
+            '@codemirror/lang-python': fileURLToPath(new URL('./node_modules/@codemirror/lang-python', import.meta.url)),
             'naive-ui': fileURLToPath(new URL('./node_modules/naive-ui', import.meta.url)),
             'axios': fileURLToPath(new URL('./node_modules/axios', import.meta.url)),
         },

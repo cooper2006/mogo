@@ -4,7 +4,7 @@ import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NSpace, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import RoleCapabilityEditor from './RoleCapabilityEditor.vue';

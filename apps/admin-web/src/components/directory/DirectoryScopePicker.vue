@@ -65,7 +65,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { TreeOption } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { fetchScopeDepartments, fetchScopeUsers, type DirectoryScope, type ScopeDepartment, type ScopeUser } from '@/api/directoryScope';
 import { t } from '@/composables/i18n';
 

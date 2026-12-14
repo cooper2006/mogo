@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { NAlert, NTable, useMessage } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { fetchInviteMembers, type InviteHistoryItem, type InviteMemberItem } from '@/api/directory';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { t } from '@/composables/i18n';

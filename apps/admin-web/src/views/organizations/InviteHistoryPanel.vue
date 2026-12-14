@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { fetchOrgInviteHistory, revokeOrgInvite, type InviteHistoryItem } from '@/api/directory';
 import { t } from '@/composables/i18n';
 import InviteHistoryRow from './InviteHistoryRow.vue';

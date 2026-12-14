@@ -2,9 +2,9 @@
 /* The model trigger has a unique upstream class. Target that button itself:
    layout- or open-state selectors stopped matching when the menu changed. */
 html.platform-desktop.theme-dark .app-shell .composer-card button[class*="hover:bg-slate-100"] {
-  color: #e2edfc !important;
-  background-color: #233b59 !important;
-  border: 1px solid #4a6688 !important;
+  color: var(--mg-win-text-e2edfc) !important;
+  background-color: var(--mg-win-surface-233b59) !important;
+  border: 1px solid var(--mg-win-line-4a6688) !important;
   border-radius: 9px !important;
   min-height: 32px !important;
   padding-inline: 11px !important;
@@ -13,54 +13,54 @@ html.platform-desktop.theme-dark .app-shell .composer-card button[class*="hover:
 
 html.platform-desktop.theme-dark .app-shell .composer-card button[class*="hover:bg-slate-100"]:hover,
 html.platform-desktop.theme-dark .app-shell .composer-card button[class*="hover:bg-slate-100"]:focus-visible {
-  color: #fff !important;
-  background-color: #2d4d74 !important;
-  border-color: #79a8e7 !important;
+  color: var(--mg-win-text-fff) !important;
+  background-color: var(--mg-win-surface-2d4d74) !important;
+  border-color: var(--mg-win-line-79a8e7) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card button[class*="hover:bg-slate-100"] svg {
-  color: #b5cdec !important;
+  color: var(--mg-win-text-b5cdec) !important;
 }
 
 /* The leftmost composer footer control is the attachment (+) menu. Keep these
    selectors away from the model picker on the right. */
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > button {
-  color: #b5cdec !important;
+  color: var(--mg-win-text-b5cdec) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > button:hover,
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > button:focus-visible {
-  color: #f1f6ff !important;
-  background: #2b4668 !important;
+  color: var(--mg-win-text-f1f6ff) !important;
+  background: var(--mg-win-surface-2b4668) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > .absolute {
   z-index: 50;
-  background: #1b2b42 !important;
-  border-color: #46607f !important;
+  background: var(--mg-win-surface-1b2b42) !important;
+  border-color: var(--mg-win-line-46607f) !important;
   box-shadow: 0 18px 42px rgba(0, 0, 0, .4) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > .absolute > button {
-  color: #e2edfc !important;
+  color: var(--mg-win-text-e2edfc) !important;
   background: transparent !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > .absolute > button:hover,
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > .absolute > button:focus-visible {
-  color: #fff !important;
-  background: #2b4d76 !important;
+  color: var(--mg-win-text-fff) !important;
+  background: var(--mg-win-surface-2b4d76) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .composer-footer > .relative:first-child > .absolute > button[aria-pressed="true"] {
-  color: #c5ddff !important;
-  background: #25466f !important;
+  color: var(--mg-win-text-c5ddff) !important;
+  background: var(--mg-win-surface-25466f) !important;
 }
 
 html.platform-windows:not(.theme-dark) .app-shell .composer-card button[class*="hover:bg-slate-100"] {
-  color: #24476e !important;
-  background-color: #eaf2fc !important;
-  border: 1px solid #c5d8ef !important;
+  color: var(--mg-win-text-24476e) !important;
+  background-color: var(--mg-win-surface-eaf2fc) !important;
+  border: 1px solid var(--mg-win-line-c5d8ef) !important;
   border-radius: 9px !important;
   min-height: 32px !important;
   padding-inline: 11px !important;
@@ -68,22 +68,22 @@ html.platform-windows:not(.theme-dark) .app-shell .composer-card button[class*="
 
 html.platform-windows:not(.theme-dark) .app-shell .composer-card button[class*="hover:bg-slate-100"]:hover,
 html.platform-windows:not(.theme-dark) .app-shell .composer-card button[class*="hover:bg-slate-100"]:focus-visible {
-  color: #173c69 !important;
-  background-color: #dceafd !important;
-  border-color: #9bbce5 !important;
+  color: var(--mg-win-text-173c69) !important;
+  background-color: var(--mg-win-surface-dceafd) !important;
+  border-color: var(--mg-win-line-9bbce5) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 {
-  background: #1b2940 !important;
-  border-color: #3b5271 !important;
+  background: var(--mg-win-surface-1b2940) !important;
+  border-color: var(--mg-win-line-3b5271) !important;
   box-shadow: 0 18px 46px rgba(0, 0, 0, .38) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 > button,
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 > button:hover,
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 > button:focus-visible {
-  color: #e5eefb !important;
-  background: #1b2940 !important;
+  color: var(--mg-win-text-e5eefb) !important;
+  background: var(--mg-win-surface-1b2940) !important;
   border-color: transparent !important;
 }
 
@@ -91,16 +91,16 @@ html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 > button.bg-blue-50\/80,
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 > button[aria-selected="true"],
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 > button:has(> svg) {
-  background: #284669 !important;
+  background: var(--mg-win-surface-284669) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 .text-slate-900,
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 .text-slate-800 {
-  color: #f2f6ff !important;
+  color: var(--mg-win-text-f2f6ff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-card .relative.min-w-0 > .absolute.bottom-9 .text-slate-500 {
-  color: #b4c6dd !important;
+  color: var(--mg-win-text-b4c6dd) !important;
 }
 
 /* Keep the rounded outline fixed; only its highlighted segment travels along
@@ -111,7 +111,7 @@ html.platform-desktop.theme-dark .app-shell .composer-action__ring {
 }
 
 html.platform-desktop.theme-dark .app-shell .composer-action__ring-dash {
-  stroke: #72a9fa !important;
+  stroke: var(--mg-win-line-72a9fa) !important;
   stroke-dasharray: 28 72 !important;
   animation: windows-composer-ring-track 1.4s linear infinite !important;
   animation-duration: 1.4s !important;
@@ -119,7 +119,7 @@ html.platform-desktop.theme-dark .app-shell .composer-action__ring-dash {
 }
 
 html.platform-windows:not(.theme-dark) .app-shell .composer-action__ring-dash {
-  stroke: #2563eb !important;
+  stroke: var(--mg-win-line-2563eb) !important;
 }
 
 @keyframes windows-composer-ring-track {

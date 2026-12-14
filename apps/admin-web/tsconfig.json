@@ -8,7 +8,12 @@
     "paths": {
       "@/*": ["src/*"],
       "@mogo-admin-product-extension": ["src/product/community.ts"],
-      "@mogo-admin-web/*": ["src/*"]
+      "@mogo-admin-web/*": ["src/*"],
+      "@mogo/shared-ui/*": ["../../packages/shared-ui/src/*"],
+      "vue": ["node_modules/vue"],
+      "naive-ui": ["node_modules/naive-ui"],
+      "codemirror": ["node_modules/codemirror"],
+      "@codemirror/*": ["node_modules/@codemirror/*"]
     },
     "strict": true,
     "jsx": "preserve",
@@ -19,7 +24,7 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "../../packages/shared-ui/src/**/*.vue", "../../packages/shared-ui/src/**/*.ts"],
   "references": [
     {
       "path": "./tsconfig.node.json"

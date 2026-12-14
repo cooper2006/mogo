@@ -107,17 +107,17 @@ IMAGES = (
     ),
     ImageDefinition(
         suffix="user-web",
-        context="apps/user-web",
+        context=".",
         dockerfile="apps/user-web/Dockerfile.prod",
         build_args="VITE_ADMIN_WEB_URL=/admin/",
-        inputs=("apps/user-web/**",),
+        inputs=("apps/user-web/**", "packages/shared-ui/**"),
     ),
     ImageDefinition(
         suffix="admin-web",
-        context="apps/admin-web",
+        context=".",
         dockerfile="apps/admin-web/Dockerfile",
         build_args="VITE_BASE_PATH=/admin/\nVITE_ADMIN_API_BASE_URL=/admin-api",
-        inputs=("apps/admin-web/**",),
+        inputs=("apps/admin-web/**", "packages/shared-ui/**"),
     ),
     ImageDefinition(
         suffix="gateway",

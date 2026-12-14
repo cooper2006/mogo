@@ -4,7 +4,7 @@
 # 290 秒（user-web 原构建 7m57s 的主要来源）。前置到本阶段后按内容寻址缓存，
 # bundle 不变即复用解包结果，主阶段只读不写。
 FROM node:24-bookworm-slim AS offline-bundles
-COPY pnpm-store-bundle.tar.gz /tmp/bundles/
+COPY apps/user-web/pnpm-store-bundle.tar.gz /tmp/bundles/
 RUN set -eux; \
     mkdir -p /out/pnpm; \
     tar -xzf /tmp/bundles/pnpm-store-bundle.tar.gz -C /out/pnpm 2>/dev/null || true; \
@@ -22,7 +22,7 @@ ARG PNPM_VERSION=12.14.0
 ENV VITE_ADMIN_WEB_URL=$VITE_ADMIN_WEB_URL \
     MOGO_NPM_REGISTRY=${MOGO_NPM_REGISTRY}
 
-COPY package.json pnpm*.yaml* ./
+COPY apps/user-web/package.json apps/user-web/pnpm*.yaml* ./
 
 # The official Node image ships npm plus a dormant corepack — `pnpm` is NOT on
 # PATH, so it has to be installed explicitly or the build dies at
@@ -78,7 +78,9 @@ RUN --mount=type=cache,target=/pnpm-store,sharing=locked \
         fi; \
     fi
 
-COPY . .
+# Build context is the repo root (shared-ui source lives in packages/).
+COPY apps/user-web/ ./
+COPY packages/ ./packages/
 # Cross-arch linux/amd64 builds on Apple Silicon run through QEMU, where
 # esbuild's Go runtime dies in runtime/lfstack.go with
 # `fatal error: lfstack.push` (a tagged pointer is sign-extended incorrectly
@@ -108,13 +110,13 @@ RUN if [ -n "${MOGO_SECURITY_REFRESH}" ] && [ "${MOGO_SECURITY_REFRESH}" != "fal
     fi
 
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/user-web/nginx.conf /etc/nginx/conf.d/default.conf
 # Non-root master: the stock main config runs `user nginx;` and writes its pid
 # file to /var/run, both of which need root. Use the trimmed variant instead.
 # Without it the container cannot start under the Compose hardening
 # (`read_only` + `cap_drop: ALL`): nginx fails with
 # `chown("/var/cache/nginx/client_temp", 101) failed (1: Operation not permitted)`.
-COPY nginx-main.conf /etc/nginx/nginx.conf
+COPY apps/user-web/nginx-main.conf /etc/nginx/nginx.conf
 RUN chmod 0644 /etc/nginx/nginx.conf /etc/nginx/conf.d/default.conf
 
 # ── Non-root runtime (022 FR-26 / T026) ───────────────────────────────────

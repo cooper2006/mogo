@@ -121,7 +121,7 @@ import {
   useDialog, useMessage, useNotification,
 } from 'naive-ui'
 import { t } from '../composables/i18n'
-import EmptyState from './EmptyState.vue'
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue'
 import { useLazyReveal } from '../composables/useLazyReveal'
 import MemoryViewTabs from './MemoryViewTabs.vue'
 import MemoryDetailDialog from './MemoryDetailDialog.vue'

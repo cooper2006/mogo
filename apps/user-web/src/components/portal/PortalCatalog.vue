@@ -131,7 +131,7 @@ import { useI18n } from '@/composables/i18n'
 import { fetchPortalCatalog, fetchPortalCategories, type PortalAssetType, type PortalCatalogItem, type PortalCategory } from '../../api/portal'
 import PortalDetail from './PortalDetail.vue'
 import MyRequests from './MyRequests.vue'
-import EmptyState from '../EmptyState.vue'
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue'
 
 const { t } = useI18n()
 /** 卡片网格按「滚动到底续拉」加载，单批 24 张（首屏不空、也不一次拉全量）。 */

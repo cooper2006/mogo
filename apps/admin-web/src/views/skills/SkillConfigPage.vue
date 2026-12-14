@@ -880,7 +880,7 @@ import exportDeliveryIcon from '@/assets/workflow-node-icons/export-delivery.svg
 import reviewCheckIcon from '@/assets/workflow-node-icons/review-check.svg';
 import SkillPublishDialog from './SkillPublishDialog.vue';
 
-const PythonCodeEditor = defineAsyncComponent(() => import('@/components/PythonCodeEditor.vue'));
+const PythonCodeEditor = defineAsyncComponent(() => import('@mogo/shared-ui/components/PythonCodeEditor.vue'));
 
 interface WorkflowStep {
   id: string;

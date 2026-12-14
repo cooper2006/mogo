@@ -322,7 +322,7 @@ import {
 } from '@/api/knowledge-documents';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import FileIcon from '@/components/FileIcon.vue';
 import DocumentStatus from '@/components/DocumentStatus.vue';
 import NativeDocumentPreview from '@/components/NativeDocumentPreview.vue';

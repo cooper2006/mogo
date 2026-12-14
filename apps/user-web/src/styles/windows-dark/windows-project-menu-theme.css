@@ -2,25 +2,25 @@
 /* Windows dark project picker. Preserve the disabled state without hiding its
    title or reason, and keep the footer within the same surface hierarchy. */
 html.platform-desktop.theme-dark .app-shell .workspace-menu:has(.workspace-choices) {
-  background: #19283d !important;
-  border-color: #405875 !important;
-  color: #e9f1fd !important;
+  background: var(--mg-win-surface-19283d) !important;
+  border-color: var(--mg-win-line-405875) !important;
+  color: var(--mg-win-text-e9f1fd) !important;
   box-shadow: 0 24px 52px rgba(2, 8, 18, .42) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-heading {
   padding: 16px 18px 12px !important;
-  border-bottom: 1px solid #344a65 !important;
+  border-bottom: 1px solid var(--mg-win-line-344a65) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-heading strong {
-  color: #f2f7ff !important;
+  color: var(--mg-win-text-f2f7ff) !important;
   font-size: 14px !important;
   font-weight: 600 !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices :is(.choice-heading span, .choice-state) {
-  color: #b6c7dd !important;
+  color: var(--mg-win-text-b6c7dd) !important;
   font-size: 12px !important;
   line-height: 1.5 !important;
 }
@@ -34,59 +34,59 @@ html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-list {
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item {
   min-height: 58px !important;
   background: transparent !important;
-  color: #e4edfa !important;
+  color: var(--mg-win-text-e4edfa) !important;
   transition: background-color 180ms ease, border-color 180ms ease !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item:hover:not(:disabled),
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item:focus-visible {
-  background: #294565 !important;
+  background: var(--mg-win-surface-294565) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item.selected {
-  background: #254465 !important;
-  box-shadow: inset 3px 0 0 #81b4f2 !important;
+  background: var(--mg-win-surface-254465) !important;
+  box-shadow: inset 3px 0 0 var(--mg-win-effect-81b4f2) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item:disabled {
   opacity: 1 !important;
-  background: #1c2c42 !important;
+  background: var(--mg-win-surface-1c2c42) !important;
   cursor: not-allowed !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item:disabled .choice-copy strong {
-  color: #b8c8dc !important;
+  color: var(--mg-win-text-b8c8dc) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-copy small {
-  color: #a9bdd5 !important;
+  color: var(--mg-win-text-a9bdd5) !important;
   font-size: 11px !important;
   line-height: 1.4 !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .folder-mark {
-  background: #273c57 !important;
-  color: #aac6e7 !important;
+  background: var(--mg-win-surface-273c57) !important;
+  color: var(--mg-win-text-aac6e7) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .choice-item:disabled .folder-mark {
-  background: #29394e !important;
-  color: #94abc6 !important;
+  background: var(--mg-win-surface-29394e) !important;
+  color: var(--mg-win-text-94abc6) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .add-project {
   min-height: 48px !important;
-  background: #1e3551 !important;
-  border-color: #405875 !important;
-  color: #c3ddff !important;
+  background: var(--mg-win-surface-1e3551) !important;
+  border-color: var(--mg-win-line-405875) !important;
+  color: var(--mg-win-text-c3ddff) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-choices .add-project:hover,
 html.platform-desktop.theme-dark .app-shell .workspace-choices .add-project:focus-visible {
-  background: #2b4c72 !important;
-  color: #fff !important;
+  background: var(--mg-win-surface-2b4c72) !important;
+  color: var(--mg-win-text-fff) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -97,82 +97,82 @@ html.platform-desktop.theme-dark .app-shell .workspace-choices .add-project:focu
 
 /* Project details and run-mode chooser share the picker shell but not the list markup. */
 html.platform-desktop.theme-dark .app-shell .workspace-menu:has(.workspace-heading) {
-  background: #18283d !important;
-  border-color: #405875 !important;
-  color: #e9f1fd !important;
-  box-shadow: 0 24px 52px #02081270 !important;
+  background: var(--mg-win-surface-18283d) !important;
+  border-color: var(--mg-win-line-405875) !important;
+  color: var(--mg-win-text-e9f1fd) !important;
+  box-shadow: 0 24px 52px var(--mg-win-effect-02081270) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-menu .project-mark {
-  background: #284566 !important;
-  color: #9dc9ff !important;
+  background: var(--mg-win-surface-284566) !important;
+  color: var(--mg-win-text-9dc9ff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-menu .workspace-heading span,
 html.platform-desktop.theme-dark .app-shell .workspace-menu .detail-grid span,
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options legend,
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options small {
-  color: #afc3dc !important;
+  color: var(--mg-win-text-afc3dc) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-menu .heading-copy {
   background: transparent !important;
-  color: #a9c9f0 !important;
+  color: var(--mg-win-text-a9c9f0) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .heading-copy:is(:hover, :focus-visible) {
-  background: #2a4565 !important;
-  color: #f2f7ff !important;
+  background: var(--mg-win-surface-2a4565) !important;
+  color: var(--mg-win-text-f2f7ff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-menu .detail-grid {
-  border-color: #405875 !important;
-  background: #405875 !important;
+  border-color: var(--mg-win-line-405875) !important;
+  background: var(--mg-win-surface-405875) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .detail-grid > div {
-  background: #1c3049 !important;
+  background: var(--mg-win-surface-1c3049) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .detail-grid strong,
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options strong {
-  color: #eef5ff !important;
+  color: var(--mg-win-text-eef5ff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options button {
   border-color: transparent !important;
   background: transparent !important;
-  color: #e0eaf8 !important;
+  color: var(--mg-win-text-e0eaf8) !important;
   transition: background-color 180ms ease, border-color 180ms ease !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options button:is(:hover, :focus-visible) {
-  background: #263f5d !important;
+  background: var(--mg-win-surface-263f5d) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options button.active,
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options button.active:is(:hover, :focus-visible) {
-  border-color: #679be0 !important;
-  background: #234369 !important;
+  border-color: var(--mg-win-line-679be0) !important;
+  background: var(--mg-win-surface-234369) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options .radio {
-  border-color: #9db4d0 !important;
+  border-color: var(--mg-win-line-9db4d0) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options .active .radio {
-  border-color: #88baff !important;
+  border-color: var(--mg-win-line-88baff) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .mode-options .active .radio i {
-  background: #88baff !important;
+  background: var(--mg-win-surface-88baff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .workspace-menu .menu-actions {
-  border-color: #405875 !important;
+  border-color: var(--mg-win-line-405875) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .menu-actions button {
-  background: #18283d !important;
-  color: #dbe9fb !important;
+  background: var(--mg-win-surface-18283d) !important;
+  color: var(--mg-win-text-dbe9fb) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu .menu-actions button:is(:hover, :focus-visible) {
-  background: #29486d !important;
-  color: #fff !important;
+  background: var(--mg-win-surface-29486d) !important;
+  color: var(--mg-win-text-fff) !important;
 }
 html.platform-desktop.theme-dark .app-shell .workspace-menu button:focus-visible {
-  outline: 2px solid #8abaff !important;
+  outline: 2px solid var(--mg-win-line-8abaff) !important;
   outline-offset: -2px;
 }
 

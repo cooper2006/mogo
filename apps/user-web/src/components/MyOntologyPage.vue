@@ -76,11 +76,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { formatAppDateTime } from '../composables/appTimezone'
 import { NAlert, NButton, NCard, NDataTable, NIcon, useMessage, type DataTableColumns } from 'naive-ui'
-import TablePagination from './TablePagination.vue'
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue'
 import { useClientPagination } from '../composables/useClientPagination'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../composables/i18n'
-import EmptyState from './EmptyState.vue'
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue'
 import { renderMgStatus, type MgStatusTone } from '../composables/mgStatus'
 import {
   fetchMyOntologyGrants,

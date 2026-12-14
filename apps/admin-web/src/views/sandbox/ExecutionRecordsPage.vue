@@ -3,7 +3,7 @@ import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NSelect, NSpace, type DataTableColumns } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {

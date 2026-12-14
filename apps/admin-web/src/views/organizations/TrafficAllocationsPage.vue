@@ -285,7 +285,7 @@
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NButton, NCollapse, NCollapseItem, NProgress, NSpace, NSpin, NTimeline, NTimelineItem, useMessage, type DataTableColumns } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import { actionSpace } from '../../utils/tableActions';
 import { t } from '@/composables/i18n';

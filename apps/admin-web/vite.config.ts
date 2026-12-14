@@ -55,7 +55,16 @@ export default defineConfig(({ command }) => ({
       '@': path.resolve(__dirname, './src'),
       '@mogo-admin-product-extension': productExtensionPath,
       '@mogo-admin-web': path.resolve(__dirname, './src'),
+      // 双端共享源码：packages/shared-ui 为唯一数据源，改这里两端同时生效。
+      '@mogo/shared-ui': path.resolve(__dirname, '../../packages/shared-ui/src'),
       'vue': path.resolve(__dirname, './node_modules/vue'),
+      // 共享组件从 packages/ 引入的编辑器依赖：显式指向本 app 的 node_modules
+      // （从 packages/ 目录向上找不到 apps/*/node_modules）。
+      'codemirror': path.resolve(__dirname, './node_modules/codemirror'),
+      '@codemirror/state': path.resolve(__dirname, './node_modules/@codemirror/state'),
+      '@codemirror/commands': path.resolve(__dirname, './node_modules/@codemirror/commands'),
+      '@codemirror/view': path.resolve(__dirname, './node_modules/@codemirror/view'),
+      '@codemirror/lang-python': path.resolve(__dirname, './node_modules/@codemirror/lang-python'),
       'naive-ui': path.resolve(__dirname, './node_modules/naive-ui'),
       'axios': path.resolve(__dirname, './node_modules/axios'),
     },

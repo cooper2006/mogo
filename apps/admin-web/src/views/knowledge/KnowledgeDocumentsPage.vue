@@ -482,7 +482,7 @@ import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmount
 import { useRouter } from 'vue-router';
 import type { DataTableColumns, DataTableRowKey, SelectOption, TreeOption } from 'naive-ui';
 import { NButton, NDropdown, NInputGroup, NProgress, NSpace, useDialog, useMessage } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { actionSpace } from '../../utils/tableActions';
 import axios from 'axios';
 import adminProductUiExtension from '@mogo-admin-product-extension';

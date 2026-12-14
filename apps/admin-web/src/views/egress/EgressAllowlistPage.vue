@@ -17,7 +17,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';

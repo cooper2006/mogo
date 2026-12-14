@@ -6,94 +6,94 @@ html.platform-desktop.theme-dark body > .fixed.inset-0.z-50:has(> section > .gri
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) {
-  background: #121e30 !important;
-  border: 1px solid #405777 !important;
+  background: var(--mg-win-surface-121e30) !important;
+  border: 1px solid var(--mg-win-line-405777) !important;
   box-shadow: 0 28px 80px rgba(0, 0, 0, .52) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) > header {
-  background: #192b43 !important;
-  border-color: #405777 !important;
+  background: var(--mg-win-surface-192b43) !important;
+  border-color: var(--mg-win-line-405777) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) > .grid {
-  background: #111d2e !important;
+  background: var(--mg-win-surface-111d2e) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) main {
-  border-color: #405777 !important;
+  border-color: var(--mg-win-line-405777) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) main > div {
-  background: #1c2c42 !important;
-  border-color: #405777 !important;
+  background: var(--mg-win-surface-1c2c42) !important;
+  border-color: var(--mg-win-line-405777) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) main > div > .relative {
-  background: #25364e !important;
+  background: var(--mg-win-surface-25364e) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) .native-preview {
-  background: #f8fafc !important;
-  color: #172238 !important;
+  background: var(--mg-win-surface-f8fafc) !important;
+  color: var(--mg-win-text-172238) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) .native-preview table {
-  background: #fff !important;
-  color: #172238 !important;
+  background: var(--mg-win-surface-fff) !important;
+  color: var(--mg-win-text-172238) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) main .absolute.rounded-full {
-  background: #284365 !important;
-  color: #d5e6fc !important;
+  background: var(--mg-win-surface-284365) !important;
+  color: var(--mg-win-text-d5e6fc) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside {
-  background: #17263b !important;
-  color: #e6effc !important;
+  background: var(--mg-win-surface-17263b) !important;
+  color: var(--mg-win-text-e6effc) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) .text-slate-950,
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) .text-slate-900 {
-  color: #edf4ff !important;
+  color: var(--mg-win-text-edf4ff) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) .text-slate-500 {
-  color: #b0c3dc !important;
+  color: var(--mg-win-text-b0c3dc) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside > .space-y-2 > button {
-  background: #1d3049 !important;
-  border-color: #415b7b !important;
-  color: #e7f0fc !important;
+  background: var(--mg-win-surface-1d3049) !important;
+  border-color: var(--mg-win-line-415b7b) !important;
+  color: var(--mg-win-text-e7f0fc) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside > .space-y-2 > button:hover,
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside > .space-y-2 > button:focus-visible {
-  background: #29476c !important;
-  border-color: #79abec !important;
+  background: var(--mg-win-surface-29476c) !important;
+  border-color: var(--mg-win-line-79abec) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside > .space-y-2 > button.bg-blue-50 {
-  background: #28517e !important;
-  border-color: #83b8ff !important;
-  box-shadow: inset 3px 0 0 #83b8ff !important;
+  background: var(--mg-win-surface-28517e) !important;
+  border-color: var(--mg-win-line-83b8ff) !important;
+  box-shadow: inset 3px 0 0 var(--mg-win-effect-83b8ff) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside .bg-slate-100 {
-  background: #314862 !important;
-  color: #d5e5fa !important;
+  background: var(--mg-win-surface-314862) !important;
+  color: var(--mg-win-text-d5e5fa) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside > section {
-  background: #223d5e !important;
-  border-color: #4e79ac !important;
+  background: var(--mg-win-surface-223d5e) !important;
+  border-color: var(--mg-win-line-4e79ac) !important;
 }
 
 html.platform-desktop.theme-dark body > .fixed.inset-0.z-50 > section:has(> .grid > main + aside) aside > section pre {
-  background: #13253b !important;
-  color: #e0ecfb !important;
-  border: 1px solid #405b7d !important;
+  background: var(--mg-win-surface-13253b) !important;
+  color: var(--mg-win-text-e0ecfb) !important;
+  border: 1px solid var(--mg-win-line-405b7d) !important;
 }
 
 @media (max-width: 1050px) {

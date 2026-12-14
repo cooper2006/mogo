@@ -1,27 +1,27 @@
 /* Windows resource-page adjustments; Mac keeps its existing presentation. */
 html.platform-windows:not(.theme-dark) .skills-page .empty-shell,
 html.platform-windows:not(.theme-dark) .tools-page .empty-shell {
-  background: #f8fbff !important;
-  border-color: #cbd9eb !important;
+  background: var(--mg-win-surface-f8fbff) !important;
+  border-color: var(--mg-win-line-cbd9eb) !important;
 }
 
 html.platform-windows:not(.theme-dark) .skills-page .empty-title,
 html.platform-windows:not(.theme-dark) .tools-page .empty-title {
-  color: #203650 !important;
+  color: var(--mg-win-text-203650) !important;
 }
 
 html.platform-windows:not(.theme-dark) .skills-page .empty-desc,
 html.platform-windows:not(.theme-dark) .tools-page .empty-desc,
 html.platform-windows:not(.theme-dark) .skills-page .metric-note,
 html.platform-windows:not(.theme-dark) .tools-page .metric-note {
-  color: #52677f !important;
+  color: var(--mg-win-text-52677f) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page,
 html.platform-desktop.theme-dark .tools-page,
 html.platform-desktop.theme-dark .plugin-workspace {
-  background: #0f172a !important;
-  color: #e2e8f0 !important;
+  background: var(--mg-win-surface-0f172a) !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .shell-card,
@@ -33,45 +33,45 @@ html.platform-desktop.theme-dark .tools-page .metric-card,
 html.platform-desktop.theme-dark .tools-page .tool-card,
 html.platform-desktop.theme-dark .tools-page .editor-card,
 html.platform-desktop.theme-dark .tools-page .tools-header {
-  background: #182131 !important;
-  border-color: #334155 !important;
-  color: #e2e8f0 !important;
+  background: var(--mg-win-surface-182131) !important;
+  border-color: var(--mg-win-line-334155) !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .skill-card-disabled {
-  background: #141d2b !important;
+  background: var(--mg-win-surface-141d2b) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace .plugin-card-disabled {
-  background: #141d2b !important;
+  background: var(--mg-win-surface-141d2b) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace :is(.metric-value, .card-title, .empty-title) {
-  color: #f1f5f9 !important;
+  color: var(--mg-win-text-f1f5f9) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace :is(.metric-label, .metric-note, .card-time, .card-desc, .empty-desc, .diagnosis, .diagnosis strong) {
-  color: #a8b7ca !important;
+  color: var(--mg-win-text-a8b7ca) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace .empty-shell {
-  background: #111827 !important;
-  border-color: #334155 !important;
+  background: var(--mg-win-surface-111827) !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace :is(.list-heading-row, .list-filter-row) {
-  border-color: #2c3b4f !important;
+  border-color: var(--mg-win-line-2c3b4f) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace .list-heading {
-  background: #294a78 !important;
-  color: #eaf2ff !important;
+  background: var(--mg-win-surface-294a78) !important;
+  color: var(--mg-win-text-eaf2ff) !important;
 }
 
 html.platform-desktop.theme-dark .plugin-workspace .card-switch {
-  background: #223750 !important;
-  border-color: #435d7f !important;
-  color: #b5c9e1 !important;
+  background: var(--mg-win-surface-223750) !important;
+  border-color: var(--mg-win-line-435d7f) !important;
+  color: var(--mg-win-text-b5c9e1) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .metric-value,
@@ -81,7 +81,7 @@ html.platform-desktop.theme-dark .tools-page .metric-value,
 html.platform-desktop.theme-dark .tools-page .card-title,
 html.platform-desktop.theme-dark .tools-page .empty-title,
 html.platform-desktop.theme-dark .tools-page .tools-header h1 {
-  color: #f1f5f9 !important;
+  color: var(--mg-win-text-f1f5f9) !important;
 }
 
 html.platform-desktop.theme-dark :is(.skills-page, .tools-page) .metric-icon {
@@ -89,26 +89,26 @@ html.platform-desktop.theme-dark :is(.skills-page, .tools-page) .metric-icon {
 }
 
 html.platform-desktop.theme-dark :is(.skills-page, .tools-page) .metric-icon-total {
-  color: #8bb8ff !important;
-  background: #1d3556 !important;
+  color: var(--mg-win-text-8bb8ff) !important;
+  background: var(--mg-win-surface-1d3556) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .metric-icon-writing,
 html.platform-desktop.theme-dark .tools-page .metric-icon-enabled {
-  color: #79ddb5 !important;
-  background: #173c35 !important;
+  color: var(--mg-win-text-79ddb5) !important;
+  background: var(--mg-win-surface-173c35) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .metric-icon-workflow,
 html.platform-desktop.theme-dark .tools-page .metric-icon-pass {
-  color: #f3bc66 !important;
-  background: #44331f !important;
+  color: var(--mg-win-text-f3bc66) !important;
+  background: var(--mg-win-surface-44331f) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .metric-icon-config,
 html.platform-desktop.theme-dark .tools-page .metric-icon-mcp {
-  color: #b9a7ff !important;
-  background: #322951 !important;
+  color: var(--mg-win-text-b9a7ff) !important;
+  background: var(--mg-win-surface-322951) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .metric-label,
@@ -122,116 +122,116 @@ html.platform-desktop.theme-dark .tools-page .card-desc,
 html.platform-desktop.theme-dark .tools-page .card-footnote,
 html.platform-desktop.theme-dark .tools-page .empty-desc,
 html.platform-desktop.theme-dark .tools-page .muted {
-  color: #a8b7ca !important;
+  color: var(--mg-win-text-a8b7ca) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .empty-shell,
 html.platform-desktop.theme-dark .tools-page .empty-shell {
-  background: #111827 !important;
-  border-color: #334155 !important;
+  background: var(--mg-win-surface-111827) !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page :is(.view-tabs, .list-filter-row),
 html.platform-desktop.theme-dark .tools-page .list-filter-row {
-  border-color: #2c3b4f !important;
+  border-color: var(--mg-win-line-2c3b4f) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .view-tabs button {
-  color: #9eacc0 !important;
+  color: var(--mg-win-text-9eacc0) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .view-tabs button:hover {
-  color: #e5edf8 !important;
-  background: #233149 !important;
+  color: var(--mg-win-text-e5edf8) !important;
+  background: var(--mg-win-surface-233149) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .view-tabs button.active {
-  color: #eaf2ff !important;
-  background: #294a78 !important;
+  color: var(--mg-win-text-eaf2ff) !important;
+  background: var(--mg-win-surface-294a78) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page {
-  color: #e2e8f0 !important;
-  background: #0f172a !important;
+  color: var(--mg-win-text-e2e8f0) !important;
+  background: var(--mg-win-surface-0f172a) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page :is(.tasks-header, .shell-card, .task-card) {
-  border-color: #334155 !important;
-  color: #e2e8f0 !important;
-  background: #182131 !important;
+  border-color: var(--mg-win-line-334155) !important;
+  color: var(--mg-win-text-e2e8f0) !important;
+  background: var(--mg-win-surface-182131) !important;
   box-shadow: none !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page .list-filter-row {
-  border-color: #2c3b4f !important;
+  border-color: var(--mg-win-line-2c3b4f) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page :is(.tasks-header h1, .card-title, .empty-title) {
-  color: #f1f5f9 !important;
+  color: var(--mg-win-text-f1f5f9) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page :is(.card-desc, .card-time, .card-meta, .meta-item, .empty-desc) {
-  color: #a8b7ca !important;
+  color: var(--mg-win-text-a8b7ca) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page .empty-shell {
-  border-color: #334155 !important;
-  background: #111827 !important;
+  border-color: var(--mg-win-line-334155) !important;
+  background: var(--mg-win-surface-111827) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page .empty-visual span {
-  color: #bfdbfe !important;
-  background: #223b5c !important;
+  color: var(--mg-win-text-bfdbfe) !important;
+  background: var(--mg-win-surface-223b5c) !important;
 }
 
 html.platform-desktop.theme-dark .tasks-page .card-switch {
-  border-color: #435d7f !important;
-  background: #223750 !important;
+  border-color: var(--mg-win-line-435d7f) !important;
+  background: var(--mg-win-surface-223750) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page :is(.card-switch, .feedback-btn-unread),
 html.platform-desktop.theme-dark .tools-page :is(.test-summary, .result-panel, .schema-grid, .schema-head) {
-  background: #223750 !important;
-  border-color: #435d7f !important;
+  background: var(--mg-win-surface-223750) !important;
+  border-color: var(--mg-win-line-435d7f) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page :is(.card-switch-label, .feedback-btn, .edit-type-value),
 html.platform-desktop.theme-dark .tools-page :is(.status-switch-label, .response-summary, .test-metrics-row span, .schema-head) {
-  color: #b5c9e1 !important;
+  color: var(--mg-win-text-b5c9e1) !important;
 }
 
 html.platform-desktop.theme-dark .tools-page :is(.debug-overview strong, .result-title, .json-pre-panel) {
-  color: #eaf2ff !important;
+  color: var(--mg-win-text-eaf2ff) !important;
 }
 
 html.platform-desktop.theme-dark .tools-page .json-pre-panel {
-  background: #132238 !important;
-  border-color: #3d5574 !important;
+  background: var(--mg-win-surface-132238) !important;
+  border-color: var(--mg-win-line-3d5574) !important;
 }
 
 html.platform-desktop.theme-dark .tools-page :is(.success-text, .metric-icon-enabled) {
-  color: #82dfba !important;
+  color: var(--mg-win-text-82dfba) !important;
 }
 
 html.platform-desktop.theme-dark .tools-page .error-text {
-  color: #ff9fab !important;
+  color: var(--mg-win-text-ff9fab) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page .empty-visual span,
 html.platform-desktop.theme-dark .tools-page .empty-visual span {
-  background: #1e3a5f !important;
-  border-color: #3b82f6 !important;
-  color: #bfdbfe !important;
+  background: var(--mg-win-surface-1e3a5f) !important;
+  border-color: var(--mg-win-line-3b82f6) !important;
+  color: var(--mg-win-text-bfdbfe) !important;
 }
 
 html.platform-desktop.theme-dark .skills-page :is(.n-button--default-type, .n-button--secondary-type),
 html.platform-desktop.theme-dark .tools-page :is(.n-button--default-type, .n-button--secondary-type) {
-  --n-color: #263a58 !important;
-  --n-color-hover: #315078 !important;
-  --n-color-pressed: #20334f !important;
-  --n-border: 1px solid #496486 !important;
-  --n-border-hover: 1px solid #6f9dd7 !important;
-  --n-text-color: #dce8fa !important;
-  --n-text-color-hover: #ffffff !important;
-  --n-text-color-pressed: #ffffff !important;
+  --n-color: var(--mg-win-surface-263a58) !important;
+  --n-color-hover: var(--mg-win-surface-315078) !important;
+  --n-color-pressed: var(--mg-win-surface-20334f) !important;
+  --n-border: 1px solid var(--mg-win-line-496486) !important;
+  --n-border-hover: 1px solid var(--mg-win-line-6f9dd7) !important;
+  --n-text-color: var(--mg-win-text-dce8fa) !important;
+  --n-text-color-hover: var(--mg-win-text-ffffff) !important;
+  --n-text-color-pressed: var(--mg-win-text-ffffff) !important;
 }

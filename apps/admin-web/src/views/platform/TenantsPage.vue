@@ -278,7 +278,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { useMessage } from 'naive-ui';
 import axios from 'axios';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import TenantCreateForm from '@/components/platform/TenantCreateForm.vue';
 import {
   archiveTenant,

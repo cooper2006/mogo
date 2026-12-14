@@ -2,54 +2,54 @@
 /* Presentation editor chrome follows Windows dark mode. Slide pixels and user
    chosen fill colors remain untouched. */
 html.platform-desktop.theme-dark .pe-overlay {
-  background: #0b1423 !important;
+  background: var(--mg-win-surface-0b1423) !important;
 }
 
 html.platform-desktop.theme-dark .pe-sidebar,
 html.platform-desktop.theme-dark .pe-toolbar {
-  background: #18273d !important;
-  border-color: #3e5574 !important;
+  background: var(--mg-win-surface-18273d) !important;
+  border-color: var(--mg-win-line-3e5574) !important;
 }
 
 html.platform-desktop.theme-dark .pe-sidebar-header,
 html.platform-desktop.theme-dark .pe-page-label {
-  color: #dce9f8 !important;
-  border-color: #3e5574 !important;
+  color: var(--mg-win-text-dce9f8) !important;
+  border-color: var(--mg-win-line-3e5574) !important;
 }
 
 html.platform-desktop.theme-dark .pe-badge,
 html.platform-desktop.theme-dark .pe-slide-num,
 html.platform-desktop.theme-dark .pe-btn-group {
-  background: #2a405e !important;
-  color: #d3e3f7 !important;
+  background: var(--mg-win-surface-2a405e) !important;
+  color: var(--mg-win-text-d3e3f7) !important;
 }
 
 html.platform-desktop.theme-dark .pe-slide-title,
 html.platform-desktop.theme-dark .pe-tool-value {
-  color: #d3e3f7 !important;
+  color: var(--mg-win-text-d3e3f7) !important;
 }
 
 html.platform-desktop.theme-dark .pe-tool-label {
-  color: #b2c5df !important;
+  color: var(--mg-win-text-b2c5df) !important;
 }
 
 html.platform-desktop.theme-dark .pe-slide-item:hover,
 html.platform-desktop.theme-dark .pe-btn-ghost:hover,
 html.platform-desktop.theme-dark .pe-btn-icon:hover,
 html.platform-desktop.theme-dark .pe-btn-sm:hover {
-  background: #294365 !important;
+  background: var(--mg-win-surface-294365) !important;
 }
 
 html.platform-desktop.theme-dark .pe-slide-active,
 html.platform-desktop.theme-dark .pe-btn-active,
 html.platform-desktop.theme-dark .pe-btn-sm.pe-btn-active {
-  background: #285385 !important;
-  border-color: #79adf1 !important;
+  background: var(--mg-win-surface-285385) !important;
+  border-color: var(--mg-win-line-79adf1) !important;
 }
 
 html.platform-desktop.theme-dark .pe-slide-active .pe-slide-title,
 html.platform-desktop.theme-dark .pe-btn-active {
-  color: #f1f7ff !important;
+  color: var(--mg-win-text-f1f7ff) !important;
 }
 
 html.platform-desktop.theme-dark .pe-input-num,
@@ -57,36 +57,36 @@ html.platform-desktop.theme-dark .pe-angle-dial,
 html.platform-desktop.theme-dark .pe-btn-outline,
 html.platform-desktop.theme-dark .pe-btn-icon,
 html.platform-desktop.theme-dark .pe-btn-sm {
-  background: #203550 !important;
-  border-color: #4b6689 !important;
-  color: #e2edfb !important;
+  background: var(--mg-win-surface-203550) !important;
+  border-color: var(--mg-win-line-4b6689) !important;
+  color: var(--mg-win-text-e2edfb) !important;
 }
 
 html.platform-desktop.theme-dark .pe-btn-outline:hover,
 html.platform-desktop.theme-dark .pe-btn-icon:hover,
 html.platform-desktop.theme-dark .pe-btn-sm:hover {
-  background: #2b4c73 !important;
-  border-color: #7aa9e7 !important;
+  background: var(--mg-win-surface-2b4c73) !important;
+  border-color: var(--mg-win-line-7aa9e7) !important;
 }
 
 html.platform-desktop.theme-dark .pe-btn-danger {
-  background: #36263a !important;
-  border-color: #8d5a70 !important;
-  color: #ffb4c2 !important;
+  background: var(--mg-win-surface-36263a) !important;
+  border-color: var(--mg-win-line-8d5a70) !important;
+  color: var(--mg-win-text-ffb4c2) !important;
 }
 
 html.platform-desktop.theme-dark .pe-btn-danger:hover {
-  background: #533348 !important;
+  background: var(--mg-win-surface-533348) !important;
 }
 
 html.platform-desktop.theme-dark .pe-btn-ghost {
-  color: #c2d5ec !important;
+  color: var(--mg-win-text-c2d5ec) !important;
 }
 
 html.platform-desktop.theme-dark .pe-toolbar-sep {
-  background: #405674 !important;
+  background: var(--mg-win-surface-405674) !important;
 }
 
 html.platform-desktop.theme-dark .pe-canvas-area {
-  background: #26364d !important;
+  background: var(--mg-win-surface-26364d) !important;
 }

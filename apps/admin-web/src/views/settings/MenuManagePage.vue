@@ -12,7 +12,7 @@ import {
   NAlert, NButton, NCard, NDataTable, NEmpty, NInput, NModal, NSelect,
   NSpace, NSwitch, NTag, useMessage,
 } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';

@@ -165,8 +165,8 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { useRouter } from 'vue-router';
-import TablePagination from '@/components/TablePagination.vue';
-import EmptyState from '@/components/EmptyState.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue';
 import { useLazyReveal } from '@/composables/useLazyReveal';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';

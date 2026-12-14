@@ -29,7 +29,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { t } from '@/composables/i18n';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 
 const page = ref(1);

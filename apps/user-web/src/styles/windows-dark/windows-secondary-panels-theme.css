@@ -3,49 +3,49 @@
 html.platform-desktop.theme-dark .shortcut-panel .panel-head h3,
 html.platform-desktop.theme-dark .group-card .entry-name strong,
 html.platform-desktop.theme-dark .member-info strong,
-html.platform-desktop.theme-dark .tree-frame .target strong { color: #edf4ff !important; }
+html.platform-desktop.theme-dark .tree-frame .target strong { color: var(--mg-win-text-edf4ff) !important; }
 html.platform-desktop.theme-dark .shortcut-panel .panel-head p,
 html.platform-desktop.theme-dark .group-card .entry-name small,
 html.platform-desktop.theme-dark .member-info span,
 html.platform-desktop.theme-dark .member-role,
 html.platform-desktop.theme-dark .intro,
-html.platform-desktop.theme-dark .hint { color: #aebed3 !important; }
+html.platform-desktop.theme-dark .hint { color: var(--mg-win-text-aebed3) !important; }
 html.platform-desktop.theme-dark .group-card,
 html.platform-desktop.theme-dark .group-card.locked,
 html.platform-desktop.theme-dark .tree-frame,
 html.platform-desktop.theme-dark .member-row,
 html.platform-desktop.theme-dark .dropzone,
 html.platform-desktop.theme-dark .preview-pane {
-  background: #1b2a40 !important;
-  border-color: #3c5372 !important;
+  background: var(--mg-win-surface-1b2a40) !important;
+  border-color: var(--mg-win-line-3c5372) !important;
 }
-html.platform-desktop.theme-dark .preview-pane iframe { background: #fff !important; }
-html.platform-desktop.theme-dark .preview-pane .preview-message { color: #bed0e6 !important; }
+html.platform-desktop.theme-dark .preview-pane iframe { background: var(--mg-win-surface-fff) !important; }
+html.platform-desktop.theme-dark .preview-pane .preview-message { color: var(--mg-win-text-bed0e6) !important; }
 html.platform-desktop.theme-dark .group-card .entry-row,
-html.platform-desktop.theme-dark .files > div { border-color: #344a66 !important; }
-html.platform-desktop.theme-dark .group-card .shortcut-icon-button { color: #ccdaec !important; }
+html.platform-desktop.theme-dark .files > div { border-color: var(--mg-win-line-344a66) !important; }
+html.platform-desktop.theme-dark .group-card .shortcut-icon-button { color: var(--mg-win-text-ccdaec) !important; }
 html.platform-desktop.theme-dark .group-card .shortcut-icon-button:hover,
 html.platform-desktop.theme-dark .group-card .shortcut-action-button:hover,
 html.platform-desktop.theme-dark .shortcut-panel .shortcut-action-button:hover {
-  background: #284467 !important;
-  color: #eaf3ff !important;
+  background: var(--mg-win-surface-284467) !important;
+  color: var(--mg-win-text-eaf3ff) !important;
 }
 html.platform-desktop.theme-dark .tree-frame .n-tree-node-content--selected,
 html.platform-desktop.theme-dark .dropzone.dragging,
-html.platform-desktop.theme-dark .target { background: #254775 !important; color: #e7f0fb !important; }
-html.platform-desktop.theme-dark .status-pill.status-success { background: #173e37 !important; color: #8be5b4 !important; border-color: #39816b !important; }
-html.platform-desktop.theme-dark .status-pill.status-learning { background: #213e67 !important; color: #a9ceff !important; border-color: #4d79b3 !important; }
-html.platform-desktop.theme-dark .status-pill.status-failed { background: #503139 !important; color: #ffb7bc !important; border-color: #a65c68 !important; }
+html.platform-desktop.theme-dark .target { background: var(--mg-win-surface-254775) !important; color: var(--mg-win-text-e7f0fb) !important; }
+html.platform-desktop.theme-dark .status-pill.status-success { background: var(--mg-win-surface-173e37) !important; color: var(--mg-win-text-8be5b4) !important; border-color: var(--mg-win-line-39816b) !important; }
+html.platform-desktop.theme-dark .status-pill.status-learning { background: var(--mg-win-surface-213e67) !important; color: var(--mg-win-text-a9ceff) !important; border-color: var(--mg-win-line-4d79b3) !important; }
+html.platform-desktop.theme-dark .status-pill.status-failed { background: var(--mg-win-surface-503139) !important; color: var(--mg-win-text-ffb7bc) !important; border-color: var(--mg-win-line-a65c68) !important; }
 html.platform-desktop.theme-dark .status-pill.status-revoked,
-html.platform-desktop.theme-dark .status-pill.status-deleted { background: #283649 !important; color: #b7c6d9 !important; border-color: #4b617d !important; }
+html.platform-desktop.theme-dark .status-pill.status-deleted { background: var(--mg-win-surface-283649) !important; color: var(--mg-win-text-b7c6d9) !important; border-color: var(--mg-win-line-4b617d) !important; }
 html.platform-desktop.theme-dark .tool-tab-bar,
-html.platform-desktop.theme-dark .tool-tab-actions { background: #142238 !important; border-color: #3b5270 !important; }
-html.platform-desktop.theme-dark .tool-tab { color: #adc0d9 !important; }
+html.platform-desktop.theme-dark .tool-tab-actions { background: var(--mg-win-surface-142238) !important; border-color: var(--mg-win-line-3b5270) !important; }
+html.platform-desktop.theme-dark .tool-tab { color: var(--mg-win-text-adc0d9) !important; }
 html.platform-desktop.theme-dark .tool-tab:hover,
 html.platform-desktop.theme-dark .new-tab:hover,
 html.platform-desktop.theme-dark .panel-close:hover,
-html.platform-desktop.theme-dark .tab-close:hover { background: #283e5d !important; color: #f4f8ff !important; }
-html.platform-desktop.theme-dark .tool-tab.active { background: #223c5f !important; border-color: #4c6d98 !important; color: #eff6ff !important; }
-html.platform-desktop.theme-dark .new-tab-menu { background: #1b2c43 !important; border-color: #46617f !important; }
-html.platform-desktop.theme-dark .new-tab-menu button { color: #d8e5f6 !important; }
-html.platform-desktop.theme-dark .new-tab-menu button:hover { background: #2a4a73 !important; color: #fff !important; }
+html.platform-desktop.theme-dark .tab-close:hover { background: var(--mg-win-surface-283e5d) !important; color: var(--mg-win-text-f4f8ff) !important; }
+html.platform-desktop.theme-dark .tool-tab.active { background: var(--mg-win-surface-223c5f) !important; border-color: var(--mg-win-line-4c6d98) !important; color: var(--mg-win-text-eff6ff) !important; }
+html.platform-desktop.theme-dark .new-tab-menu { background: var(--mg-win-surface-1b2c43) !important; border-color: var(--mg-win-line-46617f) !important; }
+html.platform-desktop.theme-dark .new-tab-menu button { color: var(--mg-win-text-d8e5f6) !important; }
+html.platform-desktop.theme-dark .new-tab-menu button:hover { background: var(--mg-win-surface-2a4a73) !important; color: var(--mg-win-text-fff) !important; }

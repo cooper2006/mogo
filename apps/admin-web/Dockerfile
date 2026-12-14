@@ -2,7 +2,7 @@
 # 1GB 的 pnpm bundle 每次构建都因 bind 挂载而重跑「解包 + cp 进 store」，
 # 实测约 200s+。前置解包后按内容寻址缓存，bundle 不变即复用。
 FROM node:24-bookworm-slim AS offline-bundles
-COPY pnpm-store-bundle.tar.gz /tmp/bundles/
+COPY apps/admin-web/pnpm-store-bundle.tar.gz /tmp/bundles/
 RUN set -eux; \
     mkdir -p /out/pnpm; \
     tar -xzf /tmp/bundles/pnpm-store-bundle.tar.gz -C /out/pnpm 2>/dev/null || true; \
@@ -22,7 +22,7 @@ ENV VITE_BASE_PATH=${VITE_BASE_PATH} \
     VITE_ADMIN_API_BASE_URL=${VITE_ADMIN_API_BASE_URL} \
     MOGO_NPM_REGISTRY=${MOGO_NPM_REGISTRY}
 
-COPY package.json pnpm*.yaml* ./
+COPY apps/admin-web/package.json apps/admin-web/pnpm*.yaml* ./
 
 # The official Node image ships npm plus a dormant corepack — `pnpm` is NOT on
 # PATH, so it has to be installed explicitly or the build dies at
@@ -79,7 +79,9 @@ RUN --mount=type=cache,target=/pnpm-store,sharing=locked \
         fi; \
     fi
 
-COPY . .
+# Build context is the repo root (shared-ui source lives in packages/).
+COPY apps/admin-web/ ./
+COPY packages/ ./packages/
 # `build` is plain `vite build`; type checking lives in the separate
 # `typecheck` script, which CI runs (quality-gate.yml). Keeping it out of the
 # image build avoids ~12 minutes of vue-tsc per build for a check that has
@@ -113,10 +115,10 @@ RUN if [ -n "${MOGO_SECURITY_REFRESH}" ] && [ "${MOGO_SECURITY_REFRESH}" != "fal
     fi
 
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/admin-web/nginx.conf /etc/nginx/conf.d/default.conf
 # Non-root master: the stock main config runs `user nginx;` and writes its pid
 # file to /var/run, both of which need root. Use the trimmed variant instead.
-COPY nginx-main.conf /etc/nginx/nginx.conf
+COPY apps/admin-web/nginx-main.conf /etc/nginx/nginx.conf
 # Normalise config modes in-container so they do not depend on host umask or
 # editor defaults (the same pattern the Python images use on /app). Without
 # this a 0600 nginx-main.conf makes the non-root master unable to read its own

@@ -61,7 +61,7 @@ import {
   fetchKnowledgeDirectories, searchSelectablePersonalKnowledge, fetchSelectablePersonalKnowledgeItem,
   type KnowledgeDirectory, type PersonalKnowledge,
 } from '../../api/personalKnowledge';
-import TablePagination from '../TablePagination.vue'
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue'
 
 const props = defineProps<{ value: string }>();
 const emit = defineEmits<{ 'update:value': [value: string] }>();

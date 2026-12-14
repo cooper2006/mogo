@@ -65,8 +65,8 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
 import { NAlert, NButton, NDataTable, NSelect, NSpace, NSpin, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
-import TablePagination from '../TablePagination.vue'
-import EmptyState from '../EmptyState.vue'
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue'
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue'
 import { useI18n } from '@/composables/i18n'
 import { formatAppDateTime } from '@/composables/appTimezone'
 import { renderMgStatus, type MgStatusTone } from '@/composables/mgStatus'

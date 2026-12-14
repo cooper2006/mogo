@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/composables/i18n'
-import TablePagination from '@/components/TablePagination.vue'
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue'
 import type { TopicRule } from '@/api/topic-admission'
 
 type RuleStatus = 'all' | 'enabled' | 'disabled'

@@ -3,43 +3,43 @@
    Keep this override within the Windows desktop dark theme. */
 html.platform-desktop.theme-dark .app-shell .execution-v3 .execution-v3-toggle,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .execution-v3-elapsed {
-  color: #a9bfdb !important;
+  color: var(--mg-win-text-a9bfdb) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .execution-v3 .commentary-copy,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .provisional-assistant-copy {
-  color: #e4edfa !important;
+  color: var(--mg-win-text-e4edfa) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .execution-v3 .activity-row:not(.status-failed):not(.category-warning):not(.category-error),
 html.platform-desktop.theme-dark .app-shell .execution-v3 .repeated-tool-group,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .repeated-tool-group ol {
-  --activity-color: #b6c8df;
-  color: #b6c8df !important;
+  --activity-color: var(--mg-win-state-b6c8df);
+  color: var(--mg-win-text-b6c8df) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .execution-v3 .activity-row.status-failed,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .activity-row.category-warning,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .activity-row.category-error,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .repeated-tool-group summary.failed {
-  --activity-color: #f5b66b;
-  color: #f5b66b !important;
+  --activity-color: var(--mg-win-state-f5b66b);
+  color: var(--mg-win-text-f5b66b) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .execution-v3 .activity-detail,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .tool-call-summary {
-  color: #9fb5d2 !important;
+  color: var(--mg-win-text-9fb5d2) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .execution-v3 .tool-call-name {
-  color: #d7e5f8 !important;
+  color: var(--mg-win-text-d7e5f8) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .execution-v3 .actively-running .activity-copy,
 html.platform-desktop.theme-dark .app-shell .execution-v3 summary.running .repeated-tool-label,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .execution-v3-thinking {
-  color: #a8cbff !important;
-  background-image: linear-gradient(100deg, #8bb9fa 15%, #edf5ff 48%, #8bb9fa 85%) !important;
+  color: var(--mg-win-text-a8cbff) !important;
+  background-image: linear-gradient(100deg, var(--mg-win-surface-8bb9fa) 15%, var(--mg-win-surface-edf5ff) 48%, var(--mg-win-surface-8bb9fa) 85%) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -47,6 +47,6 @@ html.platform-desktop.theme-dark .app-shell .execution-v3 .execution-v3-thinking
 html.platform-desktop.theme-dark .app-shell .execution-v3 summary.running .repeated-tool-label,
 html.platform-desktop.theme-dark .app-shell .execution-v3 .execution-v3-thinking {
     background: none !important;
-    color: #a8cbff !important;
+    color: var(--mg-win-text-a8cbff) !important;
   }
 }

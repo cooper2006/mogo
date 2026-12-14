@@ -5,40 +5,40 @@
    utilities turn its text light. Keep both sides of that contrast pair dark. */
 html.platform-desktop.theme-dark .browser-workspace,
 html.platform-desktop.theme-dark .app-main {
-  background: #111827 !important;
+  background: var(--mg-win-surface-111827) !important;
 }
 
 html.platform-desktop.theme-dark .assistant-markdown {
-  color: #e2e8f0 !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .browser-workspace .bg-blue-50 {
-  background-color: #1e3a5f !important;
+  background-color: var(--mg-win-surface-1e3a5f) !important;
 }
 
 html.platform-desktop.theme-dark .browser-workspace .text-slate-800,
 html.platform-desktop.theme-dark .browser-workspace .text-gray-900 {
-  color: #f1f5f9 !important;
+  color: var(--mg-win-text-f1f5f9) !important;
 }
 
 html.platform-desktop.theme-dark .desktop-window-chrome__sidebar {
-  background: #0b1220 !important;
-  border-color: #334155 !important;
+  background: var(--mg-win-surface-0b1220) !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .desktop-window-chrome__content {
-  background: #111827 !important;
-  border-color: #334155 !important;
+  background: var(--mg-win-surface-111827) !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .desktop-window-chrome__brand,
 html.platform-desktop.theme-dark .desktop-window-chrome__title {
-  color: #e2e8f0 !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .desktop-window-chrome__icon-button,
 html.platform-desktop.theme-dark .desktop-window-chrome__back-button {
-  color: #94a3b8 !important;
+  color: var(--mg-win-text-94a3b8) !important;
 }
 
 html.platform-desktop.theme-dark .code-draft-context,
@@ -46,47 +46,47 @@ html.platform-desktop.theme-dark .prompt-guide-tab,
 html.platform-desktop.theme-dark .prompt-guide-item,
 html.platform-desktop.theme-dark .prompt-guide-arc,
 html.platform-desktop.theme-dark .prompt-guide-notice {
-  background: #182131 !important;
-  border-color: #334155 !important;
-  color: #e2e8f0 !important;
+  background: var(--mg-win-surface-182131) !important;
+  border-color: var(--mg-win-line-334155) !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .code-draft-context .composer-context,
 html.platform-desktop.theme-dark .code-draft-context .context-segment {
   background: transparent !important;
-  color: #cbd5e1 !important;
+  color: var(--mg-win-text-cbd5e1) !important;
 }
 
 html.platform-desktop.theme-dark .workspace-menu,
 html.platform-desktop.theme-dark .workspace-menu .detail-grid > div,
 html.platform-desktop.theme-dark .workspace-menu .menu-actions button,
 html.platform-desktop.theme-dark .workspace-menu .path-row button {
-  background: #182131 !important;
-  border-color: #334155 !important;
-  color: #e2e8f0 !important;
+  background: var(--mg-win-surface-182131) !important;
+  border-color: var(--mg-win-line-334155) !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .workspace-menu .workspace-heading strong,
 html.platform-desktop.theme-dark .workspace-menu .detail-grid strong,
 html.platform-desktop.theme-dark .workspace-menu .mode-options button {
-  color: #e2e8f0 !important;
+  color: var(--mg-win-text-e2e8f0) !important;
 }
 
 html.platform-desktop.theme-dark .prompt-guide-tab:hover,
 html.platform-desktop.theme-dark .prompt-guide-tab.is-active,
 html.platform-desktop.theme-dark .prompt-guide-item:hover {
-  background: #1e3a5f !important;
-  border-color: #3b82f6 !important;
-  color: #bfdbfe !important;
+  background: var(--mg-win-surface-1e3a5f) !important;
+  border-color: var(--mg-win-line-3b82f6) !important;
+  color: var(--mg-win-text-bfdbfe) !important;
 }
 
 html.platform-desktop.theme-dark .prompt-guide-notice-title {
-  color: #f1f5f9 !important;
+  color: var(--mg-win-text-f1f5f9) !important;
 }
 
 html.platform-desktop.theme-dark .prompt-guide-notice-desc,
 html.platform-desktop.theme-dark .prompt-guide-lock {
-  color: #a8b7ca !important;
+  color: var(--mg-win-text-a8b7ca) !important;
 }
 
 html.platform-desktop.theme-dark .prompt-guide-arc::before {
@@ -96,120 +96,102 @@ html.platform-desktop.theme-dark .prompt-guide-arc::before {
 /* A selected sidebar item must remain distinguishable from the sidebar. */
 html.platform-desktop.theme-dark .app-sidebar [role="button"].bg-white,
 html.platform-desktop.theme-dark .app-sidebar button.bg-white {
-  background-color: #1e3a5f !important;
-  color: #bfdbfe !important;
+  background-color: var(--mg-win-surface-1e3a5f) !important;
+  color: var(--mg-win-text-bfdbfe) !important;
 }
 
 html.platform-desktop.theme-dark .app-sidebar [role="button"].bg-white .text-blue-700,
 html.platform-desktop.theme-dark .app-sidebar button.bg-white .text-blue-700 {
-  color: #bfdbfe !important;
+  color: var(--mg-win-text-bfdbfe) !important;
 }
 
 html.platform-desktop.theme-dark .app-sidebar [class*="hover:bg-gray-200"]:hover {
-  background-color: #253044 !important;
+  background-color: var(--mg-win-surface-253044) !important;
 }
 
-/* Personalization uses fixed light surfaces inside an otherwise dark modal. */
-html.platform-desktop.theme-dark .personalization-layout,
-html.platform-desktop.theme-dark .personalization-content {
-  background: #111827 !important;
-  border-color: #334155 !important;
-}
-
-html.platform-desktop.theme-dark .personalization-nav {
-  background: #0b1220 !important;
-  border-color: #334155 !important;
-}
-
-html.platform-desktop.theme-dark .personalization-nav-item {
-  color: #cbd5e1 !important;
-}
-
-html.platform-desktop.theme-dark .personalization-nav-item:hover,
-html.platform-desktop.theme-dark .personalization-nav-item.active {
-  background: #1e3a5f !important;
-  color: #bfdbfe !important;
-}
+/* Personalization follows the token system; the dark theme values are
+   auto-applied via .theme-dark overrides in tokens.css. No additional
+   forced overrides needed. */
 
 /* Native desktop tabs otherwise retain a light strip above the dark content. */
 html.platform-desktop.theme-dark .tool-tab-bar,
 html.platform-desktop.theme-dark .tool-tab-actions {
-  background: #0f172a !important;
-  border-color: #334155 !important;
+  background: var(--mg-win-surface-0f172a) !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .tool-tab,
 html.platform-desktop.theme-dark .new-tab,
 html.platform-desktop.theme-dark .panel-close {
-  color: #cbd5e1 !important;
+  color: var(--mg-win-text-cbd5e1) !important;
 }
 
 html.platform-desktop.theme-dark .tool-tab.active,
 html.platform-desktop.theme-dark .tool-tab:hover,
 html.platform-desktop.theme-dark .new-tab:hover,
 html.platform-desktop.theme-dark .panel-close:hover {
-  background: #253044 !important;
-  color: #bfdbfe !important;
+  background: var(--mg-win-surface-253044) !important;
+  color: var(--mg-win-text-bfdbfe) !important;
 }
 
 /* The knowledge screen has fixed white rows and dark text, independent of
    Tailwind's theme utilities. Its desktop table also needs a flexible width. */
 html.platform-desktop.theme-dark .knowledge-page {
-  background: #0f172a !important;
+  background: var(--mg-win-surface-0f172a) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .content,
 html.platform-desktop.theme-dark .knowledge-page .directories,
 html.platform-desktop.theme-dark .knowledge-page .knowledge-row,
 html.platform-desktop.theme-dark .knowledge-page .knowledge-main {
-  background: #111827 !important;
-  border-color: #334155 !important;
+  background: var(--mg-win-surface-111827) !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .directory-row,
 html.platform-desktop.theme-dark .knowledge-page .toggle {
   background: transparent !important;
-  color: #cbd5e1 !important;
+  color: var(--mg-win-text-cbd5e1) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .directory-row:hover,
 html.platform-desktop.theme-dark .knowledge-page .directory-row.active {
-  background: #1e3a5f !important;
-  color: #bfdbfe !important;
+  background: var(--mg-win-surface-1e3a5f) !important;
+  color: var(--mg-win-text-bfdbfe) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .directory-actions,
 html.platform-desktop.theme-dark .knowledge-page .directory-line .toggle {
-  background: #111827 !important;
+  background: var(--mg-win-surface-111827) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .directory-separator,
 html.platform-desktop.theme-dark .knowledge-page .directory-line::before {
-  border-color: #334155 !important;
-  background-color: #334155 !important;
+  border-color: var(--mg-win-line-334155) !important;
+  background-color: var(--mg-win-surface-334155) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .directory-row.uncategorized {
-  border-color: #334155 !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .list-head,
 html.platform-desktop.theme-dark .knowledge-page .list-head > span:first-child {
-  background: #1e293b !important;
-  color: #cbd5e1 !important;
+  background: var(--mg-win-surface-1e293b) !important;
+  color: var(--mg-win-text-cbd5e1) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .knowledge-list {
-  border-color: #334155 !important;
+  border-color: var(--mg-win-line-334155) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .knowledge-row:hover,
 html.platform-desktop.theme-dark .knowledge-page .knowledge-row:hover .knowledge-main {
-  background: #1e293b !important;
+  background: var(--mg-win-surface-1e293b) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .knowledge-main strong {
-  color: #f1f5f9 !important;
+  color: var(--mg-win-text-f1f5f9) !important;
 }
 
 html.platform-desktop.theme-dark .knowledge-page .knowledge-main > span,
@@ -217,7 +199,7 @@ html.platform-desktop.theme-dark .knowledge-page .context-text,
 html.platform-desktop.theme-dark .knowledge-page .knowledge-row time,
 html.platform-desktop.theme-dark .knowledge-page .breadcrumb,
 html.platform-desktop.theme-dark .knowledge-page .pagination {
-  color: #a8b7ca !important;
+  color: var(--mg-win-text-a8b7ca) !important;
 }
 
 @media (max-width: 1599px) {

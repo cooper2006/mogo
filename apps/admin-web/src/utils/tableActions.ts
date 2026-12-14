@@ -11,9 +11,9 @@
  */
 import { h, type VNode } from 'vue'
 import { NButton, NSpace } from 'naive-ui'
-import { iconPaths, type TableAction, type TableActionIcon } from './tableActionIcons'
+import { iconPaths, type TableAction, type TableActionIcon } from '@mogo/shared-ui/utils/tableActionIcons'
 
-export type { TableAction, TableActionIcon, TableActionTone } from './tableActionIcons'
+export type { TableAction, TableActionIcon, TableActionTone } from '@mogo/shared-ui/utils/tableActionIcons'
 
 function iconVNode(icon: TableActionIcon): VNode {
   // 兜底：图标名未登记时退化为空路径，绝不让一个笔误把整行 render 打断

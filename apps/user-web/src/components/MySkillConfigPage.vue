@@ -842,7 +842,7 @@ import ReviewCheckNodeConfig from './workflow/ReviewCheckNodeConfig.vue';
 import { browserAutomationNodeMeta, looksLikeBrowserAutomation } from '../workflow/browserAutomationNode';
 import SkillPublishDialog from './skills/SkillPublishDialog.vue';
 
-const PythonCodeEditor = defineAsyncComponent(() => import('./PythonCodeEditor.vue'));
+const PythonCodeEditor = defineAsyncComponent(() => import('@mogo/shared-ui/components/PythonCodeEditor.vue'));
 
 interface WorkflowStep {
   id: string;

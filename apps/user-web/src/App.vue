@@ -62,6 +62,12 @@ import type { AppChatPaneActions } from './components/chat/appChatPaneActions'
 import AppMessageBridge from './components/AppMessageBridge.vue'
 import { useAppMessage } from './composables/appMessage'
 import { useSessionShareLanding } from './composables/useSessionShareLanding'
+import OfflineBanner from './components/OfflineBanner.vue'
+import UserMenu from './components/UserMenu.vue'
+import SessionSearchPanel from './components/SessionSearchPanel.vue'
+import DeleteSessionConfirm from './components/DeleteSessionConfirm.vue'
+import SkillFormModal from './components/SkillFormModal.vue'
+import PersonalizationModal from './components/PersonalizationModal.vue'
 
 const ChatWindow = defineAsyncComponent(() => import('./components/ChatWindow.vue'))
 // Session-level trajectory view (028): lazily loaded, only needed when the user
@@ -2637,8 +2643,7 @@ const chatPaneActions: AppChatPaneActions = {
 
 <template>
   <a href="#main-content" class="skip-link">{{ t('跳转到主内容') }}</a>
-  <div v-if="isOffline" class="offline-banner fixed top-0 left-0 right-0 z-[9999] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-sm font-medium text-white" role="alert">
-    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" /></svg>{{ t('网络已断开，部分功能可能不可用') }}</div>
+  <OfflineBanner :is-offline="isOffline" />
   <n-config-provider :theme="isDarkTheme ? darkTheme : null" :theme-overrides="naiveThemeOverrides" :locale="naiveLocale" :date-locale="naiveDateLocale">
   <n-message-provider>
   <AppMessageBridge />
@@ -3204,206 +3209,51 @@ const chatPaneActions: AppChatPaneActions = {
       </div>
 
       <!-- User Profile (Bottom) -->
-      <div class="mg-side-foot" data-user-menu>
-        <div
-          v-if="isLoggedIn"
-          class="mg-side-account"
-          @click.stop="toggleUserMenu"
-        >
-          <div class="mg-side-avatar">
-            <img v-if="displayAvatar()" :src="displayAvatar()" alt="" class="h-full w-full object-cover" @error="handleAvatarError" />
-            <span v-else>{{ displayAvatarText() }}</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="mg-side-foot-name truncate">{{ displayName() }}</div>
-            <div v-if="accountTierLabel" class="mg-side-foot-meta truncate">
-              {{ accountTierLabel }}
-            </div>
-          </div>
-          <svg class="mg-side-chev h-3 w-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-        </div>
-        <div v-else class="mg-side-account" @click="openLogin">
-          <div class="mg-side-avatar mg-side-avatar--empty">?</div>
-          <div class="mg-side-foot-name">{{ t('app.sidebar.login_register') }}</div>
-        </div>
-        
-        <!-- User Menu Popup -->
-        <div
-          v-if="userMenuOpen && isLoggedIn"
-          class="fixed bottom-20 left-4 z-[80] w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 bg-white shadow-[0_18px_56px_rgba(15,23,42,0.14)] p-3 text-sm text-gray-700 animate-in fade-in slide-in-from-bottom-2 duration-200"
-        >
-          <div class="flex items-center gap-3 px-2 pb-3 pt-1">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-600 font-bold text-white">
-              <img v-if="displayAvatar()" :src="displayAvatar()" alt="" class="h-full w-full object-cover" @error="handleAvatarError" />
-              <span v-else>{{ displayAvatarText() }}</span>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="truncate font-semibold text-gray-900">{{ displayName() }}</div>
-              <div v-if="maskedPhone() || accountTierLabel" class="mt-0.5 text-xs text-gray-500">
-                {{ maskedPhone() || accountTierLabel }}
-                <span v-if="maskedPhone() && accountTierLabel" class="mx-1 text-gray-300">·</span>
-                <span v-if="maskedPhone() && accountTierLabel">{{ accountTierLabel }}</span>
-              </div>
-            </div>
-            <button
-               type="button"
-               class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-               :aria-label="t('ui.edit_profile')"
-               :title="t('ui.edit_profile')"
-               @click.stop="openProfileEditor"
-             >
-               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                 <path d="M12 20h9"/>
-                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-               </svg>
-             </button>
-           </div>
-
-           <div class="mb-3 rounded-xl bg-slate-50 px-3 py-3">
-             <div class="flex items-start justify-between gap-3">
-               <div>
-                 <div class="text-[11px] font-medium text-slate-500">{{ t('ui.quota_remaining') }}</div>
-                 <div v-if="billingSummary" class="mt-1 text-xl font-bold text-slate-900" :title="`${formatExactTokenAmount(quotaRemaining, locale)} Token`">
-                   {{ formatTokenCount(quotaRemaining) }}
-                 </div>
-                 <div v-else-if="billingSummaryLoading || !billingSummaryLoaded" class="mt-2 h-6 w-20 animate-pulse rounded bg-slate-200"></div>
-                 <div v-else class="mt-1 text-sm font-medium text-slate-500">{{ t('ui.quota_unavailable') }}</div>
-               </div>
-               <div v-if="billingSummary" class="text-right text-[11px] leading-5 text-slate-500">
-                 <div :title="`${formatExactTokenAmount(quotaTotal, locale)} Token`">{{ quotaTotalLabel }} {{ formatTokenCount(quotaTotal) }}</div>
-                 <div>{{ t('ui.quota_used') }} {{ quotaUsedPercentLabel }}%</div>
-               </div>
-             </div>
-             <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200" :aria-label="t('ui.quota_usage_progress')">
-               <div
-                 class="h-full rounded-full bg-blue-600 transition-all duration-300"
-                 :style="{ width: `${quotaUsedPercent}%` }"
-               ></div>
-             </div>
-             <button
-               type="button"
-               class="mt-2 flex min-h-[32px] w-full items-center justify-between text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
-               @click="openTokenUsagePage"
-             >
-               <span>{{ t('ui.view_usage_history') }}</span>
-               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                 <path d="m9 18 6-6-6-6"/>
-               </svg>
-             </button>
-           </div>
-
-           <div class="px-1 py-1">
-             <div class="mb-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{{ locale === 'zh' ? '组织' : 'Organization' }}</div>
-             <div v-if="availableTenants.length" class="space-y-1 max-h-40 overflow-auto pr-1">
-               <div
-                 v-for="tenant in availableTenants"
-                 :key="tenant.tenantId"
-                 class="flex min-h-[48px] w-full items-center gap-1 rounded-xl px-2 transition-colors"
-                 :class="tenant.tenantId === getTenantId() ? 'bg-blue-50 text-blue-700' : 'hover:bg-gray-50 text-gray-700'"
-               >
-                 <button
-                   type="button"
-                   class="min-w-0 flex-1 px-1 py-2 text-left leading-5 disabled:cursor-wait disabled:opacity-60"
-                   :disabled="switchingTenant || adminSsoStarting"
-                   @click="handleSwitchTenant(tenant.tenantId)"
-                 >
-                   <span class="block whitespace-normal break-words font-medium">{{ tenant.orgName || tenant.tenantId }}</span>
-                   <span v-if="isEnterpriseTenant(tenant)" class="mt-0.5 block text-[11px] font-normal text-slate-400">
-                     {{ t('ui.enterprise_space') }}
-                   </span>
-                 </button>
-                 <button
-                   v-if="canAccessAdmin(tenant)"
-                   type="button"
-                   class="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-blue-600 disabled:cursor-wait disabled:opacity-50"
-                   :aria-label="t('ui.enter_tenant_admin', { org: tenant.orgName || tenant.tenantId })"
-                   :title="t('ui.enter_tenant_admin', { org: tenant.orgName || tenant.tenantId })"
-                   :disabled="switchingTenant || adminSsoStarting"
-                   @click.stop="openAdminConsole(tenant.tenantId)"
-                 >
-                   <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                     <rect x="3" y="4" width="18" height="14" rx="2"/>
-                     <path d="M8 21h8M12 18v3M7 9h4M7 13h7"/>
-                   </svg>
-                   <span>{{ t('ui.admin_short') }}</span>
-                 </button>
-               </div>
-             </div>
-             <div v-else class="rounded-xl bg-blue-50 px-3 py-2.5 font-medium text-blue-700">
-               {{ userProfile?.orgName || t('ui.personal_space') }}
-             </div>
-             <button
-               v-if="canCreateOrganization"
-               type="button"
-               class="mt-1 flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 text-left font-medium text-blue-600 transition-colors hover:bg-blue-50"
-               @click="openCreateOrganization"
-             >
-               <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                 <path d="M12 5v14M5 12h14"/>
-               </svg>
-               {{ t('ui.create_enterprise') }}
-             </button>
-           </div>
-           <button v-if="canUpgradePlan" @click="openBilling" class="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50">
-             <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-             {{ t('app.account.upgrade') }}
-           </button>
-           <button class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50" @click="openProfileEditor">
-             <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-               <path d="M20 21a8 8 0 0 0-16 0"/>
-               <circle cx="12" cy="7" r="4"/>
-             </svg>
-             {{ t('ui.edit_profile') }}
-           </button>
-          <button
-            type="button"
-            class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50"
-            :aria-pressed="isCompact"
-            @click="setDensity(isCompact ? 'comfortable' : 'compact')"
-          >
-            <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path v-if="isCompact" d="M4 7h16M4 12h16M4 17h16" />
-              <path v-else d="M4 5h16M4 12h16M4 19h16" />
-            </svg>
-            <span class="flex-1">{{ t('ui.density') }}</span>
-            <span class="text-xs font-medium text-gray-400">
-              {{ t(isCompact ? 'ui.density.compact' : 'ui.density.comfortable') }}
-            </span>
-          </button>
-          <button class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50" @click="openPersonalization">
-            <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
-              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
-              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
-              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
-              <path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 4-4 4h-1.8a1.8 1.8 0 0 0-1.4 3l.2.3A1.7 1.7 0 0 1 13.6 22Z"/>
-            </svg>
-            {{ t('app.account.personalization') }}
-          </button>
-          <button class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50" @click="openCapabilityPreferencesPage">
-            <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M4 6h8"/><path d="M20 6h-4"/><path d="M4 12h4"/><path d="M14 12h6"/><path d="M4 18h8"/><path d="M20 18h-4"/>
-              <circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>
-            </svg>
-            {{ t('app.account.preferences') }}
-          </button>
-          <button
-            v-if="capabilities.isDesktop"
-            class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-gray-50"
-            @click="openSettingsPanel"
-          >
-            <svg class="h-4 w-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.18.37.39.7.6 1 .26.35.4.77.4 1.2v1.6c0 .43-.14.85-.4 1.2-.21.3-.42.63-.6 1Z"/>
-            </svg>
-            {{ t('app.account.settings') }}
-          </button>
-          <div class="h-px bg-gray-100 my-2"></div>
-          <button class="w-full rounded-xl px-3 py-2.5 text-left font-medium text-red-600 transition-colors hover:bg-red-50" @click="logout">
-            {{ t('app.account.logout') }}
-          </button>
-        </div>
-      </div>
+      <UserMenu
+        :is-logged-in="isLoggedIn"
+        :user-menu-open="userMenuOpen"
+        :display-name="displayName"
+        :display-avatar="displayAvatar"
+        :display-avatar-text="displayAvatarText"
+        :handle-avatar-error="handleAvatarError"
+        :masked-phone="maskedPhone"
+        :account-tier-label="accountTierLabel"
+        :locale="locale"
+        :available-tenants="availableTenants"
+        :is-enterprise-tenant="isEnterpriseTenant"
+        :can-access-admin="canAccessAdmin"
+        :can-create-organization="canCreateOrganization"
+        :can-upgrade-plan="canUpgradePlan"
+        :switching-tenant="switchingTenant"
+        :admin-sso-starting="adminSsoStarting"
+        :get-tenant-id="getTenantId"
+        :handle-switch-tenant="handleSwitchTenant"
+        :open-admin-console="openAdminConsole"
+        :open-create-organization="openCreateOrganization"
+        :open-billing="openBilling"
+        :open-profile-editor="openProfileEditor"
+        :open-token-usage-page="openTokenUsagePage"
+        :open-personalization="openPersonalization"
+        :open-capability-preferences-page="openCapabilityPreferencesPage"
+        :open-settings-panel="openSettingsPanel"
+        :logout="logout"
+        :open-login="openLogin"
+        :toggle-user-menu="toggleUserMenu"
+        :is-compact="isCompact"
+        :set-density="setDensity"
+        :quota-total="quotaTotal"
+        :quota-remaining="quotaRemaining"
+        :quota-used-percent="quotaUsedPercent"
+        :quota-total-label="quotaTotalLabel"
+        :quota-used-percent-label="quotaUsedPercentLabel"
+        :billing-summary="billingSummary"
+        :billing-summary-loading="billingSummaryLoading"
+        :billing-summary-loaded="billingSummaryLoaded"
+        :format-exact-token-amount="formatExactTokenAmount"
+        :format-token-count="formatTokenCount"
+        :user-profile-org-name="userProfile?.orgName ?? null"
+        :is-desktop="capabilities.isDesktop"
+      />
     </aside>
 
     <!-- MAIN CONTENT -->
@@ -3500,137 +3350,37 @@ const chatPaneActions: AppChatPaneActions = {
         </div>
         <template v-else>
           <div class="flex-1 relative overflow-hidden min-h-0">
-            <div
+            <SessionSearchPanel
               v-if="sessionSearchOpen"
-              class="absolute inset-0 z-20 flex items-start justify-center bg-white/45 backdrop-blur-[2px] px-6 pt-20"
-              @click.self="closeSessionSearch"
-            >
-              <div class="w-full max-w-[720px] overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)]">
-                <div class="flex items-center gap-3 border-b border-gray-100 px-6 py-5">
-                  <n-input
-                    v-model:value="sessionSearchQuery"
-                    clearable
-                    :placeholder="t('app.search.placeholder')"
-                    size="large"
-                    class="flex-1"
-                  />
-                  <button
-                    class="shrink-0 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-                    @click="closeSessionSearch"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                  </button>
-                </div>
-                <div class="max-h-[60vh] overflow-y-auto px-3 py-3 custom-scrollbar">
-                  <button
-                    class="mb-3 flex w-full items-center gap-3 rounded-2xl bg-gray-50 px-5 py-4 text-left text-gray-700 transition-colors hover:bg-gray-100"
-                    @click="() => startLocalSession({ inheritCurrentProject: true })"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                    <span class="text-base font-medium">{{ t('app.sidebar.new_chat') }}</span>
-                  </button>
-
-                  <div v-if="!trimmedSessionSearchQuery" class="px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-400">
-                    {{ t('app.search.recent') }}
-                  </div>
-                  <div
-                    v-else-if="sessionSearchLoading && !sessionSearchResults.length"
-                    class="px-4 py-8 text-center text-sm italic text-gray-400"
-                  >
-                    {{ t('app.search.searching') }}
-                  </div>
-                  <div
-                    v-else-if="sessionSearchDidRun && !sessionSearchResults.length"
-                    class="px-4 py-8 text-center text-sm italic text-gray-400"
-                  >
-                    {{ t('app.search.no_results') }}
-                  </div>
-
-                  <div
-                    v-for="session in sessionSearchDisplayItems"
-                    :key="session.id"
-                    class="group flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors"
-                    :class="session.id === currentSessionId
-                      ? 'bg-gray-100 text-gray-900'
-                      : 'text-gray-700 hover:bg-gray-50'"
-                    @click="editingSessionId !== session.id && selectSession(session.id)"
-                    @keydown.enter.prevent="editingSessionId !== session.id && selectSession(session.id)"
-                    @keydown.space.prevent="editingSessionId !== session.id && selectSession(session.id)"
-                    role="button"
-                    tabindex="0"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-gray-400"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    <n-input
-                      v-if="editingSessionId === session.id"
-                      v-model:value="editingSessionTitle"
-                      size="small"
-                      class="min-w-0 flex-1"
-                      :data-session-title-input="session.id"
-                      :disabled="renamingSessionId === session.id"
-                      @click.stop
-                      @dblclick.stop
-                      @blur="commitSessionTitleEdit(session)"
-                      @keydown.enter.prevent="commitSessionTitleEdit(session)"
-                      @keydown.esc.prevent="cancelSessionTitleEdit"
-                    />
-                    <span
-                      v-else
-                      class="min-w-0 flex-1 truncate text-base"
-                      :title="displaySessionTitle(session)"
-                      @dblclick.stop="startEditSessionTitle(session)"
-                    >
-                      {{ compactSessionTitle(session, 44) }}
-                    </span>
-                    <span
-                      v-if="sessionNeedsHumanAssistance(session.id)"
-                      class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700"
-                      :aria-label="t('app.sidebar.session_needs_assistance')"
-                      :title="t('app.sidebar.session_needs_assistance')"
-                    >
-                      {{ t('app.sidebar.session_needs_assistance_short') }}
-                    </span>
-                    <span
-                      v-else-if="sessionScheduledIsRunning(session.id)"
-                      class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600"
-                      :aria-label="t('定时任务正在运行')"
-                      :title="t('定时任务正在运行')"
-                    >
-                      <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 animate-pulse" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                    </span>
-                    <span
-                      v-else-if="sessionIsRunning(session.id)"
-                      class="h-2 w-2 shrink-0 rounded-full bg-blue-500 animate-pulse"
-                      :aria-label="t('app.sidebar.session_running')"
-                      :title="t('app.sidebar.session_running')"
-                    ></span>
-                    <span
-                      v-else-if="sessionIsUnread(session.id)"
-                      class="h-2 w-2 shrink-0 rounded-full bg-blue-500"
-                      :aria-label="t('app.sidebar.session_unread')"
-                      :title="t('app.sidebar.session_unread')"
-                    ></span>
-                    <button
-                      type="button"
-                      class="shrink-0 overflow-hidden rounded-md p-0 text-gray-400 opacity-0 transition-all hover:bg-gray-100 hover:text-red-500 group-hover:w-6 group-hover:p-1 group-hover:opacity-100"
-                      :class="deletingSessionId === session.id ? 'w-6 !p-1 !opacity-100 text-red-500' : 'w-0'"
-                      :disabled="deletingSessionId === session.id"
-                      @click.stop="handleDeleteSession(session.id)"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                    </button>
-                  </div>
-
-                  <button
-                    v-if="trimmedSessionSearchQuery && sessionSearchDidRun && sessionSearchHasMore"
-                    class="mt-3 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
-                    :disabled="sessionSearchLoading"
-                    @click="runSessionSearch(false)"
-                  >
-                    {{ sessionSearchLoading ? t('app.search.searching') : t('app.search.load_more_results') }}
-                  </button>
-                </div>
-              </div>
-            </div>
+              :open="sessionSearchOpen"
+              v-model:query="sessionSearchQuery"
+              v-model:editing-session-title="editingSessionTitle"
+              :loading="sessionSearchLoading"
+              :did-run="sessionSearchDidRun"
+              :has-more="sessionSearchHasMore"
+              :display-items="sessionSearchDisplayItems"
+              :results="sessionSearchResults"
+              :current-session-id="currentSessionId"
+              :editing-session-id="editingSessionId"
+              :renaming-session-id="renamingSessionId"
+              :deleting-session-id="deletingSessionId"
+              :trimmed-query="trimmedSessionSearchQuery"
+              :locale="locale"
+              :display-session-title="displaySessionTitle"
+              :compact-session-title="compactSessionTitle"
+              :session-needs-human-assistance="sessionNeedsHumanAssistance"
+              :session-scheduled-is-running="sessionScheduledIsRunning"
+              :session-is-running="sessionIsRunning"
+              :session-is-unread="sessionIsUnread"
+              @close="closeSessionSearch"
+              @new-chat="startLocalSession({ inheritCurrentProject: true })"
+              @select="selectSession"
+              @commit-title="commitSessionTitleEdit"
+              @cancel-title="cancelSessionTitleEdit"
+              @delete="handleDeleteSession"
+              @load-more="runSessionSearch(false)"
+              @edit-title="startEditSessionTitle"
+            />
           <AppChatPanes
             :panes="visibleChatPanes"
             :active-key="activeChatKey"
@@ -3815,279 +3565,59 @@ const chatPaneActions: AppChatPaneActions = {
       @created="handleOrganizationCreated"
     />
 
-    <div
+    <DeleteSessionConfirm
       v-if="pendingDeleteSession"
-      class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/22 px-4 backdrop-blur-[2px]"
-      @click.self="cancelDeleteSession"
-    >
-      <div class="w-full max-w-md rounded-[24px] border border-gray-200 bg-white p-6 shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
-        <div class="text-lg font-semibold text-gray-900">{{ t('app.delete_chat.title') }}</div>
-        <div class="mt-3 text-sm leading-6 text-gray-500">
-          {{ t('app.delete_chat.body', { title: pendingDeleteSession.title || t('app.sidebar.new_chat') }) }}
-        </div>
-        <div class="mt-6 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            class="rounded-xl px-4 py-2.5 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            @click="cancelDeleteSession"
-          >
-            {{ t('ui.cancel') }}
-          </button>
-          <button
-            type="button"
-            class="rounded-xl mg-danger-btn px-4 py-2.5 text-sm font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            :disabled="deletingSessionId === pendingDeleteSession.id"
-            @click="confirmDeleteSession"
-          >
-            {{ deletingSessionId === pendingDeleteSession.id ? t('app.delete_chat.deleting') : t('ui.delete') }}
-          </button>
-        </div>
-      </div>
-    </div>
+      :session="pendingDeleteSession"
+      :deleting="deletingSessionId === pendingDeleteSession.id"
+      @cancel="cancelDeleteSession"
+      @confirm="confirmDeleteSession"
+    />
   </div>
 
-  <div v-if="skillFormOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-    <div class="w-[820px] max-h-[88vh] overflow-y-auto rounded-3xl bg-white shadow-xl border border-gray-200 p-6 custom-scrollbar">
-      <div class="flex items-center justify-between mb-3">
-        <div>
-          <div class="text-lg font-semibold text-gray-900">{{ t('app.skill_form.title') }}</div>
-          <div class="text-xs text-gray-500 mt-1">{{ t('app.skill_form.subtitle') }}</div>
-        </div>
-        <n-button text size="small" class="!text-gray-400 hover:!text-gray-600" @click="closeSkillForm">{{ t('ui.close') }}</n-button>
-      </div>
-      <div class="space-y-5">
-        <section class="rounded-2xl border border-gray-200 bg-gray-50/60 p-4">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <div class="text-sm font-semibold text-gray-900">{{ t('app.skill_form.basics') }}</div>
-              <div class="text-xs text-gray-500 mt-1">{{ t('app.skill_form.basics_hint') }}</div>
-            </div>
-            <n-button
-              size="small"
-              secondary
-              :class="canSmartFillSkill ? 'border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 text-amber-700 shadow-sm hover:from-amber-100 hover:to-orange-100' : 'border border-gray-200 text-gray-400 bg-white'"
-              :disabled="skillEnriching || !canSmartFillSkill"
-              @click="enrichDraftFromForm"
-            >
-              {{ skillEnriching ? t('app.skill_form.smart_fill_loading') : t('app.skill_form.smart_fill') }}
-            </n-button>
-          </div>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="col-span-2">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.skill_name') }}</label>
-              <n-input
-                v-model:value="skillName"
-                :placeholder="t('app.skill_form.skill_name_placeholder')"
-              />
-            </div>
-            <div class="col-span-2">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.short_summary') }}</label>
-              <n-input
-                v-model:value="skillSummary"
-                :placeholder="t('app.skill_form.short_summary_placeholder')"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.skill_type') }}</label>
-              <n-select v-model:value="skillType" :options="skillTypeOptions" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.applicable_scenarios') }}</label>
-              <n-input
-                v-model:value="skillScenario"
-                type="textarea"
-                :autosize="{ minRows: 3, maxRows: 5 }"
-                :placeholder="t('app.skill_form.scenario_placeholder')"
-              />
-            </div>
-          </div>
-        </section>
-
-        <section class="rounded-2xl border border-gray-200 bg-white p-4">
-          <div class="text-sm font-semibold text-gray-900 mb-1">{{ t('app.skill_form.positioning') }}</div>
-          <div class="text-xs text-gray-500 mb-4">{{ t('app.skill_form.positioning_hint') }}</div>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="flex min-h-[220px] flex-col">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.publish_channels') }}</label>
-              <TokenInput v-model="skillChannels" :suggestions="publishChannelSuggestions" :placeholder="t('skill_config.add_channels')" />
-            </div>
-            <div class="flex min-h-[220px] flex-col">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.content_forms') }}</label>
-              <TokenInput v-model="skillForms" :suggestions="contentFormSuggestions" :placeholder="t('skill_config.add_content_forms')" />
-            </div>
-            <div class="flex min-h-[220px] flex-col">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.target_audience') }}</label>
-              <TokenInput v-model="skillAudience" :suggestions="targetAudienceSuggestions" :placeholder="t('skill_config.add_audiences')" />
-            </div>
-            <div class="flex min-h-[220px] flex-col">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.preferred_style') }}</label>
-              <TokenInput v-model="skillStyle" :suggestions="preferredStyleSuggestions" :placeholder="t('skill_config.add_styles')" />
-            </div>
-          </div>
-        </section>
-
-        <section class="rounded-2xl border border-gray-200 bg-white p-4">
-          <div class="text-sm font-semibold text-gray-900 mb-1">{{ t('app.skill_form.constraints') }}</div>
-          <div class="text-xs text-gray-500 mb-4">{{ t('app.skill_form.constraints_hint') }}</div>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="min-w-0">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.must_include') }}</label>
-              <TokenInput v-model="skillRequired" :placeholder="t('skill_config.add_required')" />
-            </div>
-            <div class="min-w-0">
-              <label class="block text-xs font-semibold text-gray-700 mb-1">{{ t('app.skill_form.must_avoid') }}</label>
-              <TokenInput v-model="skillForbidden" :placeholder="t('skill_config.add_forbidden')" />
-            </div>
-          </div>
-        </section>
-
-        <div class="flex justify-end gap-2 pt-1">
-          <n-button size="small" @click="closeSkillForm">
-            {{ t('ui.cancel') }}
-          </n-button>
-          <n-button
-            size="small"
-            type="primary"
-            :disabled="skillCreating || !skillName.trim()"
-            @click="createSkill"
-          >
-            {{ skillCreating ? t('app.skill_form.generating') : t('ui.generate') }}
-          </n-button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div
+  <SkillFormModal
+    v-if="skillFormOpen"
+    v-model:skill-name="skillName"
+    v-model:skill-summary="skillSummary"
+    v-model:skill-type="skillType"
+    v-model:skill-scenario="skillScenario"
+    v-model:skill-channels="skillChannels"
+    v-model:skill-forms="skillForms"
+    v-model:skill-audience="skillAudience"
+    v-model:skill-style="skillStyle"
+    v-model:skill-required="skillRequired"
+    v-model:skill-forbidden="skillForbidden"
+    :skill-type-options="skillTypeOptions"
+    :can-smart-fill-skill="canSmartFillSkill"
+    :skill-enriching="skillEnriching"
+    :skill-creating="skillCreating"
+    :publish-channel-suggestions="publishChannelSuggestions"
+    :content-form-suggestions="contentFormSuggestions"
+    :target-audience-suggestions="targetAudienceSuggestions"
+    :preferred-style-suggestions="preferredStyleSuggestions"
+    @close="closeSkillForm"
+    @enrich="enrichDraftFromForm"
+    @create="createSkill"
+  />
+  <PersonalizationModal
     v-if="personalizationOpen"
-    class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/30 px-4 backdrop-blur-[2px]"
-    @click.self="closePersonalization"
-  >
-    <div class="max-h-[calc(100vh-48px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
-      <div class="mb-5 flex items-start justify-between gap-4">
-        <div>
-          <div class="text-lg font-semibold text-gray-900">{{ t('app.account.personalization') }}</div>
-          <div class="mt-1 text-sm text-gray-500">{{ t('ui.personalization_desc') }}</div>
-        </div>
-        <button
-          type="button"
-          class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-          :aria-label="t('ui.close')"
-          @click="closePersonalization"
-        >
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="personalization-layout">
-        <nav class="personalization-nav" :aria-label="t('shortcuts.personalization_menu')">
-          <button type="button" class="personalization-nav-item" :class="{ active: personalizationSection === 'general' }" :aria-current="personalizationSection === 'general' ? 'page' : undefined" @click="personalizationSection = 'general'">
-            <SettingsOutline class="personalization-nav-icon" aria-hidden="true" />
-            <span>{{ t('shortcuts.general_settings') }}</span>
-          </button>
-          <button type="button" class="personalization-nav-item" :class="{ active: personalizationSection === 'shortcuts' }" :aria-current="personalizationSection === 'shortcuts' ? 'page' : undefined" @click="personalizationSection = 'shortcuts'">
-            <AppsOutline class="personalization-nav-icon" aria-hidden="true" />
-            <span>{{ t('shortcuts.title') }}</span>
-          </button>
-        </nav>
-
-        <main class="personalization-content">
-      <div v-show="personalizationSection === 'general'">
-      <div class="mb-5">
-        <div class="mb-2 text-sm font-medium text-gray-700">{{ t('settings.language') }}</div>
-        <div class="grid grid-cols-2 gap-3">
-          <button
-            v-for="option in languageOptions"
-            :key="option.value"
-            type="button"
-            class="min-h-[44px] rounded-xl border px-4 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60"
-            :class="locale === option.value
-              ? 'border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-100'
-              : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'"
-            :aria-pressed="locale === option.value"
-            :disabled="languageSaving"
-            @click="selectLanguage(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-      </div>
-
-      <div class="mb-5">
-        <div class="mb-2 text-sm font-medium text-gray-700">{{ t('settings.timezone') }}</div>
-        <n-select
-          :value="timezoneValue"
-          :options="timezoneOptions"
-          filterable
-          :disabled="timezoneSaving"
-          @update:value="selectTimezone"
-        />
-      </div>
-
-      <div class="mb-2 text-sm font-medium text-gray-700">{{ t('ui.appearance') }}</div>
-      <div class="grid grid-cols-3 gap-3">
-        <button
-          v-for="option in themeOptions"
-          :key="option.value"
-          type="button"
-          class="flex min-h-[116px] flex-col items-center justify-center gap-3 rounded-xl border px-2 text-sm font-medium transition-colors"
-          :class="themeMode === option.value
-            ? 'border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-100'
-            : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'"
-          :aria-pressed="themeMode === option.value"
-          @click="selectThemeMode(option.value)"
-        >
-          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-current/10">
-            <svg v-if="option.icon === 'sun'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/>
-            </svg>
-            <svg v-else-if="option.icon === 'moon'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/>
-            </svg>
-            <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="13" rx="2"/>
-              <path d="M8 21h8M12 17v4"/>
-            </svg>
-          </span>
-          <span>{{ t(option.langKey) }}</span>
-        </button>
-      </div>
-
-      <div class="mb-2 mt-6 text-sm font-medium text-gray-700">{{ t('ui.density') }}</div>
-      <p class="mb-3 text-xs leading-5 text-gray-500">{{ t('ui.density_desc') }}</p>
-      <div class="grid grid-cols-2 gap-3">
-        <button
-          v-for="option in densityOptions"
-          :key="option.value"
-          type="button"
-          class="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors"
-          :class="density === option.value
-            ? 'border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-100'
-            : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'"
-          :aria-pressed="density === option.value"
-          @click="setDensity(option.value)"
-        >
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <template v-if="option.icon === 'compact'">
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </template>
-            <template v-else>
-              <path d="M4 5h16M4 12h16M4 19h16" />
-            </template>
-          </svg>
-          <span>{{ t(option.langKey) }}</span>
-        </button>
-      </div>
-      </div>
-      <div v-if="personalizationSection === 'shortcuts'" class="mt-5">
-        <ShortcutPreferencesPanel :user-id="getUserId()" :tenant-id="getTenantId()" />
-      </div>
-        </main>
-      </div>
-    </div>
-  </div>
+    :open="personalizationOpen"
+    :locale="locale"
+    :language-saving="languageSaving"
+    :timezone-value="timezoneValue"
+    :timezone-options="timezoneOptions"
+    :timezone-saving="timezoneSaving"
+    :theme-mode="themeMode"
+    :theme-options="themeOptions"
+    :user-id="getUserId()"
+    :tenant-id="getTenantId()"
+    :density="density"
+    :density-options="densityOptions"
+    :set-density="setDensity"
+    @close="closePersonalization"
+    @select-language="selectLanguage"
+    @select-timezone="selectTimezone"
+    @select-theme="selectThemeMode"
+  />
   <div
     v-if="capabilities.isDesktop && settingsPanelOpen"
     class="desktop-settings-modal fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/30 px-4 pb-4 pt-16 backdrop-blur-[2px]"
@@ -4394,90 +3924,6 @@ const chatPaneActions: AppChatPaneActions = {
 .desktop-settings-modal,
 .desktop-settings-modal * {
   -webkit-app-region: no-drag;
-}
-
-.personalization-layout {
-  display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  min-height: 420px;
-  overflow: hidden;
-  border: 1px solid var(--mg-border);
-  border-radius: 16px;
-  background: var(--mg-bg-surface);
-}
-
-.personalization-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 10px;
-  border-right: 1px solid var(--mg-border);
-  background: var(--mg-bg-subtle);
-}
-
-.personalization-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 42px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 9px;
-  color: var(--mg-text-3);
-  background: transparent;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-  transition: color .15s ease, background .15s ease;
-}
-
-.personalization-nav-item:hover {
-  color: var(--mg-brand);
-  background: var(--mg-brand-soft);
-}
-
-.personalization-nav-item.active {
-  color: var(--mg-brand);
-  background: var(--mg-brand-soft);
-  font-weight: 600;
-}
-
-.personalization-nav-icon {
-  display: inline-flex;
-  width: 19px;
-  height: 19px;
-  align-items: center;
-  justify-content: center;
-  color: currentColor;
-}
-
-.personalization-content {
-  min-width: 0;
-  padding: 20px;
-  overflow-y: auto;
-  background: var(--mg-bg-surface);
-}
-
-@media (max-width: 640px) {
-  .personalization-layout {
-    grid-template-columns: 1fr;
-    min-height: 0;
-  }
-
-  .personalization-nav {
-    flex-direction: row;
-    border-right: 0;
-    border-bottom: 1px solid var(--mg-border);
-  }
-
-  .personalization-nav-item {
-    flex: 1;
-    justify-content: center;
-  }
-
-  .personalization-content {
-    padding: 14px;
-  }
 }
 
 @media (max-width: 1100px) {

@@ -2,10 +2,11 @@
 /**
  * MOGO 两前端同源文件一致性校验（Shared Parity）
  *
- * 背景：admin-web 与 user-web 是两个独立的 Vue 工程，没有 npm workspaces、
- * 没有 packages/ 共享包、也没有 @mogo/* 路径别名，跨端复用只能靠"两份副本"。
- * 两份副本的代价是漂移：只改一端时另一端会静默落后，表现为同一交互在管理端
- * 与用户端行为不一致（分页页长、动作按钮间距、图标映射等）。
+ * 背景：admin-web 与 user-web 是两个独立的 Vue 工程。纯展示工具曾靠"两份副本"
+ * 复用，代价是漂移：只改一端时另一端会静默落后。2026-12 起，高频重复的 4 个
+ * 组件与 tableActionIcons 已抽到根 packages/shared-ui 单例，两端通过
+ * @mogo/shared-ui vite alias 引用；本脚本保留对"仍以双份副本存在"的文件对的
+ * 字节校验，另校验 packages 单例存在且两端无遗留副本。
  *
  * 本脚本把"必须逐字节相同"的文件对登记成清单，逐对比对内容哈希：
  *   - 已登记文件对内容不一致 → [error]
@@ -36,21 +37,6 @@ const APP_ROOTS = ['apps/admin-web/src', 'apps/user-web/src'];
  */
 const SHARED_PAIRS = [
   {
-    label: '共享分页组件（页长/跳页/共 N 条口径）',
-    admin: 'apps/admin-web/src/components/TablePagination.vue',
-    user: 'apps/user-web/src/components/TablePagination.vue',
-  },
-  {
-    label: '表格行内动作按钮（按钮间距与图标约定）',
-    admin: 'apps/admin-web/src/components/TableActionButtons.vue',
-    user: 'apps/user-web/src/components/TableActionButtons.vue',
-  },
-  {
-    label: 'Python 代码编辑器（CodeMirror 主题与补全）',
-    admin: 'apps/admin-web/src/components/PythonCodeEditor.vue',
-    user: 'apps/user-web/src/components/PythonCodeEditor.vue',
-  },
-  {
     label: '懒加载可见性组合式函数',
     admin: 'apps/admin-web/src/composables/useLazyReveal.ts',
     user: 'apps/user-web/src/composables/useLazyReveal.ts',
@@ -59,11 +45,6 @@ const SHARED_PAIRS = [
     label: '表格动作定义（动作键与语义）',
     admin: 'apps/admin-web/src/utils/tableActions.ts',
     user: 'apps/user-web/src/utils/tableActions.ts',
-  },
-  {
-    label: '表格动作图标映射（图标键必须两端齐全）',
-    admin: 'apps/admin-web/src/utils/tableActionIcons.ts',
-    user: 'apps/user-web/src/utils/tableActionIcons.ts',
   },
   {
     label: '工作流章节结构定义',
@@ -144,11 +125,6 @@ const SHARED_PAIRS = [
     label: '技能安装错误文案映射 components 副本（i18n 键 skills.install_*）',
     admin: 'apps/admin-web/src/components/skills/skillInstallError.ts',
     user: 'apps/user-web/src/components/skills/skillInstallError.ts',
-  },
-  {
-    label: '统一空态组件（标题+说明+视觉/操作插槽，plain/shell 双变体）',
-    admin: 'apps/admin-web/src/components/EmptyState.vue',
-    user: 'apps/user-web/src/components/EmptyState.vue',
   },
   {
     label: '客户端分页组合式函数（切片 + 页码钳制）',
@@ -301,6 +277,31 @@ for (const pair of SHARED_PAIRS) {
     `${pair.label}：两端副本已漂移（首个差异在第 ${line} 行）`,
     `admin: ${snippet(aLines[line - 1])} ｜ user: ${snippet(uLines[line - 1])}\n       同步方式：以一端为准整体覆盖另一端，然后重跑本脚本`,
   );
+}
+
+// ---- packages/shared-ui 单例校验（2026-12 抽包后）----
+{
+  const SHARED_SINGLETONS = [
+    'packages/shared-ui/src/components/EmptyState.vue',
+    'packages/shared-ui/src/components/TablePagination.vue',
+    'packages/shared-ui/src/components/TableActionButtons.vue',
+    'packages/shared-ui/src/components/PythonCodeEditor.vue',
+    'packages/shared-ui/src/utils/tableActionIcons.ts',
+  ];
+  const LEGACY_COPIES = SHARED_SINGLETONS.flatMap((rel) => [
+    rel.replace('packages/shared-ui/src/', 'apps/admin-web/src/'),
+    rel.replace('packages/shared-ui/src/', 'apps/user-web/src/'),
+  ]);
+  for (const rel of SHARED_SINGLETONS) {
+    if (!fs.existsSync(abs(rel))) {
+      report('error', `共享单例缺失：${rel}`, 'packages/shared-ui 是这些文件的唯一真相源，缺失会导致两端构建失败');
+    }
+  }
+  for (const rel of LEGACY_COPIES) {
+    if (fs.existsSync(abs(rel))) {
+      report('error', `已迁移文件仍有遗留副本：${rel}`, '应通过 @mogo/shared-ui vite alias 引用，勿保留双份副本');
+    }
+  }
 }
 
 // ---- base.css 片段同源校验 ----

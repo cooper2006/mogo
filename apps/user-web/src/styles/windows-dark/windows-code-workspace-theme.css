@@ -1,101 +1,101 @@
 /* Code conversations and project tools in Windows browser and Electron only. */
 html.platform-desktop.theme-dark .assistant-markdown .assistant-code-block {
-  border-color: #344860 !important;
-  background: #111c2c !important;
+  border-color: var(--mg-win-line-344860) !important;
+  background: var(--mg-win-surface-111c2c) !important;
   box-shadow: none !important;
 }
 html.platform-desktop.theme-dark .assistant-markdown .assistant-code-header {
-  border-color: #344860 !important;
-  background: #1d2b40 !important;
+  border-color: var(--mg-win-line-344860) !important;
+  background: var(--mg-win-surface-1d2b40) !important;
 }
-html.platform-desktop.theme-dark .assistant-markdown .assistant-code-language { color: #adc0d8 !important; }
+html.platform-desktop.theme-dark .assistant-markdown .assistant-code-language { color: var(--mg-win-text-adc0d8) !important; }
 html.platform-desktop.theme-dark .assistant-markdown .assistant-code-scroll,
 html.platform-desktop.theme-dark .assistant-markdown .assistant-code-content {
-  background: #111c2c !important;
-  color: #e0e9f5 !important;
+  background: var(--mg-win-surface-111c2c) !important;
+  color: var(--mg-win-text-e0e9f5) !important;
 }
 html.platform-desktop.theme-dark .assistant-markdown .assistant-code-content { text-shadow: none !important; }
 /* Inline paths should read as annotations, not bright cards in the answer. */
 html.platform-desktop.theme-dark .assistant-markdown .assistant-inline-code {
-  border: 1px solid #36506d !important;
-  background: #203149 !important;
-  color: #bdd8fb !important;
+  border: 1px solid var(--mg-win-line-36506d) !important;
+  background: var(--mg-win-surface-203149) !important;
+  color: var(--mg-win-text-bdd8fb) !important;
   box-shadow: none !important;
 }
 html.platform-desktop.theme-dark .assistant-markdown .assistant-file-reference {
-  border-color: #3b5c80 !important;
-  background: #203149 !important;
-  color: #bdd8fb !important;
+  border-color: var(--mg-win-line-3b5c80) !important;
+  background: var(--mg-win-surface-203149) !important;
+  color: var(--mg-win-text-bdd8fb) !important;
   box-shadow: none !important;
 }
 html.platform-desktop.theme-dark .assistant-markdown .assistant-file-reference:hover {
-  border-color: #6697cf !important;
-  background: #2a4261 !important;
-  color: #e2f0ff !important;
+  border-color: var(--mg-win-line-6697cf) !important;
+  background: var(--mg-win-surface-2a4261) !important;
+  color: var(--mg-win-text-e2f0ff) !important;
 }
 html.platform-desktop.theme-dark .assistant-markdown .assistant-file-reference:focus-visible {
-  outline: 2px solid #8cbcff !important;
+  outline: 2px solid var(--mg-win-line-8cbcff) !important;
   outline-offset: 2px;
 }
 
 html.platform-desktop.theme-dark .chat-pane > header,
 html.platform-desktop.theme-dark .chat-pane .bg-white.border-b {
-  border-color: #34445c !important;
-  background: #0e192b !important;
-  color: #e2eaf5 !important;
+  border-color: var(--mg-win-line-34445c) !important;
+  background: var(--mg-win-surface-0e192b) !important;
+  color: var(--mg-win-text-e2eaf5) !important;
 }
 html.platform-desktop.theme-dark .chat-pane > header .text-slate-700,
-html.platform-desktop.theme-dark .chat-pane .bg-white.border-b .text-slate-700 { color: #e2eaf5 !important; }
+html.platform-desktop.theme-dark .chat-pane .bg-white.border-b .text-slate-700 { color: var(--mg-win-text-e2eaf5) !important; }
 html.platform-desktop.theme-dark .desktop-window-chrome__context .header-trigger {
   background: transparent !important;
-  color: #a9bbd1 !important;
+  color: var(--mg-win-text-a9bbd1) !important;
 }
 html.platform-desktop.theme-dark .desktop-window-chrome__context .header-trigger:is(:hover, .selected) {
-  background: #263a55 !important;
-  color: #c3ddff !important;
+  background: var(--mg-win-surface-263a55) !important;
+  color: var(--mg-win-text-c3ddff) !important;
 }
-html.platform-desktop.theme-dark .desktop-window-chrome__context .branch-trigger { color: #b8c9df !important; }
+html.platform-desktop.theme-dark .desktop-window-chrome__context .branch-trigger { color: var(--mg-win-text-b8c9df) !important; }
 html.platform-desktop.theme-dark .desktop-window-chrome__context .branch-trigger:disabled { opacity: .8 !important; }
 /* Header tool actions have separate light-mode active rules in their components. */
 html.platform-desktop.theme-dark .desktop-window-chrome__actions :is(.desktop-window-chrome__icon-button, .browser-test-button.icon-only) {
   border: 1px solid transparent !important;
   background: transparent !important;
-  color: #a9bbd1 !important;
+  color: var(--mg-win-text-a9bbd1) !important;
   box-shadow: none !important;
 }
 html.platform-desktop.theme-dark .desktop-window-chrome__actions :is(.desktop-window-chrome__icon-button, .browser-test-button.icon-only):hover:not(:disabled) {
-  border-color: #405674 !important;
-  background: #263a55 !important;
-  color: #e2f0ff !important;
+  border-color: var(--mg-win-line-405674) !important;
+  background: var(--mg-win-surface-263a55) !important;
+  color: var(--mg-win-text-e2f0ff) !important;
 }
 html.platform-desktop.theme-dark .desktop-window-chrome__actions :is(.desktop-window-chrome__icon-button, .browser-test-button.icon-only).active {
-  border-color: #50749e !important;
-  background: #25436a !important;
-  color: #d8eaff !important;
+  border-color: var(--mg-win-line-50749e) !important;
+  background: var(--mg-win-surface-25436a) !important;
+  color: var(--mg-win-text-d8eaff) !important;
 }
 html.platform-desktop.theme-dark .desktop-window-chrome__actions :is(.desktop-window-chrome__icon-button, .browser-test-button.icon-only).active:hover:not(:disabled) {
-  background: #2e507a !important;
+  background: var(--mg-win-surface-2e507a) !important;
 }
 html.platform-desktop.theme-dark .desktop-window-chrome__actions :is(.desktop-window-chrome__icon-button, .browser-test-button.icon-only):focus-visible {
-  outline: 2px solid #8cbcff !important;
+  outline: 2px solid var(--mg-win-line-8cbcff) !important;
   outline-offset: 2px;
 }
-html.platform-desktop.theme-dark .desktop-window-chrome__badge { border-color: #0e192b !important; }
+html.platform-desktop.theme-dark .desktop-window-chrome__badge { border-color: var(--mg-win-line-0e192b) !important; }
 
-html.platform-desktop.theme-dark .browser-workspace .split-handle { background: #172438 !important; }
-html.platform-desktop.theme-dark .browser-workspace .split-handle span { background: #5b7394 !important; }
-html.platform-desktop.theme-dark .browser-workspace .browser-pane { border-color: #34445c !important; }
+html.platform-desktop.theme-dark .browser-workspace .split-handle { background: var(--mg-win-surface-172438) !important; }
+html.platform-desktop.theme-dark .browser-workspace .split-handle span { background: var(--mg-win-surface-5b7394) !important; }
+html.platform-desktop.theme-dark .browser-workspace .browser-pane { border-color: var(--mg-win-line-34445c) !important; }
 html.platform-desktop.theme-dark .browser-mini {
-  border-color: #405674 !important;
-  background: #17263a !important;
-  box-shadow: 0 18px 44px #02061766 !important;
+  border-color: var(--mg-win-line-405674) !important;
+  background: var(--mg-win-surface-17263a) !important;
+  box-shadow: 0 18px 44px var(--mg-win-effect-02061766) !important;
 }
-html.platform-desktop.theme-dark .browser-mini .browser-mini__header { border-color: #405674 !important; }
-html.platform-desktop.theme-dark .browser-mini .browser-mini__status { box-shadow: 0 0 0 3px #255342 !important; }
+html.platform-desktop.theme-dark .browser-mini .browser-mini__header { border-color: var(--mg-win-line-405674) !important; }
+html.platform-desktop.theme-dark .browser-mini .browser-mini__status { box-shadow: 0 0 0 3px var(--mg-win-effect-255342) !important; }
 html.platform-desktop.theme-dark .electron-browser .recording-message {
-  border-color: #405674 !important;
-  background: #203149 !important;
-  color: #c7d8ec !important;
+  border-color: var(--mg-win-line-405674) !important;
+  background: var(--mg-win-surface-203149) !important;
+  color: var(--mg-win-text-c7d8ec) !important;
 }
 html.platform-desktop.theme-dark .tool-tab-bar,
 html.platform-desktop.theme-dark .tool-tab-actions,
@@ -103,104 +103,104 @@ html.platform-desktop.theme-dark .electron-browser,
 html.platform-desktop.theme-dark .electron-browser .browser-toolbar,
 html.platform-desktop.theme-dark .electron-browser .browser-surface,
 html.platform-desktop.theme-dark .electron-browser .tab-strip {
-  border-color: #34445c !important;
-  background: #111b2b !important;
-  color: #dce7f5 !important;
+  border-color: var(--mg-win-line-34445c) !important;
+  background: var(--mg-win-surface-111b2b) !important;
+  color: var(--mg-win-text-dce7f5) !important;
 }
 html.platform-desktop.theme-dark .tool-tab,
-html.platform-desktop.theme-dark .electron-browser .browser-tab { color: #a9bbd1 !important; }
+html.platform-desktop.theme-dark .electron-browser .browser-tab { color: var(--mg-win-text-a9bbd1) !important; }
 html.platform-desktop.theme-dark .tool-tab:hover,
 html.platform-desktop.theme-dark .electron-browser .browser-tab:hover,
 html.platform-desktop.theme-dark .tool-tab-bar :is(.tab-close, .new-tab, .panel-close):hover,
 html.platform-desktop.theme-dark .electron-browser :is(.tab-close, .new-tab, .icon-command, .panel-close, .resume-command):hover {
-  background: #263a55 !important;
-  color: #f1f6ff !important;
+  background: var(--mg-win-surface-263a55) !important;
+  color: var(--mg-win-text-f1f6ff) !important;
 }
 html.platform-desktop.theme-dark .tool-tab.active,
 html.platform-desktop.theme-dark .electron-browser .browser-tab.active {
-  border-color: #405674 !important;
-  background: #203650 !important;
-  color: #c3ddff !important;
+  border-color: var(--mg-win-line-405674) !important;
+  background: var(--mg-win-surface-203650) !important;
+  color: var(--mg-win-text-c3ddff) !important;
 }
 html.platform-desktop.theme-dark .tool-tab-bar .new-tab-menu,
 html.platform-desktop.theme-dark .electron-browser :is(.owner-label, .record-command) {
-  border-color: #405674 !important;
-  background: #1b2b41 !important;
-  color: #dce7f5 !important;
+  border-color: var(--mg-win-line-405674) !important;
+  background: var(--mg-win-surface-1b2b41) !important;
+  color: var(--mg-win-text-dce7f5) !important;
 }
-html.platform-desktop.theme-dark .tool-tab-bar .new-tab-menu button { color: #dce7f5 !important; }
-html.platform-desktop.theme-dark .tool-tab-bar .new-tab-menu button:hover { background: #263a55 !important; }
+html.platform-desktop.theme-dark .tool-tab-bar .new-tab-menu button { color: var(--mg-win-text-dce7f5) !important; }
+html.platform-desktop.theme-dark .tool-tab-bar .new-tab-menu button:hover { background: var(--mg-win-surface-263a55) !important; }
 html.platform-desktop.theme-dark .electron-browser .address-input {
-  border-color: #405674 !important;
-  background: #1b2b41 !important;
-  color: #e2eaf5 !important;
+  border-color: var(--mg-win-line-405674) !important;
+  background: var(--mg-win-surface-1b2b41) !important;
+  color: var(--mg-win-text-e2eaf5) !important;
 }
-html.platform-desktop.theme-dark .electron-browser .address-input:focus { border-color: #76a9ee !important; box-shadow: 0 0 0 1px #76a9ee !important; }
+html.platform-desktop.theme-dark .electron-browser .address-input:focus { border-color: var(--mg-win-line-76a9ee) !important; box-shadow: 0 0 0 1px var(--mg-win-effect-76a9ee) !important; }
 
 html.platform-desktop.theme-dark .changes nav,
-html.platform-desktop.theme-dark .file-browser nav { border-color: #34445c !important; background: #142034 !important; }
+html.platform-desktop.theme-dark .file-browser nav { border-color: var(--mg-win-line-34445c) !important; background: var(--mg-win-surface-142034) !important; }
 html.platform-desktop.theme-dark .file-browser .file-preview {
-  background: #111b2b !important;
-  color: #dce7f5 !important;
+  background: var(--mg-win-surface-111b2b) !important;
+  color: var(--mg-win-text-dce7f5) !important;
 }
-html.platform-desktop.theme-dark .file-browser .file-preview .state { color: #a9bbd1 !important; }
-html.platform-desktop.theme-dark .file-browser .file-preview .state.error { color: #ffadb9 !important; }
+html.platform-desktop.theme-dark .file-browser .file-preview .state { color: var(--mg-win-text-a9bbd1) !important; }
+html.platform-desktop.theme-dark .file-browser .file-preview .state.error { color: var(--mg-win-text-ffadb9) !important; }
 html.platform-desktop.theme-dark .changes :is(.overview, .metrics > div, .filter),
 html.platform-desktop.theme-dark .file-browser :is(main, .preview-heading) {
-  border-color: #34445c !important;
-  background: #17263a !important;
-  color: #dce7f5 !important;
+  border-color: var(--mg-win-line-34445c) !important;
+  background: var(--mg-win-surface-17263a) !important;
+  color: var(--mg-win-text-dce7f5) !important;
 }
 html.platform-desktop.theme-dark .changes :is(.branch, .metrics strong, .filter input),
-html.platform-desktop.theme-dark .file-browser .preview-file strong { color: #e2eaf5 !important; }
-html.platform-desktop.theme-dark .changes :is(.metrics span, .filter input::placeholder) { color: #a9bbd1 !important; }
-html.platform-desktop.theme-dark .changes .filter:focus-within { border-color: #76a9ee !important; box-shadow: 0 0 0 2px #355b88 !important; }
-html.platform-desktop.theme-dark .changes .commit-button { border-color: #405674 !important; background: #203650 !important; color: #dce7f5 !important; }
-html.platform-desktop.theme-dark .changes main { background: #111b2b !important; }
-html.platform-desktop.theme-dark .changes .diff-heading { border-color: #34445c !important; background: #17263a !important; }
+html.platform-desktop.theme-dark .file-browser .preview-file strong { color: var(--mg-win-text-e2eaf5) !important; }
+html.platform-desktop.theme-dark .changes :is(.metrics span, .filter input::placeholder) { color: var(--mg-win-text-a9bbd1) !important; }
+html.platform-desktop.theme-dark .changes .filter:focus-within { border-color: var(--mg-win-line-76a9ee) !important; box-shadow: 0 0 0 2px var(--mg-win-effect-355b88) !important; }
+html.platform-desktop.theme-dark .changes .commit-button { border-color: var(--mg-win-line-405674) !important; background: var(--mg-win-surface-203650) !important; color: var(--mg-win-text-dce7f5) !important; }
+html.platform-desktop.theme-dark .changes main { background: var(--mg-win-surface-111b2b) !important; }
+html.platform-desktop.theme-dark .changes .diff-heading { border-color: var(--mg-win-line-34445c) !important; background: var(--mg-win-surface-17263a) !important; }
 html.platform-desktop.theme-dark .changes .diff-table,
-html.platform-desktop.theme-dark .file-browser .code-preview { background: #111b2b !important; color: #dce7f5 !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview { background: var(--mg-win-surface-111b2b) !important; color: var(--mg-win-text-dce7f5) !important; }
 html.platform-desktop.theme-dark .file-browser .code-preview {
   font-size: 13px;
   line-height: 1.75;
   text-shadow: none !important;
 }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-comment, .hljs-quote) { color: #a8b8ca !important; }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal) { color: #d5b9ff !important; }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-string, .hljs-attr) { color: #a9dfbb !important; }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-number, .hljs-attribute) { color: #ffc39b !important; }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-title, .hljs-function) { color: #a9ceff !important; }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-built_in, .hljs-type) { color: #f1d28f !important; }
-html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-meta, .hljs-tag) { color: #9bdbe8 !important; }
-html.platform-desktop.theme-dark .changes .diff-row .line-number { border-color: #34445c !important; background: #111b2b !important; color: #a9bbd1 !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-comment, .hljs-quote) { color: var(--mg-win-text-a8b8ca) !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal) { color: var(--mg-win-text-d5b9ff) !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-string, .hljs-attr) { color: var(--mg-win-text-a9dfbb) !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-number, .hljs-attribute) { color: var(--mg-win-text-ffc39b) !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-title, .hljs-function) { color: var(--mg-win-text-a9ceff) !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-built_in, .hljs-type) { color: var(--mg-win-text-f1d28f) !important; }
+html.platform-desktop.theme-dark .file-browser .code-preview :is(.hljs-meta, .hljs-tag) { color: var(--mg-win-text-9bdbe8) !important; }
+html.platform-desktop.theme-dark .changes .diff-row .line-number { border-color: var(--mg-win-line-34445c) !important; background: var(--mg-win-surface-111b2b) !important; color: var(--mg-win-text-a9bbd1) !important; }
 html.platform-desktop.theme-dark .changes .diff-row.add,
-html.platform-desktop.theme-dark .changes .diff-row.add .line-number { background: #14392e !important; color: #b9efd0 !important; }
+html.platform-desktop.theme-dark .changes .diff-row.add .line-number { background: var(--mg-win-surface-14392e) !important; color: var(--mg-win-text-b9efd0) !important; }
 html.platform-desktop.theme-dark .changes .diff-row.delete,
-html.platform-desktop.theme-dark .changes .diff-row.delete .line-number { background: #452630 !important; color: #ffd2d8 !important; }
+html.platform-desktop.theme-dark .changes .diff-row.delete .line-number { background: var(--mg-win-surface-452630) !important; color: var(--mg-win-text-ffd2d8) !important; }
 html.platform-desktop.theme-dark .changes .diff-row.hunk,
-html.platform-desktop.theme-dark .changes .diff-row.hunk .line-number { background: #1a3454 !important; color: #b8d7ff !important; }
+html.platform-desktop.theme-dark .changes .diff-row.hunk .line-number { background: var(--mg-win-surface-1a3454) !important; color: var(--mg-win-text-b8d7ff) !important; }
 
 /* The inline task-change summary is a separate Vue component, not the Changes panel. */
 html.platform-desktop.theme-dark .change-card {
-  border-color: #38506e !important;
-  background: #17263b !important;
-  color: #e2eaf5 !important;
-  box-shadow: 0 6px 18px #07111f33 !important;
+  border-color: var(--mg-win-line-38506e) !important;
+  background: var(--mg-win-surface-17263b) !important;
+  color: var(--mg-win-text-e2eaf5) !important;
+  box-shadow: 0 6px 18px var(--mg-win-effect-07111f33) !important;
 }
-html.platform-desktop.theme-dark .change-card header { border-color: #34445c !important; }
-html.platform-desktop.theme-dark .change-card .summary-icon { background: #253c58 !important; color: #a9ceff !important; }
-html.platform-desktop.theme-dark .change-card .summary-copy strong { color: #edf4ff !important; }
-html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button) { color: #c2d2e8 !important; }
+html.platform-desktop.theme-dark .change-card header { border-color: var(--mg-win-line-34445c) !important; }
+html.platform-desktop.theme-dark .change-card .summary-icon { background: var(--mg-win-surface-253c58) !important; color: var(--mg-win-text-a9ceff) !important; }
+html.platform-desktop.theme-dark .change-card .summary-copy strong { color: var(--mg-win-text-edf4ff) !important; }
+html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button) { color: var(--mg-win-text-c2d2e8) !important; }
 html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button):hover,
-html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button):focus-visible { background: #243b57 !important; color: #f0f6ff !important; }
-html.platform-desktop.theme-dark .change-card :is(.undo-button, .review-button) { border-color: #476487 !important; background: #203650 !important; color: #dce9fb !important; }
+html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button):focus-visible { background: var(--mg-win-surface-243b57) !important; color: var(--mg-win-text-f0f6ff) !important; }
+html.platform-desktop.theme-dark .change-card :is(.undo-button, .review-button) { border-color: var(--mg-win-line-476487) !important; background: var(--mg-win-surface-203650) !important; color: var(--mg-win-text-dce9fb) !important; }
 html.platform-desktop.theme-dark .change-card :is(.undo-button, .review-button):hover,
-html.platform-desktop.theme-dark .change-card :is(.undo-button, .review-button):focus-visible { border-color: #79aaf0 !important; background: #2a486d !important; color: #fff !important; }
-html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button, .undo-button, .review-button):focus-visible { outline: 2px solid #82b6ff !important; outline-offset: -2px; }
+html.platform-desktop.theme-dark .change-card :is(.undo-button, .review-button):focus-visible { border-color: var(--mg-win-line-79aaf0) !important; background: var(--mg-win-surface-2a486d) !important; color: var(--mg-win-text-fff) !important; }
+html.platform-desktop.theme-dark .change-card :is(.file-row, .expand-button, .undo-button, .review-button):focus-visible { outline: 2px solid var(--mg-win-line-82b6ff) !important; outline-offset: -2px; }
 html.platform-desktop.theme-dark .change-card .summary-copy b,
-html.platform-desktop.theme-dark .change-card .file-row b { color: #83ddb0 !important; }
+html.platform-desktop.theme-dark .change-card .file-row b { color: var(--mg-win-text-83ddb0) !important; }
 html.platform-desktop.theme-dark .change-card .summary-copy i,
-html.platform-desktop.theme-dark .change-card .file-row i { color: #ff9ca8 !important; }
-html.platform-desktop.theme-dark .change-card.undone { border-color: #35725b !important; background: #16342b !important; }
-html.platform-desktop.theme-dark .change-card.undone .summary-icon { background: #235241 !important; color: #a6ecc9 !important; }
-html.platform-desktop.theme-dark .change-card .undo-error { border-color: #784653 !important; background: #3b2633 !important; color: #ffbdc8 !important; }
+html.platform-desktop.theme-dark .change-card .file-row i { color: var(--mg-win-text-ff9ca8) !important; }
+html.platform-desktop.theme-dark .change-card.undone { border-color: var(--mg-win-line-35725b) !important; background: var(--mg-win-surface-16342b) !important; }
+html.platform-desktop.theme-dark .change-card.undone .summary-icon { background: var(--mg-win-surface-235241) !important; color: var(--mg-win-text-a6ecc9) !important; }
+html.platform-desktop.theme-dark .change-card .undo-error { border-color: var(--mg-win-line-784653) !important; background: var(--mg-win-surface-3b2633) !important; color: var(--mg-win-text-ffbdc8) !important; }

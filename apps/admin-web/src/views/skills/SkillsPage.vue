@@ -270,7 +270,7 @@ import { createSkill, deleteSkill, fetchSkills, setSkillEnabled, updateSkill, ty
 import { type TrustLevel } from '@/api/trustRatings';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';
 import SkillZipInstaller from './SkillZipInstaller.vue';
-import EmptyState from '@/components/EmptyState.vue';
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue';
 import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import SkillPackageDetails from '@/components/skills/SkillPackageDetails.vue';
 import SkillVersionHistory from './SkillVersionHistory.vue';

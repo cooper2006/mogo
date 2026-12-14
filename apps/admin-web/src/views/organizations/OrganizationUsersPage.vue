@@ -410,7 +410,7 @@
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import { NTag, useDialog, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';

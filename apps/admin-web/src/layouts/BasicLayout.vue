@@ -448,7 +448,7 @@ async function handleSelect(key: string) {
   flex-shrink: 0;
   border-radius: 10px;
   background: var(--mg-brand);
-  color: #fff;
+  color: var(--mg-text-on-brand);
   box-shadow: var(--mg-shadow-brand-glow);
 }
 

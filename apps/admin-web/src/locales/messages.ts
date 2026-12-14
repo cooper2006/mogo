@@ -5,7 +5,7 @@ import { taskAdmissionMessages } from './modules/taskAdmission';
 import { modelGroupMessages } from './modules/modelGroup';
 import { legacyMessages } from './modules/legacyMessages';
 import { adminUiMessages } from './modules/adminUiMessages';
-import { webSharedMessages } from './modules/webSharedMessages';
+import { webSharedMessages } from '@mogo/shared-ui/locales/webSharedMessages';
 import { uiMissingMessages } from './modules/uiMissingMessages';
 // A1 合并回退修复：以下 locale 模块此前从未接入聚合入口，
 // 导致 t('deployment.refresh') 等直接回显原始 key。放在 spread 最前，

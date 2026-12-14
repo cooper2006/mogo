@@ -168,7 +168,7 @@
 <script setup lang="ts">
 import type { DataTableColumns } from 'naive-ui';
 import { useMessage } from 'naive-ui';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { actionSpace, actionButton, type TableAction } from '../../utils/tableActions';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import axios from 'axios';

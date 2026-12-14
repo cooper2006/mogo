@@ -8,7 +8,7 @@ import {
   NCard, NButton, NSelect, NEmpty, NSpace, NDataTable, NModal, NInput, NForm, NFormItem, NPopconfirm, NTooltip, useMessage,
 } from 'naive-ui';
 import { actionButton } from '../../utils/tableActions';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import PageIntro from '@/components/PageIntro.vue';
 import {

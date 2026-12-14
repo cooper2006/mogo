@@ -1,0 +1,6 @@
+# 根 workspace 仅用于让 Vite / TS 识别 packages/ 为源码级共享包。
+# 两端 app 各自维护独立 package.json / pnpm-lock.yaml / node_modules，
+# 构建仍在各自 app 目录完成；packages/ 通过 vite alias 直接引用源码，
+# 不引入根级 lockfile，也不改变现有的依赖安装方式。
+packages:
+  - 'packages/*'

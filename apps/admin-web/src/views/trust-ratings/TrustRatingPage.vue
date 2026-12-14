@@ -136,7 +136,7 @@ import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage, NButton, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
-import TablePagination from '@/components/TablePagination.vue';
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import { useAssetCatalog } from '@/composables/useAssetCatalog';

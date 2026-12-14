@@ -32,5 +32,12 @@
 - **推荐**：长任务或需要隔离时，用 `git worktree add <路径> -b <分支>` 为每个会话开独立工作树，从根上避免互相污染；用完 `git worktree remove`。
 - **提交范围有歧义时**：优先拆成多个提交（本轮改动一个、其他会话在途工作留待其自行提交），而不是合成一个说不清边界的大提交。
 
+## 设计门禁
+- 跨端（user-web / admin-web）新增共享组件必须同步登记到 `check_web_shared_parity.mjs` 的 `SHARED_PAIRS`，并跑 `check_web_shared_parity.mjs --strict` 确认双端一致。
+- 新增设计令牌必须同时补齐浅/深两套取值（`tokens.css`），跑 `check_design_tokens.mjs --strict` 确认 0 error。
+- 页面样式禁止硬编码十六进制色值（`#xxxxxx`）；使用 `var(--mg-*)` 语义类或 `.mg-*` 语义类。`check_design_tokens.mjs --strict` 已覆盖存量检查。
+- 新增 `.vue` 文件在 user-web 中禁止使用 Tailwind 颜色类（`text-gray-*` / `bg-white` / `border-slate-*` 等），存量文件豁免；走 `src/styles/base.css` 的语义类或 `var(--mg-*)`。
+- Naive UI 主题覆盖统一走 `theme/naive.ts` 的运行时 token 读取路径，禁止静态硬编码 hex 色值（参照已废弃的 `theme/naive-overrides.ts` 教训）。
+
 ## 远端仓库边界
 - 只推送到 `cnb.cool/boncmogo/mogo`（`origin` remote；2026-11-16 由 `github.com/himovo/movo` 切换而来）。对 origin 的写操作必须显式征得用户同意。

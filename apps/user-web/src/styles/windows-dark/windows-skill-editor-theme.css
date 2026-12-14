@@ -1,87 +1,87 @@
 /* Windows-only dark user-web styles. */
 /* Workflow and writing-style editors use fixed light surfaces upstream. */
 html.platform-desktop.theme-dark .app-shell .skill-config-page {
-  color: #e9f1fd !important;
-  background: #111b2b !important;
+  color: var(--mg-win-text-e9f1fd) !important;
+  background: var(--mg-win-surface-111b2b) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.workflow-toolbar, .style-toolbar, .shell-panel, .shell-card) {
-  color: #e9f1fd !important;
-  background: #19263a !important;
-  border-color: #364960 !important;
+  color: var(--mg-win-text-e9f1fd) !important;
+  background: var(--mg-win-surface-19263a) !important;
+  border-color: var(--mg-win-line-364960) !important;
   box-shadow: 0 8px 28px rgba(0, 0, 0, .14) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.toolbar-title, .page-title, .config-title, .content-title, .add-title, .section-title, .field-label, .preview-value, .preview-section-row, .test-head, .result-title) {
-  color: #f1f6ff !important;
+  color: var(--mg-win-text-f1f6ff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.page-subtitle, .config-note, .preview-label, .preview-empty, .flow-empty, .empty-result, .quick-node-help p, .result-meta) {
-  color: #b2c4da !important;
+  color: var(--mg-win-text-b2c4da) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.step-card, .add-step-box, .section-node-card, .section-empty, .flow-node, .quick-node-help, .result-card, .empty-result) {
-  color: #e3edfa !important;
-  background: #1e2d43 !important;
-  border-color: #405675 !important;
+  color: var(--mg-win-text-e3edfa) !important;
+  background: var(--mg-win-surface-1e2d43) !important;
+  border-color: var(--mg-win-line-405675) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.step-card.active, .quick-node-button:hover) {
-  background: #243d5f !important;
-  border-color: #6099eb !important;
+  background: var(--mg-win-surface-243d5f) !important;
+  border-color: var(--mg-win-line-6099eb) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.preview-section-row, .preview-section-row.child, .preview-chip, .quick-node-button) {
-  color: #c7ddff !important;
-  background: #243a59 !important;
-  border-color: #49678d !important;
+  color: var(--mg-win-text-c7ddff) !important;
+  background: var(--mg-win-surface-243a59) !important;
+  border-color: var(--mg-win-line-49678d) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.n-input, .n-base-selection) {
-  --n-color: #142238 !important;
-  --n-color-active: #142238 !important;
-  --n-text-color: #edf4ff !important;
-  --n-placeholder-color: #a4b7ce !important;
-  --n-border: 1px solid #415674 !important;
-  --n-border-hover: 1px solid #6b9ee2 !important;
-  --n-border-focus: 1px solid #6b9ee2 !important;
+  --n-color: var(--mg-win-surface-142238) !important;
+  --n-color-active: var(--mg-win-surface-142238) !important;
+  --n-text-color: var(--mg-win-text-edf4ff) !important;
+  --n-placeholder-color: var(--mg-win-text-a4b7ce) !important;
+  --n-border: 1px solid var(--mg-win-line-415674) !important;
+  --n-border-hover: 1px solid var(--mg-win-line-6b9ee2) !important;
+  --n-border-focus: 1px solid var(--mg-win-line-6b9ee2) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.n-button--default-type, .n-button--secondary-type) {
-  --n-color: #263a58 !important;
-  --n-color-hover: #315078 !important;
-  --n-color-pressed: #20334f !important;
-  --n-color-focus: #315078 !important;
-  --n-border: 1px solid #496486 !important;
-  --n-border-hover: 1px solid #6f9dd7 !important;
-  --n-text-color: #dce8fa !important;
-  --n-text-color-hover: #ffffff !important;
-  --n-text-color-pressed: #ffffff !important;
+  --n-color: var(--mg-win-surface-263a58) !important;
+  --n-color-hover: var(--mg-win-surface-315078) !important;
+  --n-color-pressed: var(--mg-win-surface-20334f) !important;
+  --n-color-focus: var(--mg-win-surface-315078) !important;
+  --n-border: 1px solid var(--mg-win-line-496486) !important;
+  --n-border-hover: 1px solid var(--mg-win-line-6f9dd7) !important;
+  --n-text-color: var(--mg-win-text-dce8fa) !important;
+  --n-text-color-hover: var(--mg-win-text-ffffff) !important;
+  --n-text-color-pressed: var(--mg-win-text-ffffff) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.n-tag, .n-tag__content) {
-  color: #c9ddfa !important;
+  color: var(--mg-win-text-c9ddfa) !important;
 }
 
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.n-input__input-el, .n-input__textarea-el, .n-base-selection-label) {
-  color: #edf4ff !important;
+  color: var(--mg-win-text-edf4ff) !important;
 }
 
 /* Naive UI teleports the node-help popover outside .skill-config-page. */
 html.platform-desktop.theme-dark .n-popover:has(.quick-node-help) {
-  --n-color: #1e2d43 !important;
-  --n-text-color: #e3edfa !important;
-  background: #1e2d43 !important;
-  border: 1px solid #49617f !important;
+  --n-color: var(--mg-win-surface-1e2d43) !important;
+  --n-text-color: var(--mg-win-text-e3edfa) !important;
+  background: var(--mg-win-surface-1e2d43) !important;
+  border: 1px solid var(--mg-win-line-49617f) !important;
   box-shadow: 0 14px 36px rgba(2, 8, 20, .48) !important;
 }
 
 html.platform-desktop.theme-dark .n-popover:has(.quick-node-help) .n-popover-arrow {
-  background: #1e2d43 !important;
-  border-color: #49617f !important;
+  background: var(--mg-win-surface-1e2d43) !important;
+  border-color: var(--mg-win-line-49617f) !important;
 }
 
-html.platform-desktop.theme-dark .n-popover .quick-node-help { color: #d6e3f4 !important; }
-html.platform-desktop.theme-dark .n-popover .quick-node-help strong { color: #f2f7ff !important; }
-html.platform-desktop.theme-dark .n-popover .quick-node-help > div { border-color: #425a79 !important; }
-html.platform-desktop.theme-dark .n-popover .quick-node-help > div span { color: #96c4ff !important; }
+html.platform-desktop.theme-dark .n-popover .quick-node-help { color: var(--mg-win-text-d6e3f4) !important; }
+html.platform-desktop.theme-dark .n-popover .quick-node-help strong { color: var(--mg-win-text-f2f7ff) !important; }
+html.platform-desktop.theme-dark .n-popover .quick-node-help > div { border-color: var(--mg-win-line-425a79) !important; }
+html.platform-desktop.theme-dark .n-popover .quick-node-help > div span { color: var(--mg-win-text-96c4ff) !important; }

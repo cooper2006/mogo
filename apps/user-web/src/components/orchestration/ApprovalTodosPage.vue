@@ -106,7 +106,7 @@ import {
 } from 'naive-ui'
 import RefreshOutline from '@vicons/ionicons5/es/RefreshOutline'
 import { t } from '../../composables/i18n'
-import EmptyState from '../EmptyState.vue'
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue'
 import { formatAppDateTime } from '../../composables/appTimezone'
 import { renderMgStatus, type MgStatusTone } from '../../composables/mgStatus'
 import {
@@ -116,7 +116,7 @@ import {
   type ApprovalDecision,
   type OrchestrationTodo,
 } from '../../api/orchestrationRuns'
-import TablePagination from '../TablePagination.vue'
+import TablePagination from '@mogo/shared-ui/components/TablePagination.vue'
 import { useClientPagination } from '../../composables/useClientPagination'
 
 defineEmits<{ back: [] }>()

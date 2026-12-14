@@ -105,8 +105,8 @@ services:
   user-web:
     pull_policy: build
     build:
-      context: ./apps/user-web
-      dockerfile: Dockerfile.prod
+      context: .
+      dockerfile: apps/user-web/Dockerfile.prod
       args:
         VITE_ADMIN_WEB_URL: /admin/
         MOGO_PREBUILT_DIST: ${MOGO_PREBUILT_DIST:-false}
@@ -116,8 +116,8 @@ services:
   admin-web:
     pull_policy: build
     build:
-      context: ./apps/admin-web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/admin-web/Dockerfile
       args:
         VITE_BASE_PATH: /admin/
         VITE_ADMIN_API_BASE_URL: /admin-api

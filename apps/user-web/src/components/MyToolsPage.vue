@@ -523,7 +523,7 @@ import {
 } from '../api/tools'
 import { formatAppShortDateTime, parseAppDate } from '../composables/appTimezone'
 import { enabledMcpToolNames, mcpActivationError, nextMcpToolSelection, toolStatusConfirmText } from '../utils/toolActivation'
-import TableActionButtons from './TableActionButtons.vue'
+import TableActionButtons from '@mogo/shared-ui/components/TableActionButtons.vue'
 
 type SchemaType = 'String' | 'Integer' | 'Number' | 'Boolean' | 'Object' | 'Array' | 'ArrayObject'
 type ParamLocation = 'Header' | 'Query' | 'Body' | 'Path'

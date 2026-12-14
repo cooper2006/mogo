@@ -180,8 +180,8 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
-import TableActionButtons from '@/components/TableActionButtons.vue';
-import EmptyState from '@/components/EmptyState.vue';
+import TableActionButtons from '@mogo/shared-ui/components/TableActionButtons.vue';
+import EmptyState from '@mogo/shared-ui/components/EmptyState.vue';
 import ResourceListPanel from '@/components/ResourceListPanel.vue';
 import { t } from '@/composables/i18n';
 import { useLazyReveal } from '@/composables/useLazyReveal';
