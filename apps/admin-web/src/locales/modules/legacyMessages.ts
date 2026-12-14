@@ -924,7 +924,7 @@ export const legacyMessages: Record<string, LabelMap> = {
   '把本租户的技能 / 能力资产上架到用户侧资产门户，员工可自助申领。上架即时生效，下架不撤销存量授权。': { 'zh-CN': '把本租户的技能 / 能力资产上架到用户侧资产门户，员工可自助申领。上架即时生效，下架不撤销存量授权。', 'en-US': 'List this tenant\'s skills / capability assets to the user-facing asset portal so employees can request them. Listing takes effect immediately; unlisting doesn\'t revoke existing authorizations.' },
   '上架资产': { 'zh-CN': '上架资产', 'en-US': 'List asset' },
   '从已登记资产中选择': { 'zh-CN': '从已登记资产中选择', 'en-US': 'Select from registered assets' },
-  '分类（可选，缺省 uncategorized）': { 'zh-CN': '分类（可选，缺省 uncategorized）', 'en-US': 'Category (optional, defaults to uncategorized)' },
+  '分类（可选，缺省未分类）': { 'zh-CN': '分类（可选，缺省未分类）', 'en-US': 'Category (optional, defaults to Uncategorized)' },
   '仅资产 owner 或持 portal:manage 权限的管理员可上架；资产必须处于可用状态。': { 'zh-CN': '仅资产 owner 或持 portal:manage 权限的管理员可上架；资产必须处于可用状态。', 'en-US': 'Only the asset owner or an admin with portal:manage can list; the asset must be available.' },
   '已上架资产': { 'zh-CN': '已上架资产', 'en-US': 'Listed assets' },
   '共': { 'zh-CN': '共', 'en-US': 'Total' },

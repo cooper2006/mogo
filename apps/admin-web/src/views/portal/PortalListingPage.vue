@@ -50,7 +50,7 @@ const form = ref({
   // 资产类别（FR-4 四类）+ 051 数字员工（asset_type=employee）
   assetCategory: 'skill' as CatalogCategory,
   assetKey: '',
-  // 门户分类（可选，缺省 uncategorized）
+  // 门户分类（可选，缺省未分类）
   category: '',
 });
 
@@ -59,6 +59,11 @@ const form = ref({
 const categoryOptions = computed(() =>
   ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value: value as CatalogCategory })),
 );
+
+/** 门户分类展示：后端空值/默认哨兵值 uncategorized 统一显示为「未分类」。 */
+function categoryLabel(category: string): string {
+  return !category || category === 'uncategorized' ? t('legacy.uncategorized') : category;
+}
 
 /** 资产类别 = 存储资产类型（六类统一坐标，恒等映射）。 */
 function assetTypeForCategory(category: CatalogCategory): PortalAssetType {
@@ -206,7 +211,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
   {
     title: t('资产'),
     key: 'asset_key',
-    render: (row) => h('div', [h('strong', row.name || row.asset_key), h('div', { class: 'mg-caption' }, row.asset_key)]),
+    render: (row) => h('strong', row.name || row.asset_key),
   },
   {
     title: t('类型'),
@@ -217,7 +222,12 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
         default: () => assetTypeLabel(row.asset_type),
       }),
   },
-  { title: t('分类'), key: 'category', width: 130 },
+  {
+    title: t('分类'),
+    key: 'category',
+    width: 130,
+    render: (row) => categoryLabel(row.category),
+  },
   {
     title: t('信任评级'),
     key: 'level',
@@ -297,7 +307,7 @@ const columns = computed<DataTableColumns<PortalListing>>(() => [
             :filterable="true"
             style="width: 340px"
           />
-          <NInput v-model:value="form.category" :placeholder="t('分类（可选，缺省 uncategorized）')" style="width: 220px" />
+          <NInput v-model:value="form.category" :placeholder="t('分类（可选，缺省未分类）')" style="width: 220px" />
         </NSpace>
         <div class="publish-toolbar__actions">
           <NButton

@@ -319,13 +319,6 @@ const columns: DataTableColumns<TrustRating> = [
       ),
   },
   {
-    title: t('资产 Key'),
-    key: 'asset_key',
-    width: 240,
-    ellipsis: { tooltip: true },
-    render: (row) => h('span', { class: 'key-cell', title: row.asset_key }, row.asset_key),
-  },
-  {
     title: t('名称'),
     key: 'name',
     width: 220,
@@ -404,7 +397,7 @@ const columns: DataTableColumns<TrustRating> = [
 
 // 045：表格列较多，设定最小总宽；窄视口下横向滚动（滚动条由 naive 主题统一为
 // #8e8e93 / 8px），避免无宽列被挤成竖向逐字排列。数值 = 各列 width 之和。
-const trustTableScrollX = 1570;
+const trustTableScrollX = 1330;
 
 /** 「管理」入口：技能跳技能配置页，模板跳模板管理页，其余跳资产中心。 */
 function manageAsset(row: TrustRating): void {
@@ -681,13 +674,6 @@ onMounted(() => {
   height: 100%;
   flex: 1;
   min-height: 0;
-}
-
-.key-cell {
-  color: var(--mg-text-1);
-  font-family: var(--mg-font-mono);
-  font-size: var(--mg-font-size-sm);
-  word-break: break-all;
 }
 
 .change-meta {
