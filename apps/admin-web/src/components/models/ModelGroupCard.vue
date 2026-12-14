@@ -33,11 +33,8 @@ const provider = computed(() => props.providers.find((item) => item.id === props
 </template>
 
 <style scoped>
-.model-group-card { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px; min-height: 220px; padding: 16px; margin: 0 6px 8px 0; border: 1px solid var(--mg-border-strong); border-radius: var(--mg-radius-md); background: var(--mg-bg-surface); box-shadow: var(--mg-shadow-raised); }
-.model-group-card::before, .model-group-card::after { content: ''; position: absolute; inset: 5px -5px -5px 5px; z-index: -1; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); background: var(--mg-brand-soft); }
-.model-group-card::after { inset: 10px -10px -10px 10px; z-index: -2; background: var(--mg-brand-soft); }
-.model-group-card.is-disabled { border-color: var(--mg-border-strong); }
-.model-group-card.is-disabled::before, .model-group-card.is-disabled::after { border-color: var(--mg-border); background: var(--mg-neutral-bg); }
+.model-group-card { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 220px; padding: 16px; margin: 0 10px 10px 0; border: 1px solid var(--mg-border-strong); border-radius: var(--mg-radius-md); background: var(--mg-bg-surface); box-shadow: 5px 5px 0 0 var(--mg-brand-soft), 10px 10px 0 0 var(--mg-brand-soft), var(--mg-shadow-raised); }
+.model-group-card.is-disabled { border-color: var(--mg-border-strong); box-shadow: 5px 5px 0 0 var(--mg-neutral-bg), 10px 10px 0 0 var(--mg-neutral-bg), var(--mg-shadow-raised); }
 .group-head, .group-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .group-badge { padding: 3px 8px; border-radius: 5px; color: var(--mg-brand-text); background: var(--mg-brand-soft); font-size: 11px; font-weight: 700; }
 .group-count, .group-provider, .group-empty { color: var(--mg-text-3); font-size: 12px; }
