@@ -240,7 +240,14 @@ const diffLines = computed<DiffLine[]>(() => {
 
 const readonlyColumns = computed(() => [
   { title: t('路径'), key: 'key', width: 300, ellipsis: { tooltip: true } },
-  { title: t('名称'), key: 'title', width: 160 },
+  {
+    title: t('名称'),
+    key: 'title',
+    width: 160,
+    // title 即 i18n key（中文原文或 dshPlugins.title 这类模块 key）；部分行回退
+    // route.name 或 '—' 占位，t() 未命中时原样回显，不吞掉信息。
+    render: (row: (typeof menuCatalog.readonly)[number]) => t(row.title),
+  },
   {
     title: t('类型'),
     key: 'kind',

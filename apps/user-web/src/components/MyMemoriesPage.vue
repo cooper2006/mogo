@@ -41,7 +41,7 @@
               <span class="mg-status" :class="isArchived(row) ? 'mg-status--neutral' : 'mg-status--success'">
                 {{ isArchived(row) ? t('已归档') : t('正常') }}
               </span>
-              <n-tag v-if="row.resolved_from" size="small" :bordered="false" type="default">{{ row.resolved_from }}</n-tag>
+              <n-tag v-if="row.resolved_from" size="small" :bordered="false" :type="memoryResolvedFromTagType(row.resolved_from)">{{ memoryResolvedFromLabel(row.resolved_from).label }}</n-tag>
             </div>
             <div class="card-title">{{ row.l0_summary || row.content || t('（无摘要）') }}</div>
             <div class="card-meta">
@@ -121,6 +121,7 @@ import {
   useDialog, useMessage, useNotification,
 } from 'naive-ui'
 import { t } from '../composables/i18n'
+import { memoryResolvedFromLabel, memoryResolvedFromTagType, memoryScopeLabel } from './memories/memoryLabels'
 import EmptyState from '@mogo/shared-ui/components/EmptyState.vue'
 import { useLazyReveal } from '../composables/useLazyReveal'
 import MemoryViewTabs from './MemoryViewTabs.vue'
@@ -189,7 +190,7 @@ const projectOptions = computed(() => projects.value.filter((p) => !isDefaultPro
 const departmentOptions = computed(() => departments.value.map((d) => ({ label: d.name || d.id, value: d.id })))
 
 function scopeLabel(scope: MemoryScope | string): string {
-  return ({ personal: t('个人'), project: t('项目'), department: t('部门') } as Record<string, string>)[scope] || scope
+  return memoryScopeLabel(scope)
 }
 function isArchived(row: MemoryItem): boolean {
   return Boolean(row.archived) || row.status === 'archived'

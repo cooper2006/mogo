@@ -6,19 +6,19 @@
     <template v-if="record">
       <n-descriptions :column="1" label-placement="left" bordered size="small">
         <n-descriptions-item :label="t('范围')">
-          <n-tag size="small" :bordered="false" :type="record.scope === 'department' ? 'warning' : record.scope === 'project' ? 'info' : 'default'">
-            {{ ({ personal: t('个人'), project: t('项目'), department: t('部门') } as Record<string, string>)[record.scope] || record.scope }}
+          <n-tag size="small" :bordered="false" :type="memoryScopeTagType(record.scope)">
+            {{ memoryScopeLabel(record.scope) }}
           </n-tag>
         </n-descriptions-item>
-        <n-descriptions-item :label="t('实际范围')">{{ record.actual_scope || record.scope }}</n-descriptions-item>
-        <n-descriptions-item :label="t('解析来源')">{{ record.resolved_from || '-' }}</n-descriptions-item>
+        <n-descriptions-item :label="t('实际范围')">{{ memoryScopeLabel(record.actual_scope || record.scope) }}</n-descriptions-item>
+        <n-descriptions-item :label="t('解析来源')">{{ record.resolved_from ? memoryResolvedFromLabel(record.resolved_from).label : '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('项目')">
           {{ projectName || '-' }}
           <span v-if="record.project_id" class="subtle">（{{ record.project_id }}<template v-if="record.project_owner_id"> · owner {{ record.project_owner_id }}</template>）</span>
         </n-descriptions-item>
         <n-descriptions-item :label="t('部门')">{{ record.department_id || '-' }}</n-descriptions-item>
         <n-descriptions-item :label="t('地址')">{{ record.addr || '-' }}</n-descriptions-item>
-        <n-descriptions-item :label="t('来源类型')">{{ record.source_type || (record.source_session_id ? t('会话沉淀') : t('手动')) }}</n-descriptions-item>
+        <n-descriptions-item :label="t('来源类型')">{{ record.source_type ? memorySourceTypeLabel(record.source_type).label : (record.source_session_id ? t('会话沉淀') : t('手动')) }}</n-descriptions-item>
         <n-descriptions-item :label="t('来源会话')">{{ record.source_session_id || '-' }}</n-descriptions-item>
       </n-descriptions>
 
@@ -50,6 +50,7 @@
 import { computed } from 'vue'
 import { NAlert, NDescriptions, NDescriptionsItem, NEmpty, NModal, NTag } from 'naive-ui'
 import { t } from '../composables/i18n'
+import { memoryResolvedFromLabel, memoryScopeLabel, memoryScopeTagType, memorySourceTypeLabel } from './memories/memoryLabels'
 import { resolveProjectName, type MemoryItem, type MemoryProjectView } from '../api/memories'
 
 const props = defineProps<{ show: boolean; record: MemoryItem | null; projects: MemoryProjectView[] }>()

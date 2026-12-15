@@ -369,7 +369,7 @@ function releaseSnapshotText(release: EmployeeRelease): string {
     .join(', ');
   return [
     `${t('名称')}: ${snap.name || '--'}`,
-    `${t('启用状态')}: ${snap.status || '--'}`,
+    `${t('启用状态')}: ${snap.status ? statusLabel(snap.status as EmployeeStatus) : '--'}`,
     `${t('能力开关')}: ${caps || '--'}`,
   ].join(' · ');
 }
