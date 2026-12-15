@@ -14,6 +14,7 @@ import {
   resolveProjectName,
   normalizeMemoryError,
 } from '@/api/memories';
+import { memoryResolvedFromLabel, memorySourceTypeLabel } from './memoryLabels';
 
 const props = defineProps<{ show: boolean; record: MemoryItem | null; projects: MemoryProjectView[] }>();
 const emit = defineEmits<{ 'update:show': [value: boolean] }>();
@@ -56,7 +57,7 @@ const provenanceRows = computed(() => Object.entries(detail.value?.provenance ||
             </n-tag>
           </n-descriptions-item>
           <n-descriptions-item :label="t('实际范围')">{{ detail.actual_scope || detail.scope }}</n-descriptions-item>
-          <n-descriptions-item :label="t('解析来源')">{{ detail.resolved_from || '-' }}</n-descriptions-item>
+          <n-descriptions-item :label="t('解析来源')">{{ memoryResolvedFromLabel(detail.resolved_from).label }}</n-descriptions-item>
           <n-descriptions-item :label="t('归属人')">{{ detail.owner_id || '-' }}</n-descriptions-item>
           <n-descriptions-item :label="t('项目')">
             {{ projectName || '-' }}
@@ -84,7 +85,7 @@ const provenanceRows = computed(() => Object.entries(detail.value?.provenance ||
 
         <div class="section-title">{{ t('Provenance（来源链路）') }}</div>
         <n-descriptions :column="1" label-placement="left" bordered size="small">
-          <n-descriptions-item :label="t('来源类型')">{{ detail.source_type || t('手动') }}</n-descriptions-item>
+          <n-descriptions-item :label="t('来源类型')">{{ memorySourceTypeLabel(detail.source_type).label }}</n-descriptions-item>
           <n-descriptions-item :label="t('来源会话')">{{ detail.source_session_id || '-' }}</n-descriptions-item>
           <n-descriptions-item v-for="([key, value]) in provenanceRows" :key="key" :label="key">
             {{ typeof value === 'object' ? JSON.stringify(value) : value }}

@@ -33,6 +33,7 @@ import { skillWorkflowEditorMessages } from './modules/skillWorkflowEditor';
 import { schemaDescriptionMessages } from './schemaDescriptionMessages';
 import { sandboxExecutionMessages } from './modules/sandboxExecutions';
 import { hookRuleMessages } from './modules/hookRules';
+import { memoryLabelMessages } from './modules/memoryLabels';
 
 export type Locale = 'zh-CN' | 'en-US';
 export type MessageKey = keyof typeof messages;
@@ -62,6 +63,7 @@ export const messages = {
   ...schemaDescriptionMessages,
   ...sandboxExecutionMessages,
   ...hookRuleMessages,
+  ...memoryLabelMessages,
   ...uncoveredMessages,
   ...dshPluginMessages,
   ...webSharedMessages,

@@ -15,6 +15,7 @@ import { formatAdminDateTime } from '@/composables/adminTimezone';
 import MemoryDetailDrawer from './MemoryDetailDrawer.vue';
 import MemoryApprovalDialog from './MemoryApprovalDialog.vue';
 import MemoryGovernancePanels from './MemoryGovernancePanels.vue';
+import { memoryResolvedFromLabel, memorySourceTypeLabel } from './memoryLabels';
 import {
   MEMORY_SCOPES,
   type MemoryItem,
@@ -96,7 +97,10 @@ const columns: DataTableColumns<MemoryItem> = [
     },
   },
   { title: t('内容摘要'), key: 'content', ellipsis: { tooltip: true }, render: (row) => row.l0_summary || row.content || '-' },
-  { title: t('解析来源'), key: 'resolved_from', width: 130, render: (row) => row.resolved_from || '-' },
+  { title: t('解析来源'), key: 'resolved_from', width: 130, render: (row) => {
+      const { label, tone } = memoryResolvedFromLabel(row.resolved_from);
+      return renderMgStatus(label, tone);
+    } },
   {
     title: t('项目 / 部门归属'), key: 'project', width: 180, ellipsis: { tooltip: true },
     render: (row) => {
@@ -127,7 +131,10 @@ const columns: DataTableColumns<MemoryItem> = [
       return row.department_id || '-';
     },
   },
-  { title: t('来源'), key: 'source_type', width: 110, render: (row) => row.source_type || (row.source_session_id ? t('会话沉淀') : t('手动')) },
+  { title: t('来源'), key: 'source_type', width: 110, render: (row) => {
+      const { label, tone } = memorySourceTypeLabel(row.source_type || (row.source_session_id ? 'session' : ''));
+      return renderMgStatus(label, tone);
+    } },
   { title: t('状态'), key: 'status', width: 100, render: (row) => {
       const archived = row.archived || row.status === 'archived';
       return renderMgStatus(archived ? t('已归档') : t('正常'), archived ? 'neutral' : 'success');
