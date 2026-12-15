@@ -809,8 +809,10 @@ class PptxCompiler:
     def _download_image(url: str, timeout: float = 10.0) -> bytes | None:
         try:
             import httpx
-            with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-                resp = client.get(url)
+            from app.services.outbound_url_policy import request_with_outbound_policy_sync
+
+            with httpx.Client(timeout=timeout) as client:
+                resp = request_with_outbound_policy_sync(client, "GET", url)
                 if resp.status_code == 200 and len(resp.content) > 100:
                     return resp.content
         except Exception as exc:

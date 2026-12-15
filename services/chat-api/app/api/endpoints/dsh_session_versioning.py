@@ -18,6 +18,11 @@ from pydantic import BaseModel, Field
 from app.api.endpoints.auth import _resolve_session_user
 from app.core.db import get_db
 from app.core.tenant import resolve_tenant_id
+from app.dsh_runtime.session_access import (
+    SessionReadAuthorizer,
+    SessionReadDeniedError,
+    SessionReadUnauthenticatedError,
+)
 from app.services.session_versioning.co_presence import CoPresence
 from app.services.session_versioning.share import SHARE_TTL_SECONDS, ShareError, ShareStore
 from app.services.skill_sharing.member_directory import (
@@ -159,6 +164,20 @@ async def _authorize(authorization: str | None) -> tuple[str, str]:
     return tenant_id, user_id
 
 
+async def _authorize_session(
+    db: Any, session_id: str, *, tenant_id: str, user_id: str
+) -> None:
+    """Owner or active participant only; missing/cross-tenant/non-member -> 404."""
+    try:
+        await SessionReadAuthorizer(db).authorize_read(
+            session_id, tenant_id=tenant_id, user_id=user_id
+        )
+    except SessionReadUnauthenticatedError as exc:
+        raise HTTPException(status_code=401, detail="invalid_token") from exc
+    except SessionReadDeniedError as exc:
+        raise HTTPException(status_code=404, detail="Session not found") from exc
+
+
 # ---------------------------------------------------------------------------
 # US1 commit / log / resume
 # ---------------------------------------------------------------------------
@@ -172,6 +191,7 @@ async def commit_session(
 ):
     tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     attachment_refs = [
         AttachmentRef(
             name=str(item.get("name") or ""),
@@ -257,8 +277,9 @@ async def list_session_versions(
     session_id: str,
     authorization: str | None = Header(default=None),
 ):
-    tenant_id, _ = await _authorize(authorization)
+    tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     cursor = db[SNAPSHOT_COLLECTION].find(
         {"session_id": session_id, "tenant_id": tenant_id}
     ).sort("created_at", 1)
@@ -278,8 +299,9 @@ async def get_session_version(
     snapshot_id: str,
     authorization: str | None = Header(default=None),
 ):
-    tenant_id, _ = await _authorize(authorization)
+    tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     document = await db[SNAPSHOT_COLLECTION].find_one(
         {"snapshot_id": snapshot_id, "session_id": session_id, "tenant_id": tenant_id}
     )
@@ -296,6 +318,7 @@ async def resume_session(
 ):
     tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     target = None
     if snapshot_id:
         target = await db[SNAPSHOT_COLLECTION].find_one(
@@ -339,15 +362,31 @@ async def share_session(
 ):
     tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
+    snapshot_id = payload.snapshot_id
+    if snapshot_id:
+        snapshot = await db[SNAPSHOT_COLLECTION].find_one(
+            {"snapshot_id": snapshot_id, "session_id": session_id, "tenant_id": tenant_id}
+        )
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="Snapshot not found")
+    else:
+        latest = await db[SNAPSHOT_COLLECTION].find(
+            {"session_id": session_id, "tenant_id": tenant_id}
+        ).sort("created_at", -1).to_list(length=1)
+        if not latest:
+            raise HTTPException(status_code=404, detail="Snapshot not found")
+        snapshot_id = str(latest[0].get("snapshot_id") or "")
     store = ShareStore(db)
     share = await store.create_share(
         session_id=session_id,
         actor=user_id,
-        snapshot_id=payload.snapshot_id,
+        snapshot_id=snapshot_id,
         receiver=payload.receiver,
         visibility=payload.visibility,
         receiver_role=payload.receiver_role,
         ttl_seconds=payload.ttl_seconds,
+        tenant_id=tenant_id,
     )
     # FR-11: share grant is a session-level audited event on the 001 audit stream.
     await _record_session_audit(
@@ -367,7 +406,9 @@ async def redeem_share(
     db = get_db()
     store = ShareStore(db)
     try:
-        share = await store.redeem(payload.token)
+        share = await store.redeem(
+            payload.token, tenant_id=tenant_id, session_id=session_id
+        )
     except ShareError as error:
         # Expiry / revocation / single-use → honest empty state (US4 acceptance 2).
         return {"active": False, "reason": "share_expired_or_invalid"}
@@ -384,9 +425,19 @@ async def revoke_share(
     # both. Discarding user_id made this endpoint raise NameError on every call.
     tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     store = ShareStore(db)
     try:
-        share = await store.revoke_share(share_id)
+        share = await store.get_share(share_id, tenant_id=tenant_id)
+    except ShareError:
+        raise HTTPException(status_code=404, detail="Share not found")
+    is_owner = share.actor == user_id
+    if not is_owner and not await _user_has_full_access(db, tenant_id, user_id):
+        raise HTTPException(status_code=403, detail="Only the sharer may revoke this share")
+    if share.session_id != session_id:
+        raise HTTPException(status_code=404, detail="Share not found")
+    try:
+        share = await store.revoke_share(share_id, tenant_id=tenant_id)
     except ShareError:
         raise HTTPException(status_code=404, detail="Share not found")
     # FR-11: revocation is a session-level audited event on the 001 audit stream.
@@ -416,6 +467,7 @@ async def dereference_secret(
     """
     tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     row = await db[SECRET_REF_COLLECTION].find_one(
         {"token_id": token_id, "session_id": session_id, "tenant_id": tenant_id}
     )
@@ -469,6 +521,7 @@ async def upsert_co_presence(
 ):
     tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     presence = CoPresence(db)
     await presence.heartbeat(session_id=session_id, user_id=user_id)
     merged = await presence.merge_messages(session_id, payload.message_seqs)
@@ -488,8 +541,9 @@ async def get_co_presence(
     session_id: str,
     authorization: str | None = Header(default=None),
 ):
-    tenant_id, _ = await _authorize(authorization)
+    tenant_id, user_id = await _authorize(authorization)
     db = get_db()
+    await _authorize_session(db, session_id, tenant_id=tenant_id, user_id=user_id)
     presence = CoPresence(db)
     online = sorted(await presence.online(session_id))
     online_members = await _resolve_online_members(db, tenant_id, online)

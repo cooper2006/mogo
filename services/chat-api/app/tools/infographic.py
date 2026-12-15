@@ -13,8 +13,11 @@ from dashscope import MultiModalConversation
 
 from app.core.config import get_settings
 from app.services.image_generation import generate_image_asset as generate_configured_image_asset
+from app.services.outbound_url_policy import (
+    OutboundURLPolicyError,
+    request_with_outbound_policy,
+)
 from app.utils.oss_uploader import AliyunOSSUploader
-from app.utils.ssrf_guard import validate_outbound_url
 
 settings = get_settings()
 dashscope.base_http_api_url = 'https://dashscope.aliyuncs.com/api/v1'
@@ -244,20 +247,17 @@ async def persist_image_asset(
     uid = str(user_id or "anonymous").strip() or "anonymous"
     if not src.startswith(("http://", "https://")) or not is_valid_remote_image_url(src):
         return {"ok": False, "error": "invalid_image_url", "url": src}
-    # QF-402~406: SSRF guard — reject private/loopback/metadata addresses.
     try:
-        validate_outbound_url(src, field_name="image_url")
-    except ValueError as exc:
-        return {"ok": False, "error": "ssrf_blocked", "url": src, "detail": str(exc)}
-    try:
-        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
-            resp = await client.get(src)
+        async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+            resp = await request_with_outbound_policy(client, "GET", src)
             if resp.status_code >= 400:
                 return {"ok": False, "error": f"http_{resp.status_code}", "url": src}
             content = bytes(resp.content or b"")
             if not content:
                 return {"ok": False, "error": "empty_image_content", "url": src}
             content_type = str(resp.headers.get("content-type") or "").strip()
+    except OutboundURLPolicyError as exc:
+        return {"ok": False, "error": "ssrf_blocked", "url": src, "detail": str(exc)}
     except Exception as exc:
         log_print(f"[tools.infographic.persist_image_asset] suppressed {type(exc).__name__}: {exc}", flush=True)
         return {"ok": False, "error": str(exc), "url": src}

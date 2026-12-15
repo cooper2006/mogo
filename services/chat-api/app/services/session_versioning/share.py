@@ -169,6 +169,7 @@ class ShareStore:
         visibility: str = "user",
         receiver_role: str = ROLE_VIEWER,
         ttl_seconds: int = SHARE_TTL_SECONDS,
+        tenant_id: str = "",
     ) -> ShareRecord:
         share = build_share(
             session_id=session_id,
@@ -180,42 +181,63 @@ class ShareStore:
             ttl_seconds=ttl_seconds,
         )
         if self._db is not None:
-            await self._db[SHARE_COLLECTION].insert_one(self.to_document(share))
+            document = self.to_document(share)
+            if tenant_id:
+                document["tenant_id"] = tenant_id
+            await self._db[SHARE_COLLECTION].insert_one(document)
         else:
             self._shares[share.share_id] = share
         return share
 
-    async def redeem(self, share_id: str, *, now: Optional[datetime.datetime] = None) -> ShareRecord:
+    async def redeem(
+        self,
+        share_id: str,
+        *,
+        now: Optional[datetime.datetime] = None,
+        tenant_id: str = "",
+        session_id: str = "",
+    ) -> ShareRecord:
         """Redeem a share by token (single-use). Raises ``ShareError`` -> empty state.
 
         The endpoint passes the **token**, not the share_id (001 audit, 2026-10-03:
         the old code looked the token up by ``share_id``, so every redemption
         404'd). ``share_id`` accepts either value.
         """
-        share = await self._load(share_id)
+        share = await self._load(share_id, tenant_id=tenant_id)
+        if session_id and share.session_id != session_id:
+            raise ShareError("share does not belong to this session")
         share.mark_redeemed(now)
         if self._db is not None:
+            result = await self._db[SHARE_COLLECTION].update_one(
+                {"share_id": share.share_id, "redeemed": False},
+                {"$set": {"redeemed": True}},
+            )
+            if getattr(result, "matched_count", 1) == 0:
+                raise ShareError(f"share {share.share_id} already redeemed")
+        return share
+
+    async def revoke_share(self, share_id: str, *, tenant_id: str = "") -> ShareRecord:
+        share = await self._load(share_id, tenant_id=tenant_id)
+        share.revoke()
+        if self._db is not None:
             await self._db[SHARE_COLLECTION].update_one(
-                {"share_id": share.share_id}, {"$set": {"redeemed": True}}
+                {"share_id": share.share_id}, {"$set": {"revoked": True}}
             )
         return share
 
-    async def revoke_share(self, share_id: str) -> ShareRecord:
-        share = await self._load(share_id)
-        share.revoke()
-        if self._db is not None:
-            await self._db[SHARE_COLLECTION].update_one({"share_id": share_id}, {"$set": {"revoked": True}})
-        return share
+    async def get_share(self, share_id: str, *, tenant_id: str = "") -> ShareRecord:
+        return await self._load(share_id, tenant_id=tenant_id)
 
-    async def _load(self, share_id: str) -> ShareRecord:
+    async def _load(self, share_id: str, *, tenant_id: str = "") -> ShareRecord:
         # Look up by share_id first; fall back to token (the endpoint hands the
         # caller's token here — see ``redeem``). This was the "必然失败" bug
         # (001 audit, 2026-10-03): redeem passed a token but looked up by
         # share_id, so every redemption 404'd.
         if self._db is not None:
-            row = await self._db[SHARE_COLLECTION].find_one(
-                {"$or": [{"share_id": share_id}, {"token": share_id}]}
-            )
+            query: dict[str, Any] = {"$or": [{"share_id": share_id}, {"token": share_id}]}
+            if tenant_id:
+                query["tenant_id"] = tenant_id
+            row = await self._db[SHARE_COLLECTION].find_one(query)
             if row is None:
                 raise ShareError(f"unknown share {share_id}")
             return ShareStore.from_document(row)

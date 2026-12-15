@@ -14,7 +14,12 @@ def _safe_extract(zf, dest):
     Python 3.10+ without relying on the 3.12+ ``filter=`` argument.
     """
     dest = pathlib.Path(dest).resolve()
-    for member in zf.infolist():
+    infos = zf.infolist()
+    if len(infos) > 20000:
+        raise ValueError("Refusing archive with too many entries")
+    if sum(m.file_size for m in infos) > 512 * 1024 * 1024:
+        raise ValueError("Refusing archive: uncompressed size too large")
+    for member in infos:
         target = (dest / member.filename).resolve()
         if target != dest and dest not in target.parents:
             raise ValueError(f"Refusing zip-slip entry: {member.filename!r}")

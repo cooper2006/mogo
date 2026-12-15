@@ -53,10 +53,6 @@ async def handle_webhook(
     except (ValueError, TypeError):
         raise HTTPException(status_code=400, detail="missing_or_invalid_X_IM_Timestamp")
 
-    # Replay protection.
-    if not _nonce_cache.check_and_store(x_im_nonce, now=timestamp):
-        raise HTTPException(status_code=409, detail="replayed_nonce")
-
     try:
         verify_signature(
             secret=secret,
@@ -66,6 +62,16 @@ async def handle_webhook(
             signature=x_im_signature,
         )
     except Exception as exc:  # WebhookSignatureError subclasses PermissionError
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+    # Replay protection: only record nonces for verified requests, keyed on
+    # server time so a caller cannot stretch the cache window with a future timestamp.
+    try:
+        if not _nonce_cache.check_and_store(x_im_nonce):
+            raise HTTPException(status_code=409, detail="replayed_nonce")
+    except HTTPException:
+        raise
+    except Exception as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
 
     # 013 FR-10: channel switch state is persisted (im_channels). A disabled

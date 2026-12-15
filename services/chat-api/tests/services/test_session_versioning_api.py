@@ -12,6 +12,10 @@ from typing import Any
 import pytest
 
 from app.services.session_versioning.co_presence import CoPresence
+
+S1 = "a" * 32
+SEC = "b" * 32
+FB = "c" * 32
 from app.services.session_versioning.share import SHARE_COLLECTION
 from app.services.session_versioning.snapshot import SNAPSHOT_COLLECTION
 
@@ -183,6 +187,22 @@ def client(fake_db, monkeypatch):
     from app.core import db as db_module
 
     db_obj, _collections = fake_db
+    for session_id, tenant_id in ((S1, "default"), (SEC, "default"), (FB, "m-1")):
+        db_obj["chat_sessions"]._docs.append(
+            {"_id": session_id, "user_id": "u-1", "tenant_id": tenant_id}
+        )
+    for user_id in ("u-2", "ghost", "u-9"):
+        db_obj["session_participants"]._docs.append(
+            {
+                "tenant_id": "default",
+                "conversation_id": S1,
+                "user_id": user_id,
+                "removed_at": None,
+            }
+        )
+    db_obj["session_participants"]._docs.append(
+        {"tenant_id": "default", "conversation_id": SEC, "user_id": "u-9", "removed_at": None}
+    )
     monkeypatch.setattr(db_module, "get_db", lambda: db_obj)
     monkeypatch.setattr(endpoint, "get_db", lambda: db_obj)
     # 001 audit sink (FR-11): audit.py binds get_db at import time, so patch its
@@ -210,19 +230,19 @@ def client(fake_db, monkeypatch):
 def test_session_commit_and_versions(client, fake_db, seed_seq) -> None:
     db_obj, collections = fake_db
     # seq 3 implies two pre-existing messages for this session.
-    seed_seq("s-1", 3)
+    seed_seq(S1, 3)
 
     response = client.post(
-        "/api/sessions/s-1/commit",
+        f"/api/sessions/{S1}/commit",
         json={"seq": 3, "trigger": "manual", "summary": "first commit", "changed_refs": ["a", "b"]},
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["sessionId"] == "s-1"
+    assert body["sessionId"] == S1
     assert body["seq"] == 3
     assert body["summary"] == "first commit"
 
-    versions = client.get("/api/sessions/s-1/versions")
+    versions = client.get(f"/api/sessions/{S1}/versions")
     assert versions.status_code == 200
     assert len(versions.json()) == 1
     assert versions.json()[0]["summary"] == "first commit"
@@ -237,25 +257,39 @@ def test_session_commit_and_versions(client, fake_db, seed_seq) -> None:
     assert len(collections.get(SNAPSHOT_COLLECTION, _FakeColl([]))._docs) == 1
 
 
-def test_session_commit_unknown_session_still_persists(client) -> None:
-    # commit is a snapshot write; it does not require the session to pre-exist.
+def test_session_commit_unknown_session_rejected(client) -> None:
+    # commit is a snapshot write; a missing session must not accept snapshots.
     response = client.post(
         "/api/sessions/does-not-exist/commit",
         json={"seq": 1, "trigger": "idle_timeout"},
     )
-    assert response.status_code == 200
-    assert response.json()["trigger"] == "idle_timeout"
+    assert response.status_code == 404
+
+
+def test_session_versions_reject_non_member(client, fake_db) -> None:
+    from app.api.endpoints import dsh_session_versioning as endpoint
+
+    async def _stranger(authorization: str | None):
+        return {"user": {"_id": "u-77"}, "tenant_id": "default"}
+
+    original = endpoint._resolve_session_user
+    endpoint._resolve_session_user = _stranger
+    try:
+        response = client.get(f"/api/sessions/{S1}/versions")
+    finally:
+        endpoint._resolve_session_user = original
+    assert response.status_code == 404
 
 
 def test_get_session_version_includes_preview(client, fake_db) -> None:
     """002 audit fix: get_session_version returns a populated preview dict."""
     commit = client.post(
-        "/api/sessions/s-1/commit",
+        f"/api/sessions/{S1}/commit",
         json={"seq": 1, "trigger": "manual", "summary": "preview test", "changed_refs": ["x"]},
     )
     assert commit.status_code == 200
     snapshot_id = commit.json()["snapshotId"]
-    version = client.get(f"/api/sessions/s-1/versions/{snapshot_id}")
+    version = client.get(f"/api/sessions/{S1}/versions/{snapshot_id}")
     assert version.status_code == 200
     preview = version.json().get("preview")
     assert preview is not None
@@ -265,15 +299,17 @@ def test_get_session_version_includes_preview(client, fake_db) -> None:
     assert preview["attachmentCount"] == 0
 
 
-def test_session_share_creates_token(client, fake_db) -> None:
+def test_session_share_creates_token(client, fake_db, seed_seq) -> None:
     db_obj, collections = fake_db
     # Seed a snapshot so the share has a target.
-    client.post(
-        "/api/sessions/s-1/commit",
+    seed_seq(S1, 5)
+    commit = client.post(
+        f"/api/sessions/{S1}/commit",
         json={"seq": 5, "trigger": "share", "summary": "share point"},
     )
+    assert commit.status_code == 200, commit.text
     response = client.post(
-        "/api/sessions/s-1/share",
+        f"/api/sessions/{S1}/share",
         json={"receiver": "u-2", "receiver_role": "editor", "ttl_seconds": 600},
     )
     assert response.status_code == 200, response.text
@@ -288,7 +324,7 @@ def test_session_share_creates_token(client, fake_db) -> None:
 
 def test_session_redeem_invalid_token_is_empty_state(client) -> None:
     response = client.post(
-        "/api/sessions/s-1/share/redeem",
+        f"/api/sessions/{S1}/share/redeem",
         json={"token": "nonexistent"},
     )
     assert response.status_code == 200
@@ -299,7 +335,7 @@ def test_session_redeem_invalid_token_is_empty_state(client) -> None:
 def test_session_co_presence_heartbeat(client, fake_db) -> None:
     db_obj, collections = fake_db
     response = client.post(
-        "/api/sessions/s-1/co-presence",
+        f"/api/sessions/{S1}/co-presence",
         json={"user_id": "u-1", "message_seqs": [1, 2, 3]},
     )
     assert response.status_code == 200, response.text
@@ -327,12 +363,12 @@ def test_session_co_presence_resolves_member_display_names(client, fake_db, monk
 
         monkeypatch.setattr(endpoint, "_resolve_session_user", _as_user)
         response = client.post(
-            "/api/sessions/s-1/co-presence",
+            f"/api/sessions/{S1}/co-presence",
             json={"user_id": uid, "message_seqs": []},
         )
         assert response.status_code == 200, response.text
 
-    body = client.get("/api/sessions/s-1/co-presence").json()
+    body = client.get(f"/api/sessions/{S1}/co-presence").json()
     members = body["onlineMembers"]
     by_id = {m["userId"]: m for m in members}
     assert set(by_id) == {"u-1", "u-2"}
@@ -351,7 +387,7 @@ def test_session_co_presence_unknown_member_falls_back_to_id(client, fake_db, mo
 
     monkeypatch.setattr(endpoint, "_resolve_session_user", _as_ghost)
     response = client.post(
-        "/api/sessions/s-1/co-presence",
+        f"/api/sessions/{S1}/co-presence",
         json={"user_id": "ghost", "message_seqs": []},
     )
     assert response.status_code == 200, response.text
@@ -372,9 +408,9 @@ def test_commit_redacts_secrets_and_stores_originals(client, fake_db, seed_seq) 
     from app.services.session_versioning.placeholder import PLACEHOLDER_OPEN
 
     db_obj, collections = fake_db
-    seed_seq("s-sec", 7)
+    seed_seq(SEC, 7)
     response = client.post(
-        "/api/sessions/s-sec/commit",
+        f"/api/sessions/{SEC}/commit",
         json={
             "seq": 7,
             "trigger": "manual",
@@ -394,13 +430,13 @@ def test_commit_redacts_secrets_and_stores_originals(client, fake_db, seed_seq) 
     refs = collections.get(SECRET_REF_COLLECTION, _FakeColl([]))._docs
     assert len(refs) == 2
     assert {row["original"] for row in refs} == {HIGH_ENTROPY, "sk-abcdefgh12345678"}
-    assert all(row["session_id"] == "s-sec" for row in refs)
+    assert all(row["session_id"] == SEC for row in refs)
 
 
 def test_dereference_denied_for_stranger(client, fake_db) -> None:
     """FR-8: only the session owner or a full-access admin may dereference."""
     client.post(
-        "/api/sessions/s-sec/commit",
+        f"/api/sessions/{SEC}/commit",
         json={"seq": 1, "trigger": "manual", "summary": f"key is {HIGH_ENTROPY}"},
     )
     from app.services.session_versioning.snapshot import SECRET_REF_COLLECTION
@@ -408,18 +444,18 @@ def test_dereference_denied_for_stranger(client, fake_db) -> None:
     ref_id = collections_secret_id(fake_db)
     # The fixture's user is u-1 (the committer = owner); a stranger cannot.
     with client_with_user(fake_db, "u-9") as stranger:
-        response = stranger.get(f"/api/sessions/s-sec/secrets/{ref_id}")
+        response = stranger.get(f"/api/sessions/{SEC}/secrets/{ref_id}")
     assert response.status_code == 403
 
 
 def test_dereference_allowed_for_owner_and_audited(client, fake_db) -> None:
     """FR-8 + FR-11: owner dereference succeeds and lands on the 001 audit stream."""
     client.post(
-        "/api/sessions/s-sec/commit",
+        f"/api/sessions/{SEC}/commit",
         json={"seq": 1, "trigger": "manual", "summary": f"key is {HIGH_ENTROPY}"},
     )
     ref_id = collections_secret_id(fake_db)
-    response = client.get(f"/api/sessions/s-sec/secrets/{ref_id}")
+    response = client.get(f"/api/sessions/{SEC}/secrets/{ref_id}")
     assert response.status_code == 200, response.text
     assert response.json()["value"] == HIGH_ENTROPY
 
@@ -432,21 +468,23 @@ def test_dereference_allowed_for_owner_and_audited(client, fake_db) -> None:
     assert "session.dereference" in actions
 
 
-def test_share_redemption_by_token_works(client, fake_db) -> None:
+def test_share_redemption_by_token_works(client, fake_db, seed_seq) -> None:
     """Share redemption was '必然失败': the endpoint passed the token but the
     store looked it up by share_id. Now the token resolves (001 audit fix)."""
-    client.post(
-        "/api/sessions/s-1/commit", json={"seq": 5, "trigger": "manual"}
+    seed_seq(S1, 5)
+    commit = client.post(
+        f"/api/sessions/{S1}/commit", json={"seq": 5, "trigger": "manual"}
     )
+    assert commit.status_code == 200, commit.text
     created = client.post(
-        "/api/sessions/s-1/share", json={"receiver": "u-2"}
+        f"/api/sessions/{S1}/share", json={"receiver": "u-2"}
     )
     assert created.status_code == 200, created.text
     token = created.json()["token"]
     assert token, "share view must carry the redemption token"
 
     response = client.post(
-        "/api/sessions/s-1/share/redeem", json={"token": token}
+        f"/api/sessions/{S1}/share/redeem", json={"token": token}
     )
     assert response.status_code == 200, response.text
     assert response.json().get("share_id"), created.text
@@ -463,10 +501,10 @@ def test_commit_falls_back_to_chat_messages_for_redaction(client, fake_db, seed_
     db_obj, collections = fake_db
     # Backfill turns 1-5 so the server-side seq check accepts seq 7 (the
     # secret-bearing message below is turn 6).
-    seed_seq("s-fb", 6, tenant_id="m-1")
+    seed_seq(FB, 6, tenant_id="m-1")
     # A real server-side message carrying a suspected secret.
     db_obj["chat_messages"]._docs.append({
-        "session_id": "s-fb",
+        "session_id": FB,
         "tenant_id": "m-1",
         "user_id": "u-1",
         "seq": 6,
@@ -482,7 +520,7 @@ def test_commit_falls_back_to_chat_messages_for_redaction(client, fake_db, seed_
 
     # No content supplied → the server must fall back to chat_messages.
     response = client.post(
-        "/api/sessions/s-fb/commit",
+        f"/api/sessions/{FB}/commit",
         json={"seq": 7, "trigger": "manual", "summary": "checkpoint"},
     )
     assert response.status_code == 200, response.text
@@ -499,12 +537,12 @@ def test_commit_falls_back_to_chat_messages_for_redaction(client, fake_db, seed_
 
 def test_resume_returns_target_snapshot_metadata(client, fake_db, seed_seq) -> None:
     """002 audit fix: resume returns the target snapshot's metadata, not just a seq number."""
-    seed_seq("s-1", 3)
+    seed_seq(S1, 3)
     client.post(
-        "/api/sessions/s-1/commit",
+        f"/api/sessions/{S1}/commit",
         json={"seq": 3, "trigger": "manual", "summary": "before resume"},
     )
-    response = client.post("/api/sessions/s-1/resume", json={})
+    response = client.post(f"/api/sessions/{S1}/resume", json={})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["resumeAfterSeq"] == 4
@@ -518,13 +556,13 @@ def test_resume_returns_target_snapshot_metadata(client, fake_db, seed_seq) -> N
 
 def test_resume_with_specific_snapshot_returns_it(client, fake_db, seed_seq) -> None:
     """Resume returns the target snapshot's metadata (resumedFrom)."""
-    seed_seq("s-1", 2)
+    seed_seq(S1, 2)
     client.post(
-        "/api/sessions/s-1/commit",
+        f"/api/sessions/{S1}/commit",
         json={"seq": 2, "trigger": "manual", "summary": "snap-2"},
     )
     # Resume from the latest snapshot (empty snapshot_id = latest)
-    response = client.post("/api/sessions/s-1/resume", params={"snapshot_id": ""})
+    response = client.post(f"/api/sessions/{S1}/resume", params={"snapshot_id": ""})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["resumeAfterSeq"] == 3

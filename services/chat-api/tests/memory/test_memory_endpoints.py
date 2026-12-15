@@ -705,3 +705,17 @@ async def test_list_memories_legacy_scope_returns_400(fake_store, bad):
         await list_memories(authorization="Bearer test", scope=bad)
     assert exc.value.status_code == 400
     assert exc.value.detail == "scope_invalid"
+
+
+@pytest.mark.asyncio
+async def test_update_memory_visible_non_owner_returns_403(fake_store, monkeypatch):
+    """A shared-scope memory visible to another user must not be editable by them."""
+    await create_memory(payload={"content": "shared"}, authorization="Bearer alice")
+    memory = fake_store._memories[("t1", "m-1")]
+    memory.scope = "department"
+    memory.department_id = "t1"
+    _patch_auth(monkeypatch, user_id="u2")
+    with pytest.raises(HTTPException) as exc:
+        await update_memory("m-1", {"content": "hack"}, authorization="Bearer bob")
+    assert exc.value.status_code == 403
+    assert memory.content == "shared"

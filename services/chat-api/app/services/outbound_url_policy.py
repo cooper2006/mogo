@@ -214,6 +214,37 @@ def _strip_cross_origin_credentials(request_kwargs: dict) -> dict:
     return cleaned
 
 
+def _stream_call_kwargs(target: OutboundTarget, request_kwargs: dict) -> dict:
+    call_kwargs = dict(request_kwargs)
+    call_kwargs.pop("follow_redirects", None)
+    headers = httpx.Headers(call_kwargs.get("headers"))
+    headers["Host"] = target.host_header
+    call_kwargs["headers"] = headers
+    extensions = dict(call_kwargs.get("extensions") or {})
+    if target.sni_hostname:
+        extensions["sni_hostname"] = target.sni_hostname
+    if extensions:
+        call_kwargs["extensions"] = extensions
+    else:
+        call_kwargs.pop("extensions", None)
+    return call_kwargs
+
+
+def _redirect_step(response, target: OutboundTarget, current_method: str, request_kwargs: dict):
+    location = response.headers.get("location")
+    if response.status_code not in _REDIRECT_STATUSES or not location:
+        return None
+    next_url = urljoin(target.original_url, location)
+    next_target = _prepare_outbound_target(next_url)
+    if _origin(next_target.original_url) != _origin(target.original_url):
+        request_kwargs = _strip_cross_origin_credentials(request_kwargs)
+    current_method = _rewrite_method_for_redirect(current_method, response.status_code)
+    if current_method in {"GET", "HEAD"}:
+        for key in ("json", "data", "content"):
+            request_kwargs.pop(key, None)
+    return next_target, current_method, request_kwargs
+
+
 async def request_with_outbound_policy(
     client: httpx.AsyncClient,
     method: str,
@@ -235,45 +266,67 @@ async def request_with_outbound_policy(
     request_kwargs = dict(kwargs)
 
     for _ in range(max_redirects + 1):
-        call_kwargs = dict(request_kwargs)
-        call_kwargs.pop("follow_redirects", None)
-
-        headers = httpx.Headers(call_kwargs.get("headers"))
-        headers["Host"] = target.host_header
-        call_kwargs["headers"] = headers
-
-        extensions = dict(call_kwargs.get("extensions") or {})
-        if target.sni_hostname:
-            extensions["sni_hostname"] = target.sni_hostname
-        if extensions:
-            call_kwargs["extensions"] = extensions
-        else:
-            call_kwargs.pop("extensions", None)
-
+        call_kwargs = _stream_call_kwargs(target, request_kwargs)
         async with client.stream(
             current_method,
             target.request_url,
             follow_redirects=False,
             **call_kwargs,
         ) as response:
-            location = response.headers.get("location")
-            if response.status_code in _REDIRECT_STATUSES and location:
-                next_url = urljoin(target.original_url, location)
-                next_target = _prepare_outbound_target(next_url)
-                if _origin(next_target.original_url) != _origin(target.original_url):
-                    request_kwargs = _strip_cross_origin_credentials(request_kwargs)
-                target = next_target
-                current_method = _rewrite_method_for_redirect(
-                    current_method, response.status_code
-                )
-                if current_method in {"GET", "HEAD"}:
-                    for key in ("json", "data", "content"):
-                        request_kwargs.pop(key, None)
+            redirect = _redirect_step(response, target, current_method, request_kwargs)
+            if redirect is not None:
+                target, current_method, request_kwargs = redirect
                 continue
 
             chunks: list[bytes] = []
             total = 0
             async for chunk in response.aiter_bytes():
+                total += len(chunk)
+                if total > max_bytes:
+                    raise OutboundURLPolicyError(
+                        f"出站响应超过 {max_bytes} 字节上限"
+                    )
+                chunks.append(chunk)
+            return httpx.Response(
+                response.status_code,
+                headers=response.headers,
+                content=b"".join(chunks),
+                request=response.request,
+            )
+
+    raise OutboundURLPolicyError("出站重定向次数超过上限")
+
+
+def request_with_outbound_policy_sync(
+    client: httpx.Client,
+    method: str,
+    url: str,
+    *,
+    max_bytes: int = MAX_OUTBOUND_RESPONSE_BYTES,
+    max_redirects: int = MAX_OUTBOUND_REDIRECTS,
+    **kwargs,
+) -> httpx.Response:
+    """Synchronous twin of ``request_with_outbound_policy``."""
+    target = _prepare_outbound_target(url)
+    current_method = str(method or "GET").strip().upper()
+    request_kwargs = dict(kwargs)
+
+    for _ in range(max_redirects + 1):
+        call_kwargs = _stream_call_kwargs(target, request_kwargs)
+        with client.stream(
+            current_method,
+            target.request_url,
+            follow_redirects=False,
+            **call_kwargs,
+        ) as response:
+            redirect = _redirect_step(response, target, current_method, request_kwargs)
+            if redirect is not None:
+                target, current_method, request_kwargs = redirect
+                continue
+
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in response.iter_bytes():
                 total += len(chunk)
                 if total > max_bytes:
                     raise OutboundURLPolicyError(

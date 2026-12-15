@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 import httpx
 
 from app.services.firecrawl_collector import FirecrawlCollector
+from app.services.outbound_url_policy import request_with_outbound_policy
 from app.services.page_collection_config import resolve_firecrawl_api_key
 from app.utils.object_storage import ObjectStorageClient
 
@@ -46,7 +47,7 @@ class UrlResourceCollector:
         self._firecrawl_factory = firecrawl_factory or (lambda key: FirecrawlCollector(api_key=key))
         self._storage_factory = storage_factory
         self._http_client_factory = http_client_factory or (
-            lambda: httpx.AsyncClient(timeout=45.0, follow_redirects=True)
+            lambda: httpx.AsyncClient(timeout=45.0)
         )
 
     async def collect(self, *, urls: list[str], tenant_id: str, user_id: str) -> dict[str, Any]:
@@ -68,7 +69,7 @@ class UrlResourceCollector:
         async with self._http_client_factory() as client:
             for url in requested_urls:
                 try:
-                    response = await client.get(url)
+                    response = await request_with_outbound_policy(client, "GET", url)
                     response.raise_for_status()
                     content = bytes(response.content or b"")
                     content_type = str(

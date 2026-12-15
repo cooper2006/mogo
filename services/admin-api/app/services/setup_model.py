@@ -15,6 +15,7 @@ from app.repositories.model_repository import (
     list_providers,
 )
 from app.services.model_connectivity import run_saved_model_test
+from app.services.outbound_url import validate_public_http_url
 from app.services.setup_cleanup import cleanup_failed_setup
 from app.services.setup_model_probe import SetupModelProbeError, probe_knowledge_model_details
 
@@ -50,6 +51,10 @@ async def test_setup_model(payload: dict[str, Any]) -> str:
 async def inspect_setup_model(payload: dict[str, Any]) -> SetupModelInspection:
     provider = await _require_provider(str(payload.get("providerId") or ""))
     normalized = _normalize_payload(payload, provider)
+    try:
+        validate_public_http_url(str(normalized.get("base_url") or ""))
+    except ValueError as exc:
+        raise SetupModelError(str(exc)) from exc
     capability = str((normalized.get("capabilities") or ["chat"])[0])
     if capability in {"embedding", "rerank"}:
         try:

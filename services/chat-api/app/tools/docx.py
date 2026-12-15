@@ -693,7 +693,6 @@ def generate_docx_file(
             try:
                 import base64
                 import binascii
-                import os as _os
                 import tempfile
 
                 if img_url.startswith("data:image/"):
@@ -713,12 +712,7 @@ def generate_docx_file(
                         raise RuntimeError("invalid data image")
 
                 if img_url.startswith("file://"):
-                    img_url = img_url[7:]
-                if _os.path.exists(img_url):
-                    _add_picture_resilient(doc, img_url, width=Cm(14))
-                    _center_last_picture(doc)
-                    image_fetch_ok += 1
-                    continue
+                    raise RuntimeError("local file image is not allowed")
 
                 uploader = AliyunOSSUploader()
                 object_path = uploader.object_path_from_url(img_url)
@@ -751,12 +745,16 @@ def generate_docx_file(
                     continue
 
                 import httpx
+                from app.services.outbound_url_policy import request_with_outbound_policy_sync
+
                 headers = {
                     "User-Agent": "Mozilla/5.0",
                     "Accept": "image/*,*/*;q=0.8",
                 }
-                with httpx.Client(timeout=20.0, follow_redirects=True) as client:
-                    resp = client.get(img_url, headers=headers)
+                with httpx.Client(timeout=20.0) as client:
+                    resp = request_with_outbound_policy_sync(
+                        client, "GET", img_url, headers=headers
+                    )
                 if resp.status_code == 200:
                     suffix = _guess_image_suffix(
                         url=img_url,

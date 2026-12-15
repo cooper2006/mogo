@@ -25,6 +25,7 @@ from app.llm.image_model_runtime import (
 )
 from app.llm.image_json_protocol import build_image_payload, image_endpoint, response_value
 from app.infrastructure.request_context import get_request_context
+from app.services.outbound_url_policy import request_with_outbound_policy
 from app.utils.oss_uploader import AliyunOSSUploader
 from app.product.extensions import get_product_extension
 
@@ -607,8 +608,8 @@ class ConfiguredImageGenerationService:
         src = str(image_url or "").strip()
         if not _is_valid_remote_image_url(src):
             raise RuntimeError("invalid remote image url")
-        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
-            resp = await client.get(src)
+        async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+            resp = await request_with_outbound_policy(client, "GET", src)
         if resp.status_code >= 400:
             raise RuntimeError(f"download image failed http_{resp.status_code}")
         content = bytes(resp.content or b"")

@@ -6,7 +6,8 @@ from typing import Any
 
 from app.core.db import get_db
 from app.repositories.model_repository import encrypt_secret, mask_secret
-from app.services.external_search_provider import PROVIDERS, normalized_config, test_provider
+from app.services.external_search_provider import PROVIDERS, ExternalSearchConfigError, normalized_config, test_provider
+from app.services.outbound_url import validate_public_http_url
 
 
 COLLECTION = "external_search_configs"
@@ -34,7 +35,16 @@ async def test_setup_search(payload: dict[str, Any]) -> list[dict[str, str]]:
         base_url=str(payload.get("baseUrl") or ""),
         model=str(payload.get("model") or ""),
     )
+    try:
+        for url in (config["endpoint"], config["base_url"]):
+            if url:
+                validate_public_http_url(url)
+    except ValueError as exc:
+        raise ExternalSearchConfigError(str(exc)) from exc
     return await test_provider(provider, config, str(payload.get("query") or ""))
+
+
+test_setup_search.__test__ = False
 
 
 async def save_setup_search(payload: dict[str, Any], tenant_id: str) -> None:

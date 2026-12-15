@@ -165,3 +165,18 @@ def test_cross_origin_redirect_drops_credentials_and_body():
     assert seen[1]["api_key"] is None
     assert seen[1]["cookie"] is None
     assert seen[1]["body"] == b""
+
+
+def test_sync_policy_bounds_response_and_blocks_private():
+    from app.services.outbound_url_policy import request_with_outbound_policy_sync
+
+    with pytest.raises(OutboundURLPolicyError):
+        with httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200))) as client:
+            request_with_outbound_policy_sync(client, "GET", "http://127.0.0.1:9/x")
+    with pytest.raises(OutboundURLPolicyError, match="字节上限"):
+        with httpx.Client(
+            transport=httpx.MockTransport(lambda _r: httpx.Response(200, content=b"x" * 2048))
+        ) as client:
+            request_with_outbound_policy_sync(
+                client, "GET", "https://example.test/x", max_bytes=1024
+            )

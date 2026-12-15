@@ -357,6 +357,8 @@ async def update_memory(
     memory = await store.get(tenant_id=viewer.tenant_id, memory_id=memory_id)
     if memory is None or not visible_to(memory, viewer):
         raise HTTPException(status_code=404, detail="memory_not_found")
+    if memory.owner_id != viewer.user_id and not viewer.is_full_access_admin:
+        raise HTTPException(status_code=403, detail="not_owner")
 
     fields: dict[str, Any] = {}
     for key in _EDITABLE_FIELDS:

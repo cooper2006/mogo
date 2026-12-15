@@ -2,19 +2,43 @@ from __future__ import annotations
 
 import asyncio
 
+import httpx
+import pytest
+
 from app.enterprise_capabilities.research import UrlResourceCollector
 
 
+@pytest.fixture(autouse=True)
+def _allow_fake_hosts(monkeypatch):
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("MOGO_ALLOW_PRIVATE_OUTBOUND", "1")
+
+
 class _Response:
-    def __init__(self, content: bytes, content_type: str, *, status_code: int = 200) -> None:
+    def __init__(self, content: bytes, content_type: str, *, status_code: int = 200, url: str = "https://example.test/") -> None:
         self.content = content
         self.headers = {"content-type": content_type}
         self.status_code = status_code
         self.encoding = "utf-8"
+        self.request = httpx.Request("GET", url)
 
     def raise_for_status(self) -> None:
         if self.status_code >= 400:
             raise RuntimeError(f"HTTP {self.status_code}")
+
+    async def aiter_bytes(self):
+        yield self.content
+
+
+class _Stream:
+    def __init__(self, response) -> None:
+        self._response = response
+
+    async def __aenter__(self):
+        return self._response
+
+    async def __aexit__(self, *_args):
+        return None
 
 
 class _Client:
@@ -27,11 +51,17 @@ class _Client:
     async def __aexit__(self, *_args):
         return None
 
-    async def get(self, url: str):
+    def _lookup(self, url: str):
         value = self.responses[url]
         if isinstance(value, Exception):
             raise value
         return value
+
+    def stream(self, method: str, url: str, **kwargs):
+        return _Stream(self._lookup(url))
+
+    async def get(self, url: str):
+        return self._lookup(url)
 
 
 class _Storage:
