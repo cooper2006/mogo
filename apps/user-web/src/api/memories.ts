@@ -43,6 +43,7 @@
  */
 import { createApiClient } from './client';
 import { formatAppDateTime } from '../composables/appTimezone';
+import { t } from '../composables/i18n';
 
 const api = createApiClient({ timeout: 30000 });
 const BASE = '/askai-api/api/v1/memories';
@@ -174,7 +175,7 @@ export function resolveProjectName(
   if (!projectId) return '';
   const match = projects.find((p) => p.id === projectId && (!projectOwnerId || p.user_id === projectOwnerId))
     || projects.find((p) => p.id === projectId);
-  return match?.title || '已归档 / 已删除';
+  return match?.title || t('已归档 / 已删除');
 }
 
 // ── 分页（T030：与 admin 端统一 page / page_size / total）────────────

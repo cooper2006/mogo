@@ -1597,6 +1597,9 @@ export const messages = {
   'session.sharedWithMe.title': { zh: '分享给我', en: 'Shared with me' },
   'session.sharedWithMe.unread': { zh: '有新消息', en: 'New messages' },
   'session.sharedWithMe.badge': { zh: '共享', en: 'Shared' },
+  '项目：{name}': { zh: '项目：{name}', en: 'Project: {name}' },
+  '部门：{name}': { zh: '部门：{name}', en: 'Department: {name}' },
+  '已归档 / 已删除': { zh: '已归档 / 已删除', en: 'Archived / Deleted' },
 } as const
 
 export type MessageKey = keyof typeof messages

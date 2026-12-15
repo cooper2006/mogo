@@ -45,8 +45,8 @@
             </div>
             <div class="card-title">{{ row.l0_summary || row.content || t('（无摘要）') }}</div>
             <div class="card-meta">
-              <span v-if="row.project_id">{{ t('项目') }}：{{ projectName(row) }}</span>
-              <span v-else-if="row.department_id">{{ t('部门') }}：{{ row.department_id }}</span>
+              <span v-if="row.project_id">{{ t('项目：{name}', { name: projectName(row) }) }}</span>
+              <span v-else-if="row.department_id">{{ t('部门：{name}', { name: row.department_id }) }}</span>
               <span>{{ formatMemoryTime(row.created_at) }}</span>
             </div>
             <div class="card-actions">

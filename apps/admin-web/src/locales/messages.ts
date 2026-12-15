@@ -1882,4 +1882,5 @@ export const messages = {
   '审批': { 'zh-CN': '审批', 'en-US': 'Approval' },
   '{action}审批': { 'zh-CN': '{action}审批', 'en-US': '{action} approval' },
   '当前没有未保存的变更': { 'zh-CN': '当前没有未保存的变更', 'en-US': 'No unsaved changes' },
+  '已归档 / 已删除': { 'zh-CN': '已归档 / 已删除', 'en-US': 'Archived / Deleted' },
 } as const;

@@ -28,6 +28,7 @@
  *  （§9.4），前端只调用约定端点，不重写审计桥逻辑。
  */
 import { apiClient } from './client';
+import { t } from '../composables/i18n';
 
 // ── 共用契约（与 user-web 侧镜像）─────────────────────────────────────
 export type MemoryScope = 'personal' | 'project' | 'department';
@@ -132,7 +133,7 @@ export function resolveProjectName(
   if (!projectId) return '';
   const match = projects.find((p) => p.id === projectId && (!projectOwnerId || p.user_id === projectOwnerId))
     || projects.find((p) => p.id === projectId);
-  return match?.title || '已归档 / 已删除';
+  return match?.title || t('已归档 / 已删除');
 }
 
 // ── 分页（§7.4：admin 用 page / page_size / total）────────────────────
