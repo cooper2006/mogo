@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.common.shortcut_svg import validate_shortcut_svg
 
 
 class ShortcutEntry(BaseModel):
@@ -29,10 +30,7 @@ class ShortcutEntry(BaseModel):
     @field_validator("iconSvg", "categoryIconSvg")
     @classmethod
     def validate_svg(cls, value: str) -> str:
-        value = value.strip()
-        if value and (not value.startswith("<svg") or "<script" in value.lower() or "<foreignobject" in value.lower() or re.search(r"\son[a-z]+\s*=", value, re.I) or "javascript:" in value.lower()):
-            raise ValueError("invalid_shortcut_icon_svg")
-        return value
+        return validate_shortcut_svg(value)
 
     @model_validator(mode="after")
     def locked_entries_are_visible(self) -> "ShortcutEntry":
@@ -56,9 +54,7 @@ class ShortcutGroup(BaseModel):
     @field_validator("iconSvg")
     @classmethod
     def validate_group_svg(cls, value: str) -> str:
-        if value and (not value.startswith("<svg") or "<script" in value.lower() or "<foreignobject" in value.lower() or re.search(r"\son[a-z]+\s*=", value, re.I) or "javascript:" in value.lower()):
-            raise ValueError("invalid_shortcut_icon_svg")
-        return value
+        return validate_shortcut_svg(value)
 
 
 class ShortcutCustomIcon(BaseModel):
@@ -74,9 +70,7 @@ class ShortcutCustomIcon(BaseModel):
     @field_validator("svg")
     @classmethod
     def validate_icon_svg(cls, value: str) -> str:
-        if not value.startswith("<svg") or "<script" in value.lower() or "<foreignobject" in value.lower() or re.search(r"\son[a-z]+\s*=", value, re.I) or "javascript:" in value.lower():
-            raise ValueError("invalid_shortcut_icon_svg")
-        return value
+        return validate_shortcut_svg(value, allow_empty=False)
 
 
 class ShortcutPlanPayload(BaseModel):

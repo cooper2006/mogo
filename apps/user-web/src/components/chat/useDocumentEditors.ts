@@ -21,7 +21,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
   getUserId: () => string | undefined
   debugEnabled: boolean
 }) {
-  const { messages, getUserId, debugEnabled } = options
+  const { messages, getUserId } = options
   const activeDocument = ref<DocumentInfo | null>(null)
   const documentEditorOpen = ref(false)
   const documentEditorContent = ref('')
@@ -64,9 +64,6 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
       : findMarkdownDocument(msg)
     if (mdDoc?.object_path) {
       try {
-        if (debugEnabled) {
-          console.log('[doc-editor] fetching markdown', mdDoc.object_path)
-        }
         const resp = await fetch('/askai-api/api/v1/documents/fetch', {
           method: 'POST',
           headers: authenticatedJsonHeaders(),
@@ -75,14 +72,8 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
             object_path: mdDoc.object_path,
           }),
         })
-        if (debugEnabled) {
-          console.log('[doc-editor] fetch status', resp.status)
-        }
         if (resp.ok) {
           documentEditorContent.value = await resp.text()
-          if (debugEnabled) {
-            console.log('[doc-editor] markdown length', documentEditorContent.value.length)
-          }
         }
       } catch {
         // ignore and fallback to message content

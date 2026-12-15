@@ -2,6 +2,7 @@
 import type { ShortcutEntry, ShortcutGroup } from '../../api/shortcuts'
 import { promptGuideIcons } from '../chat/promptGuideConfig'
 import { t, translateSourceText } from '../../composables/i18n'
+import { sanitizeShortcutSvg } from '../../utils/shortcutIcon'
 
 defineProps<{ group: ShortcutGroup; entries: ShortcutEntry[] }>()
 const emit = defineEmits<{
@@ -12,8 +13,12 @@ const emit = defineEmits<{
   removeGroup: []
 }>()
 
+function entryIcon(entry: ShortcutEntry): string {
+  return sanitizeShortcutSvg(entry.iconSvg) || promptGuideIcons[entry.iconKey as keyof typeof promptGuideIcons] || promptGuideIcons.document
+}
+
 function groupIcon(group: ShortcutGroup): string {
-  return group.iconSvg || promptGuideIcons[group.iconKey as keyof typeof promptGuideIcons] || promptGuideIcons.grid
+  return sanitizeShortcutSvg(group.iconSvg) || promptGuideIcons[group.iconKey as keyof typeof promptGuideIcons] || promptGuideIcons.grid
 }
 </script>
 
@@ -29,7 +34,7 @@ function groupIcon(group: ShortcutGroup): string {
       <n-button v-if="group.personal" class="shortcut-action-button" size="tiny" quaternary type="error" @click="emit('removeGroup')">{{ t('shortcuts.remove_group') }}</n-button>
     </header>
     <div v-for="(entry, index) in entries" :key="entry.id" class="entry-row">
-      <div class="entry-icon" v-html="entry.iconSvg || promptGuideIcons[entry.iconKey as keyof typeof promptGuideIcons] || promptGuideIcons.document" />
+      <div class="entry-icon" v-html="entryIcon(entry)" />
       <div class="entry-name"><strong>{{ translateSourceText(entry.label) }}</strong><small>{{ entry.type === 'skill' ? 'Skill' : 'Prompt' }}</small></div>
       <template v-if="!group.locked">
         <button type="button" class="shortcut-icon-button" :disabled="index === 0" :aria-label="t('shortcuts.move_up')" @click="emit('move', group.key, index, -1)">↑</button>

@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import { selectEmbeddedBrowserSession, setEmbeddedBrowserOwner } from '../../platform'
 import { notifyBrowserAgentReturned } from './browserAgentReturn'
+import { authenticatedJsonHeaders } from '../../api/authHeaders'
 
 export interface BrowserIntervention {
   reason: string
@@ -104,7 +105,7 @@ export function useBrowserWorkspace(options: BrowserWorkspaceOptions) {
     try {
       await fetch(path, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authenticatedJsonHeaders(),
         body: JSON.stringify({ user_id: options.getUserId() || 'anonymous', ...payload }),
       })
     } catch (error) {

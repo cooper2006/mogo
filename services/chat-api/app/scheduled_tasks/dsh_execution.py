@@ -22,6 +22,8 @@ from .schedule import utc_now
 
 logger = logging.getLogger(__name__)
 
+OBSERVER_HEARTBEAT_SECONDS = 60
+
 
 class ScheduledDshExecution:
     """Own scheduling metadata while DSH owns the Agent turn and projection."""
@@ -141,7 +143,18 @@ class ScheduledDshExecution:
         user_id: str,
     ) -> None:
         try:
-            outcome = await chat.wait_turn(turn.message_id)
+            wait_task = asyncio.create_task(chat.wait_turn(turn.message_id))
+            try:
+                while True:
+                    done, _ = await asyncio.wait({wait_task}, timeout=OBSERVER_HEARTBEAT_SECONDS)
+                    if done:
+                        outcome = wait_task.result()
+                        break
+                    await self._heartbeat(run=run, tenant_id=tenant_id, user_id=user_id)
+            except asyncio.CancelledError:
+                wait_task.cancel()
+                await asyncio.gather(wait_task, return_exceptions=True)
+                raise
             status = self._status(outcome)
             await self._mark_finished(
                 job=job,
@@ -168,6 +181,17 @@ class ScheduledDshExecution:
                 tenant_id=tenant_id,
                 user_id=user_id,
             )
+
+    async def _heartbeat(self, *, run: dict[str, Any], tenant_id: str, user_id: str) -> None:
+        await get_db()[RUNS].update_one(
+            {
+                "run_id": str(run.get("run_id") or ""),
+                "tenant_id": tenant_id,
+                "run_as_user_id": user_id,
+                "status": "running",
+            },
+            {"$set": {"updated_at": utc_now()}},
+        )
 
     async def _mark_started(
         self,

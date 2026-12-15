@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -8,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.api.principal import ApiPrincipal, require_end_user_principal
 from app.services.shortcuts import ShortcutService
+from app.common.shortcut_svg import validate_shortcut_svg
 
 
 router = APIRouter(dependencies=[Depends(require_end_user_principal)])
@@ -30,10 +30,7 @@ class PersonalShortcutEntry(BaseModel):
     @field_validator("iconSvg", "categoryIconSvg")
     @classmethod
     def validate_svg(cls, value: str) -> str:
-        value = value.strip()
-        if value and (not value.startswith("<svg") or "<script" in value.lower() or "<foreignobject" in value.lower() or re.search(r"\son[a-z]+\s*=", value, re.I) or "javascript:" in value.lower()):
-            raise ValueError("invalid_shortcut_icon_svg")
-        return value
+        return validate_shortcut_svg(value)
 
 
 class PersonalShortcutGroup(BaseModel):

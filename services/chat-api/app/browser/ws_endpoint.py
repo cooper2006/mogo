@@ -9,11 +9,13 @@ import json
 import uuid
 from typing import Any, Dict
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.websockets import WebSocketState
 
+from app.api.principal import ApiPrincipal, require_end_user_principal
+from app.services.end_user_session import resolve_session_user
 from .registry import agent_registry
 from app.enterprise_capabilities.browser.engine.recording import human_recording_store
 from app.enterprise_capabilities.browser.engine.workflow_cache.manual_capture import capture_manual_recording
@@ -24,28 +26,23 @@ from app.enterprise_capabilities.browser.engine.workflow_cache.service import br
 router = APIRouter()
 
 
-def _extract_user_id(ws: WebSocket) -> str | None:
-    # Priority: explicit ?user_id= (from agent) > X-User-Id header > bearer
-    # token. The bearer is used last because it's typically a session token,
-    # not a user identifier — but we keep it as a dev-time fallback.
-    uid = (ws.query_params.get("user_id") or "").strip()
-    if uid:
-        return uid
-    hdr = (ws.headers.get("x-user-id") or "").strip()
-    if hdr:
-        return hdr
+async def _resolve_agent_user_id(ws: WebSocket) -> str | None:
     auth = ws.headers.get("authorization", "")
-    if auth.lower().startswith("bearer "):
-        tok = auth.split(" ", 1)[1].strip()
-        if tok:
-            return tok
-    return None
+    token = auth.split(" ", 1)[1].strip() if auth.lower().startswith("bearer ") else ""
+    token = token or (ws.query_params.get("token") or ws.query_params.get("access_token") or "").strip()
+    if not token:
+        return None
+    try:
+        resolved = await resolve_session_user(f"Bearer {token}")
+    except HTTPException:
+        return None
+    return str(resolved["user"].get("_id") or "") or None
 
 
 @router.websocket("/agent/connect")
 async def agent_connect(ws: WebSocket) -> None:
     await ws.accept()
-    user_id = _extract_user_id(ws)
+    user_id = await _resolve_agent_user_id(ws)
     if not user_id:
         await ws.close(code=1008)
         return
@@ -85,8 +82,8 @@ async def agent_connect(ws: WebSocket) -> None:
 
 
 @router.post("/browser/show")
-async def browser_show(body: dict):
-    uid = str(body.get("user_id") or "")
+async def browser_show(body: dict, principal: ApiPrincipal = Depends(require_end_user_principal)):
+    uid = principal.user_id
     domain = str(body.get("domain") or "")
     url = str(body.get("url") or "")
     # purpose steers the agent's completion policy:
@@ -103,8 +100,8 @@ async def browser_show(body: dict):
 
 
 @router.post("/browser/hide")
-async def browser_hide(body: dict):
-    uid = str(body.get("user_id") or "")
+async def browser_hide(body: dict, principal: ApiPrincipal = Depends(require_end_user_principal)):
+    uid = principal.user_id
     ok = await agent_registry.send_command(uid, "hide_browser")
     return {"ok": ok}
 
@@ -119,10 +116,10 @@ class RecordingStart(BaseModel):
 
 
 @router.post("/browser/recording/start")
-async def recording_start(body: RecordingStart):
+async def recording_start(body: RecordingStart, principal: ApiPrincipal = Depends(require_end_user_principal)):
     recording_id = f"manual_{uuid.uuid4().hex}"
     ok = await agent_registry.send_command(
-        body.user_id,
+        principal.user_id,
         "recording_start",
         url=body.url,
         session_id=body.session_id or "default",
@@ -134,8 +131,8 @@ async def recording_start(body: RecordingStart):
 
 
 @router.post("/browser/recording/stop")
-async def recording_stop(body: dict):
-    uid = str(body.get("user_id") or "")
+async def recording_stop(body: dict, principal: ApiPrincipal = Depends(require_end_user_principal)):
+    uid = principal.user_id
     ok = await agent_registry.send_command(
         uid,
         "recording_stop",
@@ -162,25 +159,25 @@ class RecordingAnalysisRequest(BaseModel):
 
 
 @router.post("/browser/recording/analyze")
-async def recording_analyze(body: RecordingAnalysisRequest):
+async def recording_analyze(body: RecordingAnalysisRequest, principal: ApiPrincipal = Depends(require_end_user_principal)):
     stopped = await human_recording_store.wait_stopped(
-        body.recording_id, timeout=15.0, user_id=body.user_id,
+        body.recording_id, timeout=15.0, user_id=principal.user_id,
     )
     if not stopped:
         return {"ok": False, "reason": "recording_stop_timeout", "analysis": None}
-    events = await human_recording_store.list(body.recording_id, user_id=body.user_id)
+    events = await human_recording_store.list(body.recording_id, user_id=principal.user_id)
     analysis = await manual_recording_analyzer.analyze(events)
     return {"ok": True, "analysis": analysis.as_dict()}
 
 
 @router.post("/browser/recording/cache")
-async def recording_cache(body: RecordingCacheRequest):
+async def recording_cache(body: RecordingCacheRequest, principal: ApiPrincipal = Depends(require_end_user_principal)):
     stopped = await human_recording_store.wait_stopped(
-        body.recording_id, timeout=15.0, user_id=body.user_id,
+        body.recording_id, timeout=15.0, user_id=principal.user_id,
     )
     if not stopped:
         return {"ok": False, "reason": "recording_stop_timeout"}
-    events = await human_recording_store.list(body.recording_id, user_id=body.user_id)
+    events = await human_recording_store.list(body.recording_id, user_id=principal.user_id)
     if body.included_sequences is not None:
         included = {int(item) for item in body.included_sequences}
         events = [
@@ -190,7 +187,7 @@ async def recording_cache(body: RecordingCacheRequest):
         ]
     accepted, reason = await capture_manual_recording(
         cache=browser_workflow_cache,
-        user_id=body.user_id,
+        user_id=principal.user_id,
         tenant_id=body.tenant_id,
         recording_id=body.recording_id,
         operation=body.operation,
@@ -200,13 +197,17 @@ async def recording_cache(body: RecordingCacheRequest):
         capability_id=body.capability_id,
     )
     if accepted:
-        await human_recording_store.purge(body.recording_id, user_id=body.user_id)
+        await human_recording_store.purge(body.recording_id, user_id=principal.user_id)
     return {"ok": accepted, "reason": reason}
 
 
 @router.get("/browser/recording/stream")
-async def recording_stream(user_id: str = Query(...)):
+async def recording_stream(
+    user_id: str = Query(...),
+    principal: ApiPrincipal = Depends(require_end_user_principal),
+):
     """SSE endpoint that streams recording_event payloads as NDJSON lines."""
+    user_id = principal.user_id
     q = agent_registry.subscribe_recording(user_id)
 
     async def _gen():

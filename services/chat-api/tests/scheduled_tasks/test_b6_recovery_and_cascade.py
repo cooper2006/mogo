@@ -85,10 +85,16 @@ def test_recover_stale_running_runs_resets_only_stale_rows(db) -> None:
         "run_id": "r1",
         "status": "running",
         "started_at": now - timedelta(minutes=30),
+        "updated_at": now - timedelta(minutes=30),
         "dispatch_owner": "worker-1",
         "dispatch_lease_until": now - timedelta(minutes=20),
     }
-    fresh = {"run_id": "r2", "status": "running", "started_at": now - timedelta(minutes=1)}
+    fresh = {
+        "run_id": "r2",
+        "status": "running",
+        "started_at": now - timedelta(minutes=30),
+        "updated_at": now - timedelta(minutes=1),
+    }
     done = {"run_id": "r3", "status": "completed", "started_at": now - timedelta(minutes=60)}
     db["scheduled_job_runs"].docs.extend([stale, fresh, done])
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NAlert, NInput, useMessage } from 'naive-ui'
+import DOMPurify from 'dompurify'
 import { t } from '@/composables/i18n'
 import { fetchShortcutPlan, saveShortcutPlan, type ShortcutEntry, type ShortcutEntryType, type ShortcutGroup, type ShortcutPlan } from '@/api/shortcut-settings'
 import { fetchSkills, type SkillItem } from '@/api/skills'
@@ -26,6 +27,12 @@ const svgText = ref('')
 const groupEditorVisible = ref(false)
 const groupDraft = ref({ label: '', iconKey: 'grid', iconSvg: '' })
 const savedSnapshot = ref('')
+
+function safeSvg(svg?: string): string {
+  const value = String(svg || '').trim()
+  if (!value || !/^<svg\b/i.test(value) || !/<\/svg>$/i.test(value)) return ''
+  return DOMPurify.sanitize(value, { USE_PROFILES: { svg: true, svgFilters: true } })
+}
 
 function defaultCategoryIconKey(categoryKey: string) {
   return ({ content: 'create', external: 'globe', internal: 'library', systems: 'server' } as Record<string, string>)[categoryKey] || 'grid'
@@ -443,7 +450,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
           <header class="group-header">
             <div class="group-title">
               <button type="button" class="icon-picker-trigger" :aria-label="t('选择分组图标')" @click="openGroupIconPicker(group)">
-                <span v-html="group.iconSvg || shortcutIconCatalog.find(icon => icon.value === group.iconKey)?.svg" />
+                <span v-html="safeSvg(group.iconSvg) || shortcutIconCatalog.find(icon => icon.value === group.iconKey)?.svg" />
               </button>
               <n-input
                 :value="groupDraftLabels[group.key] ?? group.label"
@@ -485,7 +492,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
               <span>{{ entry.type === 'prompt' ? 'Prompt' : entry.type === 'skill' ? 'Skill' : 'Agent' }}</span>
             </div>
             <button type="button" class="icon-picker-trigger entry-icon-trigger" :aria-label="t('选择入口图标')" @click="openEntryIconPicker(entry)">
-              <span v-html="entry.iconSvg || shortcutIconCatalog.find(icon => icon.value === entry.iconKey)?.svg" />
+              <span v-html="safeSvg(entry.iconSvg) || shortcutIconCatalog.find(icon => icon.value === entry.iconKey)?.svg" />
             </button>
             <n-select :value="entry.categoryKey" size="small" class="entry-group-select" :options="plan.groups.map(item => ({ label: item.label, value: item.key }))" @update:value="(value: string) => moveEntryToGroup(entry, value)" />
             <label class="entry-switch"><span>{{ t('展示') }}</span><n-switch v-model:value="entry.enabled" size="small" /></label>
@@ -502,7 +509,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
         <n-form-item :label="t('分组名称')" required><n-input v-model:value="groupDraft.label" :placeholder="t('请输入分组名称')" /></n-form-item>
         <n-form-item :label="t('分组图标')">
           <button type="button" class="icon-picker-trigger" :aria-label="t('选择分组图标')" @click="iconPickerTarget = { kind: 'group', key: '__new__' }; iconPickerVisible = true">
-            <span v-html="shortcutIconCatalog.find(icon => icon.value === groupDraft.iconKey)?.svg" />
+            <span v-html="safeSvg(shortcutIconCatalog.find(icon => icon.value === groupDraft.iconKey)?.svg)" />
           </button>
         </n-form-item>
       </n-form>
@@ -514,7 +521,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
     <n-modal v-model:show="iconPickerVisible" preset="card" :title="t('选择图标')" style="width: min(560px, calc(100vw - 32px))">
       <div class="icon-picker-grid">
         <button v-for="icon in [...shortcutIconCatalog, ...customIcons]" :key="icon.value" type="button" class="icon-option" @click="selectIcon(icon)">
-          <span v-html="icon.svg" />
+          <span v-html="safeSvg(icon.svg)" />
           <small>{{ icon.label }}</small>
           <span
             v-if="icon.value.startsWith('custom.')"

@@ -1,6 +1,7 @@
 import type { EffectiveShortcuts, ShortcutEntry, ShortcutGroup, ShortcutPreferences } from '../../api/shortcuts'
 import { promptGuideCategories, promptGuideIcons, type PromptGuideCategory, type PromptGuideItem } from './promptGuideConfig'
 import { t } from '../../composables/i18n'
+import { sanitizeShortcutSvg } from '../../utils/shortcutIcon'
 
 const iconFallback = promptGuideIcons.document
 const categoryMeta = new Map(promptGuideCategories.map(category => [category.key, category]))
@@ -103,10 +104,7 @@ function buildShortcutItem(entry: ShortcutEntry): PromptGuideItem {
 }
 
 function safeSvg(value?: string): string {
-  const svg = String(value || '').trim()
-  if (!svg || !/^<svg\b/i.test(svg) || !/<\/svg>$/i.test(svg)) return ''
-  if (/<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:/i.test(svg)) return ''
-  return svg
+  return sanitizeShortcutSvg(value)
 }
 
 function applyPreferences(entries: ShortcutEntry[], preferences: ShortcutPreferences): ShortcutEntry[] {

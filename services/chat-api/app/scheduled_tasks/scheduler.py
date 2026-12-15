@@ -79,8 +79,13 @@ class ScheduledTaskScheduler:
             await self._execute_claimed(job, run)
 
     async def _loop(self) -> None:
+        last_recovery = 0.0
+        loop = asyncio.get_running_loop()
         while not self._stopping.is_set():
             try:
+                if loop.time() - last_recovery >= 30:
+                    last_recovery = loop.time()
+                    await scheduled_task_repository.recover_stale_running_runs()
                 await self._recover_pending()
                 for _ in range(20):
                     job = await scheduled_task_repository.claim_due_job(worker_id=self.worker_id)

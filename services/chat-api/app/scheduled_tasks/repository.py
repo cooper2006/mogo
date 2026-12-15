@@ -168,7 +168,8 @@ class ScheduledTaskRepository:
         A DSH turn that started but never finished (worker crash, restart,
         observer cancellation) leaves the run in ``running`` with no recovery
         path — the dispatcher only claims ``queued`` / ``dispatching``. This
-        scan resets any ``running`` row whose ``started_at`` is older than
+        scan resets any ``running`` row whose ``updated_at`` (refreshed by the
+        observer heartbeat while a turn is alive) is older than
         ``stale_after_minutes`` back to ``queued`` and clears the lease so
         :meth:`claim_pending_run` can pick it up. Returns the number of rows
         recovered.
@@ -176,7 +177,7 @@ class ScheduledTaskRepository:
         now = utc_now()
         cutoff = now - timedelta(minutes=max(1, int(stale_after_minutes)))
         result = await get_db()[RUNS].update_many(
-            {"status": "running", "started_at": {"$lt": cutoff}},
+            {"status": "running", "updated_at": {"$lt": cutoff}},
             {"$set": {"status": "queued", "updated_at": now},
              "$unset": {"dispatch_owner": "", "dispatch_lease_until": ""}},
         )

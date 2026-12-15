@@ -867,9 +867,6 @@ async function openHtmlDocumentPreview(doc: DocumentInfo): Promise<void> {
 /** 拉取 markdown 原文；失败或空响应返回空字符串。 */
 async function fetchMarkdownDocumentContent(objectPath: string): Promise<string> {
   try {
-    if (debugEnabled) {
-      console.log('[doc-editor] fetching markdown', objectPath)
-    }
     const resp = await fetch('/askai-api/api/v1/documents/fetch', {
       method: 'POST',
       headers: authenticatedJsonHeaders(),
@@ -878,14 +875,8 @@ async function fetchMarkdownDocumentContent(objectPath: string): Promise<string>
         object_path: objectPath,
       }),
     })
-    if (debugEnabled) {
-      console.log('[doc-editor] fetch status', resp.status)
-    }
     if (!resp.ok) return ''
     const text = await resp.text()
-    if (debugEnabled) {
-      console.log('[doc-editor] markdown length', text.length)
-    }
     return text
   } catch {
     // ignore and fallback to message content

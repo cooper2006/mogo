@@ -3,6 +3,7 @@
 // per line) to match the backend's /browser/recording/stream route.
 
 import { createApiClient } from './client'
+import { authenticatedHeaders } from './authHeaders'
 import { t } from '../composables/i18n'
 import type { CompositeStep, Locator } from './compositeSkill'
 
@@ -113,7 +114,7 @@ export function streamRecording(
     try {
       const resp = await fetch(
         `/askai-api/api/v1/browser/recording/stream?user_id=${encodeURIComponent(user_id)}`,
-        { signal: ctrl.signal, headers: { 'Accept': 'application/x-ndjson' } },
+        { signal: ctrl.signal, headers: authenticatedHeaders({ 'Accept': 'application/x-ndjson' }) },
       )
       if (!resp.body) return
       const reader = resp.body.getReader()

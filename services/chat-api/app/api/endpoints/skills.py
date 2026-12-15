@@ -30,9 +30,13 @@ from app.governance.position_policy import MongoEmployeePolicyResolver
 from app.services.skill_packages.readiness import attach_environment_status, environment_status
 from app.services.personal_knowledge.document_selection import validate_personal_workflow_documents
 from app.product.resource_access import filter_allowed_resource_ids
-from app.api.principal import require_api_principal
+from app.api.principal import ApiPrincipal, require_api_principal
+from app.enterprise_capabilities.artifacts.references import require_owned_artifact
 
+import logging
 import yaml as _yaml
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(dependencies=[Depends(require_api_principal)])
@@ -1531,31 +1535,34 @@ async def analyze_template(
         data = await user_skill_service.generate_style_skill_from_document(filename, content)
         return ApiResponse(code=0, message="success", data=data)
     except ValueError as e:
-        import traceback
-        with open("/tmp/askai_backend_error.log", "a") as f:
-            f.write(f"Analyze template error (ValueError): {str(e)}\n")
-            f.write(traceback.format_exc())
-            f.write("\n")
+        logger.warning("Analyze template error (ValueError): %s", e, exc_info=True)
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        log_print(f"Analyze template error: {e}")
-        import traceback
-        with open("/tmp/askai_backend_error.log", "a") as f:
-            f.write(f"Analyze template error: {str(e)}\n")
-            f.write(traceback.format_exc())
-            f.write("\n")
+        logger.exception("Analyze template error: %s", e)
         raise HTTPException(status_code=500, detail="Failed to analyze template")
 
 
 @router.post("/skills/generate", response_model=ApiResponse)
-async def generate_skill(payload: SkillGenerateRequest) -> ApiResponse:
+async def generate_skill(
+    payload: SkillGenerateRequest,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> ApiResponse:
     if not payload.name.strip():
         raise HTTPException(status_code=400, detail="Skill name is required")
 
+    owner_id = principal.user_id if principal.kind == "end_user" else str(payload.user_id or "")
+    sources: list[str] = []
+    for obj in payload.sources or []:
+        try:
+            owned = require_owned_artifact({"object_path": obj}, user_id=owner_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        sources.append(str(owned["object_path"]))
+
     skill_md = (payload.skill_markdown or "").strip()
-    if not skill_md and payload.sources:
+    if not skill_md and sources:
         sources_text = []
-        for obj in payload.sources:
+        for obj in sources:
             try:
                 text = await _extract_text_from_object(obj)
                 if text:
@@ -1613,7 +1620,7 @@ async def generate_skill(payload: SkillGenerateRequest) -> ApiResponse:
             "contract_json": payload.contract_json or {},
             "skill_markdown": skill_md,
             "skill_object_path": skill_object_path,
-            "sources": [{"object_path": p} for p in payload.sources],
+            "sources": [{"object_path": p} for p in sources],
             "resources": payload.resources or {},
             "advanced": payload.advanced or {},
             "notes": payload.notes,
