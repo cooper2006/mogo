@@ -15,11 +15,30 @@ import {
   type HookRule,
   type HookRuleType,
 } from '@/api/dsh_hooks';
+import { PLATFORM_TENANT_ID, useAuthStore } from '@/stores/auth';
 
 const loading = ref(false);
 const rows = ref<HookRule[]>([]);
 const errorMsg = ref('');
 const { page, pageSize, pagedRows } = useClientPagination(rows, { pageSize: 20 });
+
+const authStore = useAuthStore();
+
+/**
+ * 租户列显示租户名称而非内部 tenant_id。
+ *
+ * 钩子列表由后端按当前管理员 tenant_id 过滤（admin-api routes/hooks.py:37），
+ * 故行内 tenant_id 与登录态一致时直接用 profile.orgName；平台保留租户回退文案；
+ * 其余情况（多租户或数据异常）回退原值，避免误标成当前租户名。
+ */
+function tenantLabel(tenantId?: string | null): string {
+  const id = String(tenantId || '').trim();
+  if (!id) return '-';
+  if (id === PLATFORM_TENANT_ID) return t('平台');
+  const profile = authStore.profile;
+  if (profile?.tenantId && profile.tenantId === id && profile.orgName) return profile.orgName;
+  return id;
+}
 
 // 新建规则表单
 const form = ref({
@@ -95,7 +114,7 @@ async function toggleEnabled(rule: HookRule) {
 }
 
 async function remove(rule: HookRule) {
-  if (!window.confirm(`确认删除规则 ${rule.rule_id}？`)) return;
+  if (!window.confirm(t('确认删除该钩子规则？删除后立即生效且不可恢复。'))) return;
   try {
     await deleteHookRule(rule.rule_id);
     await load();
@@ -162,11 +181,6 @@ async function submitEdit() {
 
 const columns = computed<DataTableColumns<HookRule>>(() => [
   {
-    title: t('规则ID'),
-    key: 'rule_id',
-    minWidth: 120,
-  },
-  {
     title: t('作用域'),
     key: 'scope',
     width: 90,
@@ -198,7 +212,8 @@ const columns = computed<DataTableColumns<HookRule>>(() => [
   {
     title: t('租户'),
     key: 'tenant_id',
-    width: 100,
+    width: 160,
+    render: (row) => tenantLabel(row.tenant_id),
   },
   {
     title: t('操作'),
