@@ -10,6 +10,7 @@ import {
   fetchSandboxExecutions,
   type SandboxExecutionRecord,
 } from '@/api/sandboxExecutions';
+import { sandboxStatusLabel, sandboxStatusOptions } from './sandboxExecutionLabels';
 
 const loading = ref(false);
 const rows = ref<SandboxExecutionRecord[]>([]);
@@ -24,12 +25,7 @@ const filters = reactive({
 });
 const total = ref(0);
 
-const statusOptions = [
-  { label: '全部状态', value: '' },
-  { label: 'success（成功）', value: 'success' },
-  { label: 'rejected（拒绝）', value: 'rejected' },
-  { label: 'error（失败）', value: 'error' },
-];
+const statusOptions = computed(() => sandboxStatusOptions());
 
 async function load() {
   loading.value = true;
@@ -55,18 +51,6 @@ async function load() {
 function search() {
   filters.page = 1;
   void load();
-}
-
-function statusType(row: SandboxExecutionRecord) {
-  if (row.rejected) return 'warning';
-  if (row.status === 'success') return 'success';
-  if (row.status === 'error') return 'error';
-  return 'default';
-}
-
-function statusLabel(row: SandboxExecutionRecord) {
-  if (row.rejected) return 'rejected';
-  return row.status || '—';
 }
 
 function durationOf(row: SandboxExecutionRecord) {
@@ -102,8 +86,10 @@ const columns = computed<DataTableColumns<SandboxExecutionRecord>>(() => [
     title: t('状态'),
     key: 'status',
     width: 100,
-    render: (row) =>
-      renderMgStatus(statusLabel(row), ({ warning: 'warning', success: 'success', error: 'danger' } as Record<string, 'warning' | 'success' | 'danger'>)[statusType(row)] || 'neutral'),
+    render: (row) => {
+      const status = sandboxStatusLabel(row.status, row.rejected);
+      return renderMgStatus(status.label, status.tone);
+    },
   },
   {
     title: t('退出码'),
