@@ -1611,10 +1611,11 @@ class WriterEnginePipeline:
             return
 
         import httpx
+        from app.services.outbound_url_policy import request_with_outbound_policy
         if not source_bytes:
             try:
                 async with httpx.AsyncClient(timeout=60.0) as client:
-                    resp = await client.get(download_url)
+                    resp = await request_with_outbound_policy(client, "GET", download_url)
                     resp.raise_for_status()
                     source_bytes = resp.content
             except Exception as exc:
@@ -1745,10 +1746,11 @@ class WriterEnginePipeline:
             return
 
         import httpx
+        from app.services.outbound_url_policy import request_with_outbound_policy
         if not source_bytes:
             try:
                 async with httpx.AsyncClient(timeout=60.0) as client:
-                    resp = await client.get(download_url)
+                    resp = await request_with_outbound_policy(client, "GET", download_url)
                     resp.raise_for_status()
                     source_bytes = resp.content
             except Exception as exc:

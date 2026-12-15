@@ -219,10 +219,12 @@ async def get_icon_svg(icon_name: str, color: Optional[str] = None, size: int = 
     if not svg:
         raise HTTPException(status_code=404, detail="Icon not found")
 
-    # Determine stroke color
+    # Determine stroke color (strict hex only — interpolated into SVG attributes)
     stroke_color = "currentColor"
     if color:
-        stroke_color = color if color.startswith("#") else f"#{color}"
+        candidate = color.strip()
+        if re.fullmatch(r"#?[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?", candidate):
+            stroke_color = candidate if candidate.startswith("#") else f"#{candidate}"
     svg = svg.replace("currentColor", stroke_color)
 
     # Inject fill/stroke/linecap/linejoin onto every child shape element.

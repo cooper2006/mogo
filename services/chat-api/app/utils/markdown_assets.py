@@ -3,6 +3,7 @@ from app.infrastructure.observability.config import log_print
 
 import asyncio
 import json
+from html import escape as _html_escape
 import os
 import re
 import tempfile
@@ -67,6 +68,31 @@ async def render_markdown_assets(markdown: str, user_id: str) -> str:
     return markdown
 
 
+def _mermaid_html(diagram: str) -> str:
+    return f"""
+    <html>
+      <head>
+        <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+      </head>
+      <body>
+        <div class="mermaid">
+{_html_escape(diagram)}
+        </div>
+        <script>mermaid.initialize({{ startOnLoad: true }});</script>
+      </body>
+    </html>
+    """
+
+
+def _json_for_script(payload: Any) -> str:
+    return (
+        json.dumps(payload)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+
+
 async def _render_mermaid(diagram: str, uploader: AliyunOSSUploader, user_id: str) -> str:
     try:
         from playwright.async_api import async_playwright
@@ -74,19 +100,7 @@ async def _render_mermaid(diagram: str, uploader: AliyunOSSUploader, user_id: st
         log_print(f"[utils.markdown_assets._render_mermaid] suppressed {type(exc).__name__}: {exc}", flush=True)
         return _render_text_placeholder(diagram, uploader, user_id, "mermaid")
 
-    html = f"""
-    <html>
-      <head>
-        <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-      </head>
-      <body>
-        <div class="mermaid">
-{diagram}
-        </div>
-        <script>mermaid.initialize({{ startOnLoad: true }});</script>
-      </body>
-    </html>
-    """
+    html = _mermaid_html(diagram)
     try:
         async with async_playwright() as p:
             browser = await p.chromium.launch()
@@ -118,6 +132,7 @@ async def _render_chart(chart_json: str, uploader: AliyunOSSUploader, user_id: s
     try:
         from playwright.async_api import async_playwright
 
+        safe_payload = _json_for_script(payload)
         html = f"""
         <html>
           <head>
@@ -134,7 +149,7 @@ async def _render_chart(chart_json: str, uploader: AliyunOSSUploader, user_id: s
               <canvas id="c"></canvas>
             </div>
             <script>
-              const payload = {json.dumps(payload)};
+              const payload = {safe_payload};
               let type = (payload.type || 'line').toLowerCase();
               if (type === 'column') type = 'bar';
               if (type === 'radar') type = 'line';

@@ -61,16 +61,6 @@ class DocumentService:
         if format == "docx":
             filename = filename or _safe_filename(title, ".docx")
             rendered_markdown = await render_markdown_assets(markdown, user_id)
-            try:
-                base_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-                debug_dir = os.path.join(base_dir, "static", "docx_debug")
-                os.makedirs(debug_dir, exist_ok=True)
-                debug_path = os.path.join(debug_dir, f"{user_id}_last_rendered.md")
-                with open(debug_path, "w", encoding="utf-8") as f:
-                    f.write(rendered_markdown)
-                log_print(f"[docx] debug_markdown_saved path={debug_path}", flush=True)
-            except Exception as exc:
-                log_print(f"[documents] debug file write failed: {exc}", flush=True)
             log_print(
                 "[docx] rendered markdown",
                 "orig_len=",

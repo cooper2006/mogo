@@ -63,6 +63,46 @@ logger = logging.getLogger(__name__)
 # ServiceCredentialVault.from_env 读取环境变量 MOGO_PORTAL_TOKEN（前缀 MOGO）。
 EXPECTED_PORTAL_SERVICE_ID = "portal"
 
+_LOGIN_RATE_WINDOW_SECONDS = 300
+_LOGIN_MAX_FAILURES = 5
+_REGISTER_RATE_WINDOW_SECONDS = 300
+_REGISTER_MAX_ATTEMPTS = 10
+_auth_attempts: dict[str, list[float]] = {}
+
+
+def _auth_client_ip(request: Request) -> str:
+    direct_ip = request.client.host if request.client else "unknown"
+    if direct_ip in ("127.0.0.1", "::1"):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            real_ip = forwarded.split(",")[0].strip()
+            if real_ip:
+                return real_ip
+    return direct_ip
+
+
+def _auth_rate_limit_guard(key: str, *, limit: int, window: float, message: str) -> None:
+    # shortcut: per-process counter; move to shared Redis storage if chat-api runs multiple workers
+    now = time.time()
+    recent = [ts for ts in _auth_attempts.get(key, []) if now - ts < window]
+    _auth_attempts[key] = recent
+    if len(recent) >= limit:
+        raise HTTPException(status_code=429, detail=message)
+
+
+def _auth_rate_limit_record(key: str, *, window: float) -> None:
+    now = time.time()
+    recent = [ts for ts in _auth_attempts.get(key, []) if now - ts < window]
+    recent.append(now)
+    _auth_attempts[key] = recent
+    if len(_auth_attempts) > 10000:
+        for stale in [k for k, v in _auth_attempts.items() if not v or now - v[-1] >= window]:
+            _auth_attempts.pop(stale, None)
+
+
+def _auth_rate_limit_reset(key: str) -> None:
+    _auth_attempts.pop(key, None)
+
 USER_COLLECTION = "end_users"
 USER_SESSION_COLLECTION = "end_user_sessions"
 LOGIN_CHALLENGE_COLLECTION = "end_user_login_challenges"
@@ -402,7 +442,14 @@ async def _create_login_challenge(username: str, candidates: list[dict[str, Any]
 
 
 @router.post("/auth/login", response_model=ApiResponse)
-async def login(payload: LoginRequest) -> ApiResponse:
+async def login(payload: LoginRequest, request: Request) -> ApiResponse:
+    rate_key = f"login:{_auth_client_ip(request)}"
+    _auth_rate_limit_guard(
+        rate_key,
+        limit=_LOGIN_MAX_FAILURES,
+        window=_LOGIN_RATE_WINDOW_SECONDS,
+        message="登录尝试过于频繁，请 5 分钟后重试",
+    )
     db = get_db()
     setup_state = await db["system_bootstrap"].find_one({"_id": "singleton"}, {"completed": 1})
     if not setup_state or not bool(setup_state.get("completed")):
@@ -415,7 +462,9 @@ async def login(payload: LoginRequest) -> ApiResponse:
     if not matched_users and preferred_tenant_id:
         matched_users = await _find_verified_users(username=username, password=payload.password, preferred_tenant_id=None)
     if not matched_users:
+        _auth_rate_limit_record(rate_key, window=_LOGIN_RATE_WINDOW_SECONDS)
         return ApiResponse(code=1, message="用户名或密码错误")
+    _auth_rate_limit_reset(rate_key)
 
     # End-user runtime does not accept fallback tenant id "default".
     matched_users = [item for item in matched_users if _is_valid_tenant_id(resolve_tenant_id(item.get("tenant_id")))]
@@ -513,13 +562,21 @@ async def registerable_departments(
 
 
 @router.post("/auth/register", response_model=ApiResponse)
-async def register(payload: RegisterRequest) -> ApiResponse:
+async def register(payload: RegisterRequest, request: Request) -> ApiResponse:
     """Self-service registration: create an end-user under an enterprise tenant.
 
     Mode A (MVP): the account is created ``active`` and signed in immediately,
     reusing the same end_users schema and session flow as /auth/login. No
     personal tenant is created and admin-api employee provisioning is untouched.
     """
+    rate_key = f"register:{_auth_client_ip(request)}"
+    _auth_rate_limit_guard(
+        rate_key,
+        limit=_REGISTER_MAX_ATTEMPTS,
+        window=_REGISTER_RATE_WINDOW_SECONDS,
+        message="注册请求过于频繁，请稍后再试",
+    )
+    _auth_rate_limit_record(rate_key, window=_REGISTER_RATE_WINDOW_SECONDS)
     db = get_db()
     setup_state = await db["system_bootstrap"].find_one({"_id": "singleton"}, {"completed": 1})
     if not setup_state or not bool(setup_state.get("completed")):

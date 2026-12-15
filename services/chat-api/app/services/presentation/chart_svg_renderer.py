@@ -2,14 +2,25 @@ from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
 import html
+import re
 from typing import Any, Dict, List
+
+
+_HEX_COLOR_RE = re.compile(r"#?[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?")
+
+
+def _safe_hex(value: Any, default: str) -> str:
+    token = str(value or "").strip()
+    if not token or not _HEX_COLOR_RE.fullmatch(token):
+        return default
+    return token if token.startswith("#") else f"#{token}"
 
 
 def _hex_to_rgb(value: str) -> tuple[int, int, int]:
     token = str(value or "").strip().lstrip("#")
     if len(token) == 3:
         token = "".join(ch * 2 for ch in token)
-    if len(token) != 6:
+    if len(token) != 6 or any(ch not in "0123456789abcdefABCDEF" for ch in token):
         token = "2563eb"
     return tuple(int(token[idx: idx + 2], 16) for idx in range(0, 6, 2))
 
@@ -28,12 +39,12 @@ def _mix(color_a: str, color_b: str, ratio: float) -> str:
 
 
 def _theme_palette(theme: Dict[str, Any]) -> Dict[str, str]:
-    accent = str(theme.get("accent_color") or "#2563eb")
-    title = str(theme.get("title_color") or "#0f172a")
-    body = str(theme.get("body_color") or "#334155")
-    muted = str(theme.get("muted_color") or "#64748b")
-    surface = str(theme.get("surface_background") or "#ffffff")
-    page = str(theme.get("page_background") or "#ffffff")
+    accent = _safe_hex(theme.get("accent_color"), "#2563eb")
+    title = _safe_hex(theme.get("title_color"), "#0f172a")
+    body = _safe_hex(theme.get("body_color"), "#334155")
+    muted = _safe_hex(theme.get("muted_color"), "#64748b")
+    surface = _safe_hex(theme.get("surface_background"), "#ffffff")
+    page = _safe_hex(theme.get("page_background"), "#ffffff")
     return {
         "series": [
             accent,

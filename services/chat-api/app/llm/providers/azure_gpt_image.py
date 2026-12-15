@@ -12,6 +12,7 @@ from typing import Any, Callable, Dict
 import httpx
 
 from app.llm.providers.pools import PROVIDER_AZURE_GPT_IMAGE, register_provider_pool
+from app.services.outbound_url_policy import request_with_outbound_policy_sync
 
 LogHook = Callable[[str, Dict[str, Any]], None]
 
@@ -262,8 +263,8 @@ class AzureGptImageClient:
             raise RuntimeError(f"image response has no b64_json/url: {str(data)[:800]}")
         started = time.monotonic()
         self._emit_log(log_hook, "image_download_start", url=url[:260])
-        with httpx.Client(timeout=90, follow_redirects=True) as client:
-            resp = client.get(url)
+        with httpx.Client(timeout=90) as client:
+            resp = request_with_outbound_policy_sync(client, "GET", url)
             self._emit_log(
                 log_hook,
                 "image_download_response",
