@@ -7,6 +7,8 @@ import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { fetchEgressLogs, type EgressLogEntry } from '@/api/egress';
+import { egressCapabilityLabel, egressTenantLabel } from './egressLabels';
+import { useAuthStore } from '@/stores/auth';
 
 const loading = ref(false);
 const rows = ref<EgressLogEntry[]>([]);
@@ -19,6 +21,7 @@ const filters = reactive({
   pageSize: 20,
 });
 const total = ref(0);
+const authStore = useAuthStore();
 
 const eventOptions = computed(() => [
   { label: t('全部判定'), value: '' },
@@ -75,14 +78,17 @@ const columns = computed<DataTableColumns<EgressLogEntry>>(() => [
   {
     title: t('租户'),
     key: 'tenant_id',
-    width: 100,
-    render: (row) => row.tenant_id,
+    width: 160,
+    render: (row) => egressTenantLabel(row.tenant_id, authStore.profile),
   },
   {
     title: t('工具/能力'),
     key: 'capability',
-    width: 140,
-    render: (row) => row.details?.capability || '—',
+    width: 200,
+    render: (row) => {
+      const capability = egressCapabilityLabel(row.details?.capability);
+      return renderMgStatus(capability.label, capability.tone);
+    },
   },
   {
     title: t('目标 URL'),
