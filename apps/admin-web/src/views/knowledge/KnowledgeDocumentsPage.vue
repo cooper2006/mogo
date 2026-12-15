@@ -1901,7 +1901,7 @@ watch(documents, syncProcessingPoll, { deep: true });
   padding: 7px 9px;
   border-radius: 6px;
   background: rgba(15, 23, 42, 0.94);
-  color: #fff;
+  color: var(--mg-text-on-strong);
   font-size: 12px;
   line-height: 1.5;
   pointer-events: none;
@@ -2133,7 +2133,7 @@ watch(documents, syncProcessingPoll, { deep: true });
   width: 100%;
   min-height: 220px;
   padding: 28px;
-  border: 1px dashed #b8c7e6;
+  border: 1px dashed var(--mg-border-strong);
   border-radius: 8px;
   background: var(--mg-bg-surface);
   color: inherit;
@@ -2243,7 +2243,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 
 .upload-queue-clear:disabled,
 .upload-queue-remove:disabled {
-  color: #c2cad8;
+  color: var(--mg-text-disabled);
   cursor: not-allowed;
 }
 
@@ -2285,7 +2285,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 }
 
 .upload-queue-item + .upload-queue-item {
-  border-top: 1px solid #f2f4f8;
+  border-top: 1px solid var(--mg-border-subtle);
 }
 
 .upload-queue-item:hover {
@@ -2533,7 +2533,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 }
 
 .status-success {
-  color: #10b981;
+  color: var(--mg-success-text);
 }
 
 .status-failed {
@@ -2541,7 +2541,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 }
 
 .status-uploading {
-  color: #3b82f6;
+  color: var(--mg-brand);
 }
 
 .progress-bar-container {
@@ -2568,7 +2568,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 }
 
 .success-icon {
-  color: #10b981;
+  color: var(--mg-success-text);
 }
 
 .error-icon {
@@ -2576,7 +2576,7 @@ watch(documents, syncProcessingPoll, { deep: true });
 }
 
 .spinning-icon {
-  color: #3b82f6;
+  color: var(--mg-brand);
 }
 
 .spinning-icon .spinner {

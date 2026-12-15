@@ -65,11 +65,11 @@ onMounted(refresh)
 .sandbox-panel { display: grid; gap: 18px; }
 header { display: flex; align-items: flex-start; justify-content: space-between; }
 h2 { margin: 0; font-size: 20px; }
-p { margin: 5px 0; color: #64748b; }
+p { margin: 5px 0; color: var(--mg-text-3); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.stats > div { display: grid; gap: 8px; padding: var(--mg-space-5); border: 1px solid #e2e8f0; border-radius: var(--mg-radius-md); }
+.stats > div { display: grid; gap: 8px; padding: var(--mg-space-5); border: 1px solid var(--mg-border); border-radius: var(--mg-radius-md); }
 .queue-setting { display: flex; align-items: center; gap: 12px; }
 strong { font-size: 24px; }
-span { color: #64748b; }
+span { color: var(--mg-text-3); }
 @media (max-width: 800px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

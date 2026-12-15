@@ -152,8 +152,8 @@ async function resetTenantSelection() {
   padding: 38px;
   border-radius: 28px;
   /* 品牌蓝面板：底色即品牌图标 #366aff（与图标方块完全同色，图标融进背景），仅在远端极轻下沉一档保文字对比度 */
-  background: linear-gradient(160deg, #366aff 0%, #366aff 42%, #2f57e2 82%, #2b4ed4 100%);
-  color: #fff;
+  background: var(--mg-gradient-login);
+  color: var(--mg-text-on-strong);
   box-shadow: var(--mg-shadow-hero);
 }
 
@@ -174,7 +174,7 @@ async function resetTenantSelection() {
   margin: 0;
   font-size: 16px;
   line-height: 1.7;
-  color: #fff;
+  color: var(--mg-text-on-strong);
 }
 
 .login-card {

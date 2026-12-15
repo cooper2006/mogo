@@ -75,7 +75,7 @@ const detail = computed(() => props.item.kind === 'tool' ? toolCallSummary(props
 
 <style scoped>
 .activity-row {
-  --activity-color:#475569;
+  --activity-color:var(--mg-text-2);
   display:flex;
   align-items:center;
   gap:10px;
@@ -93,25 +93,25 @@ const detail = computed(() => props.item.kind === 'tool' ? toolCallSummary(props
   white-space:nowrap;
 }
 .activity-detail { min-width:0; flex:1 1 auto; overflow:hidden; color: var(--mg-text-3); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
-.status-running { --activity-color:#64748b; }
-.status-running.actively-running { --activity-color:#2563eb; }
+.status-running { --activity-color:var(--mg-text-3); }
+.status-running.actively-running { --activity-color:var(--mg-brand); }
 .status-running.actively-running .activity-copy {
   color: transparent;
-  background:linear-gradient(100deg,#2563eb 16%,#93c5fd 38%,#2563eb 60%);
+  background:linear-gradient(100deg,var(--mg-brand) 16%,var(--mg-brand-soft-border) 38%,var(--mg-brand) 60%);
   background-size: 240% 100%;
   background-clip: text;
   -webkit-background-clip:text;
   animation:activity-sheen 1.7s linear infinite;
 }
-.status-completed { --activity-color:#64748b; }
-.status-failed,.category-warning,.category-error,.outcome-inconclusive { --activity-color:#b45309; }
-.outcome-needs_repair { --activity-color:#9a3412; }
-.status-abandoned { --activity-color:#64748b; }
+.status-completed { --activity-color:var(--mg-text-3); }
+.status-failed,.category-warning,.category-error,.outcome-inconclusive { --activity-color:var(--mg-warning-text); }
+.outcome-needs_repair { --activity-color:var(--mg-danger-text); }
+.status-abandoned { --activity-color:var(--mg-text-3); }
 .activity-state { margin-left:auto; flex:none; color: var(--activity-color); font-size:11px; }
 .activity-actions { display:inline-flex; gap:6px; margin-left:auto; }
 .activity-actions button { min-height:28px; border: 1px solid var(--mg-brand-soft-border); border-radius: 7px; background: var(--mg-bg-surface); padding:3px 10px; color: var(--mg-text-2); cursor:pointer; font-size:12px; }
-.activity-actions .primary { border-color: var(--mg-brand); background: var(--mg-brand); color: #fff; }
-.activity-actions button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.activity-actions .primary { border-color: var(--mg-brand); background: var(--mg-brand); color: var(--mg-text-on-brand); }
+.activity-actions button:focus-visible { outline:2px solid var(--mg-brand); outline-offset:2px; }
 @keyframes activity-sheen { from { background-position: 100% 0; } to { background-position: -140% 0; } }
 @media (max-width:640px) {
   .tool-activity-row {

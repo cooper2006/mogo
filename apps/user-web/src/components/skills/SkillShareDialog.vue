@@ -176,7 +176,7 @@ async function revoke() {
 .share-content { display: grid; gap: 20px; }
 .skill-summary { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--mg-border); border-radius: 12px; background: var(--mg-bg-surface); }
 .skill-summary > div:last-child { min-width: 0; display: grid; gap: 5px; }
-.skill-summary strong { color: #18233b; font-size: 15px; }
+.skill-summary strong { color: var(--mg-text-1); font-size: 15px; }
 .skill-summary span { color: var(--mg-text-2); line-height: 1.5; }
 .skill-mark { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; border-radius: 10px; color: var(--mg-brand); background: var(--mg-brand-soft); font-weight: 800; }
 .section-label { margin-bottom: 8px; color: var(--mg-text-1); font-size: 13px; font-weight: 700; }

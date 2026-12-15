@@ -2902,7 +2902,7 @@ function formatErrorMessage(raw: string): string {
   border-radius: 999px;
   background: var(--mg-brand);
   padding: 0 12px;
-  color: #fff;
+  color: var(--mg-text-on-brand);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;

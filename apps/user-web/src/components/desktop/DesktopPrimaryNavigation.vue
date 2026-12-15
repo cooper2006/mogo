@@ -106,17 +106,17 @@ const items = computed<NavigationItem[]>(() => [
 
 <style scoped>
 .desktop-primary-nav {
-  --desktop-nav-bg: #e5eaf1;
-  --desktop-nav-border: #d3dae5;
-  --desktop-nav-ink: #475569;
-  --desktop-nav-hover-bg: #d7dee9;
-  --desktop-nav-hover-ink: #174f96;
-  --desktop-nav-active-bg: #fff;
-  --desktop-nav-active-ink: #1d5fbd;
-  --desktop-nav-active-border: #dce5f2;
-  --desktop-nav-tooltip-bg: #172033;
-  --desktop-nav-tooltip-ink: #f8fafc;
-  --desktop-nav-avatar-border: #c3cdda;
+  --desktop-nav-bg: var(--mg-bg-subtle);
+  --desktop-nav-border: var(--mg-border-strong);
+  --desktop-nav-ink: var(--mg-text-2);
+  --desktop-nav-hover-bg: var(--mg-bg-inset);
+  --desktop-nav-hover-ink: var(--mg-brand-text);
+  --desktop-nav-active-bg: var(--mg-bg-surface);
+  --desktop-nav-active-ink: var(--mg-brand-text);
+  --desktop-nav-active-border: var(--mg-brand-soft-border);
+  --desktop-nav-tooltip-bg: var(--mg-bg-inverse);
+  --desktop-nav-tooltip-ink: var(--mg-bg-app);
+  --desktop-nav-avatar-border: var(--mg-border-strong);
   --desktop-nav-avatar-shadow: rgba(15, 23, 42, .14);
   display: flex;
   width: 52px;
@@ -163,7 +163,7 @@ const items = computed<NavigationItem[]>(() => [
 }
 
 .desktop-primary-nav__item:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--mg-brand);
   outline-offset: 1px;
 }
 
@@ -224,10 +224,10 @@ const items = computed<NavigationItem[]>(() => [
   height: 15px;
   place-items: center;
   padding: 0 2px;
-  border: 2px solid #f3f6fa;
+  border: 2px solid var(--mg-bg-subtle);
   border-radius: 999px;
-  color: #fff;
-  background: #ef4444;
+  color: var(--mg-text-on-brand);
+  background: var(--mg-danger-text);
   font-size: 8px;
   font-weight: 800;
   line-height: 11px;
@@ -246,8 +246,8 @@ const items = computed<NavigationItem[]>(() => [
   overflow: visible;
   border: 1px solid var(--desktop-nav-avatar-border);
   border-radius: 10px;
-  color: #fff;
-  background: linear-gradient(145deg, #3b82f6, #4f46e5);
+  color: var(--mg-text-on-brand);
+  background: linear-gradient(145deg, var(--mg-brand), var(--mg-brand-pressed));
   box-shadow: 0 2px 7px var(--desktop-nav-avatar-shadow);
   cursor: pointer;
 }
@@ -258,7 +258,7 @@ const items = computed<NavigationItem[]>(() => [
 }
 
 .desktop-primary-nav__account:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--mg-brand);
   outline-offset: 2px;
 }
 
@@ -302,22 +302,7 @@ const items = computed<NavigationItem[]>(() => [
 }
 
 :global(html.platform-desktop.theme-dark .desktop-primary-nav) {
-  --desktop-nav-bg: #24272c;
-  --desktop-nav-border: #393d44;
-  --desktop-nav-ink: #a6adb8;
-  --desktop-nav-hover-bg: #34383f;
-  --desktop-nav-hover-ink: #f1f5f9;
-  --desktop-nav-active-bg: #3b3f46;
-  --desktop-nav-active-ink: #fff;
-  --desktop-nav-active-border: #50555e;
-  --desktop-nav-tooltip-bg: #e2e8f0;
-  --desktop-nav-tooltip-ink: #0f172a;
-  --desktop-nav-avatar-border: #525a66;
   --desktop-nav-avatar-shadow: rgba(0, 0, 0, .34);
-}
-
-:global(html.platform-desktop.theme-dark .desktop-primary-nav__badge) {
-  border-color: #24272c;
 }
 
 @media (prefers-reduced-motion: reduce) {

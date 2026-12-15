@@ -132,9 +132,9 @@ function serviceLabel(service: SetupServiceStatus) {
 .status-details { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 4px 14px 14px 62px; border-top: 1px solid var(--mg-border); }
 .service-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; padding-top: 12px; }
 .service-row { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--mg-text-1); font-size: 13px; }
-.status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #f2a32b; }
-.status-dot.ready { background: #27b386; }
-.service-state { margin-left: auto; color: #748097; font-size: 12px; }
+.status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--mg-warning-text); }
+.status-dot.ready { background: var(--mg-success-text); }
+.service-state { margin-left: auto; color: var(--mg-text-3); font-size: 12px; }
 .refresh-button { align-self: end; min-height: 44px; }
 
 @media (max-width: 600px) {

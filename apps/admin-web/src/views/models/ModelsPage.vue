@@ -1270,7 +1270,7 @@ onMounted(reload);
   place-items: center;
   border-radius: 8px;
   background: var(--mg-brand);
-  color: #fff;
+  color: var(--mg-text-on-brand);
   font-size: 26px;
   line-height: 1;
 }
@@ -1374,7 +1374,7 @@ onMounted(reload);
 }
 
 .model-picker-item.is-selected {
-  border-color: #366aff;
+  border-color: var(--mg-brand);
   box-shadow: inset 0 0 0 1px var(--mg-brand), var(--mg-shadow-brand-glow);
   background: rgba(54, 106, 255, 0.06);
 }
@@ -1393,8 +1393,8 @@ onMounted(reload);
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #366aff;
-  color: #fff;
+  background: var(--mg-brand);
+  color: var(--mg-text-on-brand);
   opacity: 0;
   transition: opacity 0.15s ease;
 }

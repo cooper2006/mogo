@@ -1057,10 +1057,10 @@ watch(documentId, (next, previous) => {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border: 1px solid #fff;
+  border: 1px solid var(--mg-bg-surface);
   border-radius: 999px;
   background: var(--mg-brand);
-  color: #fff;
+  color: var(--mg-text-on-brand);
   font-size: 10px;
   line-height: 14px;
   font-weight: 700;
@@ -1342,7 +1342,7 @@ watch(documentId, (next, previous) => {
   border: 0;
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.72);
-  color: #fff;
+  color: var(--mg-palette-slate-0);
   font-size: 22px;
   line-height: 28px;
   cursor: pointer;

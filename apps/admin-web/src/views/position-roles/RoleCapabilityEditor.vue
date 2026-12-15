@@ -70,6 +70,6 @@ h3 { margin: 0 0 6px; color: var(--mg-text-1); font-size: 15px; }
 .capability-card__copy { display: grid; gap: 5px; }
 .capability-card small { color: var(--mg-text-2); line-height: 1.45; }
 section :deep(.n-select) { margin-top: 12px; }
-.resource-note { margin-top: 5px; color: #667085; font-size: 12px; }
+.resource-note { margin-top: 5px; color: var(--mg-text-3); font-size: 12px; }
 @media (max-width: 760px) { .capability-grid { grid-template-columns: 1fr; } }
 </style>

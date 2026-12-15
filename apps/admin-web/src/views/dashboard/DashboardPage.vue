@@ -1107,7 +1107,7 @@ onMounted(() => {
 }
 .series-fill {
   height: 100%;
-  background: linear-gradient(90deg, #3b82f6, #06b6d4);
+  background: var(--mg-gradient-progress);
   border-radius: 999px;
 }
 .series-value {
@@ -1354,17 +1354,17 @@ onMounted(() => {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: #10b981;
+  background: var(--mg-success-text);
   box-shadow: 0 0 0 4px var(--mg-success-glow);
 }
 
 .health-warning .health-dot {
-  background: #f59e0b;
+  background: var(--mg-warning-text);
   box-shadow: 0 0 0 4px var(--mg-warning-glow);
 }
 
 .health-critical .health-dot {
-  background: #ef4444;
+  background: var(--mg-danger-text);
   box-shadow: 0 0 0 4px var(--mg-danger-glow);
 }
 

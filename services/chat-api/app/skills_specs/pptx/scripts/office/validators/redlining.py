@@ -207,8 +207,8 @@ class RedliningValidator:
                             content_lines.append(line)
                     return "\n".join(content_lines)
 
-        except (subprocess.CalledProcessError, FileNotFoundError, Exception):
-            pass
+        except Exception as exc:
+            log_print(f"[redlining/pptx] git word diff failed: {exc}", flush=True)
 
         return None
 

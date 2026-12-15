@@ -2329,7 +2329,7 @@ function applySpacingSnaps(
 .pe-slide-item:hover { background: var(--mg-bg-subtle); }
 .pe-slide-active {
   background: var(--mg-info-bg) !important;
-  border-color: #3b82f6;
+  border-color: var(--mg-brand);
 }
 .pe-slide-num {
   width: 24px; height: 24px; border-radius: 6px;
@@ -2339,7 +2339,7 @@ function applySpacingSnaps(
   flex-shrink: 0;
 }
 .pe-slide-active .pe-slide-num {
-  background: #3b82f6; color: #fff;
+  background: var(--mg-brand); color: var(--mg-text-on-brand);
 }
 .pe-slide-info { min-width: 0; }
 .pe-slide-title {
@@ -2380,7 +2380,7 @@ function applySpacingSnaps(
   padding: 0 6px; text-align: center;
   outline: none; transition: border 0.15s;
 }
-.pe-input-num:focus { border-color: #3b82f6; }
+.pe-input-num:focus { border-color: var(--mg-brand); }
 
 .pe-color-swatch {
   width: 26px; height: 26px; border-radius: 6px;
@@ -2392,7 +2392,7 @@ function applySpacingSnaps(
 
 .pe-range {
   width: 72px; height: 28px;
-  accent-color: #3b82f6;
+  accent-color: var(--mg-brand);
 }
 
 /* ── Buttons ───────────────────────────────────── */
@@ -2406,14 +2406,14 @@ function applySpacingSnaps(
 .pe-btn:disabled { opacity: 0.35; cursor: default; }
 
 .pe-btn-primary {
-  background: #10b981; color: #fff;
+  background: var(--mg-success-text); color: var(--mg-text-on-brand);
 }
-.pe-btn-primary:hover:not(:disabled) { background: var(--mg-success-text); }
+.pe-btn-primary:hover:not(:disabled) { filter: brightness(0.92); }
 
 .pe-btn-secondary {
-  background: #3b82f6; color: #fff;
+  background: var(--mg-brand); color: var(--mg-text-on-brand);
 }
-.pe-btn-secondary:hover:not(:disabled) { background: var(--mg-brand); }
+.pe-btn-secondary:hover:not(:disabled) { background: var(--mg-brand-hover); }
 
 .pe-btn-outline {
   background: var(--mg-bg-surface); color: var(--mg-text-2);
@@ -2422,7 +2422,7 @@ function applySpacingSnaps(
 .pe-btn-outline:hover:not(:disabled) { background: var(--mg-bg-subtle); border-color: var(--mg-brand-soft-border); }
 
 .pe-btn-danger {
-  background: var(--mg-bg-surface); color: #ef4444;
+  background: var(--mg-bg-surface); color: var(--mg-danger-text);
   border: 1px solid var(--mg-danger-border);
   padding: 0 8px;
 }
@@ -2443,8 +2443,8 @@ function applySpacingSnaps(
 }
 .pe-btn-icon:hover { background: var(--mg-bg-subtle); }
 .pe-btn-active {
-  background: var(--mg-bg-app) !important; color: #fff !important;
-  border-color: var(--mg-border-strong) !important;
+  background: var(--mg-brand) !important; color: var(--mg-text-on-brand) !important;
+  border-color: var(--mg-brand) !important;
 }
 
 .pe-btn-sm {
@@ -2456,7 +2456,7 @@ function applySpacingSnaps(
 }
 .pe-btn-sm:hover { background: var(--mg-bg-subtle); }
 .pe-btn-sm.pe-btn-active {
-  background: var(--mg-bg-app); color: #fff; border-color: var(--mg-border-strong);
+  background: var(--mg-brand); color: var(--mg-text-on-brand); border-color: var(--mg-brand);
 }
 
 .pe-btn-group {
@@ -2476,14 +2476,14 @@ function applySpacingSnaps(
 .pe-angle-dial:hover { border-color: var(--mg-border-strong); }
 .pe-angle-needle {
   position: absolute; width: 2px; height: 9px;
-  background: #3b82f6; border-radius: 2px;
+  background: var(--mg-brand); border-radius: 2px;
   left: 50%; top: 2px;
   transform-origin: bottom center;
   margin-left: -1px;
 }
 .pe-angle-dot {
   position: absolute; width: 4px; height: 4px;
-  background: #3b82f6; border-radius: 50%;
+  background: var(--mg-brand); border-radius: 50%;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
 }
@@ -2520,7 +2520,7 @@ function applySpacingSnaps(
 /* ── Fullscreen preview ────────────────────────── */
 .pe-fs-overlay {
   position: fixed; inset: 0; z-index: 100;
-  background: #000;
+  background: var(--mg-bg-overlay);
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
 }

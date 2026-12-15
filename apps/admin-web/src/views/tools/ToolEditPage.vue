@@ -2386,7 +2386,7 @@ watch(
 .json-pre-panel {
   background:
     linear-gradient(90deg, rgba(64, 109, 246, 0.1) 0, rgba(64, 109, 246, 0.1) 3px, transparent 3px),
-    #0f172a;
+    var(--mg-palette-navy-900);
   border: 1px solid var(--mg-brand-soft-border);
   border-radius: 8px;
   box-shadow: var(--mg-shadow-inset-highlight);

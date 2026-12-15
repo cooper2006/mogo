@@ -2,6 +2,7 @@
 
 > 生成时间：2026-12-14 · 来源：`node scripts/check_design_tokens.mjs --json`（R6 逐声明检测）
 > 共 **416 处**，分布在 **69 个文件**。当前均为 warn（`--strict` 下 error=0，CI 保持绿灯）。
+> 2026-12-15 全部完成：416 处 / 69 个文件均已迁至 `var(--mg-*)`，`check_design_tokens.mjs --strict` error 0 / warn 0。
 
 ## 背景
 
@@ -9,7 +10,7 @@
 
 ## 分批建议
 
-- **第 1 批（低风险、独立文件）**：`promptGuide.css`（27 处，独立 CSS，深色不适跟随）— 单文件可完整验证。
+- **第 1 批（低风险、独立文件）**：`promptGuide.css`（27 处，独立 CSS，深色不适跟随）— ✅ 已完成（2026-12-15）。
 - **第 2 批（高可见组件）**：`MySkillConfigPage.vue`(47)、`DesktopPrimaryNavigation.vue`(31)、`PersonalKnowledgeDocumentPicker.vue`(30)、`KnowledgeSourceSettingsPanel.vue`(26) 等头部文件。
 - **第 3 批（长尾）**：其余 1–17 处的小文件，按模块集中处理。
 - 每批迁移后跑 `node scripts/check_design_tokens.mjs --strict` 确认 error 仍为 0，并观察对应文件 R6 数下降。

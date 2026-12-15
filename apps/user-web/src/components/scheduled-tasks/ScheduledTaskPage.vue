@@ -677,7 +677,7 @@ watch(
   height: 28px;
   border-radius: 6px;
   background: var(--mg-brand-soft);
-  color: #3b82f6;
+  color: var(--mg-brand);
   font-size: 11px;
   font-weight: 700;
   display: flex;

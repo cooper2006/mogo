@@ -40,12 +40,12 @@ function openFileByKeyboard(event: KeyboardEvent) {
 
 <style scoped>
 .assistant-markdown {
-  --assistant-code-bg: #f8fafc;
-  --assistant-code-header-bg: #f1f5f9;
-  --assistant-code-border: #dbe3ee;
-  --assistant-code-divider: #e2e8f0;
-  --assistant-code-label: #64748b;
-  --assistant-code-text: #334155;
+  --assistant-code-bg: var(--mg-bg-app);
+  --assistant-code-header-bg: var(--mg-bg-subtle);
+  --assistant-code-border: var(--mg-border);
+  --assistant-code-divider: var(--mg-border-subtle);
+  --assistant-code-label: var(--mg-text-3);
+  --assistant-code-text: var(--mg-text-1);
   color: var(--mg-text-1);
   line-height: 1.75rem;
   overflow-wrap: anywhere;
@@ -90,19 +90,8 @@ function openFileByKeyboard(event: KeyboardEvent) {
   transition: background-color .18s ease, border-color .18s ease, color .18s ease;
 }
 .assistant-markdown :deep(.assistant-file-reference:hover) { border-color: var(--mg-brand-soft-border); background: var(--mg-brand-soft); color: var(--mg-brand-text); }
-.assistant-markdown :deep(.assistant-file-reference:focus-visible) { outline:2px solid #3b82f6; outline-offset:2px; }
+.assistant-markdown :deep(.assistant-file-reference:focus-visible) { outline:2px solid var(--mg-brand); outline-offset:2px; }
 
-:global(html.theme-dark .assistant-markdown) {
-  --assistant-code-bg: #0f172a;
-  --assistant-code-header-bg: #182235;
-  --assistant-code-border: #2a3850;
-  --assistant-code-divider: #334155;
-  --assistant-code-label: #94a3b8;
-  --assistant-code-text: #e2e8f0;
-}
-:global(html.theme-dark .assistant-markdown .assistant-inline-code) { border-color: var(--mg-brand-soft-border); background: var(--mg-bg-app); color: var(--mg-text-2); }
-:global(html.theme-dark .assistant-markdown .assistant-file-reference) { border-color: var(--mg-brand-soft-border); background: var(--mg-bg-app); color: var(--mg-brand-text); }
-:global(html.theme-dark .assistant-markdown .assistant-file-reference:hover) { border-color: #3b6fa8; background: #143052; color: var(--mg-brand-text); }
 
 .assistant-markdown-compact {
   font-size: 14px;

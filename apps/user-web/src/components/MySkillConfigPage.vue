@@ -2744,49 +2744,49 @@ watch(() => [props.userId, props.tenantId], () => {
 }
 
 :deep(.ai-optimize-button) {
-  --n-color: #5c61ff !important;
-  --n-color-hover: #4e52f0 !important;
-  --n-color-pressed: #4347d6 !important;
-  --n-color-focus: #5c61ff !important;
-  --n-border: 1px solid #5c61ff !important;
-  --n-border-hover: 1px solid #4e52f0 !important;
-  --n-border-pressed: 1px solid #4347d6 !important;
-  --n-border-focus: 1px solid #5c61ff !important;
-  --n-text-color: #ffffff !important;
-  --n-text-color-hover: #ffffff !important;
-  --n-text-color-pressed: #ffffff !important;
-  --n-text-color-focus: #ffffff !important;
+  --n-color: var(--mg-brand) !important;
+  --n-color-hover: var(--mg-brand-hover) !important;
+  --n-color-pressed: var(--mg-brand-pressed) !important;
+  --n-color-focus: var(--mg-brand) !important;
+  --n-border: 1px solid var(--mg-brand) !important;
+  --n-border-hover: 1px solid var(--mg-brand-hover) !important;
+  --n-border-pressed: 1px solid var(--mg-brand-pressed) !important;
+  --n-border-focus: 1px solid var(--mg-brand) !important;
+  --n-text-color: var(--mg-text-on-brand) !important;
+  --n-text-color-hover: var(--mg-text-on-brand) !important;
+  --n-text-color-pressed: var(--mg-text-on-brand) !important;
+  --n-text-color-focus: var(--mg-text-on-brand) !important;
   box-shadow: var(--mg-shadow-brand-glow);
 }
 
 :deep(.regenerate-button) {
-  --n-color: #eef4ff !important;
-  --n-color-hover: #e3ecff !important;
-  --n-color-pressed: #d7e4ff !important;
-  --n-color-focus: #eef4ff !important;
-  --n-border: 1px solid #b8cdfd !important;
-  --n-border-hover: 1px solid #7fa4ff !important;
-  --n-border-pressed: 1px solid #5b82f6 !important;
-  --n-border-focus: 1px solid #7fa4ff !important;
-  --n-text-color: #2f60d9 !important;
-  --n-text-color-hover: #2454c9 !important;
-  --n-text-color-pressed: #1d43a4 !important;
-  --n-text-color-focus: #2454c9 !important;
+  --n-color: var(--mg-brand-soft) !important;
+  --n-color-hover: var(--mg-brand-soft-hover) !important;
+  --n-color-pressed: var(--mg-brand-soft-border) !important;
+  --n-color-focus: var(--mg-brand-soft) !important;
+  --n-border: 1px solid var(--mg-brand-soft-border) !important;
+  --n-border-hover: 1px solid var(--mg-brand-hover) !important;
+  --n-border-pressed: 1px solid var(--mg-brand) !important;
+  --n-border-focus: 1px solid var(--mg-brand-hover) !important;
+  --n-text-color: var(--mg-brand-text) !important;
+  --n-text-color-hover: var(--mg-brand-text) !important;
+  --n-text-color-pressed: var(--mg-brand-text) !important;
+  --n-text-color-focus: var(--mg-brand-text) !important;
 }
 
 :deep(.ai-supplement-button) {
-  --n-color: #5c61ff !important;
-  --n-color-hover: #4e52f0 !important;
-  --n-color-pressed: #4347d6 !important;
-  --n-color-focus: #5c61ff !important;
-  --n-border: 1px solid #5c61ff !important;
-  --n-border-hover: 1px solid #4e52f0 !important;
-  --n-border-pressed: 1px solid #4347d6 !important;
-  --n-border-focus: 1px solid #5c61ff !important;
-  --n-text-color: #ffffff !important;
-  --n-text-color-hover: #ffffff !important;
-  --n-text-color-pressed: #ffffff !important;
-  --n-text-color-focus: #ffffff !important;
+  --n-color: var(--mg-brand) !important;
+  --n-color-hover: var(--mg-brand-hover) !important;
+  --n-color-pressed: var(--mg-brand-pressed) !important;
+  --n-color-focus: var(--mg-brand) !important;
+  --n-border: 1px solid var(--mg-brand) !important;
+  --n-border-hover: 1px solid var(--mg-brand-hover) !important;
+  --n-border-pressed: 1px solid var(--mg-brand-pressed) !important;
+  --n-border-focus: 1px solid var(--mg-brand) !important;
+  --n-text-color: var(--mg-text-on-brand) !important;
+  --n-text-color-hover: var(--mg-text-on-brand) !important;
+  --n-text-color-pressed: var(--mg-text-on-brand) !important;
+  --n-text-color-focus: var(--mg-text-on-brand) !important;
   box-shadow: var(--mg-shadow-brand-glow);
 }
 
@@ -3508,10 +3508,10 @@ watch(() => [props.userId, props.tenantId], () => {
 .node-resource-types-select :deep(.n-base-selection),
 .node-tool-select :deep(.n-base-selection) {
   --n-height: 32px !important;
-  --n-border: 1px solid #e4eaf2 !important;
-  --n-border-hover: 1px solid #cbd8ef !important;
-  --n-border-active: 1px solid #9fb8ee !important;
-  --n-border-focus: 1px solid #9fb8ee !important;
+  --n-border: 1px solid var(--mg-border) !important;
+  --n-border-hover: 1px solid var(--mg-border-strong) !important;
+  --n-border-active: 1px solid var(--mg-brand-soft-border) !important;
+  --n-border-focus: 1px solid var(--mg-brand-soft-border) !important;
   --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
   --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
@@ -3554,10 +3554,10 @@ watch(() => [props.userId, props.tenantId], () => {
 
 .node-writing-skill-select :deep(.n-base-selection) {
   --n-height: 32px !important;
-  --n-border: 1px solid #e4eaf2 !important;
-  --n-border-hover: 1px solid #cbd8ef !important;
-  --n-border-active: 1px solid #9fb8ee !important;
-  --n-border-focus: 1px solid #9fb8ee !important;
+  --n-border: 1px solid var(--mg-border) !important;
+  --n-border-hover: 1px solid var(--mg-border-strong) !important;
+  --n-border-active: 1px solid var(--mg-brand-soft-border) !important;
+  --n-border-focus: 1px solid var(--mg-brand-soft-border) !important;
   --n-box-shadow-active: 0 0 0 2px var(--mg-brand-soft) !important;
   --n-box-shadow-focus: 0 0 0 2px var(--mg-brand-soft) !important;
   border-radius: 8px;
@@ -3622,11 +3622,11 @@ watch(() => [props.userId, props.tenantId], () => {
   color: var(--mg-text-2);
   font-size: 12px;
   font-weight: 700;
-  box-shadow: 0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px var(--mg-bg-surface);
 }
 
 .step-card.active .step-index {
-  box-shadow: 0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px var(--mg-bg-surface);
 }
 
 .step-input :deep(.n-input-wrapper) {
@@ -3988,7 +3988,7 @@ watch(() => [props.userId, props.tenantId], () => {
   height: 20px;
   border-radius: 999px;
   background: var(--mg-brand);
-  color: #fff;
+  color: var(--mg-text-on-brand);
   font-size: 12px;
   font-weight: 700;
 }

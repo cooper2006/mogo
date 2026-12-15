@@ -56,6 +56,13 @@
   --mg-gradient-empty: linear-gradient(180deg, #fbfdff 0%, #ffffff 100%);
   --mg-gradient-accent: linear-gradient(135deg, #ffffff 0%, #f5f8ff 100%);
   --mg-gradient-invite: linear-gradient(160deg, #edf2ff 0%, #f5f8ff 48%, #eef8ff 100%);
+  --mg-gradient-login: linear-gradient(160deg, #366aff 0%, #366aff 42%, #2f57e2 82%, #2b4ed4 100%);
+  --mg-gradient-progress: linear-gradient(90deg, #3b82f6, #06b6d4);
+  --mg-gradient-metric-blue: linear-gradient(135deg, #366aff 0%, #4a97ff 100%);
+  --mg-gradient-metric-green: linear-gradient(135deg, #12b981 0%, #27c7a0 100%);
+  --mg-gradient-metric-purple: linear-gradient(135deg, #7c5cf6 0%, #a376f4 100%);
+  --mg-gradient-metric-orange: linear-gradient(135deg, #f47a3d 0%, #f5a044 100%);
+  --mg-gradient-metric-cyan: linear-gradient(135deg, #0ea5e9 0%, #26c6da 100%);
   --mg-gradient-glow:
     radial-gradient(80% 52% at 50% 0%, rgba(219, 234, 254, 0.58) 0%, rgba(219, 234, 254, 0) 70%),
     radial-gradient(75% 55% at 50% 120%, rgba(226, 232, 240, 0.42) 0%, rgba(226, 232, 240, 0) 68%);
@@ -79,6 +86,7 @@
   --mg-text-4: #8a94a8; /* 仅 ≥18px 大字 / 装饰 */
   --mg-text-disabled: #b3bccb;
   --mg-text-on-brand: #ffffff;
+  --mg-text-on-strong: #ffffff;
   --mg-text-link: var(--mg-palette-blue-700);
 
   /* ---------- L2 semantic：边框与分隔 ---------- */
@@ -705,6 +713,13 @@ html.theme-dark {
   --mg-gradient-empty: linear-gradient(180deg, #1b2436 0%, #161e2e 100%);
   --mg-gradient-accent: linear-gradient(135deg, #1b2436 0%, #161e2e 100%);
   --mg-gradient-invite: linear-gradient(160deg, #161e2e 0%, #111926 48%, #0e1420 100%);
+  --mg-gradient-login: linear-gradient(160deg, #366aff 0%, #366aff 42%, #2f57e2 82%, #2b4ed4 100%);
+  --mg-gradient-progress: linear-gradient(90deg, #3b82f6, #06b6d4);
+  --mg-gradient-metric-blue: linear-gradient(135deg, #366aff 0%, #4a97ff 100%);
+  --mg-gradient-metric-green: linear-gradient(135deg, #12b981 0%, #27c7a0 100%);
+  --mg-gradient-metric-purple: linear-gradient(135deg, #7c5cf6 0%, #a376f4 100%);
+  --mg-gradient-metric-orange: linear-gradient(135deg, #f47a3d 0%, #f5a044 100%);
+  --mg-gradient-metric-cyan: linear-gradient(135deg, #0ea5e9 0%, #26c6da 100%);
   --mg-gradient-glow:
     radial-gradient(80% 52% at 50% 0%, rgba(107, 147, 255, 0.14) 0%, rgba(107, 147, 255, 0) 70%),
     radial-gradient(75% 55% at 50% 120%, rgba(148, 163, 184, 0.1) 0%, rgba(148, 163, 184, 0) 68%);
@@ -725,6 +740,7 @@ html.theme-dark {
   --mg-text-4: #687489; /* 仅 ≥18px 大字 / 装饰 */
   --mg-text-disabled: #56617a;
   --mg-text-on-brand: #0b1020;
+  --mg-text-on-strong: #ffffff;
   --mg-text-link: #a8c2ff;
 
   --mg-border: var(--mg-palette-navy-600);

@@ -42,7 +42,7 @@ defineEmits<{ login: []; createTenant: [] }>();
 .complete-content { display: grid; gap: 20px; }
 .next-steps { display: grid; gap: 12px; }
 .next-step { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--mg-border); border-radius: 12px; background: var(--mg-bg-subtle); }
-.next-step-index { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; border-radius: 50%; background: var(--mg-brand); color: #fff; font-size: 13px; font-weight: 700; }
+.next-step-index { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; border-radius: 50%; background: var(--mg-brand); color: var(--mg-text-on-brand); font-size: 13px; font-weight: 700; }
 .next-step-copy { display: grid; gap: 3px; }
 .next-step-copy strong { color: var(--mg-text-1); font-size: 14px; }
 .next-step-copy span { color: var(--mg-text-2); font-size: 13px; line-height: 1.6; }

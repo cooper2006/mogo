@@ -68,14 +68,14 @@ def extract_text(path: str, max_pages: Optional[int], layout: bool) -> str:
         text = _extract_with_pdfplumber(path, max_pages, layout)
         if text:
             return text
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"Warning: pdfplumber failed: {e}", file=sys.stderr)
     try:
         text = _extract_with_pypdf(path, max_pages)
         if text:
             return text
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"Warning: pypdf failed: {e}", file=sys.stderr)
     return ""
 
 

@@ -71,13 +71,13 @@ const riskLabel = computed(() => {
 .approval-error { color: var(--mg-danger-text); }
 .approval-actions { display:flex; justify-content:flex-start; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .approval-button { display:inline-flex; min-width:72px; min-height:40px; cursor:pointer; align-items:center; justify-content:center; gap:6px; border-radius: 8px; padding:6px 12px; font-size:12px; font-weight:600; transition:background-color .18s ease,border-color .18s ease,color .18s ease; }
-.approval-button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.approval-button:focus-visible { outline:2px solid var(--mg-brand); outline-offset:2px; }
 .approval-button:disabled { cursor:not-allowed; opacity:.6; }
 .approval-button.secondary { border: 1px solid var(--mg-border); background: var(--mg-bg-surface); color: var(--mg-text-2); }
 .approval-button.secondary:hover:not(:disabled) { background: var(--mg-bg-subtle); }
-.approval-button.primary { border: 1px solid var(--mg-brand); background: var(--mg-brand); color: #fff; }
+.approval-button.primary { border: 1px solid var(--mg-brand); background: var(--mg-brand); color: var(--mg-text-on-brand); }
 .approval-button.primary:hover:not(:disabled) { border-color: var(--mg-brand); background: var(--mg-brand); }
-.approval-spinner { width:13px; height:13px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation:approval-spin .8s linear infinite; }
+.approval-spinner { width:13px; height:13px; border: 2px solid rgba(255,255,255,.45); border-top-color: var(--mg-text-on-brand); border-radius: 50%; animation:approval-spin .8s linear infinite; }
 @keyframes approval-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .approval-spinner { animation:none; } }
 @media (max-width: 480px) { .approval-panel { padding:10px; } .approval-actions { display:grid; grid-template-columns:1fr 1fr; } .approval-button { width:100%; } .approval-button.primary { grid-column:1 / -1; } }

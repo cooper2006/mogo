@@ -119,10 +119,10 @@ async function regenerate() {
     margin: 0 auto;
     padding: 32px 24px 64px;
     font-family: var(--font-sans, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif);
-    color: var(--text-1, #1f2329);
+    color: var(--mg-text-1);
 }
 .rp-title { font-size: 28px; font-weight: 700; margin: 0 0 8px; }
-.rp-subtitle { color: var(--text-3, #646a73); margin: 0 0 20px; font-size: 14px; }
+.rp-subtitle { color: var(--mg-text-3); margin: 0 0 20px; font-size: 14px; }
 .rp-form { display: flex; gap: 12px; }
 .rp-input {
     flex: 1; max-width: 480px; padding: 10px 14px; font-size: 15px;
@@ -131,7 +131,7 @@ async function regenerate() {
 }
 .rp-input:focus { border-color: var(--brand-6, var(--mg-brand)); }
 .rp-btn {
-    padding: 10px 24px; font-size: 15px; font-weight: 600; color: #fff;
+    padding: 10px 24px; font-size: 15px; font-weight: 600; color: var(--mg-text-on-brand);
     background: var(--brand-6, var(--mg-brand)); border: none; border-radius: 8px; cursor: pointer;
 }
 .rp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -141,7 +141,7 @@ async function regenerate() {
     margin-left: 8px;
 }
 .rp-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
-.rp-error { color: #d83931; font-size: 13px; margin-top: 8px; }
+.rp-error { color: var(--mg-danger-text); font-size: 13px; margin-top: 8px; }
 .rp-mock-badge {
     display: inline-block; margin-top: 8px; padding: 2px 10px; font-size: 12px;
     background: var(--mg-warning-bg); color: var(--mg-warning-text); border: 1px solid var(--mg-warning-border); border-radius: 999px;

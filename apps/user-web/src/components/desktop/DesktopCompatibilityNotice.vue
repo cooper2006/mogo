@@ -33,12 +33,11 @@ const message = computed(() => {
 </template>
 
 <style scoped>
-.desktop-compatibility-notice { display:inline-flex; align-items:center; justify-content:center; min-width:34px; min-height:34px; color:#b45309; cursor:help; -webkit-app-region:no-drag; }
+.desktop-compatibility-notice { display:inline-flex; align-items:center; justify-content:center; min-width:34px; min-height:34px; color:var(--mg-warning-text); cursor:help; -webkit-app-region:no-drag; }
 .desktop-compatibility-notice svg { width:18px; height:18px; flex:none; }
 .desktop-compatibility-notice--icon { position:relative; }
-.desktop-compatibility-notice__tooltip { position:absolute; z-index:100; top:calc(100% + 6px); right:0; width:max-content; max-width:min(360px, calc(100vw - 24px)); padding:8px 10px; border-radius:8px; background:#172033; color:#f8fafc; font-size:12px; line-height:1.5; white-space:normal; box-shadow:var(--mg-shadow-floating); opacity:0; visibility:hidden; pointer-events:none; }
+.desktop-compatibility-notice__tooltip { position:absolute; z-index:100; top:calc(100% + 6px); right:0; width:max-content; max-width:min(360px, calc(100vw - 24px)); padding:8px 10px; border-radius:8px; background:var(--mg-bg-inverse); color:var(--mg-bg-app); font-size:12px; line-height:1.5; white-space:normal; box-shadow:var(--mg-shadow-floating); opacity:0; visibility:hidden; pointer-events:none; }
 .desktop-compatibility-notice--icon:hover .desktop-compatibility-notice__tooltip, .desktop-compatibility-notice--icon:focus-visible .desktop-compatibility-notice__tooltip { opacity:1; visibility:visible; }
-.desktop-compatibility-notice--inline { justify-content:flex-start; gap:8px; width:100%; padding:8px 10px; border-radius:10px; background:#fffbeb; color:#92400e; font-size:12px; line-height:1.5; }
+.desktop-compatibility-notice--inline { justify-content:flex-start; gap:8px; width:100%; padding:8px 10px; border-radius:10px; background:var(--mg-warning-bg); color:var(--mg-warning-text); font-size:12px; line-height:1.5; }
 .desktop-compatibility-notice:not(.desktop-compatibility-notice--inline):focus-visible { outline:2px solid currentColor; border-radius:6px; }
-:global(html.theme-dark .desktop-compatibility-notice--inline) { background:#422006; color:#fcd34d; }
 </style>

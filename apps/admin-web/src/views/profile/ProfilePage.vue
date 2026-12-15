@@ -408,7 +408,7 @@ onMounted(() => {
   overflow: hidden;
   border-radius: 50%;
   background: var(--mg-brand);
-  color: #fff;
+  color: var(--mg-text-on-brand);
   font-size: 28px;
   font-weight: 700;
   line-height: 1;

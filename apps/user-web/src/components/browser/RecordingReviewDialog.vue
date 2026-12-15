@@ -130,9 +130,9 @@ h2 { margin: 0; color: var(--mg-text-1); font-size: 19px; line-height: 1.35; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--mg-border); padding: 14px 22px; }
 .dialog-footer button { min-width: 96px; min-height: 44px; border-radius: 8px; padding: 0 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .dialog-footer .secondary { border: 1px solid var(--mg-brand-soft-border); background: var(--mg-bg-surface); color: var(--mg-text-2); }
-.dialog-footer .primary { border: 1px solid var(--mg-brand); background: var(--mg-brand); color: #fff; }
+.dialog-footer .primary { border: 1px solid var(--mg-brand); background: var(--mg-brand); color: var(--mg-text-on-brand); }
 .dialog-footer button:disabled { cursor: default; opacity: .48; }
-.dialog-footer button:focus-visible { outline: 3px solid #bfdbfe; outline-offset: 2px; }
+.dialog-footer button:focus-visible { outline: 3px solid var(--mg-brand); outline-offset: 2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 @media (max-width: 560px) { .recording-review-backdrop { padding: 10px; } .dialog-header { align-items: flex-start; } .step-count { display: none; } .step-list { margin-inline: 14px; } .workflow-name, .validation-error { margin-inline: 14px; } }

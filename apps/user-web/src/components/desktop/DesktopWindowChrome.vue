@@ -269,10 +269,10 @@ const emit = defineEmits<{
 .desktop-window-chrome__icon-button { position:relative; display:grid; width:36px; height:36px; place-items:center; border:0; border-radius:9px; background:transparent; color: var(--mg-text-2); cursor:pointer; transition:background-color 160ms ease,color 160ms ease; }
 .desktop-window-chrome__icon-button:hover:not(:disabled) { background: var(--mg-bg-subtle); color: var(--mg-brand); }
 .desktop-window-chrome__icon-button.active { background: var(--mg-brand-soft); color: var(--mg-brand); }
-.desktop-window-chrome__icon-button:focus-visible { outline:2px solid #bfdbfe; outline-offset:1px; }
+.desktop-window-chrome__icon-button:focus-visible { outline:2px solid var(--mg-brand); outline-offset:1px; }
 .desktop-window-chrome__icon-button:disabled { cursor:default; opacity:.35; }
 .desktop-window-chrome__icon-button svg { width:18px; height:18px; }
-.desktop-window-chrome__badge { position:absolute; top:1px; right:1px; min-width:14px; height:14px; border: 1px solid #fff; border-radius:7px; background: var(--mg-brand); padding:0 3px; color: #fff; font-size:8px; line-height:12px; }
+.desktop-window-chrome__badge { position:absolute; top:1px; right:1px; min-width:14px; height:14px; border: 1px solid var(--mg-bg-surface); border-radius:7px; background: var(--mg-brand); padding:0 3px; color: var(--mg-text-on-brand); font-size:8px; line-height:12px; }
 
 :global(html.theme-dark .desktop-window-chrome__sidebar) {
   border-color: var(--mg-brand-soft-border);

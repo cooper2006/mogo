@@ -205,8 +205,8 @@ onMounted(async () => {
 .invite-hero {
   border: 1px solid var(--mg-brand-soft-border);
   border-radius: 18px;
-  background: linear-gradient(145deg, #366aff 0%, #5d86ff 100%);
-  color: #fff;
+  background: linear-gradient(145deg, var(--mg-brand) 0%, var(--mg-brand-hover) 100%);
+  color: var(--mg-text-on-strong);
   padding: 28px;
   min-height: 360px;
 }

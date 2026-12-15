@@ -873,7 +873,7 @@ watch(
   position: relative;
   min-height: 112px;
   overflow: hidden;
-  color: #fff;
+  color: var(--mg-text-on-strong);
   box-shadow: var(--mg-shadow-floating);
   border: 0;
 }
@@ -885,23 +885,23 @@ watch(
 }
 
 .metric-card-blue {
-  background: linear-gradient(135deg, #366aff 0%, #4a97ff 100%);
+  background: var(--mg-gradient-metric-blue);
 }
 
 .metric-card-green {
-  background: linear-gradient(135deg, #12b981 0%, #27c7a0 100%);
+  background: var(--mg-gradient-metric-green);
 }
 
 .metric-card-purple {
-  background: linear-gradient(135deg, #7c5cf6 0%, #a376f4 100%);
+  background: var(--mg-gradient-metric-purple);
 }
 
 .metric-card-orange {
-  background: linear-gradient(135deg, #f47a3d 0%, #f5a044 100%);
+  background: var(--mg-gradient-metric-orange);
 }
 
 .metric-card-cyan {
-  background: linear-gradient(135deg, #0ea5e9 0%, #26c6da 100%);
+  background: var(--mg-gradient-metric-cyan);
 }
 
 .metric-label {
@@ -912,7 +912,7 @@ watch(
 
 .metric-value {
   margin-top: 6px;
-  color: #fff;
+  color: var(--mg-text-on-strong);
   font-size: 28px;
   font-weight: 800;
   line-height: 1.2;
@@ -1164,14 +1164,14 @@ watch(
   background-color: var(--mg-info-bg);
   border-color: var(--mg-info-border);
   color: var(--mg-text-1);
-  border-left: 4px solid #3b82f6; /* 加强边缘区分 */
+  border-left: 4px solid var(--mg-brand); /* 加强边缘区分 */
 }
 
 .bubble-assistant {
   background-color: var(--mg-bg-surface);
   border-color: var(--mg-border);
   color: var(--mg-text-1);
-  border-left: 4px solid #10b981;
+  border-left: 4px solid var(--mg-success-text);
 }
 
 .bubble-header {

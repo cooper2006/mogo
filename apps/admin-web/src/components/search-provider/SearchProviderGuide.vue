@@ -27,7 +27,7 @@ const guide = computed(() => isSearchProviderId(props.provider) ? searchProvider
 </script>
 
 <style scoped>
-.provider-guide { padding: 14px 16px; border: 1px solid #dbe6f7; border-radius: 13px; background: var(--mg-bg-surface); color: var(--mg-text-2); }
+.provider-guide { padding: 14px 16px; border: 1px solid var(--mg-border); border-radius: 13px; background: var(--mg-bg-surface); color: var(--mg-text-2); }
 .guide-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .guide-heading div { display: grid; gap: 3px; }
 .guide-heading strong { color: var(--mg-text-1); font-size: 13px; }
@@ -37,6 +37,6 @@ const guide = computed(() => isSearchProviderId(props.provider) ? searchProvider
 .guide-heading a:focus-visible { border-radius: 5px; outline: 3px solid rgba(37, 87, 214, .22); outline-offset: 2px; }
 .guide-heading svg { width: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
 ol { margin: 9px 0 0; padding-left: 20px; font-size: 12px; line-height: 1.75; }
-p { margin: 8px 0 0; color: #8a5a12; font-size: 12px; line-height: 1.55; }
+p { margin: 8px 0 0; color: var(--mg-warning-text); font-size: 12px; line-height: 1.55; }
 @media (max-width: 600px) { .guide-heading { display: grid; gap: 5px; } }
 </style>

@@ -252,6 +252,12 @@ jobs:
       - name: Python static correctness
         run: python scripts/check_python_static.py services/${{ matrix.service }}/app --service ${{ matrix.service }}
 
+      # Vendored shared modules (perf_kpi / ttl_purge) must stay byte-identical
+      # to their authoritative source; --check fails if a copy drifted.
+      - name: Vendored common modules in sync
+        if: matrix.service == 'admin-api'
+        run: python3 tools/perf/sync_common.py --check
+
       # Regression guard for the "implemented + green tests but unreachable in
       # production" class of defect (QA 2026-10-06: the whole 021 layer had zero
       # production imports). Pure stdlib, so it runs before dependency install.

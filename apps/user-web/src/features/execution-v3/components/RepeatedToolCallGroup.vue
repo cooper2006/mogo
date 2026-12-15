@@ -40,14 +40,14 @@ function syncExpanded(event: Event) {
 .repeated-tool-group { margin:1px 0; color: var(--mg-text-3); font-size:13px; }
 .repeated-tool-group summary { display:flex; min-height:32px; align-items:center; gap:8px; cursor:pointer; list-style:none; border-radius: 6px; }
 .repeated-tool-group summary::-webkit-details-marker { display:none; }
-.repeated-tool-group summary:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
-.repeated-tool-chevron { width:13px; height:13px; flex:none; fill:none; stroke:#94a3b8; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:transform .16s ease; }
+.repeated-tool-group summary:focus-visible { outline:2px solid var(--mg-brand); outline-offset:2px; }
+.repeated-tool-chevron { width:13px; height:13px; flex:none; fill:none; stroke:var(--mg-text-3); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:transform .16s ease; }
 .repeated-tool-group[open] .repeated-tool-chevron { transform:rotate(90deg); }
 .repeated-tool-group summary.running { color: var(--mg-brand); }
 .repeated-tool-group summary.failed { color: var(--mg-warning-text); }
 .repeated-tool-group summary.running .repeated-tool-label {
   color: transparent;
-  background:linear-gradient(100deg,#2563eb 16%,#93c5fd 38%,#2563eb 60%);
+  background:linear-gradient(100deg,var(--mg-brand) 16%,var(--mg-brand-soft-border) 38%,var(--mg-brand) 60%);
   background-size: 240% 100%;
   background-clip: text;
   -webkit-background-clip:text;

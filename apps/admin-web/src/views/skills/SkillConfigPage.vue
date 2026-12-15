@@ -4135,7 +4135,7 @@ onUnmounted(() => {
   height: 20px;
   border-radius: 999px;
   background: var(--mg-brand);
-  color: #fff;
+  color: var(--mg-text-on-brand);
   font-size: 12px;
   font-weight: 700;
 }

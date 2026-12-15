@@ -936,7 +936,7 @@ watch(activeView, (newVal) => {
 }
 
 .feedback-count { margin-left: 4px; font-size: 11px; font-weight: 700; }
-.feedback-unread-dot { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border: 1px solid #fff; border-radius: 50%; background: var(--mg-danger-text); }
+.feedback-unread-dot { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border: 1px solid var(--mg-bg-surface); border-radius: 50%; background: var(--mg-danger-text); }
 
 .delete-btn:hover {
   color: var(--mg-danger-text);
@@ -1073,7 +1073,7 @@ watch(activeView, (newVal) => {
   display: inline-grid;
   place-items: center;
   border-radius: 9px;
-  color: #fff;
+  color: var(--mg-text-on-brand);
   background: var(--mg-danger-text);
   font-size: 10px;
   line-height: 1;
