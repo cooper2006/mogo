@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
+import { hookRuleTypeLabel, hookRuleTypeOptions, hookScopeLabel, hookScopeOptions } from './hookRuleLabels';
 import { computed, h, onMounted, ref, watch } from 'vue';
-import { NButton, NCard, NDataTable, NInput, NModal, NSelect, NSpace, NSwitch, NTag, type DataTableColumns } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NModal, NSelect, NSpace, NSwitch, type DataTableColumns } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
 import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
@@ -49,17 +50,9 @@ const form = ref({
   enabled: true,
 });
 
-const ruleTypeOptions = computed(() => [
-  { label: t('deny_tool（拒绝工具）'), value: 'deny_tool' },
-  { label: t('require_field（要求字段）'), value: 'require_field' },
-  { label: t('observe（观察）'), value: 'observe' },
-]);
+const ruleTypeOptions = computed(() => hookRuleTypeOptions());
 
-const scopeOptions = computed(() => [
-  { label: t('tool（工具级）'), value: 'tool' },
-  { label: t('session（会话级）'), value: 'session' },
-  { label: t('tenant（租户级）'), value: 'tenant' },
-]);
+const scopeOptions = computed(() => hookScopeOptions());
 
 async function load() {
   loading.value = true;
@@ -183,14 +176,20 @@ const columns = computed<DataTableColumns<HookRule>>(() => [
   {
     title: t('作用域'),
     key: 'scope',
-    width: 90,
-    render: (row) => h(NTag, { size: 'small' }, () => row.scope),
+    width: 120,
+    render: (row) => {
+      const { label, tone } = hookScopeLabel(row.scope);
+      return renderMgStatus(label, tone);
+    },
   },
   {
     title: t('类型'),
     key: 'rule_type',
     width: 120,
-    render: (row) => renderMgStatus(row.rule_type, row.rule_type === 'deny_tool' ? 'danger' : 'info'),
+    render: (row) => {
+      const { label, tone } = hookRuleTypeLabel(row.rule_type);
+      return renderMgStatus(label, tone);
+    },
   },
   {
     title: t('配置'),
