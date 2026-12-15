@@ -210,12 +210,13 @@ function resetRow(row: EditableRow) {
 }
 
 function flat(node: MenuNodeOverride | undefined) {
+  const fallback = t('（默认）');
   return {
-    显示: node?.visible === false ? '隐藏' : '显示',
-    中文名: node?.label?.['zh-CN'] || '（默认）',
-    英文名: node?.label?.['en-US'] || '（默认）',
-    图标: node?.iconKey || '（默认）',
-    顺序: node?.order === null || node?.order === undefined ? '（默认）' : String(node.order),
+    [t('显示')]: node?.visible === false ? t('隐藏') : t('显示'),
+    [t('中文名')]: node?.label?.['zh-CN'] || fallback,
+    [t('英文名')]: node?.label?.['en-US'] || fallback,
+    [t('图标')]: node?.iconKey || fallback,
+    [t('顺序')]: node?.order === null || node?.order === undefined ? fallback : String(node.order),
   };
 }
 
@@ -228,7 +229,7 @@ const diffLines = computed<DiffLine[]>(() => {
   for (const key of new Set([...saved.keys(), ...current.keys()])) {
     const before = flat(saved.get(key));
     const after = flat(current.get(key));
-    for (const field of Object.keys(before) as Array<keyof typeof before>) {
+    for (const field of Object.keys(before)) {
       if (before[field] !== after[field]) {
         lines.push({ key, field, from: before[field], to: after[field] });
       }
@@ -237,12 +238,17 @@ const diffLines = computed<DiffLine[]>(() => {
   return lines;
 });
 
-const readonlyColumns = [
-  { title: '路径', key: 'key', width: 300, ellipsis: { tooltip: true } },
-  { title: '名称', key: 'title', width: 160 },
-  { title: '类型', key: 'kind', width: 110, render: (row: (typeof menuCatalog.readonly)[number]) => (row.kind === 'redirect' ? '旧路径重定向' : '隐藏页面') },
-  { title: '跳转目标', key: 'target', ellipsis: { tooltip: true } },
-];
+const readonlyColumns = computed(() => [
+  { title: t('路径'), key: 'key', width: 300, ellipsis: { tooltip: true } },
+  { title: t('名称'), key: 'title', width: 160 },
+  {
+    title: t('类型'),
+    key: 'kind',
+    width: 110,
+    render: (row: (typeof menuCatalog.readonly)[number]) => (row.kind === 'redirect' ? t('旧路径重定向') : t('隐藏页面')),
+  },
+  { title: t('跳转目标'), key: 'target', ellipsis: { tooltip: true } },
+]);
 
 async function refresh(force = false) {
   await menuStore.load(tenantKey.value, force);
@@ -253,20 +259,20 @@ async function onSave() {
   try {
     await menuStore.save(currentNodes());
     initRows();
-    message.success('菜单配置已保存，侧边栏已更新');
+    message.success(t('菜单配置已保存，侧边栏已更新'));
   } catch (error) {
-    message.error(`保存失败：${String((error as Error)?.message || error)}`);
+    message.error(`${t('保存失败')}：${String((error as Error)?.message || error)}`);
   }
 }
 
 async function onReset() {
-  if (!window.confirm('确定恢复默认菜单？所有自定义显示、顺序与名称都会被清除。')) return;
+  if (!window.confirm(t('确定恢复默认菜单？所有自定义显示、顺序与名称都会被清除。'))) return;
   try {
     await menuStore.reset();
     initRows();
-    message.success('已恢复默认菜单');
+    message.success(t('已恢复默认菜单'));
   } catch (error) {
-    message.error(`恢复失败：${String((error as Error)?.message || error)}`);
+    message.error(`${t('恢复失败')}：${String((error as Error)?.message || error)}`);
   }
 }
 
@@ -276,7 +282,7 @@ onMounted(async () => {
 
 onBeforeRouteLeave(() => {
   if (!dirty.value) return true;
-  return window.confirm('有未保存的菜单变更，确定离开吗？');
+  return window.confirm(t('有未保存的菜单变更，确定离开吗？'));
 });
 </script>
 

@@ -7,7 +7,7 @@ import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { fetchEgressLogs, type EgressLogEntry } from '@/api/egress';
-import { egressCapabilityLabel, egressTenantLabel } from './egressLabels';
+import { egressCapabilityLabel, egressDecisionLabel, egressReasonLabel, egressTenantLabel } from './egressLabels';
 import { useAuthStore } from '@/stores/auth';
 
 const loading = ref(false);
@@ -100,14 +100,16 @@ const columns = computed<DataTableColumns<EgressLogEntry>>(() => [
     title: t('判定结果'),
     key: 'event',
     width: 130,
-    render: (row) =>
-      renderMgStatus(row.event === 'egress.allowed' ? 'allowed' : 'denied', row.event === 'egress.allowed' ? 'success' : 'danger'),
+    render: (row) => {
+      const decision = egressDecisionLabel(row.event);
+      return renderMgStatus(decision.label, decision.tone);
+    },
   },
   {
     title: t('原因'),
     key: 'reason',
     minWidth: 200,
-    render: (row) => row.details?.reason || '—',
+    render: (row) => egressReasonLabel(row.details?.reason),
   },
 ]);
 

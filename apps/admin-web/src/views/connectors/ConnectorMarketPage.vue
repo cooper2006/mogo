@@ -199,7 +199,7 @@ const installPageSize = 20;
 const pagedInstalls = computed(() => installs.value.slice((installPage.value - 1) * installPageSize, installPage.value * installPageSize));
 
 // 已安装连接器表格列：与模板管理页（NDataTable 默认样式）保持一致。
-const installColumns: DataTableColumns<ConnectorInstallDto> = [
+const installColumns = computed<DataTableColumns<ConnectorInstallDto>>(() => [
   {
     title: t('名称'),
     key: 'name',
@@ -256,7 +256,7 @@ const installColumns: DataTableColumns<ConnectorInstallDto> = [
       },
     ),
   },
-];
+]);
 
 const installVisible = ref(false);
 const installTemplate = ref<ConnectorTemplateDto | null>(null);

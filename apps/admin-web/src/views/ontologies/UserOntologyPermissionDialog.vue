@@ -33,11 +33,11 @@ const options = computed(() =>
       value: item.ontologyId,
     })),
 );
-const accessModeOptions = [
+const accessModeOptions = computed(() => [
   { label: t('可读（read）'), value: 'read' },
   { label: t('可写（write）'), value: 'write' },
   { label: t('不可见（none）'), value: 'none' },
-];
+]);
 
 function resetDraft() {
   ontologyIds.value = [];

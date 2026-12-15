@@ -7,7 +7,7 @@
  * 端点 §9.1 GET/PUT /api/v1/memories/admin/policies 为 TODO 待后端提供；
  * 404 时保留默认表单并给出中性提示，不泄露内容（T030）。
  */
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { t } from '@/composables/i18n';
 import { useMessage } from 'naive-ui';
 import {
@@ -25,10 +25,10 @@ const loading = ref(false);
 const saving = ref(false);
 const loadHint = ref('');
 
-const cleanupOptions = [
+const cleanupOptions = computed(() => [
   { label: t('归档 (archive)'), value: 'archive' },
   { label: t('删除 (delete)'), value: 'delete' },
-];
+]);
 
 async function load() {
   loading.value = true;

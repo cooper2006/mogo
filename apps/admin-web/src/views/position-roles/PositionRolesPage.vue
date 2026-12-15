@@ -86,7 +86,7 @@ async function applyRoleStatus(role: PositionRole, enabled: boolean) {
 }
 
 const labels: Record<string, string> = { content_generation: t('legacy.content'), image_generation: t('legacy.image'), code_generation: t('legacy.code_33246dd'), browser_automation: t('legacy.browser'), internal_knowledge: t('legacy.knowledge') };
-const columns: DataTableColumns<PositionRole> = [
+const columns = computed<DataTableColumns<PositionRole>>(() => [
   { title: t('legacy.position_role'), key: 'name', render: row => h('div', { class: 'role-name' }, [h('strong', row.name), row.protected ? renderMgStatus(t('legacy.system_protected'), 'info') : null, h('small', row.description || t('legacy.no_description_6dd28f4'))]) },
   { title: t('legacy.enabled_capabilities'), key: 'capabilities', render: row => h(NSpace, { size: 6 }, { default: () => Object.entries(row.capabilities).filter(([, enabled]) => enabled).map(([key]) => h(NTag, { size: 'small', bordered: false }, { default: () => labels[key] })) }) },
   { title: t('legacy.employees_9834f85'), key: 'memberCount', width: 80 },
@@ -97,7 +97,7 @@ const columns: DataTableColumns<PositionRole> = [
     { label: row.status === 'active' ? t('legacy.disabled') : t('legacy.active'), icon: row.status === 'active' ? 'offline' : 'restore', tone: row.status === 'active' ? 'warning' : 'success', disabled: row.protected, onClick: () => toggle(row, row.status !== 'active') },
     { label: t('legacy.delete'), icon: 'delete', tone: 'error', disabled: row.protected, onClick: () => removeRole(row) },
   ]) },
-];
+]);
 
 onMounted(load);
 </script>

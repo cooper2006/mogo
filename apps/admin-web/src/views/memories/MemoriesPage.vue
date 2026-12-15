@@ -55,15 +55,15 @@ const detailRecord = ref<MemoryItem | null>(null);
 const approvalVisible = ref(false);
 const approvalRecord = ref<MemoryItem | null>(null);
 
-const scopeOptions = [
+const scopeOptions = computed(() => [
   { label: t('全部范围'), value: '' },
   ...MEMORY_SCOPES.map((value) => ({ label: scopeLabel(value), value })),
-];
-const statusOptions = [
+]);
+const statusOptions = computed(() => [
   { label: t('全部状态'), value: '' },
   { label: t('正常'), value: 'active' },
   { label: t('已归档'), value: 'archived' },
-];
+]);
 
 function scopeLabel(scope: MemoryScope | string): string {
   return ({ personal: t('个人'), project: t('项目'), department: t('部门') } as Record<string, string>)[scope] || scope;
@@ -85,7 +85,7 @@ const metrics = computed(() => {
 function openDetail(row: MemoryItem) { detailRecord.value = row; detailVisible.value = true; }
 function openApproval(row: MemoryItem) { approvalRecord.value = row; approvalVisible.value = true; }
 
-const columns: DataTableColumns<MemoryItem> = [
+const columns = computed<DataTableColumns<MemoryItem>>(() => [
   { type: 'selection' },
   {
     title: t('范围'), key: 'scope', width: 110,
@@ -154,7 +154,7 @@ const columns: DataTableColumns<MemoryItem> = [
       ]);
     },
   },
-];
+]);
 
 async function load() {
   loading.value = true;

@@ -192,13 +192,13 @@ const formRef = ref<FormInst | null>(null);
 const loading = ref(false);
 const saving = ref(false);
 
-const capabilityOptions: Array<{ key: EmployeeCapabilityKey; label: string }> = [
+const capabilityOptions = computed<Array<{ key: EmployeeCapabilityKey; label: string }>>(() => [
   { key: 'content_generation', label: t('内容生成') },
   { key: 'image_generation', label: t('图像生成') },
   { key: 'code_generation', label: t('代码生成') },
   { key: 'browser_automation', label: t('浏览器自动化') },
   { key: 'internal_knowledge', label: t('内部知识') },
-];
+]);
 
 const releases = ref<EmployeeRelease[]>([]);
 const releasesLoading = ref(false);

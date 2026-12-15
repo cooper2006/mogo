@@ -23,13 +23,13 @@ const reason = ref('');
 const allowCapabilities = ref<AgentCapabilityKey[]>([]);
 const denyCapabilities = ref<AgentCapabilityKey[]>([]);
 
-const capabilityOptions = [
+const capabilityOptions = computed(() => [
   { label: t('legacy.content_generation'), value: 'content_generation' },
   { label: t('legacy.image_generation'), value: 'image_generation' },
   { label: t('legacy.code_generation'), value: 'code_generation' },
   { label: t('legacy.browser_automation'), value: 'browser_automation' },
   { label: t('legacy.internal_knowledge_search_e7ef223'), value: 'internal_knowledge' },
-];
+]);
 const hasChange = computed(() => allowCapabilities.value.length + denyCapabilities.value.length > 0);
 
 function resetDraft() {

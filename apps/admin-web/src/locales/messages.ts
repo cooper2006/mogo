@@ -35,6 +35,8 @@ import { sandboxExecutionMessages } from './modules/sandboxExecutions';
 import { hookRuleMessages } from './modules/hookRules';
 import { memoryLabelMessages } from './modules/memoryLabels';
 import { egressLabelMessages } from './modules/egressLabels';
+import { templateLabelMessages } from './modules/templateLabels';
+import { menuManageMessages } from './modules/menuManage';
 
 export type Locale = 'zh-CN' | 'en-US';
 export type MessageKey = keyof typeof messages;
@@ -66,6 +68,8 @@ export const messages = {
   ...hookRuleMessages,
   ...memoryLabelMessages,
   ...egressLabelMessages,
+  ...templateLabelMessages,
+  ...menuManageMessages,
   ...uncoveredMessages,
   ...dshPluginMessages,
   ...webSharedMessages,

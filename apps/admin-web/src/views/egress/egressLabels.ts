@@ -1,5 +1,5 @@
 /**
- * 038 出站审计日志：表格「租户」「工具/能力」两列的展示映射表。
+ * 038 出站审计日志：表格「租户」「工具/能力」「判定结果」「原因」四列的展示映射表。
  *
  * `details.capability` 是运行时技术标识，直接渲染对用户不可读：
  *   - `tool.askai_{http|mcp}_{名称}_{sha256 前 10 位}`
@@ -14,7 +14,7 @@
  * 工具名 / MCP 子工具名），保持原样不翻译，只剥掉摘要后缀。
  *
  * 兜底策略：无法识别的标识原样回显，不吞信息（与记忆页 `source_type` 一致）；
- * 只有字段为空时才显示「未记录」。
+ * 只有字段为空时才显示「未记录」或「—」。
  */
 import { t } from '@/composables/i18n';
 import type { MgStatusTone } from '@/composables/mgStatus';
@@ -104,4 +104,59 @@ export function egressTenantLabel(tenantId: string | null | undefined, profile: 
   if (id === PLATFORM_TENANT_ID) return t('平台');
   if (profile?.tenantId && profile.tenantId === id && profile.orgName) return profile.orgName;
   return id;
+}
+
+/**
+ * 判定结果枚举 → 文案 + 色档。
+ *
+ * 取值来自 chat-api `enterprise_capabilities/tools/egress_guard.py`
+ * `EGRESS_ALLOWED_EVENT` / `EGRESS_DENIED_EVENT` / `EGRESS_MISSING_TARGET_EVENT`。
+ * 此前页面把 `event` 直接渲染成 `allowed` / `denied` 英文裸值，未做本地化。
+ */
+const DECISION_SPECS: Record<string, { key: string; tone: MgStatusTone }> = {
+  'egress.allowed': { key: '放行', tone: 'success' },
+  'egress.denied': { key: '拒绝', tone: 'danger' },
+  'egress.target_url_missing': { key: '目标缺失', tone: 'warning' },
+};
+
+/**
+ * 判定原因枚举 → 文案。
+ *
+ * 取值来自 `egress_guard.py` 的 `EgressDecision(reason=...)` 各分支；
+ * `egress-check-error: {异常类名}` 与 `str(error)` 是动态值，按前缀识别。
+ */
+const REASON_KEYS: Record<string, string> = {
+  'allowlist-match': '白名单命中',
+  'no-allowlist-match': '白名单未命中',
+  'ip-literal-not-allowed (SSRF guard)': 'IP 直连被拒（SSRF 防护）',
+  'remote_sandbox-not-implemented (038)': '远端沙箱未实现',
+  'empty-url': '空 URL',
+  'no-outbound-url': '无出站地址',
+  'egress-check-timeout': '出站检查超时',
+  target_url_missing: '目标 URL 缺失',
+};
+
+/**
+ * 判定结果标识 → 展示文案 + 色档。
+ *
+ * 审计页兜底取「不吞信息」：未知事件原样回显而非「未知判定」。
+ */
+export function egressDecisionLabel(event?: string | null): EgressLabel {
+  const raw = String(event ?? '').trim();
+  if (!raw) return { label: '—', tone: 'neutral' };
+  const spec = DECISION_SPECS[raw];
+  return spec ? { label: t(spec.key), tone: spec.tone } : { label: raw, tone: 'neutral' };
+}
+
+/**
+ * 判定原因标识 → 展示文案。
+ *
+ * 动态值（`egress-check-error: XxxError`）按前缀归一；其余未知值原样回显。
+ */
+export function egressReasonLabel(reason?: string | null): string {
+  const raw = String(reason ?? '').trim();
+  if (!raw) return '—';
+  if (raw.startsWith('egress-check-error:')) return t('出站检查异常');
+  const key = REASON_KEYS[raw];
+  return key ? t(key) : raw;
 }

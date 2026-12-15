@@ -509,7 +509,7 @@ const metricCards = computed(() => [
   buildAssignedMetricCard(overview.value),
 ]);
 
-const columns: DataTableColumns<UserAllocationItem> = [
+const columns = computed<DataTableColumns<UserAllocationItem>>(() => [
   {
     title: t('用户'),
     key: 'name',
@@ -583,7 +583,7 @@ const columns: DataTableColumns<UserAllocationItem> = [
       ]);
     },
   },
-];
+]);
 
 function syncForms() {
   if (!overview.value) return;

@@ -93,13 +93,13 @@ const target = ref<PortalApprovalItem | null>(null);
 const reason = ref('');
 const submitting = ref(false);
 
-const statusOptions = [
+const statusOptions = computed(() => [
   { label: t('全部'), value: 'all' },
   ...(['applied', 'granted', 'rejected', 'revoked', 'expired'] as PortalRequestStatus[]).map((value) => ({
     label: portalStatusLabel(value),
     value,
   })),
-];
+]);
 const filterStatus = ref<PortalRequestStatus | 'all'>('all');
 
 const pendingCount = computed(() => rows.value.filter((row) => row.status === 'applied').length);
@@ -286,7 +286,7 @@ const statusTagType = (status: string) => {
   return 'default';
 };
 
-const columns: DataTableColumns<PortalApprovalItem> = [
+const columns = computed<DataTableColumns<PortalApprovalItem>>(() => [
   {
     title: t('资产'),
     key: 'asset_name',
@@ -329,7 +329,7 @@ const columns: DataTableColumns<PortalApprovalItem> = [
       return actionSpace(actions);
     },
   },
-];
+]);
 
 onMounted(() => {
   load();

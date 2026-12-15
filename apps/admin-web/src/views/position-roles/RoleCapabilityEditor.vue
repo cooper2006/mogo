@@ -14,15 +14,15 @@ const draft = computed({
   set: (value) => emit('update:modelValue', value),
 });
 
-const capabilityOptions: Array<{ key: AgentCapabilityKey; label: string; description: string }> = [
+const capabilityOptions = computed<Array<{ key: AgentCapabilityKey; label: string; description: string }>>(() => [
   { key: 'content_generation', label: t('legacy.content_generation'), description: t('legacy.create_professional_articles_reports_and_plans') },
   { key: 'image_generation', label: t('legacy.image_generation'), description: t('legacy.generate_images_directly_or_for_content_tasks') },
   { key: 'code_generation', label: t('legacy.code_generation'), description: t('legacy.code_agent_project_file_terminal_and_git_operations') },
   { key: 'browser_automation', label: t('legacy.browser_automation'), description: t('legacy.allow_the_agent_to_use_the_local_browser_for') },
   { key: 'internal_knowledge', label: t('legacy.internal_knowledge_search_e7ef223'), description: t('legacy.search_enterprise_material_within_existing_knowledge_permissions') },
-];
+]);
 const impactPreview = computed(() => {
-  const enabled = capabilityOptions.filter(item => draft.value.capabilities[item.key]).map(item => item.label);
+  const enabled = capabilityOptions.value.filter(item => draft.value.capabilities[item.key]).map(item => item.label);
   return enabled.length ? enabled.join(t('legacy.message')) : t('legacy.general_q_a');
 });
 

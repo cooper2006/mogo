@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { fetchOrgInviteHistory, revokeOrgInvite, type InviteHistoryItem } from '@/api/directory';
@@ -21,9 +21,9 @@ const message = useMessage();
 const pageSize = 20;
 let requestVersion = 0;
 
-const statusOptions = [
+const statusOptions = computed(() => [
   'active', 'expired', 'revoked', 'used',
-].map(value => ({ label: t(`inviteHistory.status.${value}`), value }));
+].map(value => ({ label: t(`inviteHistory.status.${value}`), value })));
 
 async function load() {
   const version = ++requestVersion;

@@ -318,7 +318,7 @@ const filteredRows = computed(() => {
 
 const { page, pageSize, pagedRows } = useClientPagination(filteredRows, { pageSize: 12 });
 
-const columns: DataTableColumns<TrustRating> = [
+const columns = computed<DataTableColumns<TrustRating>>(() => [
   {
     title: t('资产类型'),
     key: 'asset_type',
@@ -405,7 +405,7 @@ const columns: DataTableColumns<TrustRating> = [
       ]);
     },
   },
-];
+]);
 
 // 045：表格列较多，设定最小总宽；窄视口下横向滚动（滚动条由 naive 主题统一为
 // #8e8e93 / 8px），避免无宽列被挤成竖向逐字排列。数值 = 各列 width 之和。

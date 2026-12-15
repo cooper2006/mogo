@@ -1046,27 +1046,27 @@ const distanceMetricOptions = [
   { label: 'L2', value: 'l2' },
 ];
 
-const retrievalModeOptions = [
+const retrievalModeOptions = computed(() => [
   { label: t('向量检索'), value: 'vector' },
   { label: t('混合检索'), value: 'hybrid' },
-];
+]);
 
-const fusionMethodOptions = [
+const fusionMethodOptions = computed(() => [
   { label: 'RRF', value: 'rrf' },
   { label: t('加权融合'), value: 'weighted' },
-];
+]);
 
-const keywordAnalyzerOptions = [
+const keywordAnalyzerOptions = computed(() => [
   { label: t('通用'), value: 'standard' },
   { label: t('中文/日文/韩文'), value: 'cjk' },
   { label: 'IK', value: 'ik' },
-];
+]);
 
-const rerankFallbackOptions = [
+const rerankFallbackOptions = computed(() => [
   { label: t('失败时仍返回初步检索结果'), value: 'return_vector_results' },
   { label: t('失败时不返回结果'), value: 'return_empty' },
   { label: t('失败时直接报错'), value: 'fail' },
-];
+]);
 
 function healthTone(status: string): MgStatusTone {
   if (status === 'healthy') return 'success';

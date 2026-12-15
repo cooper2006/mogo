@@ -17,6 +17,7 @@ import {
   cloneTemplate, templateErrorReason,
   type TemplateSummary, type TemplateAssetType,
 } from '@/api/templates';
+import { templateStateLabel, templateTypeLabel, templateTypeOptions } from './templateLabels';
 
 const message = useMessage();
 const loading = ref(true);
@@ -25,23 +26,7 @@ const templates = ref<TemplateSummary[]>([]);
 const assetType = ref<TemplateAssetType | 'all'>('all');
 const { page, pageSize, pagedRows: pagedTemplates } = useClientPagination(templates, { pageSize: 20 });
 
-const typeOptions = [
-  { label: t('全部'), value: 'all' },
-  { label: '员工模板', value: 'employee_template' },
-  { label: 'SOP 模板', value: 'sop_template' },
-];
-
-const typeLabels: Record<string, string> = {
-  employee_template: '员工模板',
-  sop_template: 'SOP 模板',
-};
-
-// 模板自身的发布态（与上架态 listed 分列展示）。
-const typeStateLabels: Record<string, string> = {
-  draft: '草稿',
-  published: '已发布',
-  offline: '已撤回',
-};
+const typeOptions = computed(() => templateTypeOptions());
 
 // 删除守卫（与后端 DELETE 端点一致）：已发布须先撤回，门户在架须先下架。
 function deleteBlockedReason(row: TemplateSummary): string | null {
@@ -50,29 +35,29 @@ function deleteBlockedReason(row: TemplateSummary): string | null {
   return null;
 }
 
-const columns = [
-  { title: '名称', key: 'name', minWidth: 200 },
-  { title: '类型', key: 'asset_type', width: 90, render: (row: TemplateSummary) => typeLabels[row.asset_type] || row.asset_type },
-  { title: '版本', key: 'version', width: 60 },
+const columns = computed(() => [
+  { title: t('名称'), key: 'name', minWidth: 200 },
+  { title: t('类型'), key: 'asset_type', width: 90, render: (row: TemplateSummary) => templateTypeLabel(row.asset_type) },
+  { title: t('版本'), key: 'version', width: 60 },
   {
     // 发布态 = 模板自身 state（032 门禁结果）。
-    title: '发布状态', key: 'state', width: 110,
-    render: (row: TemplateSummary) => renderMgStatus(
-      typeStateLabels[row.state] || row.state,
-      row.state === 'published' ? 'success' : row.state === 'offline' ? 'warning' : 'neutral',
-    ),
+    title: t('发布状态'), key: 'state', width: 110,
+    render: (row: TemplateSummary) => {
+      const state = templateStateLabel(row.state);
+      return renderMgStatus(state.label, state.tone);
+    },
   },
   {
     // 上架态 = portal_listings.published（单一数据源，与资产上架页一致）。
-    title: '上架状态', key: 'listed', width: 110,
+    title: t('上架状态'), key: 'listed', width: 110,
     render: (row: TemplateSummary) => renderMgStatus(
       row.listed === true ? t('已上架') : t('未上架'),
       row.listed === true ? 'success' : 'neutral',
     ),
   },
-  { title: '描述', key: 'description', minWidth: 240, ellipsis: { tooltip: true } },
+  { title: t('描述'), key: 'description', minWidth: 240, ellipsis: { tooltip: true } },
   {
-    title: '操作', key: 'actions', width: 280,
+    title: t('操作'), key: 'actions', width: 280,
     render: (row: TemplateSummary) => h(NSpace, { wrap: true }, {
       default: () => [
         // 编辑（管理侧 US1）：草稿可改，非草稿原件只读（FR-003）。
@@ -83,8 +68,8 @@ const columns = [
             onClick: () => openEdit(row),
           }),
           default: () => row.readonly
-            ? '非草稿模板原件只读，不可编辑'
-            : '编辑名称 / 描述 / 内容 JSON',
+            ? t('非草稿模板原件只读，不可编辑')
+            : t('编辑名称 / 描述 / 内容 JSON'),
         }),
         // 发布（032 门禁）留在本页，恒显入口：已发布时置灰并说明；
         // 上架/下架统一走「资产上架」菜单。
@@ -114,7 +99,7 @@ const columns = [
       ],
     }),
   },
-];
+]);
 
 async function load() {
   loading.value = true;
@@ -135,7 +120,7 @@ const createForm = ref({ name: '', asset_type: 'sop_template' as TemplateAssetTy
 
 async function onCreate() {
   if (!createForm.value.name.trim()) {
-    message.warning('请填写模板名称');
+    message.warning(t('请填写模板名称'));
     return;
   }
   try {
@@ -145,7 +130,7 @@ async function onCreate() {
       content: { orchestration: { id: 'new_sop', version: '1', mode: 'graph' }, nodes: [] },
       description: createForm.value.description,
     });
-    message.success('模板已创建（草稿）');
+    message.success(t('模板已创建（草稿）'));
     showCreate.value = false;
     await load();
   } catch (e) {
@@ -159,7 +144,7 @@ const editTarget = ref<TemplateSummary | null>(null);
 const editForm = ref({ name: '', description: '', contentJson: '' });
 const editContentLoading = ref(false);
 const editSaving = ref(false);
-const editTitle = '编辑模板';
+const editTitle = computed(() => t('编辑模板'));
 const editHint = computed(() => editTarget.value
   ? `正在编辑「${editTarget.value.name}」，非草稿原件只读，保存后生效。`
   : '');
@@ -186,7 +171,7 @@ async function onEdit() {
   if (!target) return;
   const name = editForm.value.name.trim();
   if (!name) {
-    message.warning('请填写模板名称');
+    message.warning(t('请填写模板名称'));
     return;
   }
   let content: Record<string, unknown> | undefined;
@@ -199,7 +184,7 @@ async function onEdit() {
       }
       content = parsed as Record<string, unknown>;
     } catch {
-      message.warning('内容 JSON 格式不正确，须为 JSON 对象');
+      message.warning(t('内容 JSON 格式不正确，须为 JSON 对象'));
       return;
     }
   }
@@ -210,7 +195,7 @@ async function onEdit() {
       description: editForm.value.description,
       ...(content ? { content } : {}),
     });
-    message.success('模板已更新');
+    message.success(t('模板已更新'));
     showEdit.value = false;
     await load();
   } catch (e) {
@@ -225,7 +210,7 @@ async function onEdit() {
 async function onPublish(row: TemplateSummary) {
   try {
     await publishTemplate(row.template_id);
-    message.success('发布成功（门禁已通过），可在「资产上架」菜单上架到门户');
+    message.success(t('发布成功（门禁已通过），可在「资产上架」菜单上架到门户'));
     await load();
   } catch (e) {
     // 409 门禁拦截的后端 detail 含可执行指引（如「请先创建黄金测试集再上架」）。
@@ -237,7 +222,7 @@ async function onPublish(row: TemplateSummary) {
 async function onDelete(row: TemplateSummary) {
   try {
     await deleteTemplate(row.template_id);
-    message.success('模板已删除');
+    message.success(t('模板已删除'));
     await load();
   } catch (e) {
     message.error(templateErrorReason(e));
@@ -262,7 +247,7 @@ async function onClone() {
       cloner_id: cloneForm.value.cloner_id || 'admin',
       name: cloneForm.value.name || undefined,
     });
-    message.success('克隆完成，副本已生成');
+    message.success(t('克隆完成，副本已生成'));
     showClone.value = false;
     await load();
   } catch (e) {

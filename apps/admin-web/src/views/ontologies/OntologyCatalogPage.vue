@@ -99,7 +99,7 @@ function confirmToggle() {
   });
 }
 
-const catalogColumns: DataTableColumns<OntologyCatalogItem> = [
+const catalogColumns = computed<DataTableColumns<OntologyCatalogItem>>(() => [
   { title: t('本体标识'), key: 'ontologyId', render: row => h('strong', row.ontologyId) },
   {
     title: t('类型标签'),
@@ -115,9 +115,9 @@ const catalogColumns: DataTableColumns<OntologyCatalogItem> = [
   },
   { title: t('索引实体数'), key: 'entityCount', width: 120 },
   { title: t('已配置授权'), key: 'grantCount', width: 120 },
-];
+]);
 
-const userSummaryColumns: DataTableColumns<UserOntologyGrantSummary> = [
+const userSummaryColumns = computed<DataTableColumns<UserOntologyGrantSummary>>(() => [
   {
     title: t('用户'),
     key: 'userId',
@@ -161,7 +161,7 @@ const userSummaryColumns: DataTableColumns<UserOntologyGrantSummary> = [
         ? renderMgStatus(String(row.disabledCount), 'warning')
         : h('span', { class: 'muted' }, '—'),
   },
-];
+]);
 
 onMounted(load);
 </script>
