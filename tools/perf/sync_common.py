@@ -4,6 +4,8 @@
 权威源：
 - perf_kpi.py：services/common/perf_kpi.py（见文件头注释）
 - ttl_purge.py：services/chat-api/app/core/ttl_purge.py（admin-api 为其副本）
+- approval_kernel.py：services/common/approval_kernel.py（三个服务 app/common 为其副本）
+- pg_compat.py：services/chat-api/app/core/pg_compat.py（admin-api 为其副本；document-parser 为同步变体，不纳入）
 """
 from __future__ import annotations
 
@@ -17,8 +19,16 @@ PAIRS = {
         "services/document-parser/app/common/perf_kpi.py",
         "services/admin-api/app/common/perf_kpi.py",
     ],
+    "services/common/approval_kernel.py": [
+        "services/chat-api/app/common/approval_kernel.py",
+        "services/document-parser/app/common/approval_kernel.py",
+        "services/admin-api/app/common/approval_kernel.py",
+    ],
     "services/chat-api/app/core/ttl_purge.py": [
         "services/admin-api/app/core/ttl_purge.py",
+    ],
+    "services/chat-api/app/core/pg_compat.py": [
+        "services/admin-api/app/core/pg_compat.py",
     ],
 }
 

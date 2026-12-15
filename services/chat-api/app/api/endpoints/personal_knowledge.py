@@ -205,7 +205,6 @@ async def get_resource(resource_id: str, principal: ApiPrincipal = Depends(requi
         )
         if inactive is None:
             _raise(exc)
-        await inactive_access_service.acknowledge(access=inactive, user_id=principal.user_id)
         inactive_grant = {**inactive.grant, "seen_at": datetime.datetime.now(datetime.timezone.utc)}
         return _response({
             **service.resource_view(inactive.resource, grant=inactive_grant),

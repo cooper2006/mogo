@@ -55,7 +55,7 @@ bind_metrics(circuit_breaker_metrics(get_registry("mogo-chat-api"), "mogo-chat-a
 from app.token_usage.dispatcher import register_token_usage_metrics
 register_token_usage_metrics(get_registry("mogo-chat-api"))
 # 060 G5 (D4 / OQ4=B): 审批审计 outbox park/replay 指标挂到服务 registry。
-from app.governance.approval_kernel import ApprovalKernel, register_approval_kernel_metrics
+from app.common.approval_kernel import ApprovalKernel, register_approval_kernel_metrics
 register_approval_kernel_metrics(get_registry("mogo-chat-api"))
 
 logger = logging.getLogger(__name__)

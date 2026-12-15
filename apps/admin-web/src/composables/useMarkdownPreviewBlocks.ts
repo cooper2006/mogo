@@ -1,4 +1,5 @@
 import { computed, nextTick, onMounted, watch, type ComputedRef, type Ref } from 'vue'
+import DOMPurify from 'dompurify'
 
 /**
  * 原生文件预览的一个渲染块：纯文本行，或解析后的 markdown 片段。
@@ -248,22 +249,7 @@ function markdownBlocks(content: string, targets: string[]): PreviewBlock[] {
 
 function sanitizeHtmlDocument(content: string): string {
   if (!content) return ''
-  const parser = new DOMParser()
-  const doc = parser.parseFromString(content, 'text/html')
-  doc.querySelectorAll('script, iframe, object, embed, link, meta').forEach((node) => node.remove())
-  doc.querySelectorAll('*').forEach((node) => {
-    for (const attr of Array.from(node.attributes)) {
-      const name = attr.name.toLowerCase()
-      const value = attr.value.trim().toLowerCase()
-      // 这里是在「剥离 javascript: URL」的消毒逻辑本身，不是使用它；
-      // no-script-url 对消毒器里的模式串是误报（QA R11）。
-      // eslint-disable-next-line no-script-url
-      if (name.startsWith('on') || value.startsWith('javascript:')) {
-        node.removeAttribute(attr.name)
-      }
-    }
-  })
-  return doc.body.innerHTML
+  return DOMPurify.sanitize(content, { USE_PROFILES: { html: true } })
 }
 
 /**

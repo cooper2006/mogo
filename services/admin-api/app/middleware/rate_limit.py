@@ -13,6 +13,7 @@ Redis 滑动窗口（ZSET 按时间戳），多维度并发判定：
 from __future__ import annotations
 
 import logging
+import secrets
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
@@ -26,6 +27,24 @@ logger = logging.getLogger(__name__)
 # 限流错误码必须来自 T001 注册表（ApiErrorCode.RATE_LIMITED = "api.rate_limited"），
 # 不自定义字符串码，保证跨服务唯一且被 error_codes_uniqueness 校验覆盖。
 _RATE_LIMIT_CODE = ApiErrorCode.RATE_LIMITED.value
+
+# Evict stale entries, count, and admit atomically so concurrent workers cannot over-admit.
+_REDIS_HIT_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window_start = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local ttl = tonumber(ARGV[4])
+redis.call('ZREMRANGEBYSCORE', key, 0, window_start)
+local count = redis.call('ZCARD', key)
+if count < limit then
+  redis.call('ZADD', key, now, ARGV[5])
+  redis.call('EXPIRE', key, ttl)
+  return {1, limit - count - 1, '0'}
+end
+local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+return {0, 0, oldest[2] or tostring(window_start)}
+"""
 
 
 # ── 计数存储：Redis ZSET 滑动窗口（内存后备） ────────────────────────────────
@@ -86,28 +105,25 @@ class RateLimitStore:
         if self._redis:
             from app.core import resilience
 
-            resilience.redis_call(self._redis.zremrangebyscore, full_key, 0, window_start)
-            count = int(resilience.redis_call(self._redis.zcount, full_key, window_start, now))
-            if count < rule.limit:
-                resilience.redis_call(self._redis.zadd, full_key, {str(now): now})
-                resilience.redis_call(self._redis.expire, full_key, rule.window + 10)
-                return {
-                    "allowed": True,
-                    "remaining": rule.limit - count - 1,
-                    "reset_at": window_start + rule.window,
-                    "limit": rule.limit,
-                    "window": rule.window,
-                }
-            # 超配额：窗口内最早一次的时间戳 + window 即恢复时刻。
-            oldest = resilience.redis_call(
-                self._redis.zrange, full_key, 0, 0, withscores=True
+            raw = resilience.redis_call(
+                self._redis.eval,
+                _REDIS_HIT_LUA,
+                1,
+                full_key,
+                now,
+                window_start,
+                rule.limit,
+                rule.window + 10,
+                f"{now}:{secrets.token_hex(4)}",
             )
+            allowed = bool(int(raw[0]))
+            remaining = int(raw[1])
             reset_at = window_start + rule.window
-            if oldest:
-                reset_at = float(oldest[0][1]) + rule.window
+            if not allowed:
+                reset_at = float(raw[2] or 0) + rule.window
             return {
-                "allowed": False,
-                "remaining": 0,
+                "allowed": allowed,
+                "remaining": remaining if allowed else 0,
                 "reset_at": reset_at,
                 "limit": rule.limit,
                 "window": rule.window,

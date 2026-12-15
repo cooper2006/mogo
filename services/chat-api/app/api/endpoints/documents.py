@@ -354,7 +354,7 @@ async def get_stored_file(
     if str(get_settings().STORAGE_BACKEND or "oss").strip().lower() != "local":
         raise HTTPException(status_code=404, detail="File proxy is only available for local storage")
     uploader = ObjectStorageClient()
-    path = unquote(object_path)
+    path = object_path
     settings = get_settings()
     signing_secret = resolve_local_file_signing_secret(  # pragma: allowlist secret
         configured_secret=str(settings.END_USER_AUTH_SECRET or ""),
