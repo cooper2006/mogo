@@ -95,7 +95,7 @@
 
     <div v-if="changeTarget" class="change-history">
       <div class="change-history-title">{{ t('最近变更') }}</div>
-      <div class="change-history-row"><span>{{ t('变更原因') }}</span><span>{{ changeTarget.reason || '—' }}</span></div>
+      <div class="change-history-row"><span>{{ t('变更原因') }}</span><span>{{ trustReasonLabel(changeTarget.reason) }}</span></div>
       <div class="change-history-row"><span>{{ t('上次级别') }}</span><span>{{ changeTarget.previous_level || '—' }}</span></div>
       <div class="change-history-row"><span>{{ t('操作人') }}</span><span>{{ changeTarget.updated_by || '—' }}</span></div>
       <div class="change-history-row"><span>{{ t('更新时间') }}</span><span>{{ formatAdminDateTime(changeTarget.updated_at, t('暂无')) }}</span></div>
@@ -146,6 +146,7 @@ import { ASSET_TYPES, assetTypeLabel } from '@/api/assetTypes';
 import { t } from '@/composables/i18n';
 import PageIntro from '@/components/PageIntro.vue';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
+import { trustChangeReasonOptions, trustReasonLabel } from './trustRatingLabels';
 import {
   changeTrustRating,
   fetchTrustRatingDistribution,
@@ -229,10 +230,7 @@ const assetTypeOptions = computed(() => {
 
 const levelOptions = computed(() => LEVELS.map((level) => ({ label: level, value: level })));
 
-const reasonOptions = computed(() => [
-  { label: t('人工升级'), value: 'manual_promote' },
-  { label: t('人工降级'), value: 'manual_demote' },
-]);
+const reasonOptions = computed(() => trustChangeReasonOptions());
 
 function levelIndex(level: string): number {
   return LEVELS.indexOf(level as TrustLevel);
@@ -379,7 +377,7 @@ const columns = computed<DataTableColumns<TrustRating>>(() => [
     title: t('变更原因'),
     key: 'reason',
     width: 130,
-    render: (row) => row.reason || '—',
+    render: (row) => trustReasonLabel(row.reason),
   },
   {
     title: t('Owner'),

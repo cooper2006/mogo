@@ -12,6 +12,7 @@ import { fetchSkills, type SkillItem } from '../api/skills';
 import { fetchTrustRatings, type TrustRating } from '../api/trustRatings';
 import { fetchPortalListings, fetchPortalApprovals, type PortalListing, type PortalApprovalItem } from '../api/portal';
 import { ASSET_TYPES, assetTypeLabel, type AssetType } from '../api/assetTypes';
+import { assetCardKindLabel } from './assets/assetKindLabels';
 import RegisterCapabilityDialog from '../views/capabilities/RegisterCapabilityDialog.vue';
 
 // 045 资产中心（FR-1/2/3/4/5）—— admin-web 统一资产视图。
@@ -43,7 +44,7 @@ const showRegister = ref(false);
 const message = useMessage();
 
 /** 类型下拉 = 六类存储类型（四面统一口径，标签取 assetTypes 单一口径）。 */
-const categoryOptions = ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value }));
+const categoryOptions = computed(() => ASSET_TYPES.map((value) => ({ label: assetTypeLabel(value), value })));
 
 /* 045 统一生命周期（2026-11-18）：上架态单一数据源 = portal_listings.published，
  * 技能与能力资产同列同源（修 D3）。发布态（publication_status）与上架正交，
@@ -310,7 +311,7 @@ onMounted(loadAll);
         </div>
         <div class="card-title">{{ row.name }}</div>
         <div class="card-desc">
-          <span>{{ row.kind }}</span>
+          <span>{{ assetCardKindLabel(row.assetType, row.kind) }}</span>
           <span aria-hidden="true">·</span>
           <span>{{ t('已授权 {count} 次', { count: row.grantCount }) }}</span>
         </div>

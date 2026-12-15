@@ -283,7 +283,7 @@
                 <div v-for="(item, idx) in quotaAnomalyItems" :key="idx" class="anomaly-row"
                      style="cursor:pointer" @click="goQuotaLayer(item.scopeType, item.scopeId)">
                   <span class="anomaly-id">{{ item.layerName || item.scopeId }}</span>
-                  <n-tag size="small" :bordered="false" type="warning">{{ item.kind }}</n-tag>
+                  <n-tag size="small" :bordered="false" type="warning">{{ quotaAlertKindLabel(item.kind) }}</n-tag>
                   <span class="anomaly-preview">{{ (item.ratio * 100).toFixed(0) }}%</span>
                 </div>
               </div>
@@ -365,6 +365,7 @@ import { t, useLocale } from '@/composables/i18n';
 import { fetchTrustRatingDistribution, type TrustLevel } from '@/api/trustRatings';
 import { formatAdminShortDateTime } from '@/composables/adminTimezone';
 import { translateDashboardText } from './dashboardText';
+import { quotaAlertKindLabel } from './quotaLabels';
 import adminProductUiExtension from '@mogo-admin-product-extension';
 
 type HealthStatus = 'healthy' | 'warning' | 'critical';

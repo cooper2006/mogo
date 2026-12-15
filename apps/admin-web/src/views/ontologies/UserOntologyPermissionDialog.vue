@@ -11,6 +11,7 @@ import {
   type OntologyGrant,
 } from '@/api/ontologies';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
+import { ontologyAccessModeLabel, ontologyAccessModeOptions } from './ontologyLabels';
 
 const props = defineProps<{ show: boolean; userId: string; userName: string }>();
 const emit = defineEmits<{ (event: 'update:show', value: boolean): void }>();
@@ -33,11 +34,7 @@ const options = computed(() =>
       value: item.ontologyId,
     })),
 );
-const accessModeOptions = computed(() => [
-  { label: t('可读（read）'), value: 'read' },
-  { label: t('可写（write）'), value: 'write' },
-  { label: t('不可见（none）'), value: 'none' },
-]);
+const accessModeOptions = computed(() => ontologyAccessModeOptions());
 
 function resetDraft() {
   ontologyIds.value = [];
@@ -163,7 +160,7 @@ watch(() => props.show, visible => {
             class="mg-status"
             :class="row.accessMode === 'none' ? 'mg-status--neutral' : row.accessMode === 'write' ? 'mg-status--warning' : 'mg-status--success'"
           >
-            {{ row.accessMode }}
+            {{ ontologyAccessModeLabel(row.accessMode) }}
           </span>
           <n-button text type="error" @click="revoke(row)">{{ t('撤销') }}</n-button>
         </div>

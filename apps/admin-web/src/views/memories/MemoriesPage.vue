@@ -15,7 +15,7 @@ import { formatAdminDateTime } from '@/composables/adminTimezone';
 import MemoryDetailDrawer from './MemoryDetailDrawer.vue';
 import MemoryApprovalDialog from './MemoryApprovalDialog.vue';
 import MemoryGovernancePanels from './MemoryGovernancePanels.vue';
-import { memoryResolvedFromLabel, memorySourceTypeLabel } from './memoryLabels';
+import { memoryResolvedFromLabel, memoryScopeLabel, memoryScopeTagType, memorySourceTypeLabel } from './memoryLabels';
 import {
   MEMORY_SCOPES,
   type MemoryItem,
@@ -66,10 +66,10 @@ const statusOptions = computed(() => [
 ]);
 
 function scopeLabel(scope: MemoryScope | string): string {
-  return ({ personal: t('个人'), project: t('项目'), department: t('部门') } as Record<string, string>)[scope] || scope;
+  return memoryScopeLabel(scope);
 }
 function scopeTagType(scope: MemoryScope): 'default' | 'info' | 'warning' {
-  return scope === 'department' ? 'warning' : scope === 'project' ? 'info' : 'default';
+  return memoryScopeTagType(scope);
 }
 
 const metrics = computed(() => {

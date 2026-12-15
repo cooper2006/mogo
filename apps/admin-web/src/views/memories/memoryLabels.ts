@@ -21,6 +21,27 @@ export interface MemoryEnumLabel {
   tone: MgStatusTone;
 }
 
+
+/** 记忆范围枚举 → 展示文案（封闭三值；未知值原样回显）。 */
+const SCOPE_LABELS: Record<string, string> = {
+  personal: '个人',
+  project: '项目',
+  department: '部门',
+};
+
+/** 记忆范围（声明 `scope` / 解析后 `actual_scope`）→ 展示文案。 */
+export function memoryScopeLabel(value?: string | null): string {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '—';
+  const key = SCOPE_LABELS[raw];
+  return key ? t(key) : raw;
+}
+
+/** 记忆范围 → NTag 语义色档（部门橙 / 项目蓝 / 个人灰）。 */
+export function memoryScopeTagType(value?: string | null): 'default' | 'info' | 'warning' {
+  const raw = String(value ?? '').trim();
+  return raw === 'department' ? 'warning' : raw === 'project' ? 'info' : 'default';
+}
 /** 解析来源枚举 → 文案 + 色档（契约 §响应回显，无 legacy_alias）。 */
 const RESOLVED_FROM_LABELS: Record<string, { key: string; tone: MgStatusTone }> = {
   explicit: { key: '显式指定', tone: 'info' },

@@ -14,7 +14,7 @@ import {
   resolveProjectName,
   normalizeMemoryError,
 } from '@/api/memories';
-import { memoryResolvedFromLabel, memorySourceTypeLabel } from './memoryLabels';
+import { memoryResolvedFromLabel, memoryScopeLabel, memoryScopeTagType, memorySourceTypeLabel } from './memoryLabels';
 
 const props = defineProps<{ show: boolean; record: MemoryItem | null; projects: MemoryProjectView[] }>();
 const emit = defineEmits<{ 'update:show': [value: boolean] }>();
@@ -52,11 +52,11 @@ const provenanceRows = computed(() => Object.entries(detail.value?.provenance ||
         <n-descriptions :column="1" label-placement="left" bordered size="small">
           <n-descriptions-item :label="t('记忆 ID')">{{ detail.memory_id }}</n-descriptions-item>
           <n-descriptions-item :label="t('范围')">
-            <n-tag size="small" :bordered="false" :type="detail.scope === 'department' ? 'warning' : detail.scope === 'project' ? 'info' : 'default'">
-              {{ ({ personal: t('个人'), project: t('项目'), department: t('部门') } as Record<string, string>)[detail.scope] || detail.scope }}
+            <n-tag size="small" :bordered="false" :type="memoryScopeTagType(detail.scope)">
+              {{ memoryScopeLabel(detail.scope) }}
             </n-tag>
           </n-descriptions-item>
-          <n-descriptions-item :label="t('实际范围')">{{ detail.actual_scope || detail.scope }}</n-descriptions-item>
+          <n-descriptions-item :label="t('实际范围')">{{ memoryScopeLabel(detail.actual_scope || detail.scope) }}</n-descriptions-item>
           <n-descriptions-item :label="t('解析来源')">{{ memoryResolvedFromLabel(detail.resolved_from).label }}</n-descriptions-item>
           <n-descriptions-item :label="t('归属人')">{{ detail.owner_id || '-' }}</n-descriptions-item>
           <n-descriptions-item :label="t('项目')">

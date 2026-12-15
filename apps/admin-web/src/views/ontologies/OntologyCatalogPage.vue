@@ -17,6 +17,7 @@ import {
   type UserOntologyGrantSummary,
 } from '@/api/ontologies';
 import { fetchUsers, type DirectoryUserItem } from '@/api/directory';
+import { ontologyAccessModeLabel } from './ontologyLabels';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -140,7 +141,7 @@ const userSummaryColumns = computed<DataTableColumns<UserOntologyGrantSummary>>(
                   bordered: false,
                   type: grant.visible ? modeTagType(grant.accessMode) : 'default',
                 },
-                { default: () => `${grant.ontologyId} · ${grant.accessMode}` },
+                { default: () => `${grant.ontologyId} · ${ontologyAccessModeLabel(grant.accessMode)}` },
               ),
             ),
           )

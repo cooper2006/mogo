@@ -37,6 +37,7 @@ import { memoryLabelMessages } from './modules/memoryLabels';
 import { egressLabelMessages } from './modules/egressLabels';
 import { templateLabelMessages } from './modules/templateLabels';
 import { menuManageMessages } from './modules/menuManage';
+import { enumLabelMessages } from './modules/enumLabels';
 
 export type Locale = 'zh-CN' | 'en-US';
 export type MessageKey = keyof typeof messages;
@@ -79,6 +80,7 @@ export const messages = {
   ...modelGroupMessages,
   ...legacyMessages,
   ...adminUiMessages,
+  ...enumLabelMessages,
   // === 路由与侧边栏菜单 ===
   '工作台': { 'zh-CN': '工作台', 'en-US': 'Dashboard' },
   // 055 菜单管理
@@ -1583,8 +1585,8 @@ export const messages = {
   '档案每次创建或变更都会留存只读快照，可回看历史版本。': { 'zh-CN': '档案每次创建或变更都会留存只读快照，可回看历史版本。', 'en-US': 'A read-only snapshot is kept on every create or update, so you can review past versions.' },
   '版本记录（共 {count} 个）': { 'zh-CN': '版本记录（共 {count} 个）', 'en-US': 'Version history ({count})' },
   '暂无发布快照': { 'zh-CN': '暂无发布快照', 'en-US': 'No release snapshots yet' },
-  '发布': { 'zh-CN': '发布', 'en-US': 'Created' },
-  '变更': { 'zh-CN': '变更', 'en-US': 'Updated' },
+  '发布': { 'zh-CN': '发布', 'en-US': 'Publish' },
+  '变更': { 'zh-CN': '变更', 'en-US': 'Change' },
 
   // === 051 数字员工（B1 前端）===
   '数字员工': { 'zh-CN': '数字员工', 'en-US': 'Digital Employees' },

@@ -10,7 +10,7 @@
         <div class="drawer-scroll">
           <div v-for="record in selectedGroup?.records || []" :key="record.recordId" class="record-row">
           <div class="record-details">
-            <div class="record-meta"><time :datetime="record.createdAt">{{ displayTime(record.createdAt) }}</time><span>{{ t('offline.source') }} · {{ record.source }}</span><span v-if="record.version">{{ record.version }}</span></div>
+            <div class="record-meta"><time :datetime="record.createdAt">{{ displayTime(record.createdAt) }}</time><span>{{ t('offline.source') }} · {{ offlineSourceLabel(record.source) }}</span><span v-if="record.version">{{ record.version }}</span></div>
             <div v-if="declared(record).length" class="record-deps"><code v-for="item in declared(record)" :key="item">{{ item }}</code></div>
             <span v-else class="record-empty">{{ t('offline.noDeclared') }}</span>
           </div>
@@ -28,6 +28,7 @@ import { formatAdminDateTime } from '@/composables/adminTimezone'
 import { NIcon } from 'naive-ui'
 import { ChevronForwardOutline, CloudDownloadOutline } from '@vicons/ionicons5'
 import { t } from '@/composables/i18n'
+import { offlineSourceLabel } from './offlineSourceLabels'
 import type { OfflinePackageInventory } from '@/api/offline-packages'
 
 type Record = OfflinePackageInventory['collections'][number]

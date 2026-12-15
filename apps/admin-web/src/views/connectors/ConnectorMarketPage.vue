@@ -171,6 +171,7 @@ import { useLazyReveal } from '@/composables/useLazyReveal';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import { actionButton } from '@/utils/tableActions';
+import { connectorTestStatusLabel } from './connectorLabels';
 import { deleteTool } from '@/api/tools';
 import {
   fetchConnectorCatalog, fetchConnectorInstalls, installConnectorTemplate,
@@ -226,7 +227,7 @@ const installColumns = computed<DataTableColumns<ConnectorInstallDto>>(() => [
       { default: () => (row.status === 'active' ? t('启用') : t('停用')) },
     ),
   },
-  { title: t('最近测试'), key: 'lastTestStatus', width: 140, render: (row) => row.lastTestStatus || '—' },
+  { title: t('最近测试'), key: 'lastTestStatus', width: 140, render: (row) => connectorTestStatusLabel(row.lastTestStatus) },
   {
     title: t('安装时间'),
     key: 'installedAt',
