@@ -8,11 +8,11 @@ from typing import Literal
 
 from typing import Any
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 from app.security.service_token import ServiceTokenHeader
 
 from app.core.config import get_settings
-from app.core.tenant import resolve_tenant_id
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 from app.services.end_user_session import resolve_session_user
 
 
@@ -207,3 +207,14 @@ async def require_end_user_principal(
     )
     await _assert_end_user_scope(request, principal)
     return principal
+
+
+async def resolve_request_tenant(
+    request: Request,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> str:
+    """端点租户作用域：end_user 强制取自身租户，admin_service 取请求 tenantId。"""
+    if principal.kind == "end_user":
+        return resolve_tenant_id(principal.tenant_id)
+    claimed = request.query_params.get("tenantId") or request.query_params.get("tenant_id") or ""
+    return resolve_tenant_id(claimed)

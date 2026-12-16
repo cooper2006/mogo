@@ -30,7 +30,7 @@ from app.governance.position_policy import MongoEmployeePolicyResolver
 from app.services.skill_packages.readiness import attach_environment_status, environment_status
 from app.services.personal_knowledge.document_selection import validate_personal_workflow_documents
 from app.product.resource_access import filter_allowed_resource_ids
-from app.api.principal import ApiPrincipal, require_api_principal
+from app.api.principal import ApiPrincipal, require_api_principal, resolve_request_tenant
 from app.enterprise_capabilities.artifacts.references import require_owned_artifact
 
 import logging
@@ -1602,11 +1602,16 @@ async def generate_skill(
         skill_object_path = ""
         log_print(f"[skills] persist_skill_markdown failed: {exc}", flush=True)
     skill_id = uuid.uuid4().hex
+    effective_tenant = (
+        resolve_tenant_id(principal.tenant_id)
+        if principal.kind == "end_user"
+        else resolve_tenant_id(payload.tenant_id or "")
+    )
     created = await user_skill_service.create_skill(
         payload.user_id,
         {
             "id": skill_id,
-            "tenant_id": payload.tenant_id,
+            "tenant_id": effective_tenant,
             "name": payload.name,
             "description": payload.description,
             "summary": payload.summary,
@@ -1631,7 +1636,10 @@ async def generate_skill(
 
 
 @router.post("/skills/from_recording", response_model=ApiResponse)
-async def skill_from_recording(payload: SkillFromRecordingRequest) -> ApiResponse:
+async def skill_from_recording(
+    payload: SkillFromRecordingRequest,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> ApiResponse:
     """Persist a recorded browser trajectory as a composite_task skill.
 
     The agent's recorder emits semantic events while the user walks
@@ -1667,11 +1675,16 @@ async def skill_from_recording(payload: SkillFromRecordingRequest) -> ApiRespons
         log_print(f"[skills] persist_skill_markdown failed: {exc}", flush=True)
 
     skill_id = uuid.uuid4().hex
+    effective_tenant = (
+        resolve_tenant_id(principal.tenant_id)
+        if principal.kind == "end_user"
+        else resolve_tenant_id(payload.tenant_id or "")
+    )
     created = await user_skill_service.create_skill(
         payload.user_id,
         {
             "id": skill_id,
-            "tenant_id": payload.tenant_id,
+            "tenant_id": effective_tenant,
             "name": payload.name,
             "description": payload.description or "",
             "summary": payload.description or "",
@@ -1713,7 +1726,7 @@ async def enrich_skill_draft(payload: SkillEnrichRequest) -> ApiResponse:
 async def enrich_writing_style(
     payload: Dict[str, Any],
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     name = str(payload.get("name") or "").strip()
     if not name:
@@ -1989,7 +2002,7 @@ async def generate_script_plugin(payload: ScriptPluginGenerateRequest) -> ApiRes
 @router.get("/skills", response_model=ApiResponse)
 async def list_skills(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     from app.services.skill_sharing.legacy_migration import legacy_skill_share_migration
     await legacy_skill_share_migration.migrate_owned(tenant_id=tenant_id, owner_user_id=user_id)
@@ -2003,7 +2016,7 @@ async def list_skills(
 @router.get("/skills/selectable", response_model=ApiResponse)
 async def list_selectable_skills(
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
     scope: str = Query("all"),
     keyword: str = Query(""),
     cursor: Optional[str] = Query(None),
@@ -2093,7 +2106,7 @@ async def list_selectable_skills(
 async def create_admin_shape_skill(
     payload: AdminShapeSkillPayload,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     created = await user_skill_service.create_skill(
@@ -2117,7 +2130,7 @@ async def create_admin_shape_skill(
 async def get_skill(
     skill_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     skill = await user_skill_service.get_skill(user_id, skill_id, tenant_id=resolved_tenant_id)
@@ -2131,7 +2144,7 @@ async def update_skill(
     skill_id: str,
     payload: AdminShapeSkillPayload,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     updates = _admin_shape_payload_to_user_payload(payload, user_id=user_id, tenant_id=resolved_tenant_id)
@@ -2158,7 +2171,7 @@ async def set_skill_enabled(
     skill_id: str,
     payload: SkillEnabledPayload,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     resolved_tenant_id = tenant_id
     current = await user_skill_service.get_skill(user_id, skill_id, tenant_id=resolved_tenant_id)
@@ -2180,7 +2193,7 @@ async def set_skill_enabled(
 async def delete_skill(
     skill_id: str,
     user_id: str = Query(..., alias="userId"),
-    tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
+    tenant_id: str = Depends(resolve_request_tenant),
 ) -> ApiResponse:
     ok = await user_skill_service.delete_skill(user_id, skill_id, tenant_id=tenant_id)
     if not ok:

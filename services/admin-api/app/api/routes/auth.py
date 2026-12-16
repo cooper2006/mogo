@@ -118,27 +118,29 @@ _LOGIN_FAIL_WINDOW_SECONDS = 300  # 5-minute sliding window
 _LOGIN_MAX_FAILURES = 5  # max failures before lock
 
 
-def _login_rate_limit_key(request: Request) -> str:
-    """Build a rate-limit key from client IP.
-
-    QF-358: only trust ``X-Forwarded-For`` if the request comes from a
-    known proxy (127.0.0.1 / ::1).  Otherwise use the direct connection IP
-    to prevent header-spoofing bypass.
-    """
+def _rate_limit_ip(request: Request, prefix: str) -> str:
     direct_ip = request.client.host if request.client else "unknown"
-    # Only trust forwarding headers from loopback proxies.
+    # QF-358: only trust forwarding headers from loopback proxies.
     if direct_ip in ("127.0.0.1", "::1"):
         real_ip = request.headers.get("x-real-ip", "").strip()
         if real_ip:
-            return f"login:{real_ip}"
+            return f"{prefix}:{real_ip}"
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
             # The rightmost hop is appended by our own proxy; earlier entries
             # are client-supplied and spoofable.
             trusted_ip = forwarded.split(",")[-1].strip()
             if trusted_ip:
-                return f"login:{trusted_ip}"
-    return f"login:{direct_ip}"
+                return f"{prefix}:{trusted_ip}"
+    return f"{prefix}:{direct_ip}"
+
+
+def _login_rate_limit_key(request: Request) -> str:
+    return _rate_limit_ip(request, "login")
+
+
+def _recovery_rate_limit_key(request: Request) -> str:
+    return _rate_limit_ip(request, "password_recovery")
 
 
 def _check_login_rate_limit(key: str) -> None:
@@ -751,19 +753,17 @@ async def change_my_password(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=strength_error)
 
     tenant_id = str(current_user["tenant_id"])
+    username = str(current_user["username"])
     # 022 T021：自助改密成功即视为已完成强制改密，清除标记。
     await set_account_password(
-        str(current_user["username"]), payload.newPassword, tenant_id,
+        username, payload.newPassword, tenant_id,
         must_change_password=False,
     )
 
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.replace("Bearer ", "", 1).strip()
-        decoded = decode_access_token(token)
-        subject = decoded.get("sub") or {}
-        session_id = subject.get("session_id")
-        if session_id:
-            await revoke_session(str(session_id))
+    # 改密后撤销该账号的全部会话与刷新令牌，而非仅当前会话。
+    db = get_db()
+    await db["admin_sessions"].delete_many({"tenant_id": tenant_id, "username": username})
+    await db[REFRESH_TOKEN_COLLECTION].delete_many({"tenant_id": tenant_id, "username": username})
     return {"success": True}
 
 
@@ -1445,13 +1445,16 @@ async def revoke_session_endpoint(
 
 
 @router.post("/recover/request")
-async def request_recovery(payload: RecoveryRequest) -> dict[str, object]:
+async def request_recovery(payload: RecoveryRequest, request: Request) -> dict[str, object]:
     """QF-357/363: Request password recovery.
 
     Always returns the same response regardless of whether the account exists,
     to prevent account enumeration. The recovery token is sent via email/SMS
     (mocked here — in production, wire up an email service).
     """
+    rate_limit_key = _recovery_rate_limit_key(request)
+    _check_login_rate_limit(rate_limit_key)
+    _record_login_failure(rate_limit_key)
     username = payload.username.strip()
     tenant_id = payload.tenantId.strip() or "default"
 
@@ -1487,15 +1490,18 @@ async def request_recovery(payload: RecoveryRequest) -> dict[str, object]:
 
 
 @router.post("/recover/reset")
-async def reset_with_recovery(payload: RecoveryResetRequest) -> dict[str, bool]:
+async def reset_with_recovery(payload: RecoveryResetRequest, request: Request) -> dict[str, bool]:
     """QF-360/361: Reset password using a recovery token.
 
     - Token must be high-entropy, one-time, and short-lived.
     - After successful reset, the token is immediately invalidated.
     - All sessions for the account are revoked.
     """
+    rate_limit_key = _recovery_rate_limit_key(request)
+    _check_login_rate_limit(rate_limit_key)
     token = payload.token.strip()
     if not token or len(token) < 20:
+        _record_login_failure(rate_limit_key)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token")
 
     token_hash = hash_recovery_token(token)
@@ -1511,6 +1517,7 @@ async def reset_with_recovery(payload: RecoveryResetRequest) -> dict[str, bool]:
     if matched is None and isinstance(claimed, dict):
         matched = claimed.get("matched_count")
     if matched != 1:
+        _record_login_failure(rate_limit_key)
         # QF-361: token expired or already used.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期或已被使用")
     doc = await db[RECOVERY_TOKEN_COLLECTION].find_one({"token_hash": token_hash})
@@ -1547,5 +1554,6 @@ async def reset_with_recovery(payload: RecoveryResetRequest) -> dict[str, bool]:
     # Revoke all sessions for this account.
     await db["admin_sessions"].delete_many({"tenant_id": tenant_id, "username": username})
     await db[REFRESH_TOKEN_COLLECTION].delete_many({"tenant_id": tenant_id, "username": username})
+    get_default_limiter().record_success(rate_limit_key)
 
     return {"success": True}

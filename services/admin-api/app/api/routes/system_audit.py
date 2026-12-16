@@ -27,7 +27,8 @@ async def audit_overview(current_user: dict = Depends(get_current_admin_user)) -
 async def audit_logs(
     current_user: dict = Depends(get_current_admin_user),
     category: str = Query(default="management", pattern=r"^(management|agent|legacy)$"),
-    page: int = Query(default=1, ge=1),
+    # agent/legacy 查询按 page*pageSize 拉取后合并排序，限制页深度避免深分页放大内存。
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
     keyword: str = Query(default="", max_length=200),
     result: str = Query(default="", pattern=r"^(|success|failed)$"),

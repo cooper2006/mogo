@@ -25,6 +25,13 @@ from app.api.principal import ApiPrincipal, require_api_principal
 router = APIRouter(dependencies=[Depends(require_api_principal)])
 
 
+def _scoped_tenant(requested: str, principal: ApiPrincipal) -> str:
+    """end_user 只能访问自身租户；admin_service 可用请求指定的租户。"""
+    if principal.kind == "end_user":
+        return resolve_tenant_id(principal.tenant_id)
+    return resolve_tenant_id(requested)
+
+
 class ModelTestPayload(BaseModel):
     prompt: str = Field(default="请用一句话回复当前模型连接测试。", max_length=500)
     tenant_id: str = Field(default=DEFAULT_TENANT_ID)
@@ -40,8 +47,9 @@ class ImageModelTestPayload(BaseModel):
 async def available_models(
     tenant_id: str = Query(default=DEFAULT_TENANT_ID),
     capability: str = Query(default="chat"),
+    principal: ApiPrincipal = Depends(require_api_principal),
 ) -> dict[str, Any]:
-    resolved_tenant_id = resolve_tenant_id(tenant_id)
+    resolved_tenant_id = _scoped_tenant(tenant_id, principal)
     token = str(capability or "chat").strip() or "chat"
     if token == "chat":
         options = await list_chat_model_options(resolved_tenant_id)
@@ -51,14 +59,21 @@ async def available_models(
 
 
 @router.get("/models/images/available")
-async def available_image_models(tenant_id: str = Query(default=DEFAULT_TENANT_ID)) -> dict[str, Any]:
-    options = await list_image_model_options(resolve_tenant_id(tenant_id))
+async def available_image_models(
+    tenant_id: str = Query(default=DEFAULT_TENANT_ID),
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> dict[str, Any]:
+    options = await list_image_model_options(_scoped_tenant(tenant_id, principal))
     return {"code": 0, "data": options}
 
 
 @router.post("/models/{model_id}/test/stream")
-async def stream_model_test(model_id: str, payload: Optional[ModelTestPayload] = None) -> StreamingResponse:
-    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
+async def stream_model_test(
+    model_id: str,
+    payload: Optional[ModelTestPayload] = None,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> StreamingResponse:
+    tenant_id = _scoped_tenant(payload.tenant_id if payload else "", principal)
     prompt = (payload.prompt if payload else "") or "请用一句话回复当前模型连接测试。"
 
     async def event_stream():
@@ -102,8 +117,12 @@ async def stream_model_test(model_id: str, payload: Optional[ModelTestPayload] =
 
 
 @router.post("/models/{model_id}/test")
-async def model_test(model_id: str, payload: Optional[ModelTestPayload] = None) -> dict[str, Any]:
-    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
+async def model_test(
+    model_id: str,
+    payload: Optional[ModelTestPayload] = None,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> dict[str, Any]:
+    tenant_id = _scoped_tenant(payload.tenant_id if payload else "", principal)
     prompt = (payload.prompt if payload else "") or "请用一句话回复当前模型连接测试。"
     try:
         client = await get_llm_client_by_model_id(
@@ -133,8 +152,12 @@ async def model_test(model_id: str, payload: Optional[ModelTestPayload] = None) 
 
 
 @router.post("/models/{model_id}/test-image")
-async def image_model_test(model_id: str, payload: Optional[ImageModelTestPayload] = None) -> dict[str, Any]:
-    tenant_id = resolve_tenant_id(payload.tenant_id if payload else "")
+async def image_model_test(
+    model_id: str,
+    payload: Optional[ImageModelTestPayload] = None,
+    principal: ApiPrincipal = Depends(require_api_principal),
+) -> dict[str, Any]:
+    tenant_id = _scoped_tenant(payload.tenant_id if payload else "", principal)
     prompt = (payload.prompt if payload else "") or "生成一张简洁的科技感封面背景，不要文字。"
     size = (payload.size if payload else None) or None
     try:

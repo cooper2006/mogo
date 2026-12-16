@@ -361,7 +361,7 @@ async def test_tool(tool_id: str, request: Request, response: Response, current_
     payload = await request.json()
     await _enforce_gate(str(tool_id), tenant_id, current_user, payload)
     timeout = _config_timeout_seconds(_safe_dict((doc or {}).get("config")))
-    result = _backend_data(_request_backend("POST", f"/{tool_id}/test", tenant_id, payload, timeout=timeout))
+    result = _backend_data(_request_backend("POST", f"/{urllib.parse.quote(str(tool_id), safe='')}/test", tenant_id, payload, timeout=timeout))
     response.headers["X-MOGO-Operation-Result"] = "success" if _operation_succeeded(result) else "failed"
     return result
 
@@ -451,7 +451,7 @@ async def discover_tool(tool_id: str, current_user: dict = Depends(get_current_a
     db = get_db()
     if not await db.external_tools.find_one(organization_tool_query(tenant_id, _id=str(tool_id)), {"_id": 1}):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="企业工具连接不存在")
-    return _backend_data(_request_backend("POST", f"/{tool_id}/discover", tenant_id, {}))
+    return _backend_data(_request_backend("POST", f"/{urllib.parse.quote(str(tool_id), safe='')}/discover", tenant_id, {}))
 
 
 @router.post("/generate-description")

@@ -11,7 +11,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_current_admin_user
+from app.api.operations_access import get_system_operator
 from app.core.http_limits import read_bounded
 
 
@@ -57,12 +57,12 @@ def _status() -> dict:
 
 
 @router.get("/status")
-async def get_status(_admin=Depends(get_current_admin_user)) -> dict:
+async def get_status(_operator=Depends(get_system_operator)) -> dict:
     return await asyncio.to_thread(_status)
 
 
 @router.put("/settings")
-async def update_settings(body: UpdateQueueRequest, _admin=Depends(get_current_admin_user)) -> dict:
+async def update_settings(body: UpdateQueueRequest, _operator=Depends(get_system_operator)) -> dict:
     try:
         return await asyncio.to_thread(_manager_request, "PUT", "/v1/settings", body.model_dump())
     except (OSError, urllib.error.URLError, RuntimeError, ValueError) as exc:

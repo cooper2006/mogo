@@ -100,14 +100,14 @@ async def upload_plugin(file: UploadFile = File(...), admin=Depends(get_current_
 
 @router.post("/{plugin_id}/verify")
 async def verify_plugin(plugin_id: str, admin=Depends(get_current_admin_user)):
-    return await asyncio.to_thread(_forward, "POST", f"/{plugin_id}/verify", str(admin["tenant_id"]))
+    return await asyncio.to_thread(_forward, "POST", f"/{urllib.parse.quote(plugin_id, safe='')}/verify", str(admin["tenant_id"]))
 
 
 @router.patch("/{plugin_id}/enabled")
 async def set_enabled(plugin_id: str, body: EnabledRequest, admin=Depends(get_current_admin_user)):
-    return await asyncio.to_thread(_forward, "PATCH", f"/{plugin_id}/enabled", str(admin["tenant_id"]), body.model_dump())
+    return await asyncio.to_thread(_forward, "PATCH", f"/{urllib.parse.quote(plugin_id, safe='')}/enabled", str(admin["tenant_id"]), body.model_dump())
 
 
 @router.delete("/{plugin_id}")
 async def remove_plugin(plugin_id: str, admin=Depends(get_current_admin_user)):
-    return await asyncio.to_thread(_forward, "DELETE", f"/{plugin_id}", str(admin["tenant_id"]))
+    return await asyncio.to_thread(_forward, "DELETE", f"/{urllib.parse.quote(plugin_id, safe='')}", str(admin["tenant_id"]))

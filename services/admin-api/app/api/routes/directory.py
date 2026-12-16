@@ -839,6 +839,19 @@ async def create_org_invite_link(
     }
 
 
+async def _claim_invite(db: Any, invite: dict[str, Any]) -> None:
+    """原子占用邀请，防止同一链接并发注册多个账号。"""
+    claimed = await db[USER_INVITE_COLLECTION].update_one(
+        {"_id": invite["_id"], "status": "active"},
+        {"$set": {"status": "used", "used_at": _now(), "updated_at": _now()}},
+    )
+    matched = getattr(claimed, "matched_count", None)
+    if matched is None and isinstance(claimed, dict):
+        matched = claimed.get("matched_count")
+    if matched != 1:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="邀请链接不存在或已失效")
+
+
 async def _find_active_invite(token: str) -> dict[str, Any]:
     db = get_db()
     invite = await db[USER_INVITE_COLLECTION].find_one({"token": token, "status": "active"})
@@ -938,6 +951,7 @@ async def accept_invite_link(token: str, payload: InviteAcceptPayload) -> dict[s
             if root_dep is None:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="企业部门初始化异常，请联系管理员")
             primary_department_id = str(root_dep["_id"])
+        await _claim_invite(db, invite)
         now = _now()
         create_doc = {
             "tenant_id": tenant_id,
@@ -962,6 +976,7 @@ async def accept_invite_link(token: str, payload: InviteAcceptPayload) -> dict[s
         user_id = str(result.inserted_id)
         await _upsert_user_relations(tenant_id, user_id, primary_department_id, [primary_department_id])
     else:
+        await _claim_invite(db, invite)
         await db[USER_COLLECTION].update_one(
             {"_id": user_oid, "tenant_id": tenant_id},
             {
@@ -977,10 +992,6 @@ async def accept_invite_link(token: str, payload: InviteAcceptPayload) -> dict[s
                 }
             },
         )
-    await db[USER_INVITE_COLLECTION].update_one(
-        {"_id": invite["_id"]},
-        {"$set": {"status": "used", "used_at": _now(), "updated_at": _now()}},
-    )
     await role_service.repository.replace_user_roles(tenant_id, user_id, invite_role_ids, invite_primary_role_id, actor="invite")
     await role_service.repository.audit(
         tenant_id,
