@@ -4,6 +4,8 @@ import json
 import urllib.request
 from typing import Any
 
+from app.common.http_limits import open_no_redirect_url, read_bounded
+
 
 def post_callback(callback_url: str, callback_token: str, payload: dict[str, Any]) -> None:
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -17,5 +19,5 @@ def post_callback(callback_url: str, callback_token: str, payload: dict[str, Any
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        response.read()
+    with open_no_redirect_url(request, timeout=30) as response:
+        read_bounded(response)

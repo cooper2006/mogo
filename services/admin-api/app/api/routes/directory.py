@@ -775,7 +775,7 @@ async def enable_user(user_id: str, current_user: dict = Depends(get_current_adm
     exists = await db[USER_COLLECTION].find_one({"_id": user_oid, "tenant_id": tenant_id})
     if exists is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
-    await db[USER_COLLECTION].update_one({"_id": user_oid}, {"$set": {"status": "active", "updated_at": _now()}})
+    await db[USER_COLLECTION].update_one({"_id": user_oid, "tenant_id": tenant_id}, {"$set": {"status": "active", "updated_at": _now()}})
     await _write_audit(tenant_id, str(current_user.get("username", "")), "enable", "user", user_id, {})
     return {"success": True}
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import hashlib
 import shutil
@@ -13,6 +14,7 @@ from typing import Iterator
 from uuid import uuid4
 
 import httpx
+from app.core.http_limits import read_bounded_bytes
 from app.core.sandbox_env import sandbox_env
 
 
@@ -82,18 +84,21 @@ def run_script_job(
     if skill_digest:
         ((work_dir.parent if task_id else work_dir) / "skill-digest").write_text(skill_digest, encoding="ascii")
     with httpx.Client(timeout=timeout_seconds + 30, trust_env=False) as client:
-        response = client.post(
+        with client.stream(
+            "POST",
             f"{url}/v1/script-task-calls" if task_id else f"{url}/v1/script-jobs",
             json={"task_id": task_key(task_id), "call_id": call_id} if task_id else {"job_id": work_dir.name},
             headers={"Authorization": f"Bearer {token}"},
-        )
-        if response.is_error:
-            try:
-                detail = str(response.json().get("detail") or "Sandbox job was rejected")
-            except ValueError:
-                detail = "Sandbox job was rejected"
-            raise RuntimeError(detail)
-        payload = response.json()
+        ) as response:
+            is_error = response.is_error
+            raw = read_bounded_bytes(response)
+    if is_error:
+        try:
+            detail = str(json.loads(raw.decode("utf-8")).get("detail") or "Sandbox job was rejected")
+        except (ValueError, AttributeError):
+            detail = "Sandbox job was rejected"
+        raise RuntimeError(detail)
+    payload = json.loads(raw.decode("utf-8"))
     completed = subprocess.CompletedProcess(
         args=["sandbox-script-job", work_dir.name],
         returncode=int(payload["exit_code"]),

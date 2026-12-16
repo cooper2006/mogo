@@ -8,6 +8,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
 from app.core.config import settings
 from app.services.model_center_runtime import ModelCenterConfigError, resolve_model_instance
 
@@ -260,12 +261,12 @@ def _open_json_with_retry(request: urllib.request.Request, *, timeout: int) -> d
     last_exc: Exception | None = None
     for attempt in range(attempts):
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                raw = response.read().decode("utf-8")
+            with open_no_redirect_url(request, timeout=timeout) as response:
+                raw = read_bounded(response).decode("utf-8", errors="replace")
                 body = json.loads(raw) if raw else {}
                 return body if isinstance(body, dict) else {}
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
+            detail = read_error_detail(exc)
             raise EmbeddingProviderError(f"Embedding 请求失败: HTTP {exc.code} {detail[:500]}") from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, TimeoutError):

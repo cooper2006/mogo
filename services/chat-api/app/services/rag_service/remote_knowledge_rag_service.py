@@ -1,6 +1,7 @@
 from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
+import json
 import uuid
 import os
 from typing import Any, Dict, List, Optional
@@ -8,6 +9,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_bytes_async
 
 
 def _truncate(text: str, max_chars: int = 1200) -> str:
@@ -180,9 +182,10 @@ class RemoteKnowledgeRAGService:
         timeout = float(getattr(settings, "KNOWLEDGE_CANDIDATES_TIMEOUT_SECONDS", 20.0) or 20.0)
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(api_url, json=payload)
-                resp.raise_for_status()
-                raw = resp.json()
+                async with client.stream("POST", api_url, json=payload) as resp:
+                    resp.raise_for_status()
+                    raw = await read_bounded_bytes_async(resp)
+                raw = json.loads(raw.decode("utf-8")) if raw else {}
         except Exception as exc:
             log_print(
                 "[services.rag_service.remote_knowledge_rag_service] "

@@ -30,7 +30,7 @@ class SkillHubClient:
             params["version"] = coordinate.version
         timeout = httpx.Timeout(self._timeout, connect=min(10.0, self._timeout))
         try:
-            async with self._client_factory(timeout=timeout, follow_redirects=True) as client:
+            async with self._client_factory(timeout=timeout, follow_redirects=False) as client:
                 async with client.stream(
                     "GET", f"{self._base_url}/api/v1/download", params=params,
                 ) as response:
@@ -69,6 +69,8 @@ class SkillHubClient:
     def _raise_for_status(response: httpx.Response, coordinate: SkillHubCoordinate) -> None:
         status = response.status_code
         if status < 400:
+            if status >= 300:
+                raise SkillHubError("skillhub_unavailable", "SkillHub redirect was refused", status=status)
             return
         if status == 404:
             raise SkillHubError(

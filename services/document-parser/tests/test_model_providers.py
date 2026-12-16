@@ -86,7 +86,7 @@ class ModelProviderTests(TestCase):
             "modelName": "embedding-model",
         }
         with patch(
-            "app.services.embedding_provider.urllib.request.urlopen",
+            "app.services.embedding_provider.open_no_redirect_url",
             return_value=_Response('{"data":[{"index":0,"embedding":[0.1,0.2]}]}'),
         ) as request:
             result = _model_center_embed_texts(["hello"], runtime=runtime, batch_size=32, timeout=10)
@@ -115,7 +115,7 @@ class ModelProviderTests(TestCase):
             data = [{"index": index, "embedding": [float(index)]} for index in range(size)]
             return _Response(json.dumps({"data": data}))
 
-        with patch("app.services.embedding_provider.urllib.request.urlopen", side_effect=open_url):
+        with patch("app.services.embedding_provider.open_no_redirect_url", side_effect=open_url):
             result = _model_center_embed_texts(
                 [f"chunk-{index}" for index in range(29)], runtime=runtime, batch_size=32, timeout=10
             )
@@ -136,7 +136,7 @@ class ModelProviderTests(TestCase):
         with (
             patch("app.services.reranker_provider.resolve_model_instance", return_value=runtime),
             patch(
-                "app.services.reranker_provider.urllib.request.urlopen",
+                "app.services.reranker_provider.open_no_redirect_url",
                 return_value=_Response('{"output":{"results":[{"index":1,"relevance_score":0.9}]}}'),
             ) as request,
         ):
@@ -183,7 +183,7 @@ class ModelProviderTests(TestCase):
             data = [{"index": index, "embedding": [float(index)]} for index in range(size)]
             return _Response(json.dumps({"data": data}))
 
-        with patch("app.services.embedding_provider.urllib.request.urlopen", side_effect=open_url):
+        with patch("app.services.embedding_provider.open_no_redirect_url", side_effect=open_url):
             result = _model_center_embed_texts(
                 [f"chunk-{index}" for index in range(9)],
                 runtime=runtime,
@@ -214,7 +214,7 @@ class ModelProviderTests(TestCase):
             data = [{"index": index, "embedding": [float(index)]} for index in range(size)]
             return _Response(json.dumps({"data": data}))
 
-        with patch("app.services.embedding_provider.urllib.request.urlopen", side_effect=open_url):
+        with patch("app.services.embedding_provider.open_no_redirect_url", side_effect=open_url):
             long_result = _model_center_embed_texts(
                 ["a" * 5000, "b" * 5000, "c" * 5000],
                 runtime=runtime,

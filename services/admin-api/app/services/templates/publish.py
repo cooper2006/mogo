@@ -90,9 +90,9 @@ async def _validate_employee_refs(template: AssetTemplate) -> dict[str, Any]:
     refs["knowledge"] = list(knowledge_ids)
 
     for tool_id in tool_ids:
-        row = await db["external_tools"].find_one({"tool_id": str(tool_id)})
+        row = await db["external_tools"].find_one({"tool_id": str(tool_id), "tenant_id": template.tenant_id})
         if row is None:
-            row = await db["external_tools"].find_one({"_id": str(tool_id)})
+            row = await db["external_tools"].find_one({"_id": str(tool_id), "tenant_id": template.tenant_id})
         if row is None:
             raise PublishBlocked(f"引用的工具不存在或已下线：{tool_id}", detail={"ref": "tool", "key": str(tool_id)})
     for skill_id in skill_ids:

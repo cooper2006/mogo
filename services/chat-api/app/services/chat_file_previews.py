@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import json
 import uuid
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.http_limits import read_bounded_bytes_async
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.turn_cancellation import member_conversation
 from app.utils.object_storage import ObjectStorageClient
@@ -143,12 +145,14 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
     )
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(
+            async with client.stream(
+                "POST",
                 f"{settings.DOCUMENT_PROCESSING_BASE_URL.rstrip('/')}/api/v1/jobs/preview-convert",
                 json=payload, headers={"Authorization": f"Bearer {settings.DOCUMENT_PROCESSING_SERVICE_TOKEN}"},
-            )
-            response.raise_for_status()
-            job_id = str(response.json().get("jobId") or "")
+            ) as response:
+                response.raise_for_status()
+                raw = await read_bounded_bytes_async(response)
+            job_id = str((json.loads(raw.decode("utf-8")) if raw else {}).get("jobId") or "")
             if not job_id:
                 raise ValueError("Conversion job ID missing")
         await db.chat_file_previews.update_one(

@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
 from app.core.config import settings
 from app.services.model_center_runtime import ModelCenterConfigError, resolve_model_instance
 
@@ -67,8 +68,8 @@ def _dashscope_rerank(query: str, candidates: list[dict[str, Any]], config: dict
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8") or "{}")
+        with open_no_redirect_url(request, timeout=timeout) as response:
+            body = json.loads(read_bounded(response).decode("utf-8", errors="replace") or "{}")
     except urllib.error.URLError as exc:
         raise RerankerError(f"DashScope rerank 调用失败: {exc}") from exc
     return _merge_results(candidates, _extract_results(body), top_n=top_n, threshold=threshold)
@@ -109,10 +110,10 @@ def _model_center_rerank(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8") or "{}")
+        with open_no_redirect_url(request, timeout=timeout) as response:
+            body = json.loads(read_bounded(response).decode("utf-8", errors="replace") or "{}")
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_error_detail(exc)
         raise RerankerError(f"Rerank 请求失败: HTTP {exc.code} {detail[:500]}") from exc
     except urllib.error.URLError as exc:
         raise RerankerError(f"Rerank 调用失败: {exc}") from exc

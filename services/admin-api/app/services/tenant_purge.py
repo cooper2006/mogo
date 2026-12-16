@@ -25,6 +25,8 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.http_limits import read_bounded
+from app.services.outbound_url import open_no_redirect_url
 from app.services.tenant_registry import TENANT_COLLECTION
 
 logger = logging.getLogger(__name__)
@@ -644,8 +646,8 @@ async def _phase_vectors(tenant_id: str) -> None:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=30.0) as response:  # noqa: S310
-                response.read()
+            with open_no_redirect_url(request, timeout=30.0) as response:
+                read_bounded(response)
         except Exception as exc:
             logger.warning(
                 "purge %s: vector delete failed for document %s: %s",

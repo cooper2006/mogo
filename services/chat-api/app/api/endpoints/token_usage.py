@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from app.api.endpoints.auth import _resolve_session_user
@@ -32,9 +32,11 @@ async def list_token_usage(
 ) -> ApiResponse:
     resolved = await _resolve_session_user(authorization)
     current_user_id = str(resolved["user"].get("_id") or "")
+    if not current_user_id:
+        raise HTTPException(status_code=401, detail="Authenticated user identity is missing")
     scoped_tenant_id = _identity_tenant(resolved)
     data = await token_usage_service.list_logs(
-        user_id=current_user_id or str(user_id or ""),
+        user_id=current_user_id,
         tenant_id=scoped_tenant_id,
         offset=offset,
         limit=limit,
