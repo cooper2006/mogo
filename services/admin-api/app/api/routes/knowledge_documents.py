@@ -454,14 +454,21 @@ def _stream_file(fileobj: Any) -> Iterator[bytes]:
             close()
 
 
+MAX_JSON_STORAGE_BYTES = 8 * 1024 * 1024
+
+
 def _read_json_storage(storage_type: str, storage_key: str) -> dict[str, Any]:
     storage = get_storage_service(storage_type)
     with storage.open_file(storage_key) as fileobj:
-        raw = fileobj.read()
+        raw = fileobj.read(MAX_JSON_STORAGE_BYTES + 1)
     if isinstance(raw, bytes):
+        if len(raw) > MAX_JSON_STORAGE_BYTES:
+            raise HTTPException(status_code=413, detail="文档元数据过大")
         text = raw.decode("utf-8")
     else:
         text = str(raw)
+        if len(text) > MAX_JSON_STORAGE_BYTES:
+            raise HTTPException(status_code=413, detail="文档元数据过大")
     parsed = json.loads(text)
     return parsed if isinstance(parsed, dict) else {}
 
@@ -817,7 +824,7 @@ async def upload_document(
                     break
                 size += len(chunk)
                 if size > max_bytes:
-                    raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="文件超过大小限制")
+                    raise HTTPException(status_code=413, detail="文件超过大小限制")
                 checksum.update(chunk)
                 temp.write(chunk)
                 # QF-416: Sniff a header prefix for content-type validation.

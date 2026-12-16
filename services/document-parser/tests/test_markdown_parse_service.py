@@ -4,6 +4,8 @@ from io import BytesIO
 from pathlib import Path
 import sys
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.domain.jobs import ParseMarkdownRequest
@@ -91,3 +93,18 @@ def test_parse_markdown_sync_can_read_source_url_without_storage(monkeypatch) ->
     )
 
     assert result["markdown"] == "从 URL 解析"
+
+
+def test_copy_source_to_path_rejects_oversized_download(monkeypatch) -> None:
+    monkeypatch.setattr(markdown_parse_service, "MAX_SOURCE_BYTES", 4)
+    monkeypatch.setattr(markdown_parse_service, "get_storage_adapter", lambda storage_type: _FakeStorage())
+    request = ParseMarkdownRequest(
+        source={
+            "storageType": "oss",
+            "storageKey": "uploads/sample.pdf",
+            "filename": "sample.pdf",
+            "mimeType": "application/pdf",
+        }
+    )
+    with pytest.raises(ValueError, match="size limit"):
+        markdown_parse_service._copy_source_to_path(request, Path("/tmp/mogo-test-source"))

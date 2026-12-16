@@ -10,6 +10,8 @@ import urllib.request
 
 from fastapi import HTTPException
 
+from app.core.http_limits import read_bounded
+
 
 def _request(digest: str, record_id: str = "") -> dict:
     if not re.fullmatch(r"[0-9a-f]{64}", digest) or (record_id and not re.fullmatch(r"[0-9a-f]{32}", record_id)):
@@ -26,7 +28,7 @@ def _request(digest: str, record_id: str = "") -> dict:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(request, timeout=10) as response:
-            return json.load(response)
+            return json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             raise HTTPException(status_code=404, detail="preparation_record_not_found") from exc

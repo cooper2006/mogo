@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
 
+MAX_SOURCE_BYTES = 512 * 1024 * 1024
+
 from app.domain.jobs import ParseMarkdownRequest
 from app.integrations.storage import get_storage_adapter
 from app.services.document_parsing_service import (
@@ -15,25 +17,31 @@ from app.services.document_parsing_service import (
 )
 
 
+def _write_bounded(reader, output, content_length: str | None = None) -> None:
+    if content_length and content_length.isdigit() and int(content_length) > MAX_SOURCE_BYTES:
+        raise ValueError("source document exceeds size limit")
+    total = 0
+    while True:
+        chunk = reader.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_SOURCE_BYTES:
+            raise ValueError("source document exceeds size limit")
+        output.write(chunk)
+
+
 def _copy_source_to_path(request: ParseMarkdownRequest, source_path: Path) -> None:
     source_url = str(request.sourceUrl or "").strip()
     if source_url.startswith(("http://", "https://")):
         http_request = Request(source_url, headers={"User-Agent": "MOGO-DocumentParser/1.0"})
         with urlopen(http_request, timeout=60) as response, source_path.open("wb") as output:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                output.write(chunk)
+            _write_bounded(response, output, getattr(response, "headers", {}).get("Content-Length"))
         return
 
     source_storage = get_storage_adapter(request.source.storageType)
     with source_storage.open_file(request.source.storageKey) as source, source_path.open("wb") as output:
-        while True:
-            chunk = source.read(1024 * 1024)
-            if not chunk:
-                break
-            output.write(chunk)
+        _write_bounded(source, output)
 
 
 def parse_markdown_sync(request: ParseMarkdownRequest) -> dict[str, Any]:

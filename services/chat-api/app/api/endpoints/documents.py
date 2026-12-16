@@ -357,10 +357,16 @@ async def fetch_document(
         except Exception as exc:
             log_print(f"[documents] JSON URL refresh failed: {exc}", flush=True)
 
+    from app.services.knowledge_preview_stream import safe_inline_type
+
+    content_type, inline = safe_inline_type(content_type, object_path)
     return StreamingResponse(
         iter([content_bytes]),
         media_type=content_type,
-        headers={"Content-Disposition": "inline"},
+        headers={
+            "Content-Disposition": "inline" if inline else "attachment",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -397,5 +403,12 @@ async def get_stored_file(
     file_path = uploader.local_file_path(path)
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
-    media_type = uploader.guess_content_type(path)
-    return FileResponse(file_path, media_type=media_type)
+    from app.services.knowledge_preview_stream import safe_inline_type
+
+    media_type, inline = safe_inline_type(uploader.guess_content_type(path), path)
+    return FileResponse(
+        file_path,
+        media_type=media_type,
+        content_disposition_type="inline" if inline else "attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )

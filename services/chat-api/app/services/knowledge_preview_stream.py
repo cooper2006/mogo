@@ -3,6 +3,7 @@ from app.infrastructure.observability.config import log_print
 
 from pathlib import Path
 from typing import Any, BinaryIO
+from urllib.parse import quote
 
 from fastapi import HTTPException, status
 from starlette.responses import FileResponse, StreamingResponse
@@ -48,6 +49,34 @@ def parse_byte_range(value: str, size: int) -> tuple[int, int] | None:
     return start, min(end, size - 1)
 
 
+_ACTIVE_MEDIA_TYPES = (
+    "text/html",
+    "application/xhtml",
+    "image/svg",
+    "text/xml",
+    "application/xml",
+    "application/javascript",
+    "text/javascript",
+)
+_ACTIVE_EXTENSIONS = {".html", ".htm", ".xhtml", ".svg", ".xml", ".js", ".mjs"}
+
+
+def safe_inline_type(media_type: str, filename: str) -> tuple[str, bool]:
+    """Return (media_type, inline) — active web content is forced to download."""
+    value = str(media_type or "application/octet-stream").split(";")[0].strip().lower()
+    suffix = Path(str(filename or "")).suffix.lower()
+    if suffix in _ACTIVE_EXTENSIONS or any(value.startswith(item) or value == item for item in _ACTIVE_MEDIA_TYPES):
+        return "application/octet-stream", False
+    return value or "application/octet-stream", True
+
+
+def _content_disposition(filename: str, inline: bool = True) -> str:
+    safe = str(filename or "document").replace('"', "").replace("\r", "").replace("\n", "")
+    ascii_name = "".join(ch if ord(ch) < 128 else "_" for ch in safe) or "document"
+    kind = "inline" if inline else "attachment"
+    return f'{kind}; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(safe.encode("utf-8"))}'
+
+
 def preview_response(
     *,
     document: dict[str, Any],
@@ -59,13 +88,17 @@ def preview_response(
     storage_key = str(document.get(storage_field) or "")
     if not storage_key:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="preview not ready")
+    filename = str(document.get("original_filename") or document.get("filename") or document.get("name") or Path(storage_key).name)
+    media_type, inline = safe_inline_type(media_type, filename)
     storage_type = str(document.get("storage_type") or settings.KNOWLEDGE_STORAGE_TYPE or "local").lower()
     if storage_type == "oss":
-        return _oss_response(storage_key, media_type, range_header)
+        return _oss_response(storage_key, media_type, range_header, filename=filename, inline=inline)
     return FileResponse(
         _local_path(storage_key),
         media_type=media_type,
-        content_disposition_type="inline",
+        filename=filename,
+        content_disposition_type="inline" if inline else "attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -79,7 +112,7 @@ def _local_path(storage_key: str) -> Path:
     return path
 
 
-def _oss_response(storage_key: str, media_type: str, range_header: str):
+def _oss_response(storage_key: str, media_type: str, range_header: str, *, filename: str = "", inline: bool = True):
     settings = get_settings()
     endpoint = settings.KNOWLEDGE_OSS_ENDPOINT or settings.OSS_ENDPOINT
     bucket_name = settings.KNOWLEDGE_OSS_BUCKET or settings.OSS_BUCKET_NAME
@@ -97,7 +130,11 @@ def _oss_response(storage_key: str, media_type: str, range_header: str):
                 detail="invalid byte range",
                 headers={"Content-Range": f"bytes */{size}"},
             ) from exc
-        headers = {"Accept-Ranges": "bytes"}
+        headers = {
+            "Accept-Ranges": "bytes",
+            "Content-Disposition": _content_disposition(filename or Path(storage_key).name, inline=inline),
+            "X-Content-Type-Options": "nosniff",
+        }
         response_status = status.HTTP_200_OK
         if byte_range:
             start, end = byte_range

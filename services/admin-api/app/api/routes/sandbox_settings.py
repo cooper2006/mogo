@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_admin_user
+from app.core.http_limits import read_bounded
 
 
 router = APIRouter()
@@ -33,7 +34,7 @@ def _manager_request(method: str, path: str, body: dict | None = None) -> dict:
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(request, timeout=3) as response:
-        return json.load(response)
+        return json.loads(read_bounded(response).decode("utf-8"))
 
 
 def _status() -> dict:

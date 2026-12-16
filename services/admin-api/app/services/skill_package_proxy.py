@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 
 from app.security.service_token import service_token_headers
 from app.core.config import settings
+from app.core.http_limits import read_bounded
 from app.core.legacy_error_messages import backend_unavailable
 
 
@@ -41,9 +42,9 @@ def install_organization_skill_zip(*, tenant_id: str, filename: str, content: by
     )
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
+        raw = read_bounded(exc).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("detail") or raw
         except json.JSONDecodeError:
@@ -75,7 +76,7 @@ def _organization_skill_dependency_request(*, main_id: str, skill_id: str, actio
     )
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise HTTPException(status_code=exc.code, detail="Skill dependency status unavailable") from exc
     except (urllib.error.URLError, ValueError) as exc:

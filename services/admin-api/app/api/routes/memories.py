@@ -33,6 +33,7 @@
 
 from __future__ import annotations
 
+import heapq
 import logging
 import time
 import uuid
@@ -544,31 +545,33 @@ async def list_admin_memories(
     if tenant_id and tenant_id != tenant:
         return {"items": [], "total": 0, "page": page, "page_size": page_size}
 
-    rows = await db[MEMORIES_COLLECTION].find({"tenant_id": tenant}).to_list(length=None)
     wanted_status = status_filter if status_filter in VALID_STATUSES else ""
     needle = keyword.strip().lower()
 
-    visible: list[dict[str, Any]] = []
-    for row in rows:
+    def _matches(row: dict[str, Any]) -> bool:
         if not _governance_visible(row, tenant):
-            continue
+            return False
         if scope and str(row.get("scope") or "") != scope:
-            continue
+            return False
         if wanted_status and _status_of(row) != wanted_status:
-            continue
+            return False
         if needle:
             haystack = " ".join(
                 str(row.get(field) or "")
                 for field in ("content", "l0_summary", "l1_overview", "l2_raw")
             ).lower()
             if needle not in haystack:
-                continue
-        visible.append(row)
+                return False
+        return True
 
-    visible.sort(key=lambda r: _as_epoch(r.get("created_at")), reverse=True)
-    total = len(visible)
     skip = (page - 1) * page_size
-    page_rows = visible[skip : skip + page_size]
+    total, page_rows = await _collect_page(
+        db[MEMORIES_COLLECTION].find({"tenant_id": tenant}),
+        _matches,
+        lambda r: _as_epoch(r.get("created_at")),
+        skip=skip,
+        size=page_size,
+    )
 
     proj_map = await _project_names(db, tenant)
     owner_map = await _owner_names(db, page_rows)
@@ -599,50 +602,66 @@ async def get_admin_memory_stats(
     _require(current_user, MEMORY_READ)
     tenant = _tenant_id(current_user)
     db = get_db()
-    rows = await db[MEMORIES_COLLECTION].find({"tenant_id": tenant}).to_list(length=None)
-    visible = [row for row in rows if _governance_visible(row, tenant)]
-
+    policies = await _load_policies(db, tenant)
+    decay_cutoff = time.time() - int(policies.get("decay_days") or 30) * 86400
+    cutoff = time.time() - RECENT_WINDOW_DAYS * 86400
     by_scope = {key: 0 for key in VALID_SCOPES}
-    for row in visible:
+    total = recent_added = pending_approval = pending_decay_archive = 0
+    departments: set[str] = set()
+    async for row in _iter_rows(db[MEMORIES_COLLECTION].find({"tenant_id": tenant})):
+        if not _governance_visible(row, tenant):
+            continue
+        total += 1
         key = str(row.get("scope") or "")
         if key in by_scope:
             by_scope[key] += 1
-
-    cutoff = time.time() - RECENT_WINDOW_DAYS * 86400
-    recent_added = sum(1 for row in visible if _as_epoch(row.get("created_at")) >= cutoff)
-
-    # T035: 待审批 = promotion_status == "pending" 的记忆数（真实队列，不再是恒 0）。
-    pending_approval = sum(
-        1
-        for row in visible
-        if str(row.get("promotion_status") or "none") == "pending"
-    )
-    # 覆盖部门数：department 记忆涉及的独立 department_id 数量。
-    department_coverage = len(
-        {
-            str(row.get("department_id") or "")
-            for row in visible
-            if str(row.get("scope") or "") == "department" and str(row.get("department_id") or "")
-        }
-    )
-    # 待衰减归档：未归档且久未访问（超过 decay_days）的记录数。
-    policies = await _load_policies(db, tenant)
-    decay_cutoff = time.time() - int(policies.get("decay_days") or 30) * 86400
-    pending_decay_archive = sum(
-        1
-        for row in visible
-        if not bool(row.get("archived"))
-        and 0 < _as_epoch(row.get("last_accessed_at")) < decay_cutoff
-    )
+        if _as_epoch(row.get("created_at")) >= cutoff:
+            recent_added += 1
+        if str(row.get("promotion_status") or "none") == "pending":
+            pending_approval += 1
+        if key == "department" and str(row.get("department_id") or ""):
+            departments.add(str(row.get("department_id")))
+        if not bool(row.get("archived")) and 0 < _as_epoch(row.get("last_accessed_at")) < decay_cutoff:
+            pending_decay_archive += 1
+    department_coverage = len(departments)
 
     return {
-        "total": len(visible),
+        "total": total,
         "by_scope": by_scope,
         "recent_added": recent_added,
         "pending_approval": pending_approval,
         "department_coverage": department_coverage,
         "pending_decay_archive": pending_decay_archive,
     }
+
+
+async def _iter_rows(cursor: Any):
+    """Stream rows without materializing an unbounded list (fakes may only expose to_list)."""
+    if hasattr(cursor, "__aiter__"):
+        async for row in cursor:
+            yield row
+        return
+    for row in await cursor.to_list(length=None):
+        yield row
+
+
+async def _collect_page(cursor: Any, predicate, sort_key, *, skip: int, size: int):
+    total = 0
+    keep = skip + size
+    heap: list[tuple[Any, int, dict[str, Any]]] = []
+    async for row in _iter_rows(cursor):
+        if not predicate(row):
+            continue
+        total += 1
+        if keep <= 0:
+            continue
+        entry = (sort_key(row), -total, row)
+        if len(heap) < keep:
+            heapq.heappush(heap, entry)
+        elif entry > heap[0]:
+            heapq.heapreplace(heap, entry)
+    ordered = [row for _, _, row in sorted(heap, key=lambda item: (item[0], item[1]), reverse=True)]
+    return total, ordered[skip : skip + size]
 
 
 async def _load_policies(db: Any, tenant_id: str) -> dict[str, Any]:
@@ -803,17 +822,16 @@ async def list_pending_approvals(
     _require(current_user, MEMORY_READ)
     tenant = _tenant_id(current_user)
     db = get_db()
-    rows = await db[MEMORIES_COLLECTION].find({"tenant_id": tenant}).to_list(length=None)
-    pending = [
-        row for row in rows
-        if str(row.get("promotion_status") or "none") == "pending"
-        and not bool(row.get("invalidated"))
-        and _governance_visible(row, tenant)
-    ]
-    pending.sort(key=lambda r: _as_epoch(r.get("promotion_requested_at") or r.get("created_at")), reverse=True)
-    total = len(pending)
     skip = (page - 1) * page_size
-    page_rows = pending[skip : skip + page_size]
+    total, page_rows = await _collect_page(
+        db[MEMORIES_COLLECTION].find({"tenant_id": tenant}),
+        lambda row: str(row.get("promotion_status") or "none") == "pending"
+        and not bool(row.get("invalidated"))
+        and _governance_visible(row, tenant),
+        lambda r: _as_epoch(r.get("promotion_requested_at") or r.get("created_at")),
+        skip=skip,
+        size=page_size,
+    )
     proj_map = await _project_names(db, tenant)
     items = []
     for row in page_rows:

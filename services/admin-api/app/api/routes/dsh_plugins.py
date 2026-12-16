@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_admin_user
 from app.core.config import settings
+from app.core.http_limits import read_bounded
 
 router = APIRouter()
 
@@ -37,11 +38,11 @@ def _forward(method: str, path: str, tenant_id: str, body: dict | None = None):
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=330) as response:
-            return json.load(response)
+            return json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
-            detail = json.load(exc).get("detail", "plugin_request_failed")
-        except (ValueError, AttributeError):
+            detail = json.loads(read_bounded(exc).decode("utf-8")).get("detail", "plugin_request_failed")
+        except (ValueError, AttributeError, UnicodeDecodeError):
             detail = "plugin_request_failed"
         raise HTTPException(status_code=exc.code, detail=detail) from exc
     except urllib.error.URLError as exc:
@@ -64,11 +65,11 @@ def _forward_upload(tenant_id: str, filename: str, content: bytes):
     })
     try:
         with urllib.request.urlopen(request, timeout=330) as response:
-            return json.load(response)
+            return json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
-            detail = json.load(exc).get("detail", "plugin_request_failed")
-        except (ValueError, AttributeError):
+            detail = json.loads(read_bounded(exc).decode("utf-8")).get("detail", "plugin_request_failed")
+        except (ValueError, AttributeError, UnicodeDecodeError):
             detail = "plugin_request_failed"
         raise HTTPException(status_code=exc.code, detail=detail) from exc
     except urllib.error.URLError as exc:

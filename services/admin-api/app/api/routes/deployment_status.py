@@ -11,6 +11,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import get_current_admin_user
+from app.core.http_limits import read_bounded
 from app.services.sandbox_image_associations import attach
 
 
@@ -25,7 +26,7 @@ def _read_status() -> dict:
     request = urllib.request.Request(f"{base}/status", headers={"Authorization": f"Bearer {token}"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(request, timeout=5) as response:
-        return json.load(response)
+        return json.loads(read_bounded(response).decode("utf-8"))
 
 
 @router.get("/status")
