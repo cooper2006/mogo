@@ -113,8 +113,11 @@ class DocumentService:
                 with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False, encoding='utf-8') as tmp:
                     tmp.write(markdown)
                     tmp_path = tmp.name
-                _, object_path = uploader.upload_file_with_path(tmp_path, user_id)
-                os.unlink(tmp_path)
+                try:
+                    _, object_path = uploader.upload_file_with_path(tmp_path, user_id)
+                finally:
+                    from pathlib import Path
+                    Path(tmp_path).unlink(missing_ok=True)
             
             signed_url = uploader.sign_url(object_path)
             return {

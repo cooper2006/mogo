@@ -2,6 +2,7 @@ from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
 import os
+from pathlib import Path
 import mimetypes
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -695,6 +696,7 @@ def generate_docx_file(
                 import tempfile
 
                 if img_url.startswith("data:image/"):
+                    tmp_path = ""
                     try:
                         header, b64data = img_url.split(",", 1)
                         ext = header.split(";")[0].split("/")[1]
@@ -704,11 +706,13 @@ def generate_docx_file(
                             tmp_path = tmp.name
                         _add_picture_resilient(doc, tmp_path, width=Cm(14))
                         _center_last_picture(doc)
-                        os.unlink(tmp_path)
                         image_fetch_ok += 1
                         continue
                     except (ValueError, binascii.Error):
                         raise RuntimeError("invalid data image")
+                    finally:
+                        if tmp_path:
+                            Path(tmp_path).unlink(missing_ok=True)
 
                 if img_url.startswith("file://"):
                     raise RuntimeError("local file image is not allowed")
@@ -729,13 +733,17 @@ def generate_docx_file(
                         url=img_url,
                         content_type=str(resp.headers.get("content-type") or "").strip(),
                     )
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix or ".png") as tmp:
-                        tmp.write(resp.content)
-                        tmp_path = tmp.name
-                    _add_picture_resilient(doc, tmp_path, width=Cm(14))
-                    _center_last_picture(doc)
-                    os.unlink(tmp_path)
-                    image_fetch_ok += 1
+                    tmp_path = ""
+                    try:
+                        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix or ".png") as tmp:
+                            tmp.write(resp.content)
+                            tmp_path = tmp.name
+                        _add_picture_resilient(doc, tmp_path, width=Cm(14))
+                        _center_last_picture(doc)
+                        image_fetch_ok += 1
+                    finally:
+                        if tmp_path:
+                            Path(tmp_path).unlink(missing_ok=True)
                 else:
                     raise RuntimeError("image fetch failed")
             except Exception as exc:

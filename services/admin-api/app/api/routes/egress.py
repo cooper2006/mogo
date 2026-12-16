@@ -105,11 +105,17 @@ async def list_allowlist(
     return {"items": documents, "total": len(documents)}
 
 
+def _entry_visible(document: Any, current_user: dict[str, Any]) -> bool:
+    if _is_platform_admin(current_user):
+        return True
+    return str(getattr(document, "tenant_id", "") or "") == str(current_user.get("tenant_id") or "default")
+
+
 @router.get("/allowlist/{entry_id}")
 async def get_entry(entry_id: str, current_user: dict[str, Any] = Depends(get_egress_admin)) -> dict[str, Any]:
     store = _store(current_user)
     document = await store.get(entry_id)
-    if document is None:
+    if document is None or not _entry_visible(document, current_user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="egress allowlist entry not found")
     return document.as_document()
 
@@ -144,13 +150,8 @@ async def update_entry(
 ) -> dict[str, Any]:
     store = _store(current_user)
     existing = await store.get(entry_id)
-    if existing is None:
+    if existing is None or not _entry_visible(existing, current_user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="egress allowlist entry not found")
-    if existing.scope == "platform" and not _is_platform_admin(current_user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only platform administrators may modify platform-scope allowlist entries",
-        )
     document = await store.update(
         entry_id,
         match_domain=payload.get("match_domain"),
@@ -167,13 +168,8 @@ async def update_entry(
 async def delete_entry(entry_id: str, current_user: dict[str, Any] = Depends(get_egress_admin)) -> None:
     store = _store(current_user)
     existing = await store.get(entry_id)
-    if existing is None:
+    if existing is None or not _entry_visible(existing, current_user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="egress allowlist entry not found")
-    if existing.scope == "platform" and not _is_platform_admin(current_user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only platform administrators may remove platform-scope allowlist entries",
-        )
     if not await store.delete(entry_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="egress allowlist entry not found")
 

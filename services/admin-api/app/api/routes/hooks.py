@@ -45,11 +45,15 @@ async def list_rules(
     return {"items": documents, "total": len(documents)}
 
 
+def _own_rule(document: Any, current_user: dict[str, Any]) -> bool:
+    return document is not None and str(document.tenant_id or "") == str(current_user.get("tenant_id") or "default")
+
+
 @router.get("/rules/{rule_id}")
 async def get_rule(rule_id: str, current_user: dict[str, Any] = Depends(get_current_admin_user)) -> dict[str, Any]:
     store = _store(current_user)
     document = await store.get(rule_id)
-    if document is None:
+    if not _own_rule(document, current_user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="hook rule not found")
     return document.as_document()
 
@@ -79,6 +83,9 @@ async def update_rule(
     rule_id: str, payload: dict[str, Any], current_user: dict[str, Any] = Depends(get_current_admin_user)
 ) -> dict[str, Any]:
     store = _store(current_user)
+    existing = await store.get(rule_id)
+    if not _own_rule(existing, current_user):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="hook rule not found")
     document = await store.update(
         rule_id,
         enabled=payload.get("enabled"),
@@ -94,7 +101,8 @@ async def update_rule(
 @router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_rule(rule_id: str, current_user: dict[str, Any] = Depends(get_current_admin_user)) -> None:
     store = _store(current_user)
-    if not await store.delete(rule_id):
+    existing = await store.get(rule_id)
+    if not _own_rule(existing, current_user) or not await store.delete(rule_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="hook rule not found")
 
 

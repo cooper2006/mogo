@@ -693,10 +693,15 @@ async def select_tenant_login(payload: SelectTenantRequest) -> ApiResponse:
     if not user_doc:
         return ApiResponse(code=1, message="用户不存在或已禁用")
 
-    await db[LOGIN_CHALLENGE_COLLECTION].update_one(
-        {"_id": challenge["_id"]},
+    claimed = await db[LOGIN_CHALLENGE_COLLECTION].update_one(
+        {"_id": challenge["_id"], "status": "active"},
         {"$set": {"status": "used", "updated_at": now}},
     )
+    matched = getattr(claimed, "matched_count", None)
+    if matched is None and isinstance(claimed, dict):
+        matched = claimed.get("matched_count")
+    if matched != 1:
+        return ApiResponse(code=1, message="登录挑战不存在或已失效")
     session_payload = await _create_session(user_doc, candidates)
     return ApiResponse(code=0, data=session_payload)
 

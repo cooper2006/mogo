@@ -250,3 +250,16 @@ def test_log_item_details_still_accepts_nested_and_dict() -> None:
 
     broken = egress_routes._to_log_item(dict(base, details_json="not-json"))
     assert broken["details"] == {}
+
+
+def test_tenant_admin_cannot_access_other_tenants_entry(monkeypatch) -> None:
+    shared = EgressAllowlistStore()
+    foreign = __import__("asyncio").run(
+        shared.create(scope="tenant", match_domain="other.example.com", tenant_id=OTHER_TENANT)
+    )
+    client = _mount_client(monkeypatch, {"tenant_id": TENANT_ID}, shared)
+    assert client.get(f"/api/egress/allowlist/{foreign.entry_id}").status_code == 404
+    assert client.patch(f"/api/egress/allowlist/{foreign.entry_id}", json={"enabled": False}).status_code == 404
+    assert client.delete(f"/api/egress/allowlist/{foreign.entry_id}").status_code == 404
+    still = __import__("asyncio").run(shared.get(foreign.entry_id))
+    assert still is not None and still.enabled is True

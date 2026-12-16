@@ -266,7 +266,9 @@ def constant_time_equals(candidate: str, expected: str) -> bool:
     cannot make ``hmac.compare_digest`` raise ``TypeError``, which would turn
     an auth rejection into a 500.
     """
+    if not candidate or not expected:
+        return False
     return hmac.compare_digest(
-        str(candidate or "").encode("utf-8"),
-        str(expected or "").encode("utf-8"),
+        str(candidate).encode("utf-8"),
+        str(expected).encode("utf-8"),
     )

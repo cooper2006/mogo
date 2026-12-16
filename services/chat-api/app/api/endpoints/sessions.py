@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.enterprise_capabilities.artifacts.references import safe_owner_prefix
 from app.infrastructure.observability.config import log_print
 
 import json
@@ -14,6 +15,7 @@ from pydantic import AliasChoices, BaseModel, Field
 
 from app.core.db import get_db
 from app.api.endpoints.auth import _resolve_session_user
+from app.api.principal import _identity_tenant
 from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.dsh_runtime.conversation import ConversationRepository
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
@@ -54,7 +56,7 @@ async def _authorized_scope(
 ) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization if isinstance(authorization, str) else None)
     actual_user_id = str(resolved["user"].get("_id") or "")
-    actual_tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
+    actual_tenant_id = _identity_tenant(resolved)
     if claimed_user_id and claimed_user_id != actual_user_id:
         raise HTTPException(status_code=404, detail="Session not found")
     if claimed_tenant_id and resolve_tenant_id(claimed_tenant_id) != actual_tenant_id:
@@ -1158,7 +1160,9 @@ async def get_session(
 
             # Refresh file URLs embedded in markdown when the active backend requires it.
             if content:
-                content = uploader.refresh_markdown_urls(content)
+                content = uploader.refresh_markdown_urls(
+                    content, allowed_prefix=safe_owner_prefix(user_id)
+                )
 
         msg_id_val = str(msg.get("message_id") or "")
         events_for_msg = exec_events_by_msg_id.get(msg_id_val) if msg_id_val else None

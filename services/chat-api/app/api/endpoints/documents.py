@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.services.documents import document_service
 from app.api.principal import ApiPrincipal, require_end_user_principal
-from app.enterprise_capabilities.artifacts.references import require_owned_artifact
+from app.enterprise_capabilities.artifacts.references import require_owned_artifact, safe_owner_prefix
 from app.services.local_file_signing import verify_local_file_signature
 from app.services.local_file_secret import resolve_local_file_signing_secret
 
@@ -300,13 +300,17 @@ class DocumentRefreshMarkdownRequest(BaseModel):
 
 @router.post(
     "/documents/refresh-markdown-urls",
-    dependencies=[Depends(require_end_user_principal)],
 )
-async def refresh_markdown_urls(payload: DocumentRefreshMarkdownRequest):
+async def refresh_markdown_urls(
+    payload: DocumentRefreshMarkdownRequest,
+    principal: ApiPrincipal = Depends(require_end_user_principal),
+):
     from app.utils.object_storage import ObjectStorageClient
 
     uploader = ObjectStorageClient()
-    refreshed = uploader.refresh_markdown_urls(payload.content or "")
+    refreshed = uploader.refresh_markdown_urls(
+        payload.content or "", allowed_prefix=safe_owner_prefix(principal.user_id)
+    )
     return StreamingResponse(
         iter([refreshed.encode("utf-8")]),
         media_type="text/markdown; charset=utf-8",
@@ -333,7 +337,9 @@ async def fetch_document(
     if (is_markdown_doc or is_text_doc) and content_bytes:
         try:
             text = content_bytes.decode("utf-8", errors="ignore")
-            refreshed = uploader.refresh_markdown_urls(text)
+            refreshed = uploader.refresh_markdown_urls(
+                text, allowed_prefix=safe_owner_prefix(principal.user_id)
+            )
             content_bytes = refreshed.encode("utf-8")
             if is_markdown_doc:
                 content_type = "text/markdown; charset=utf-8"
@@ -342,7 +348,9 @@ async def fetch_document(
     elif _is_presentation_blueprint_path(object_path) and content_bytes:
         try:
             payload_json = json.loads(content_bytes.decode("utf-8", errors="strict"))
-            refreshed_json, refreshed_count = uploader.refresh_json_urls(payload_json)
+            refreshed_json, refreshed_count = uploader.refresh_json_urls(
+                payload_json, allowed_prefix=safe_owner_prefix(principal.user_id)
+            )
             if refreshed_count > 0:
                 content_bytes = json.dumps(refreshed_json, ensure_ascii=False).encode("utf-8")
             content_type = "application/json; charset=utf-8"

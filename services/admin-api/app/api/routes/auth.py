@@ -1501,14 +1501,20 @@ async def reset_with_recovery(payload: RecoveryResetRequest) -> dict[str, bool]:
     token_hash = hash_recovery_token(token)
     db = get_db()
 
-    # Find the recovery token (QF-360: bound to account and purpose).
-    doc = await db[RECOVERY_TOKEN_COLLECTION].find_one({
-        "token_hash": token_hash,
-        "used": False,
-    })
-
-    if doc is None:
+    # Atomically consume the token (QF-360: bound to account and purpose).
+    now_ts = int(time.time())
+    claimed = await db[RECOVERY_TOKEN_COLLECTION].update_one(
+        {"token_hash": token_hash, "used": False},
+        {"$set": {"used": True, "used_at": now_ts}},
+    )
+    matched = getattr(claimed, "matched_count", None)
+    if matched is None and isinstance(claimed, dict):
+        matched = claimed.get("matched_count")
+    if matched != 1:
         # QF-361: token expired or already used.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期或已被使用")
+    doc = await db[RECOVERY_TOKEN_COLLECTION].find_one({"token_hash": token_hash})
+    if doc is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期或已被使用")
 
     # QF-361: Check expiration.
@@ -1536,12 +1542,6 @@ async def reset_with_recovery(payload: RecoveryResetRequest) -> dict[str, bool]:
     from app.repositories.org_user_repository import set_account_password
     await set_account_password(
         username, payload.newPassword, tenant_id, must_change_password=False
-    )
-
-    # QF-361: Immediately invalidate the token (one-time use).
-    await db[RECOVERY_TOKEN_COLLECTION].update_one(
-        {"_id": doc["_id"]},
-        {"$set": {"used": True, "used_at": int(time.time())}},
     )
 
     # Revoke all sessions for this account.

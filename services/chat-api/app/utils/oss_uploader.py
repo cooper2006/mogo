@@ -302,9 +302,18 @@ class ObjectStorageClient:
                 }
         return {}
 
-    def sign_url_from_url(self, url: str, expires: Optional[int] = None) -> str:
+    @staticmethod
+    def _within_owner(object_path: str, allowed_prefix: str) -> bool:
+        if not allowed_prefix:
+            return True
+        path = str(object_path or "").lstrip("/")
+        return bool(path) and ".." not in path.split("/") and path.startswith(allowed_prefix)
+
+    def sign_url_from_url(self, url: str, expires: Optional[int] = None, allowed_prefix: str = "") -> str:
         if self.storage_backend == "local":
             object_path = self.object_path_from_url(url)
+            if object_path and not self._within_owner(object_path, allowed_prefix):
+                return ""
             return self.sign_url(object_path, expires=expires) if object_path else ""
 
         parsed = self.parse_oss_url(url)
@@ -314,6 +323,8 @@ class ObjectStorageClient:
         endpoint = str(parsed.get("endpoint") or "").strip()
         object_path = str(parsed.get("object_path") or "").strip()
         if not bucket_name or not endpoint or not object_path:
+            return ""
+        if not self._within_owner(object_path, allowed_prefix):
             return ""
         ttl = expires if expires is not None else get_settings().OSS_SIGN_EXPIRE_SECONDS
         if bucket_name == self.bucket_name and endpoint.rstrip("/") == self.endpoint.rstrip("/"):
@@ -326,7 +337,7 @@ class ObjectStorageClient:
         )
         return bucket.sign_url("GET", object_path, ttl)
 
-    def refresh_markdown_urls(self, markdown: str) -> str:
+    def refresh_markdown_urls(self, markdown: str, allowed_prefix: str = "") -> str:
         if not markdown:
             return markdown
         if self.storage_backend == "local":
@@ -337,7 +348,10 @@ class ObjectStorageClient:
 
             def _refresh_local_url(match: re.Match[str]) -> str:
                 url = match.group(0)
-                return self._refresh_url_string(url) if self.object_path_from_url(url) else url
+                object_path = self.object_path_from_url(url)
+                if object_path and self._within_owner(object_path, allowed_prefix):
+                    return self._refresh_url_string(url, allowed_prefix=allowed_prefix)
+                return url
 
             return pattern.sub(_refresh_local_url, refreshed)
 
@@ -354,7 +368,7 @@ class ObjectStorageClient:
             try:
                 parsed = urlparse(original_url)
                 object_path = unquote(parsed.path.lstrip("/"))
-                if not object_path:
+                if not object_path or not self._within_owner(object_path, allowed_prefix):
                     return original_url
                 renewed = self.sign_url(object_path)
                 cache[original_url] = renewed
@@ -365,7 +379,7 @@ class ObjectStorageClient:
 
         return url_pattern.sub(_replace, markdown)
 
-    def refresh_json_urls(self, payload: Any) -> tuple[Any, int]:
+    def refresh_json_urls(self, payload: Any, allowed_prefix: str = "") -> tuple[Any, int]:
         if not isinstance(payload, (dict, list)):
             return payload, 0
 
@@ -379,26 +393,28 @@ class ObjectStorageClient:
                 return [_refresh(item) for item in value]
             if not isinstance(value, str):
                 return value
-            renewed = self._refresh_url_string(value)
+            renewed = self._refresh_url_string(value, allowed_prefix=allowed_prefix)
             if renewed != value:
                 refreshed_count += 1
             return renewed
 
         return _refresh(payload), refreshed_count
 
-    def _refresh_url_string(self, value: str) -> str:
+    def _refresh_url_string(self, value: str, allowed_prefix: str = "") -> str:
         source = str(value or "").strip()
         if not source.startswith(("http://", "https://", "/")):
             return value
         object_path = self.object_path_from_url(source)
         if object_path:
+            if not self._within_owner(object_path, allowed_prefix):
+                return value
             try:
                 return self.sign_url(object_path)
             except Exception as exc:
                 log_print(f"[utils.oss_uploader._refresh_url_string] suppressed {type(exc).__name__}: {exc}", flush=True)
                 return value
         try:
-            renewed = self.sign_url_from_url(source)
+            renewed = self.sign_url_from_url(source, allowed_prefix=allowed_prefix)
         except Exception as exc:
             log_print(f"[utils.oss_uploader._refresh_url_string] suppressed {type(exc).__name__}: {exc}", flush=True)
             renewed = ""

@@ -19,6 +19,7 @@ from app.core.config import get_settings
 from app.services.document_processing_parse_client import document_processing_parse_client
 from app.skills_specs.pdf.scripts.extract_pdf_text import extract_text as extract_pdf_text
 from app.utils.oss_uploader import AliyunOSSUploader
+from app.enterprise_capabilities.artifacts.references import safe_owner_prefix
 
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,8 @@ class DocumentParserService:
     @staticmethod
     def _resolve_document_urls(document: Dict[str, Any]) -> List[str]:
         urls: List[str] = []
+        owner_raw = str(document.get("user_id") or "").strip()
+        allowed_prefix = safe_owner_prefix(owner_raw) if owner_raw else ""
 
         def _add(value: str) -> None:
             candidate = str(value or "").strip()
@@ -54,8 +57,9 @@ class DocumentParserService:
         if object_path:
             try:
                 uploader = AliyunOSSUploader()
-                _add(str(uploader.internal_url(object_path) or "").strip())
-                _add(str(uploader.sign_url(object_path) or "").strip())
+                if not allowed_prefix or uploader._within_owner(object_path, allowed_prefix):
+                    _add(str(uploader.internal_url(object_path) or "").strip())
+                    _add(str(uploader.sign_url(object_path) or "").strip())
             except Exception:
                 pass
         for key in ("signed_url", "url"):
@@ -68,10 +72,10 @@ class DocumentParserService:
                 try:
                     uploader = AliyunOSSUploader()
                     derived_object_path = uploader.object_path_from_url(value)
-                    if derived_object_path:
+                    if derived_object_path and uploader._within_owner(derived_object_path, allowed_prefix):
                         signed = str(uploader.sign_url(derived_object_path) or "").strip()
                         _add(signed)
-                    external_signed = str(uploader.sign_url_from_url(value) or "").strip()
+                    external_signed = str(uploader.sign_url_from_url(value, allowed_prefix=allowed_prefix) or "").strip()
                     _add(external_signed)
                 except Exception:
                     pass

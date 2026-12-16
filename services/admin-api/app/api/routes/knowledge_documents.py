@@ -31,7 +31,7 @@ from app.core.security import constant_time_equals
 from app.api.routes.knowledge_settings import get_effective_knowledge_settings, get_effective_parse_settings
 from app.repositories.org_user_repository import find_account_by_username
 from app.services.knowledge_storage import get_storage_service
-from app.services.knowledge_preview_stream import preview_response
+from app.services.knowledge_preview_stream import preview_response, safe_inline_type
 from app.services.personal_knowledge_lifecycle import (
     activate_indexed_document,
     is_personal_document,
@@ -433,11 +433,12 @@ async def _find_document_or_404(document_id: str, tenant_id: str, include_delete
     return doc
 
 
-def _content_disposition(filename: str) -> str:
+def _content_disposition(filename: str, inline: bool = True) -> str:
     safe = _safe_filename(filename).replace('"', "")
     ascii_fallback = "".join(ch if ord(ch) < 128 else "_" for ch in safe) or "document"
     encoded = quote(safe.encode("utf-8"))
-    return f'inline; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded}'
+    kind = "inline" if inline else "attachment"
+    return f'{kind}; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded}'
 
 
 def _stream_file(fileobj: Any) -> Iterator[bytes]:
@@ -1653,11 +1654,19 @@ async def get_document_content(document_id: str, current_user: dict = Depends(ge
     doc = await _find_document_or_404(document_id, tenant_id)
     storage = get_storage_service(str(doc.get("storage_type") or "local"))
     fileobj = storage.open_file(str(doc.get("storage_key") or ""))
-    media_type = str(doc.get("mime_type") or "") or "application/octet-stream"
+    media_type, inline = safe_inline_type(
+        str(doc.get("mime_type") or "") or "application/octet-stream",
+        str(doc.get("original_filename") or doc.get("name") or "document"),
+    )
     return StreamingResponse(
         _stream_file(fileobj),
         media_type=media_type,
-        headers={"Content-Disposition": _content_disposition(str(doc.get("original_filename") or doc.get("name") or "document"))},
+        headers={
+            "Content-Disposition": _content_disposition(
+                str(doc.get("original_filename") or doc.get("name") or "document"), inline=inline
+            ),
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
