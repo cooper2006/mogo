@@ -29,7 +29,7 @@ class KnowledgeLifecycleClient:
         }
         files = {"file": (file.filename or "document", file.file, file.content_type or "application/octet-stream")}
         base_url = str(settings.ADMIN_API_BASE_URL or "http://127.0.0.1:8100").rstrip("/")
-        async with httpx.AsyncClient(timeout=None) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
             response = await client.post(
                 f"{base_url}/api/v1/internal/personal-knowledge/documents",
                 data=data, files=files, headers=headers,

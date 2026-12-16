@@ -455,7 +455,7 @@ async def list_users(
     if sourceFilter:
         query["source"] = sourceFilter
     if keyword:
-        regex = {"$regex": keyword.strip(), "$options": "i"}
+        regex = {"$regex": re.escape(keyword.strip()), "$options": "i"}
         query["$or"] = [{"name": regex}, {"mobile": regex}, {"email": regex}, {"login_name": regex}]
     if departmentId:
         dept_filter_ids = [departmentId]

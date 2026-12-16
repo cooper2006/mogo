@@ -394,7 +394,7 @@ def _build_query(
     if directory_id and directory_id.strip():
         query["knowledge_base_id"] = directory_id.strip()
     if keyword.strip():
-        pattern = {"$regex": keyword.strip(), "$options": "i"}
+        pattern = {"$regex": re.escape(keyword.strip()), "$options": "i"}
         query["$or"] = [
             {"name": pattern},
             {"original_filename": pattern},
@@ -1147,7 +1147,7 @@ async def list_document_chunks(
     if contentType.strip():
         filters.append({"content_type": contentType.strip()})
     if keyword.strip():
-        pattern = {"$regex": keyword.strip(), "$options": "i"}
+        pattern = {"$regex": re.escape(keyword.strip()), "$options": "i"}
         filters.append(
             {
                 "$or": [

@@ -8,6 +8,7 @@ import tempfile
 from typing import Any, Dict, List, Tuple
 
 from app.utils.markdown_assets import render_markdown_assets
+from app.utils.playwright_safety import install_route_guard
 from app.utils.i18n import get_list as i18n_get_list
 
 
@@ -668,6 +669,7 @@ async def generate_pdf_file(markdown_content: str, filename: str = "report.pdf")
         async with async_playwright() as p:
             browser = await p.chromium.launch(**launch_options)
             page = await browser.new_page()
+            await install_route_guard(page)
             await page.set_content(html_doc, wait_until="networkidle")
             # Ensure charts and mermaid diagrams have time to render
             try:
@@ -687,6 +689,10 @@ async def generate_pdf_file(markdown_content: str, filename: str = "report.pdf")
             )
             await browser.close()
     except Exception as e:
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
         hint = (
             "PDF rendering failed in Playwright runtime. "
             "Please run `playwright install chromium` and ensure host allows headless Chromium execution."
@@ -701,11 +707,17 @@ async def render_pdf_from_markdown(markdown_content: str, user_id: str, filename
     rendered_markdown = await render_markdown_assets(markdown_content, user_id)
     file_path = await generate_pdf_file(rendered_markdown, filename)
     uploader = AliyunOSSUploader()
-    with open(file_path, "rb") as f:
-        content = f.read()
-    return uploader.upload_bytes(
-        content,
-        user_id,
-        os.path.basename(file_path),
-        content_type="application/pdf",
-    )
+    try:
+        with open(file_path, "rb") as f:
+            content = f.read()
+        return uploader.upload_bytes(
+            content,
+            user_id,
+            os.path.basename(file_path),
+            content_type="application/pdf",
+        )
+    finally:
+        try:
+            os.unlink(file_path)
+        except OSError:
+            pass

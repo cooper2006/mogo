@@ -18,6 +18,9 @@ from app.services.local_file_secret import resolve_local_file_signing_secret
 from app.utils.public_file_urls import normalize_legacy_file_urls, public_file_url
 
 
+MAX_OBJECT_READ_BYTES = 512 * 1024 * 1024
+
+
 class _LocalBucketProxy:
     def __init__(self, owner: "ObjectStorageClient") -> None:
         self._owner = owner
@@ -153,21 +156,30 @@ class ObjectStorageClient:
         assert self.bucket is not None
         self.bucket.put_object(object_path, data, headers=headers)
 
-    def read_bytes(self, object_path: str) -> bytes:
+    def read_bytes(self, object_path: str, *, max_bytes: int = MAX_OBJECT_READ_BYTES) -> bytes:
         path = str(object_path or "").strip()
         if not path:
             return b""
         if self.storage_backend == "local":
             file_path = self._local_file_path(path)
+            if file_path.stat().st_size > max_bytes:
+                raise ValueError("object exceeds size limit")
             return file_path.read_bytes()
 
         signed = self.sign_url(path)
         import httpx
 
         with httpx.Client(timeout=30.0) as client:
-            resp = client.get(signed)
-            resp.raise_for_status()
-            return resp.content or b""
+            with client.stream("GET", signed) as resp:
+                resp.raise_for_status()
+                chunks: list[bytes] = []
+                total = 0
+                for chunk in resp.iter_bytes():
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError("object exceeds size limit")
+                    chunks.append(chunk)
+                return b"".join(chunks)
 
     def guess_content_type(self, object_path: str) -> str:
         path = str(object_path or "").strip()

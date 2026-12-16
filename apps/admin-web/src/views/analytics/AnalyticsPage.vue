@@ -399,7 +399,7 @@ function isDocPdf(type?: string): boolean {
 function downloadDocument(doc: any) {
   const url = doc.url;
   if (url) {
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   } else {
     message.warning(t('该文档暂无有效的下载链接'));
   }

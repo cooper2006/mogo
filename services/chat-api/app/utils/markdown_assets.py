@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 from app.utils.oss_uploader import AliyunOSSUploader
+from app.utils.playwright_safety import install_route_guard
 
 
 CODE_BLOCK_RE = re.compile(
@@ -105,6 +106,7 @@ async def _render_mermaid(diagram: str, uploader: AliyunOSSUploader, user_id: st
         async with async_playwright() as p:
             browser = await p.chromium.launch()
             page = await browser.new_page(viewport={"width": 1200, "height": 800})
+            await install_route_guard(page)
             await page.set_content(html, wait_until="networkidle")
             await page.wait_for_timeout(500)
             svg = await page.query_selector("svg")
@@ -232,6 +234,7 @@ async def _render_chart(chart_json: str, uploader: AliyunOSSUploader, user_id: s
         async with async_playwright() as p:
             browser = await p.chromium.launch()
             page = await browser.new_page(viewport={"width": 1200, "height": 700})
+            await install_route_guard(page)
             await page.set_content(html, wait_until="networkidle")
             await page.wait_for_timeout(1200)
             canvas = await page.query_selector("#c")

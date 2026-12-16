@@ -29,7 +29,7 @@ class _Collection:
     def __init__(self, rows):
         self.rows = rows
 
-    def find(self, query):
+    def find(self, query, projection=None):
         return _Cursor(self.rows)
 
     async def find_one(self, query):

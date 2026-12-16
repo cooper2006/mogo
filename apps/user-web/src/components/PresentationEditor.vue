@@ -555,7 +555,7 @@ async function handleExport() {
     })
 
     if (result?.url) {
-      window.open(result.url, '_blank')
+      window.open(result.url, '_blank', 'noopener,noreferrer')
     }
     emit('exported', result)
   } catch (err: any) {

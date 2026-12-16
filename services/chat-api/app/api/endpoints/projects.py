@@ -24,6 +24,8 @@ subtree through ``end_user_org_relations``).
 
 from __future__ import annotations
 
+import re
+
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -430,7 +432,7 @@ async def list_project_member_candidates(
     db = get_db()
     query: Dict[str, Any] = {"status": "active"}
     if keyword.strip():
-        pattern = {"$regex": keyword.strip(), "$options": "i"}
+        pattern = {"$regex": re.escape(keyword.strip()), "$options": "i"}
         query["$or"] = [
             {"name": pattern},
             {"login_name": pattern},

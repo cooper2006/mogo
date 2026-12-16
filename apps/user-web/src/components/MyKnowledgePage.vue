@@ -122,7 +122,7 @@ function showMoveDirectory(item:KnowledgeDirectory){movingDirectory.value=item;d
 function showMoveKnowledge(item:PersonalKnowledge){movingResource.value=item;resourceMoveOpen.value=true}
 async function removeDirectory(item:KnowledgeDirectory){try{await deleteKnowledgeDirectory(item.id);if(directoryId.value===item.id)directoryId.value='all';await loadAll()}catch{message.error(t('knowledge.directory_not_empty'))}}
 function open(item:PersonalKnowledge){if(view.value==='org'){void openOrgPreview(item.id);return}selected.value=item;detailOpen.value=true}
-async function openOrgPreview(documentId:string){try{const blob=await fetchKnowledgeSourcePreview(documentId);const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{message.error(t('knowledge.org_preview_failed'))}}
+async function openOrgPreview(documentId:string){try{const blob=await fetchKnowledgeSourcePreview(documentId);const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener,noreferrer');setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{message.error(t('knowledge.org_preview_failed'))}}
 async function handleDetailChanged(){await refreshLoaded();emit('viewed')}
 // 操作列统一为浅灰药丸图标按钮（与 admin-web 表格标准一致）。
 function rowActions(item: PersonalKnowledge): TableAction[] {

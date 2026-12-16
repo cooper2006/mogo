@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import datetime
 import uuid
 from pathlib import Path
@@ -108,9 +110,9 @@ class PersonalKnowledgeService:
             query["directory_id"] = str(directory_id or "")
         if keyword.strip():
             query["$or"] = [
-                {"name": {"$regex": keyword.strip(), "$options": "i"}},
-                {"description": {"$regex": keyword.strip(), "$options": "i"}},
-                {"tags": {"$regex": keyword.strip(), "$options": "i"}},
+                {"name": {"$regex": re.escape(keyword.strip()), "$options": "i"}},
+                {"description": {"$regex": re.escape(keyword.strip()), "$options": "i"}},
+                {"tags": {"$regex": re.escape(keyword.strip()), "$options": "i"}},
             ]
         total = await db[RESOURCE_COLLECTION].count_documents(query)
         priority_ids = [

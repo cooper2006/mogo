@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import logging
 
 from datetime import datetime, timezone
@@ -285,7 +287,7 @@ async def list_user_allocations(
     if statusFilter:
         query["status"] = statusFilter
     if keyword.strip():
-        regex = {"$regex": keyword.strip(), "$options": "i"}
+        regex = {"$regex": re.escape(keyword.strip()), "$options": "i"}
         query["$or"] = [{"name": regex}, {"mobile": regex}, {"phone": regex}, {"email": regex}, {"login_name": regex}]
     users = await db[USER_COLLECTION].find(query).sort("updated_at", -1).to_list(length=5000)
     dep_names, primary_map = await _department_maps(tenant_id)
