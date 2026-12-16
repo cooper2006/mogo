@@ -50,6 +50,15 @@ class DockerEngine:
             trust_env=False,
         )
 
+    def __enter__(self) -> "DockerEngine":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.client.close()
+
+    def close(self) -> None:
+        self.client.close()
+
     def request(self, method: str, path: str, **kwargs):
         response = self.client.request(method, path, **kwargs)
         response.raise_for_status()

@@ -7,6 +7,7 @@ import urllib.request
 from typing import Any
 
 from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
+from app.common.numeric_limits import bounded_int
 from app.core.config import settings
 from app.services.model_center_runtime import ModelCenterConfigError, resolve_model_instance
 
@@ -44,8 +45,8 @@ def _dashscope_rerank(query: str, candidates: list[dict[str, Any]], config: dict
     api_key = settings.dashscope_api_key.strip()
     endpoint = str(config.get("endpoint") or "").strip()
     model = str(config.get("model") or "qwen3-vl-rerank").strip()
-    top_n = int(config.get("topK") or len(candidates) or 1)
-    timeout = int(config.get("timeoutSeconds") or 10)
+    top_n = bounded_int(config.get("topK"), len(candidates) or 1, 1, 1000)
+    timeout = bounded_int(config.get("timeoutSeconds"), 10, 1, 120)
     threshold = float(config.get("scoreThreshold") or 0)
     if not api_key:
         raise RerankerError("DASHSCOPE_API_KEY 未配置")
@@ -85,7 +86,7 @@ def _model_center_rerank(
     documents = _candidate_documents(candidates)
     top_n = max(1, min(int(config.get("topK") or len(documents) or 1), len(documents) or 1))
     threshold = float(config.get("scoreThreshold") or 0)
-    timeout = int(config.get("timeoutSeconds") or 10)
+    timeout = bounded_int(config.get("timeoutSeconds"), 10, 1, 120)
     base_url = runtime["baseUrl"]
     provider_code = runtime["providerCode"]
     is_dashscope = provider_code == "qwen" or "dashscope.aliyuncs.com" in base_url

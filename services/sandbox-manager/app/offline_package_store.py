@@ -117,14 +117,18 @@ class OfflinePackageStore:
         if needs_engine:
             from .docker_engine import DockerEngine
             engine = DockerEngine()
-        if skill_packages and image_name:
-            manifest["baseImageId"] = engine.image_id(image_name)
-            if not manifest["baseImageId"]:
-                raise ValueError("Sandbox base image is unavailable")
-        if plugin_packages and runtime_name:
-            manifest["runtimeImageId"] = engine.image_id(runtime_name)
-            if not manifest["runtimeImageId"]:
-                raise ValueError("Plugin runtime image is unavailable")
+        try:
+            if skill_packages and image_name:
+                manifest["baseImageId"] = engine.image_id(image_name)
+                if not manifest["baseImageId"]:
+                    raise ValueError("Sandbox base image is unavailable")
+            if plugin_packages and runtime_name:
+                manifest["runtimeImageId"] = engine.image_id(runtime_name)
+                if not manifest["runtimeImageId"]:
+                    raise ValueError("Plugin runtime image is unavailable")
+        finally:
+            if engine is not None:
+                engine.close()
 
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=3) as archive:
             for relative, path in included:
@@ -162,10 +166,13 @@ class OfflinePackageStore:
             if (manifest.get("baseImageId") and skill_packages) or (manifest.get("runtimeImageId") and plugin_packages):
                 from .docker_engine import DockerEngine
                 engine = DockerEngine()
-                if manifest.get("baseImageId") and skill_packages and manifest["baseImageId"] != engine.image_id(sandbox_env("SANDBOX_SCRIPT_IMAGE", "")):
-                    raise ValueError("Skill packages require the same sandbox base image")
-                if manifest.get("runtimeImageId") and plugin_packages and manifest["runtimeImageId"] != engine.image_id(sandbox_env("SANDBOX_RUNTIME_IMAGE", "")):
-                    raise ValueError("Plugin packages require the same runtime image")
+                try:
+                    if manifest.get("baseImageId") and skill_packages and manifest["baseImageId"] != engine.image_id(sandbox_env("SANDBOX_SCRIPT_IMAGE", "")):
+                        raise ValueError("Skill packages require the same sandbox base image")
+                    if manifest.get("runtimeImageId") and plugin_packages and manifest["runtimeImageId"] != engine.image_id(sandbox_env("SANDBOX_RUNTIME_IMAGE", "")):
+                        raise ValueError("Plugin packages require the same runtime image")
+                finally:
+                    engine.close()
             if sum(int(item.get("size", 0)) for item in entries) > MAX_ARCHIVE_BYTES * 2:
                 raise ValueError("Offline package archive expands beyond the size limit")
             with tempfile.TemporaryDirectory(dir=self.root) as staging:

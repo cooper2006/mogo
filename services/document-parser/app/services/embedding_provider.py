@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
+from app.common.numeric_limits import bounded_int
 from app.core.config import settings
 from app.services.model_center_runtime import ModelCenterConfigError, resolve_model_instance
 
@@ -30,6 +31,10 @@ _DEFAULT_TIMEOUT_SECONDS = 30
 _DEFAULT_MAX_BATCH_CHARS = 8000
 _MIN_MAX_BATCH_CHARS = 500
 _MAX_MAX_BATCH_CHARS = 200000
+_MIN_BATCH_SIZE = 1
+_MAX_BATCH_SIZE = 512
+_MIN_TIMEOUT_SECONDS = 1
+_MAX_TIMEOUT_SECONDS = 120
 
 _BATCH_LIMIT_PATTERNS = (
     re.compile(r"should not be larger than\s+(\d+)", re.IGNORECASE),
@@ -60,8 +65,8 @@ def _bounded_max_batch_chars(value: Any) -> int:
 def embed_texts(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
     embedding_config = dict(config.get("embedding") or {})
     provider = str(embedding_config.get("provider") or "model_center")
-    batch_size = int(embedding_config.get("batchSize") or 32)
-    timeout = int(embedding_config.get("timeoutSeconds") or _DEFAULT_TIMEOUT_SECONDS)
+    batch_size = bounded_int(embedding_config.get("batchSize"), 32, _MIN_BATCH_SIZE, _MAX_BATCH_SIZE)
+    timeout = bounded_int(embedding_config.get("timeoutSeconds"), _DEFAULT_TIMEOUT_SECONDS, _MIN_TIMEOUT_SECONDS, _MAX_TIMEOUT_SECONDS)
     max_batch_chars = _bounded_max_batch_chars(embedding_config.get("maxBatchChars"))
     if provider == "model_center":
         try:

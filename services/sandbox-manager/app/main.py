@@ -106,7 +106,8 @@ def _authorize(authorization: str | None) -> None:
 def health(authorization: str | None = Header(default=None)) -> dict:
     _authorize(authorization)
     try:
-        DockerEngine().request("GET", "/_ping")
+        with DockerEngine() as engine:
+            engine.request("GET", "/_ping")
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Docker Engine unavailable") from exc
     return {"ok": True, **jobs().status(), **plugins().status()}

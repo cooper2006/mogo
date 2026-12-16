@@ -21,6 +21,8 @@ from app.sandbox_env import sandbox_env
 
 LOG = logging.getLogger(__name__)
 
+MAX_PENDING_IMAGES = 256
+
 
 class DependencyPreparationError(RuntimeError):
     pass
@@ -74,8 +76,20 @@ class SkillEnvironments:
             existing = self.pending.get(image)
             if existing is None or (retry_failed and existing.done() and existing.exception()):
                 existing = self.pool.submit(self._build, digest, image)
-                self.pending[image] = existing
+                self._remember_pending(image, existing)
         return "failed" if existing.done() and existing.exception() else "preparing"
+
+    def _remember_pending(self, image: str, future: Future[str]) -> None:
+        self.pending[image] = future
+        if len(self.pending) <= MAX_PENDING_IMAGES:
+            return
+        for old_image, old_future in list(self.pending.items()):
+            if old_future.done():
+                self.pending.pop(old_image, None)
+                if len(self.pending) <= MAX_PENDING_IMAGES:
+                    return
+        for old_image in list(self.pending)[:len(self.pending) - MAX_PENDING_IMAGES]:
+            self.pending.pop(old_image, None)
 
     def ready_image(self, digest: str, timeout: float = 5) -> str:
         image = self._image_name(digest)

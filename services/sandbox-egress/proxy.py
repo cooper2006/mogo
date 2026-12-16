@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 MAX_HEADER = 16 * 1024
 MAX_CONNECTIONS = 256
+PIPE_IDLE_TIMEOUT = 60
 _slots = asyncio.Semaphore(MAX_CONNECTIONS)
 
 
@@ -33,9 +34,18 @@ async def _public_destination(host: str, port: int) -> tuple[str, int]:
 
 async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
     try:
-        while data := await reader.read(65536):
+        while True:
+            try:
+                data = await asyncio.wait_for(reader.read(65536), timeout=PIPE_IDLE_TIMEOUT)
+            except asyncio.TimeoutError:
+                break
+            if not data:
+                break
             writer.write(data)
-            await writer.drain()
+            try:
+                await asyncio.wait_for(writer.drain(), timeout=PIPE_IDLE_TIMEOUT)
+            except asyncio.TimeoutError:
+                break
     except (ConnectionError, OSError):
         pass
     finally:

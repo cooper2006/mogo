@@ -13,21 +13,38 @@ PACKAGE = re.compile(r"^[A-Za-z0-9._-]+(?:==[A-Za-z0-9._+!-]+)?$")
 PIP_REQUIREMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:\s*(?:===|==|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9._+!-]+)?$")
 APT = re.compile(r"^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9-]+)?(?:=[a-z0-9:~+._-]+)?$")
 
+MAX_COLLECTION_FILE_BYTES = 4 * 1024 * 1024
+MAX_LOCK_FILE_BYTES = 16 * 1024 * 1024
+
+
+def _read_collection_text(path: Path, max_bytes: int | None = None) -> str | None:
+    if max_bytes is None:
+        max_bytes = MAX_COLLECTION_FILE_BYTES
+    if not path.is_file() or path.stat().st_size > max_bytes:
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+
 
 def description(skill_root: Path) -> dict:
     declared: dict[str, list[str]] = {"pip": [], "npm": [], "apt": []}
     requirements = skill_root / "requirements.txt"
-    if requirements.is_file():
-        declared["pip"] = [line for raw in requirements.read_text(encoding="utf-8").splitlines()
+    requirements_text = _read_collection_text(requirements)
+    if requirements_text is not None:
+        declared["pip"] = [line for raw in requirements_text.splitlines()
                            if (line := raw.split("#", 1)[0].strip()) and PIP_REQUIREMENT.fullmatch(line)][:200]
     apt = skill_root / "apt-packages.txt"
-    if apt.is_file():
-        declared["apt"] = [line for raw in apt.read_text(encoding="utf-8").splitlines()
+    apt_text = _read_collection_text(apt)
+    if apt_text is not None:
+        declared["apt"] = [line for raw in apt_text.splitlines()
                            if (line := raw.split("#", 1)[0].strip()) and APT.fullmatch(line)][:200]
     lock = skill_root / "package-lock.json"
-    if lock.is_file():
+    lock_text = _read_collection_text(lock, MAX_LOCK_FILE_BYTES)
+    if lock_text is not None:
         try:
-            data = json.loads(lock.read_text(encoding="utf-8"))
+            data = json.loads(lock_text)
             packages = data.get("packages") or {}
             declared["npm"] = [f"{name.rsplit('node_modules/', 1)[-1]}@{version}"
                                for name, details in packages.items()

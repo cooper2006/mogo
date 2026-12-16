@@ -33,7 +33,8 @@ def export(background: BackgroundTasks, name: str = Query(max_length=300),
     os.close(handle)
     path = Path(filename)
     try:
-        export_image(DockerEngine(), name, path)
+        with DockerEngine() as engine:
+            export_image(engine, name, path)
     except (ValueError, OSError, tarfile.TarError, zipfile.BadZipFile) as exc:
         path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -55,7 +56,8 @@ async def import_archive(request: Request, _: None = Depends(authorized)) -> dic
                     raise HTTPException(status_code=413, detail="Image archive exceeds the size limit")
                 target.write(chunk)
         try:
-            return import_image(DockerEngine(), path)
+            with DockerEngine() as engine:
+                return import_image(engine, path)
         except (ValueError, OSError, tarfile.TarError, zipfile.BadZipFile) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:

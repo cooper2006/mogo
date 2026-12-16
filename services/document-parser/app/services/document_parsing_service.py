@@ -19,6 +19,7 @@ from app.services.pdf_ocr_policy import PdfOcrPolicy, inspect_pdf_ocr_policy
 from app.services.office_image_ocr import add_office_image_ocr
 from app.services.chunk_identifiers import extract_identifiers
 from app.services.rag_chunk_optimizer import RagChunkOptions, build_rag_chunks
+from app.services.bounded_copy import read_text_bounded, write_bounded
 
 logger = logging.getLogger(__name__)
 
@@ -48,11 +49,7 @@ def run_document_parse(job_id: str, request: ParseDocumentJobRequest) -> None:
         suffix = Path(request.source.filename or request.source.storageKey).suffix or ".document"
         source_path = temp_path / f"source{suffix}"
         with source_storage.open_file(request.source.storageKey) as source, source_path.open("wb") as output:
-            while True:
-                chunk = source.read(1024 * 1024)
-                if not chunk:
-                    break
-                output.write(chunk)
+            write_bounded(source, output)
 
         update_job_progress(job_id, 25)
         parsed = parse_document(
@@ -883,7 +880,7 @@ def parse_pptx(path: Path) -> ParsedDocument:
 
 
 def parse_plain_text(path: Path, ext: str) -> ParsedDocument:
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = read_text_bounded(path)
     return ParsedDocument(markdown=text, raw={"parser": "text", "format": ext, "text": text})
 
 

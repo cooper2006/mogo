@@ -8,6 +8,7 @@ from app.integrations.callbacks.admin_api_client import post_callback
 from app.integrations.converters.libreoffice import convert_office_to_pdf
 from app.integrations.storage import get_storage_adapter
 from app.repositories.job_repository import mark_job_succeeded, update_job_progress
+from app.services.bounded_copy import write_bounded
 
 
 def run_preview_conversion(job_id: str, request: PreviewConvertJobRequest) -> None:
@@ -18,11 +19,7 @@ def run_preview_conversion(job_id: str, request: PreviewConvertJobRequest) -> No
         suffix = Path(request.source.filename or request.source.storageKey).suffix or ".document"
         source_path = temp_path / f"source{suffix}"
         with source_storage.open_file(request.source.storageKey) as source, source_path.open("wb") as output:
-            while True:
-                chunk = source.read(1024 * 1024)
-                if not chunk:
-                    break
-                output.write(chunk)
+            write_bounded(source, output)
         update_job_progress(job_id, 35)
 
         pdf_path = convert_office_to_pdf(source_path, temp_path)
