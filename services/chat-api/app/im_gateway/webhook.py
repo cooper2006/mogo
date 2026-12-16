@@ -16,6 +16,10 @@ from dataclasses import dataclass, field
 
 REPLAY_WINDOW_SECONDS = 300  # 5 minutes
 
+# Hard cap on distinct nonces retained within the replay window. Without a
+# bound, a flood of signed requests with unique nonces grows _seen forever.
+MAX_NONCE_ENTRIES = 10000
+
 
 class WebhookSignatureError(PermissionError):
     """Raised when a webhook signature is missing, malformed, or invalid."""
@@ -79,6 +83,9 @@ class NonceCache:
         self._evict(current)
         if nonce in self._seen:
             return False
+        if len(self._seen) >= MAX_NONCE_ENTRIES:
+            oldest = min(self._seen, key=self._seen.get)
+            self._seen.pop(oldest, None)
         self._seen[nonce] = current
         return True
 

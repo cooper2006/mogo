@@ -39,6 +39,11 @@ from app.services.tenant_registry import is_tenant_active
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+# Hard caps for bulk-id request fields to bound per-request memory and write amplification.
+MAX_DEPARTMENT_IDS = 200
+MAX_ROLE_IDS = 200
+MAX_FIELD_OPTIONS = 200
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -185,11 +190,11 @@ class UserCreatePayload(BaseModel):
     source: str = Field(default="local", pattern=r"^(local|dingtalk|wecom|feishu)$")
     sourceUserId: str = Field(default="", max_length=128)
     primaryDepartmentId: str = Field(min_length=1)
-    departmentIds: list[str] = Field(default_factory=list)
+    departmentIds: list[str] = Field(default_factory=list, max_length=MAX_DEPARTMENT_IDS)
     loginName: str = Field(default="", max_length=64)
     initialPassword: str = Field(default="", max_length=128)
     primaryRoleId: str = Field(min_length=1)
-    roleIds: list[str] = Field(min_length=1)
+    roleIds: list[str] = Field(min_length=1, max_length=MAX_ROLE_IDS)
 
 
 class UserUpdatePayload(BaseModel):
@@ -205,11 +210,11 @@ class UserUpdatePayload(BaseModel):
     source: str = Field(default="local", pattern=r"^(local|self_register|dingtalk|wecom|feishu)$")
     sourceUserId: str = Field(default="", max_length=128)
     primaryDepartmentId: str = Field(min_length=1)
-    departmentIds: list[str] = Field(default_factory=list)
+    departmentIds: list[str] = Field(default_factory=list, max_length=MAX_DEPARTMENT_IDS)
     loginName: str = Field(default="", max_length=64)
     resetPassword: str = Field(default="", max_length=128)
     primaryRoleId: str = Field(default="")
-    roleIds: list[str] = Field(default_factory=list)
+    roleIds: list[str] = Field(default_factory=list, max_length=MAX_ROLE_IDS)
 
 
 class UserFieldDefPayload(BaseModel):
@@ -217,7 +222,7 @@ class UserFieldDefPayload(BaseModel):
     label: str = Field(min_length=1, max_length=64)
     fieldType: str = Field(pattern=r"^(text|textarea|select|multiselect)$")
     required: bool = False
-    options: list[str] = Field(default_factory=list)
+    options: list[str] = Field(default_factory=list, max_length=MAX_FIELD_OPTIONS)
     rows: int = Field(default=3, ge=2, le=12)
     masked: bool = False
     enabled: bool = True
@@ -242,7 +247,7 @@ class OrgInviteCreatePayload(BaseModel):
     defaultDepartmentId: str | None = None
     expiresHours: int | None = Field(default=None, ge=1, le=24 * 30)
     primaryRoleId: str = Field(min_length=1)
-    roleIds: list[str] = Field(min_length=1)
+    roleIds: list[str] = Field(min_length=1, max_length=MAX_ROLE_IDS)
 
 
 class InviteAcceptPayload(BaseModel):

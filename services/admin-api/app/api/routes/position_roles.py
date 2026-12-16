@@ -15,6 +15,13 @@ from app.services.organization_tools import organization_tool_query
 
 router = APIRouter()
 
+# Hard caps for bulk-id request fields to bound per-request memory and write amplification.
+MAX_TOOL_IDS = 500
+MAX_SKILL_IDS = 500
+MAX_ROLE_IDS = 200
+MAX_USER_IDS = 1000
+MAX_CAPABILITY_KEYS = 200
+
 
 class PositionRolePayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -22,9 +29,9 @@ class PositionRolePayload(BaseModel):
     status: str = Field(default="active", pattern=r"^(active|disabled)$")
     capabilities: dict[str, bool] = Field(default_factory=dict)
     toolAccessMode: str = Field(default="selected", pattern=r"^(all|selected)$")
-    toolIds: list[str] = Field(default_factory=list)
+    toolIds: list[str] = Field(default_factory=list, max_length=MAX_TOOL_IDS)
     skillAccessMode: str = Field(default="selected", pattern=r"^(all|selected)$")
-    skillIds: list[str] = Field(default_factory=list)
+    skillIds: list[str] = Field(default_factory=list, max_length=MAX_SKILL_IDS)
 
 
 class RoleCopyPayload(BaseModel):
@@ -37,22 +44,22 @@ class RoleStatusPayload(BaseModel):
 
 class UserRoleAssignmentPayload(BaseModel):
     primaryRoleId: str = Field(min_length=1)
-    roleIds: list[str] = Field(min_length=1)
+    roleIds: list[str] = Field(min_length=1, max_length=MAX_ROLE_IDS)
 
 
 class BulkRoleAssignmentPayload(BaseModel):
-    userIds: list[str] = Field(min_length=1)
+    userIds: list[str] = Field(min_length=1, max_length=MAX_USER_IDS)
     primaryRoleId: str = Field(min_length=1)
-    roleIds: list[str] = Field(min_length=1)
+    roleIds: list[str] = Field(min_length=1, max_length=MAX_ROLE_IDS)
 
 
 class CapabilityOverridePayload(BaseModel):
-    allowCapabilities: list[str] = Field(default_factory=list)
-    denyCapabilities: list[str] = Field(default_factory=list)
-    allowToolIds: list[str] = Field(default_factory=list)
-    denyToolIds: list[str] = Field(default_factory=list)
-    allowSkillIds: list[str] = Field(default_factory=list)
-    denySkillIds: list[str] = Field(default_factory=list)
+    allowCapabilities: list[str] = Field(default_factory=list, max_length=MAX_CAPABILITY_KEYS)
+    denyCapabilities: list[str] = Field(default_factory=list, max_length=MAX_CAPABILITY_KEYS)
+    allowToolIds: list[str] = Field(default_factory=list, max_length=MAX_TOOL_IDS)
+    denyToolIds: list[str] = Field(default_factory=list, max_length=MAX_TOOL_IDS)
+    allowSkillIds: list[str] = Field(default_factory=list, max_length=MAX_SKILL_IDS)
+    denySkillIds: list[str] = Field(default_factory=list, max_length=MAX_SKILL_IDS)
     effectiveAt: datetime | None = None
     expiresAt: datetime | None = None
     reason: str = Field(min_length=1, max_length=1000)

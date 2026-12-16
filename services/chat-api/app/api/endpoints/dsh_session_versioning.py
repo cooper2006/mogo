@@ -44,6 +44,11 @@ from app.api.principal import _identity_tenant
 
 router = APIRouter()
 
+# 会话版本提交/共存请求中批量字段的硬上限，防止超大数组放大存储与合并开销。
+MAX_CHANGED_REFS = 500
+MAX_ATTACHMENTS = 200
+MAX_CO_PRESENCE_SEQS = 10000
+
 
 # ---------------------------------------------------------------------------
 # payload models
@@ -55,8 +60,8 @@ class CommitIn(BaseModel):
     trigger: str = Field(CommitTrigger.MANUAL.value, description="manual / idle_timeout / key_tool / share")
     summary: str = Field("", description="Optional snapshot summary; derived when empty")
     content: str = Field("", description="Conversation text to redact (FR-7); secrets become reversible placeholders")
-    changed_refs: list[str] = Field(default_factory=list, description="Refs changed since last commit")
-    attachments: list[dict[str, Any]] = Field(default_factory=list, description="Attachment pointers (name/storage_ref/size_bytes)")
+    changed_refs: list[str] = Field(default_factory=list, max_length=MAX_CHANGED_REFS, description="Refs changed since last commit")
+    attachments: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_ATTACHMENTS, description="Attachment pointers (name/storage_ref/size_bytes)")
 
 
 class ShareIn(BaseModel):
@@ -73,7 +78,7 @@ class RedeemIn(BaseModel):
 
 class CoPresenceIn(BaseModel):
     user_id: str = Field(..., description="User establishing presence")
-    message_seqs: list[int] = Field(default_factory=list, description="Locally known message seqs to merge")
+    message_seqs: list[int] = Field(default_factory=list, max_length=MAX_CO_PRESENCE_SEQS, description="Locally known message seqs to merge")
 
 
 def _snapshot_out(document: dict[str, Any]) -> dict[str, Any]:

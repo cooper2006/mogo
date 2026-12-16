@@ -36,12 +36,17 @@ from app.context_space.visibility import (
 
 router = APIRouter(prefix="/api/v1/context", tags=["context"])
 
+# 单次批量解析的地址数上限：防止超大 URI 列表放大检索与追踪开销。
+MAX_BATCH_URIS = 200
+
 
 class ResolveRequest(BaseModel):
     """Resolve one or more ``mogo://`` addresses."""
 
     uri: str = Field(default="", description="Single mogo:// address (ignored when batch is set)")
-    uris: list[str] = Field(default_factory=list, description="Batch of mogo:// addresses")
+    uris: list[str] = Field(
+        default_factory=list, max_length=MAX_BATCH_URIS, description="Batch of mogo:// addresses"
+    )
     tier: Optional[str] = Field(default=None, description="Force a tier: L0 / L1 / L2")
     session_id: str = Field(default="", description="Bind the trace to a session (FR-17)")
     turn_id: str = Field(default="", description="Bind the trace to a turn (FR-17)")

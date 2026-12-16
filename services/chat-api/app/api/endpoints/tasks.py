@@ -8,6 +8,9 @@ from app.governance.suspensions import SuspensionStatus, SuspensionType, suspens
 
 router = APIRouter()
 
+# 恢复任务时可注入的消息数上限：防止超大消息列表放大序列化开销。
+MAX_RESUME_MESSAGES = 200
+
 
 class BrowserAuthManualResumeRequest(BaseModel):
     user_id: str
@@ -17,7 +20,7 @@ class BrowserAuthManualResumeRequest(BaseModel):
 class TaskResumeRequest(BaseModel):
     suspension_id: str
     node_id: str = ""
-    messages: list[dict] = Field(default_factory=list)
+    messages: list[dict] = Field(default_factory=list, max_length=MAX_RESUME_MESSAGES)
     model_id: str = ""
     signal: dict = Field(default_factory=dict)
 

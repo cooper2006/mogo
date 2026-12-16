@@ -24,6 +24,9 @@ from app.dsh_runtime.conversation.question_answers import record_question_answer
 
 router = APIRouter(prefix="/dsh/conversations", tags=["user-questions"])
 
+# 单次作答允许提交的最大答案数：防止超大答案列表放大写入开销。
+MAX_QUESTION_ANSWERS = 100
+
 
 class QuestionAnswer(BaseModel):
     id: str = Field(min_length=1)
@@ -32,7 +35,7 @@ class QuestionAnswer(BaseModel):
 
 
 class QuestionReply(BaseModel):
-    answers: list[QuestionAnswer] = Field(min_length=1)
+    answers: list[QuestionAnswer] = Field(min_length=1, max_length=MAX_QUESTION_ANSWERS)
 
 
 async def _owning_binding(
