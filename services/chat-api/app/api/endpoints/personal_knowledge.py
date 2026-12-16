@@ -137,7 +137,7 @@ async def delete_directory(directory_id: str, principal: ApiPrincipal = Depends(
 @router.get("/personal-knowledge")
 async def list_resources(
     view: str = Query(default="mine", pattern="^(mine|shared)$"), directoryId: str = "", keyword: str = "",
-    page: int = Query(default=1, ge=1), pageSize: int = Query(default=12, ge=1, le=100),
+    page: int = Query(default=1, ge=1, le=200), pageSize: int = Query(default=12, ge=1, le=100),
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ):
     result = await service.list_resources(
@@ -171,7 +171,7 @@ async def upload_resources(files: list[UploadFile] = File(...), directoryId: str
 async def list_selectable_resources(
     view: str = Query(default="mine", pattern="^(mine|shared)$"),
     directoryId: str = "all", keyword: str = "",
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ):

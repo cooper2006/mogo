@@ -159,6 +159,7 @@ async def launch_plugin_ui(
 ):
     if principal.kind != "end_user":
         raise HTTPException(status_code=403, detail="personal_plugin_user_required")
+    await _require_personal_execution(principal, principal.user_id)
     payload = await request.json()
     conversation_id = payload.get("conversationId") if isinstance(payload, dict) else None
     if conversation_id is not None and (not isinstance(conversation_id, str) or len(conversation_id) > 128):

@@ -252,7 +252,13 @@ def _sign(secret: str, unsigned: str) -> str:
 
 
 def _signature_matches(secret: str, unsigned: str, expected: str) -> bool:
-    return hmac.compare_digest(_sign(secret, unsigned), expected)
+    try:
+        return hmac.compare_digest(
+            _sign(secret, unsigned).encode("ascii"),
+            expected.encode("ascii"),
+        )
+    except UnicodeEncodeError:
+        return False
 
 
 # ---------------------------------------------------------------------------

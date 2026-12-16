@@ -29,6 +29,17 @@ _RESPONSE_HEADERS = {"content-type", "content-length", "content-encoding", "cach
 logger = logging.getLogger(__name__)
 
 
+def _safe_plugin_subpath(path: str) -> str:
+    """Reject traversal segments and quote every path segment sent upstream."""
+    raw = str(path or "")
+    if not raw or raw.startswith("/") or "\\" in raw:
+        raise HTTPException(status_code=400, detail="plugin_ui_path_invalid")
+    segments = raw.split("/")
+    if any(segment in {".", ".."} for segment in segments):
+        raise HTTPException(status_code=400, detail="plugin_ui_path_invalid")
+    return "/".join(quote(segment, safe="") for segment in segments)
+
+
 class PluginUiService:
     def __init__(self, *, publisher: RuntimeProfilePublisher, coordinator: RuntimeCoordinator,
                  runtime_host_url: str, runtime_host_token: str, signing_secret: str) -> None:
@@ -120,12 +131,16 @@ class PluginUiService:
         await self._authorized_plugin(ticket.tenant_id, ticket.user_id,
                                       ticket.plugin_id, ticket.plugin_version,
                                       require_surface=False)
+        safe_path = _safe_plugin_subpath(path)
         runtime = await self._coordinator.ensure_runtime(
             tenant_id=ticket.tenant_id, profile_version=ticket.profile_version,
         )
         if request.method not in {"GET", "HEAD"}:
             await self._coordinator.refresh_runtime_credentials(runtime.runtime_id)
-        suffix = f"/v1/runtimes/{quote(runtime.runtime_id, safe='')}/plugin-ui/{ticket.plugin_id}/{path}"
+        suffix = (
+            f"/v1/runtimes/{quote(runtime.runtime_id, safe='')}/plugin-ui/"
+            f"{quote(str(ticket.plugin_id), safe='')}/{safe_path}"
+        )
         if request.url.query:
             suffix += f"?{request.url.query}"
         headers = {name: value for name, value in request.headers.items()

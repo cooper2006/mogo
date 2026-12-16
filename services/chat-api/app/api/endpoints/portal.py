@@ -80,7 +80,7 @@ async def get_catalog(
     principal: ApiPrincipal = Depends(require_end_user_principal),
     category: str = Query(default=""),
     keyword: str = Query(default=""),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=20, ge=1, le=portal_listings.MAX_PAGE_SIZE),
 ) -> dict[str, Any]:
     """目录列表：本租户已上架且 active 的资产。"""
@@ -141,7 +141,7 @@ async def get_catalog_detail(
 async def get_my_requests(
     principal: ApiPrincipal = Depends(require_end_user_principal),
     status: str = Query(default=""),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=20, ge=1, le=portal_requests.MAX_PAGE_SIZE),
 ) -> dict[str, Any]:
     """我的申领单（读取时惰性过期，返回带终态标注）。"""

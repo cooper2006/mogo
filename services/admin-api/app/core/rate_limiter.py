@@ -42,10 +42,12 @@ class RateLimiter:
         window_seconds: int = 300,
         max_attempts: int = 5,
         key_prefix: str = "mogo:login_rl:",
+        max_keys: int = 4096,
     ) -> None:
         self._window = window_seconds
         self._max = max_attempts
         self._prefix = key_prefix
+        self._max_keys = max(1, int(max_keys))
         self._redis = None
         self._fallback: dict[str, list[float]] = {}
 
@@ -100,7 +102,10 @@ class RateLimiter:
         # In-memory fallback.
         attempts = self._fallback.get(key, [])
         recent = [t for t in attempts if t >= window_start]
-        self._fallback[key] = recent
+        if recent:
+            self._fallback[key] = recent
+        else:
+            self._fallback.pop(key, None)
         return len(recent) < self._max
 
     def record_failure(self, key: str) -> None:
@@ -114,9 +119,27 @@ class RateLimiter:
             return
 
         # In-memory fallback.
-        attempts = self._fallback.get(key, [])
+        window_start = now - self._window
+        attempts = [t for t in self._fallback.get(key, []) if t >= window_start]
         attempts.append(now)
+        # Keep one key's attempt history bounded even if callers record directly
+        # without first consulting ``check``.
+        attempts = attempts[-self._max:]
+        self._fallback.pop(key, None)
         self._fallback[key] = attempts
+        if len(self._fallback) > self._max_keys:
+            self._prune_fallback(window_start)
+        while len(self._fallback) > self._max_keys:
+            oldest_key = next(iter(self._fallback))
+            self._fallback.pop(oldest_key, None)
+
+    def _prune_fallback(self, window_start: float) -> None:
+        for key in list(self._fallback):
+            recent = [t for t in self._fallback[key] if t >= window_start]
+            if recent:
+                self._fallback[key] = recent
+            else:
+                self._fallback.pop(key, None)
 
     def record_success(self, key: str) -> None:
         """Clear the rate-limit state after a successful login."""

@@ -38,6 +38,7 @@ from app.core.security import (
     decode_refresh_token,
     hash_recovery_token,
     mask_identifier,
+    constant_time_equals,
     verify_password,
 )
 from app.core.tenant_identity import PLATFORM_TENANT_ID, is_reserved_tenant_id
@@ -500,7 +501,7 @@ def _verify_sso_token(sso_token: str) -> dict[str, Any]:
     except (ValueError, KeyError) as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证无效") from exc
 
-    if not hmac.compare_digest(sig_expected, encoded_signature):
+    if not constant_time_equals(sig_expected, encoded_signature):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证签名无效")
     if payload.get("typ") != ADMIN_SSO_TICKET_TYPE:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SSO 凭证类型无效")

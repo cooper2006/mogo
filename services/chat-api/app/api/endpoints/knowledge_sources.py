@@ -52,7 +52,7 @@ async def _current_scope(authorization: str | None) -> tuple[str, str]:
 @router.get("/knowledge/organization/documents")
 async def list_organization_documents(
     keyword: str = "",
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=12, ge=1, le=100),
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:

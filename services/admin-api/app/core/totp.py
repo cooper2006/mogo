@@ -7,6 +7,7 @@ No external dependencies — pure stdlib.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import struct
@@ -51,10 +52,14 @@ def compute_totp(secret: str, *, step: int = 0, time_offset: int = 0) -> str:
 def verify_totp(secret: str, token: str, *, window: int = 1) -> bool:
     """Verify *token* against *secret*, allowing ±*window* steps of drift."""
     target = token.strip()
-    if not target or len(target) != TOTP_DIGITS:
+    if not target or len(target) != TOTP_DIGITS or not target.isascii() or not target.isdigit():
         return False
     for step in range(-window, window + 1):
-        if hmac.compare_digest(compute_totp(secret, step=step), target):
+        try:
+            expected = compute_totp(secret, step=step)
+        except (binascii.Error, ValueError, TypeError):
+            return False
+        if hmac.compare_digest(expected.encode("ascii"), target.encode("ascii")):
             return True
     return False
 

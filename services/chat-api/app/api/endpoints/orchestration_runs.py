@@ -21,7 +21,7 @@ from typing import Any, Awaitable, Callable, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.principal import ApiPrincipal, require_end_user_principal
+from app.api.principal import ApiPrincipal, require_api_principal, require_end_user_principal
 from app.core.db import get_db
 from app.core.ids import to_backend_id
 from app.core.tenant import add_tenant_scope
@@ -32,10 +32,7 @@ from app.orchestration.notifications import render_approval_reminder
 from app.orchestration.run_store import RunStore, RunStoreError
 from app.services.portal.requests import PortalRequestError, require_asset_use
 
-router = APIRouter(
-    prefix="/api/v1/orchestration-runs",
-    dependencies=[Depends(require_end_user_principal)],
-)
+router = APIRouter(prefix="/api/v1/orchestration-runs")
 
 #: 进程级审批票据运行时（两段式设计：持久化待办在 DB，票据只在决策瞬间存在）。
 _approval_runtime = ApprovalRuntime()
@@ -331,8 +328,10 @@ async def resolve_review(
 
 @router.post("/recovery-sweep", response_model=ApiResponse)
 async def recovery_sweep(
-    principal: ApiPrincipal = Depends(require_end_user_principal),
+    principal: ApiPrincipal = Depends(require_api_principal),
 ) -> ApiResponse:
+    if principal.kind != "admin_service":
+        raise HTTPException(status_code=403, detail="admin_service_required")
     driver = RunDriver(_store(), approval_runtime=_approval_runtime)
     summary = await driver.recovery_sweep()
     return ApiResponse(data=summary)

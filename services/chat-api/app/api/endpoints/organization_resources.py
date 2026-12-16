@@ -139,7 +139,7 @@ def _model_to_item(row: dict[str, Any]) -> OrgListItem:
 async def list_organization_skills_catalog(
     keyword: str = "",
     category: str = "",
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
@@ -191,7 +191,7 @@ async def list_organization_skills_catalog(
 @router.get("/organization-tools/catalog")
 async def list_organization_tools_catalog(
     keyword: str = "",
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
@@ -240,7 +240,7 @@ class ModelFilter(BaseModel):
 @router.get("/models/available-by-org")
 async def list_organization_models_catalog(
     filter_json: str = "",
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:

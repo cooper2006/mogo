@@ -46,6 +46,8 @@ router = APIRouter()
 
 COMPACTION_TRIGGER_MESSAGES = 40
 COMPACTION_KEEP_RECENT = 20
+MAX_UNPAGED_SESSIONS = 2000
+MAX_SHARED_SESSION_PARTICIPANTS = 5000
 
 
 async def _authorized_scope(
@@ -780,6 +782,8 @@ async def list_sessions(
             conversation_ids.extend(
                 str(row.get("conversation_id")) for row in rows if row.get("conversation_id")
             )
+            if len(conversation_ids) > MAX_SHARED_SESSION_PARTICIPANTS:
+                raise HTTPException(status_code=413, detail="shared_session_list_too_large")
             read_cursors.update(
                 {
                     str(row.get("conversation_id")): int(row.get("last_read_seq") or 0)
@@ -806,8 +810,10 @@ async def list_sessions(
 
     if not paged:
         documents = []
-        async for doc in base_cursor:
+        async for doc in base_cursor.limit(MAX_UNPAGED_SESSIONS + 1):
             documents.append(doc)
+            if len(documents) > MAX_UNPAGED_SESSIONS:
+                raise HTTPException(status_code=413, detail="session_list_requires_pagination")
         await _attach_pending_approval_counts(
             db, documents, tenant_id=tenant_id, user_id=user_id
         )
