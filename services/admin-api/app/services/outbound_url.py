@@ -9,6 +9,8 @@ from __future__ import annotations
 import ipaddress
 import os
 import socket
+import urllib.parse
+import urllib.request
 from urllib.parse import urlsplit
 
 
@@ -55,3 +57,34 @@ def validate_public_http_url(url: str) -> str:
         if not ip.is_global or ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
             raise OutboundURLBlocked(f"Refusing outbound URL to non-public host: {parts.hostname}")
     return value
+
+
+class _PublicRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        validate_public_http_url(target)
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
+def open_public_url(request: urllib.request.Request, *, timeout: float, context=None):
+    """Open an outbound request, validating the initial URL and every redirect target."""
+    validate_public_http_url(request.full_url)
+    handlers = [_PublicRedirectHandler()]
+    if context is not None:
+        handlers.insert(0, urllib.request.HTTPSHandler(context=context))
+    opener = urllib.request.build_opener(*handlers)
+    return opener.open(request, timeout=timeout)
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise OutboundURLBlocked("Refusing to follow unexpected redirect")
+
+
+def open_no_redirect_url(request: urllib.request.Request, *, timeout: float, context=None):
+    """Open an internal/credentialed request without following redirects."""
+    handlers = [_NoRedirectHandler()]
+    if context is not None:
+        handlers.insert(0, urllib.request.HTTPSHandler(context=context))
+    opener = urllib.request.build_opener(*handlers)
+    return opener.open(request, timeout=timeout)

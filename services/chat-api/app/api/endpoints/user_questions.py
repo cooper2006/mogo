@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.services.end_user_session import resolve_session_user
+from app.api.principal import _identity_tenant
 from app.core.db import get_db
 from app.dsh_runtime.application import dsh_runtime_application
 from app.dsh_runtime.bindings import KernelBindingRepository
@@ -39,7 +40,7 @@ async def _owning_binding(
     require_initiator: bool = True,
 ) -> dict[str, Any]:
     resolved = await resolve_session_user(authorization)
-    tenant_id = str(resolved["tenant_id"])
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved["user"]["_id"])
     db = get_db()
     try:

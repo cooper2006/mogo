@@ -55,7 +55,7 @@ class DocumentProcessingParseClient:
         configured_timeout = float(getattr(self._settings, "DOCUMENT_PROCESSING_SYNC_PARSE_TIMEOUT_SECONDS", 180.0) or 180.0)
         timeout = max(float(timeout_seconds or 0.0), configured_timeout)
         try:
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
                 resp = await client.post(
                     f"{base_url}/api/v1/documents/parse-markdown",
                     json=payload,

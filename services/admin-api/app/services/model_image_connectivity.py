@@ -15,6 +15,8 @@ except Exception:  # pragma: no cover - optional dependency
 
 from app.security.service_token import service_token_headers
 from app.core.config import settings
+from app.core.http_limits import read_bounded
+from app.services.outbound_url import open_no_redirect_url
 
 
 async def run_saved_image_model_test(
@@ -53,10 +55,10 @@ def _request_image_test(instance_id: str, tenant_id: str, prompt: str) -> dict[s
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=900, context=_build_ssl_context()) as response:
-            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+        with open_no_redirect_url(request, timeout=900, context=_build_ssl_context()) as response:
+            payload = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         raise RuntimeError(f"图片模型运行时返回 HTTP {exc.code}: {detail[:800]}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"无法连接图片模型运行时: {exc.reason}") from exc

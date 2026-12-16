@@ -11,6 +11,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.endpoints.auth import _resolve_session_user
+from app.api.principal import _identity_tenant
 from app.core.db import get_db
 from app.services.chat_file_previews import (
     HTML_SUFFIXES, TEXT_SUFFIXES, CODE_SUFFIXES, accept_callback, get_or_start_preview, preview_id,
@@ -36,7 +37,7 @@ class DraftPreviewRequest(BaseModel):
 
 async def _authorized_file(session_id: str, object_path: str, authorization: str | None):
     resolved = await _resolve_session_user(authorization)
-    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved["user"].get("_id") or "")
     document = await require_session_file(session_id, object_path, tenant_id, user_id)
     return document, tenant_id
@@ -44,7 +45,7 @@ async def _authorized_file(session_id: str, object_path: str, authorization: str
 
 async def _authorized_draft(object_path: str, authorization: str | None):
     resolved = await _resolve_session_user(authorization)
-    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved["user"].get("_id") or "")
     document = await get_db().chat_uploads.find_one({"_id": object_path, "tenant_id": tenant_id, "user_id": user_id})
     if not document:

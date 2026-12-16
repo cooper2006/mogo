@@ -12,6 +12,7 @@ from app.core.tenant import add_tenant_scope, resolve_tenant_id
 from app.scheduled_tasks.models import ScheduledJobCreate, ScheduledJobUpdate
 from app.scheduled_tasks.repository import RUNS, scheduled_task_repository, serialize_job
 from app.scheduled_tasks.scheduler import scheduled_task_scheduler
+from app.api.principal import _identity_tenant
 
 
 router = APIRouter(prefix="/scheduled-jobs", tags=["scheduled-jobs"])
@@ -25,7 +26,7 @@ class ApiResponse(BaseModel):
 
 async def _identity(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization if isinstance(authorization, str) else None)
-    return resolve_tenant_id(resolved["tenant_id"]), str(resolved["user"].get("_id") or "")
+    return _identity_tenant(resolved), str(resolved["user"].get("_id") or "")
 
 
 async def _validate_session_target(payload: Dict[str, Any], *, tenant_id: str, user_id: str) -> None:

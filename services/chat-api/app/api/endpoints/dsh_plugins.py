@@ -286,6 +286,7 @@ async def upload_plugin(
     principal: ApiPrincipal = Depends(require_api_principal),
 ):
     owner = _owner(principal, scope)
+    await _require_personal_execution(principal, owner)
     filename = (file.filename or "").lower()
     if not filename.endswith((".tgz", ".tar.gz")):
         raise HTTPException(status_code=400, detail="plugin_archive_must_be_tgz")
@@ -311,6 +312,7 @@ async def verify_plugin(
     scope: str, plugin_id: str, principal: ApiPrincipal = Depends(require_api_principal),
 ):
     owner = _owner(principal, scope)
+    await _require_personal_execution(principal, owner)
     row = await repository.get(tenant_id=principal.tenant_id, user_id=owner, plugin_id=plugin_id)
     if row is None:
         raise HTTPException(status_code=404, detail="plugin_not_found")
@@ -341,6 +343,7 @@ async def set_plugin_enabled(
     principal: ApiPrincipal = Depends(require_api_principal),
 ):
     owner = _owner(principal, scope)
+    await _require_personal_execution(principal, owner)
     existing = await repository.get(tenant_id=principal.tenant_id, user_id=owner, plugin_id=plugin_id)
     if existing is None:
         raise HTTPException(status_code=404, detail="plugin_not_found")

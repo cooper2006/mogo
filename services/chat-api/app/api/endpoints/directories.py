@@ -29,6 +29,7 @@ from app.core.tenant import resolve_tenant_id
 from app.dsh_runtime.application import dsh_runtime_application
 from app.dsh_runtime.directory_browser import DirectoryBrowseError
 from app.governance.position_policy import MongoEmployeePolicyResolver
+from app.api.principal import _identity_tenant
 
 
 router = APIRouter(tags=["directories"])
@@ -62,7 +63,7 @@ async def _require_code_capability(tenant_id: str, user_id: str) -> None:
 
 async def _identity(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization if isinstance(authorization, str) else None)
-    return resolve_tenant_id(resolved["tenant_id"]), str(resolved["user"].get("_id") or "")
+    return _identity_tenant(resolved), str(resolved["user"].get("_id") or "")
 
 
 def _fail(error: DirectoryBrowseError) -> HTTPException:

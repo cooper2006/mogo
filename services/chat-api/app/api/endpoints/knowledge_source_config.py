@@ -4,6 +4,7 @@ from app.core.tenant import resolve_tenant_id
 from fastapi import APIRouter, Header
 
 from app.api.endpoints.auth import _resolve_session_user
+from app.api.principal import _identity_tenant
 from app.enterprise_capabilities.knowledge_source.config import get_knowledge_source
 
 router = APIRouter()
@@ -15,7 +16,7 @@ async def current_knowledge_source(
     accept_language: str | None = Header(default=None),
 ) -> dict[str, str]:
     resolved = await _resolve_session_user(authorization)
-    tenant_id = resolve_tenant_id(resolved.get("tenant_id") or resolved.get("user", {}).get("tenant_id"))
+    tenant_id = _identity_tenant(resolved)
     source = await get_knowledge_source(tenant_id)
     mode = str(source.get("mode") or "movo")
     language = (accept_language or "zh").split(",", 1)[0].split(";", 1)[0].strip().lower()

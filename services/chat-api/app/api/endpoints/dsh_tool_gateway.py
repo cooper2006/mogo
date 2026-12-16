@@ -15,6 +15,7 @@ from app.dsh_runtime.tool_gateway import ToolGatewayTokenService
 from app.enterprise_capabilities.tools import ApprovalAskRequest, ApprovalDecisionRequest, ToolExecuteRequest
 from app.enterprise_capabilities.tools.service import ToolPolicyDenied
 from app.enterprise_capabilities.tools.result_projection import canonical_tool_result
+from app.api.principal import _identity_tenant
 
 
 logger = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ async def _wait_for_disconnect(request: Request) -> None:
 
 async def _identity(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization)
-    return resolve_tenant_id(resolved["tenant_id"]), str(resolved["user"].get("_id") or "")
+    return _identity_tenant(resolved), str(resolved["user"].get("_id") or "")
 
 
 @public_router.get("")

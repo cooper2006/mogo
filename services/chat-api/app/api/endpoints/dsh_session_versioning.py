@@ -40,6 +40,7 @@ from app.services.session_versioning.snapshot import (
 )
 from app.services.session_versioning.audit import record_session_event
 from app.services.session_persistence_service import _next_seq
+from app.api.principal import _identity_tenant
 
 router = APIRouter()
 
@@ -159,7 +160,7 @@ async def _record_session_audit(
 
 async def _authorize(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization if isinstance(authorization, str) else None)
-    tenant_id = resolve_tenant_id(resolved["tenant_id"])
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved["user"].get("_id") or "")
     return tenant_id, user_id
 

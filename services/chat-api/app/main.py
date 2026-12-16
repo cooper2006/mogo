@@ -87,6 +87,8 @@ app.add_middleware(
 
 # 023 T087: 限流 + 背压中间件（租户级速率/并发 + 在途量上限 → 429）
 app.add_middleware(ResilienceMiddleware, **middleware_kwargs())
+from app.middleware.payload_limit import PayloadLimitMiddleware
+app.add_middleware(PayloadLimitMiddleware)
 from app.middleware.legacy_api_redirect import LegacyApiRedirectMiddleware
 # 025 T045（FR-27）：旧 /api/* 永久重定向到 /api/v1/*（GET/HEAD 用 301，其他 308）。
 # 最后 add 即最外层，拦截未匹配的旧路径。

@@ -29,7 +29,7 @@ class SetupModelProbeTests(TestCase):
             "api_key": "secret",
         }
         with patch(
-            "app.services.setup_model_probe.urllib.request.urlopen",
+            "app.services.setup_model_probe.open_public_url",
             return_value=_Response('{"data":[{"embedding":[0.1,0.2,0.3]}]}'),
         ) as request:
             message = probe_knowledge_model(model, {"provider_type": "openai_compatible"})
@@ -45,7 +45,7 @@ class SetupModelProbeTests(TestCase):
             "api_key": "secret",
         }
         with patch(
-            "app.services.setup_model_probe.urllib.request.urlopen",
+            "app.services.setup_model_probe.open_public_url",
             return_value=_Response('{"output":{"results":[{"index":0,"relevance_score":0.9}]}}'),
         ) as request:
             message = probe_knowledge_model(model, {"provider_type": "openai_compatible", "code": "qwen"})

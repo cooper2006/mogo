@@ -15,6 +15,8 @@ except Exception:  # pragma: no cover - optional dependency
 
 from app.security.service_token import service_token_headers
 from app.core.config import settings
+from app.core.http_limits import read_bounded
+from app.services.outbound_url import open_no_redirect_url
 
 
 def backend_vision_probe(instance_id: str, tenant_id: str) -> bool:
@@ -36,8 +38,8 @@ def backend_vision_probe(instance_id: str, tenant_id: str) -> bool:
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=90, context=_build_ssl_context()) as response:
-        payload = json.load(response)
+    with open_no_redirect_url(request, timeout=90, context=_build_ssl_context()) as response:
+        payload = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     return payload.get("data", {}).get("supported") is True
 
 
@@ -65,7 +67,7 @@ def backend_model_test_events(instance_id: str, tenant_id: str, prompt: str) -> 
     try:
         yield from _iter_backend_sse_events(request)
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         yield {"type": "error", "message": f"Model runtime returned HTTP {exc.code}: {detail[:600]}"}
     except urllib.error.URLError as exc:
         yield {"type": "error", "message": f"Unable to reach the model runtime: {exc.reason}"}
@@ -96,7 +98,7 @@ def _consume_test_events(instance_id: str, tenant_id: str, prompt: str) -> tuple
 
 
 def _iter_backend_sse_events(request: urllib.request.Request) -> Iterator[dict[str, object]]:
-    with urllib.request.urlopen(request, timeout=120, context=_build_ssl_context()) as response:
+    with open_no_redirect_url(request, timeout=120, context=_build_ssl_context()) as response:
         for raw_line in response:
             line = raw_line.decode("utf-8", errors="replace").strip()
             if not line or line.startswith(":") or not line.startswith("data:"):

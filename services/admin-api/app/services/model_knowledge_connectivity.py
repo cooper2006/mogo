@@ -5,6 +5,7 @@ from typing import Any
 
 from app.repositories.model_repository import decrypt_secret
 from app.services.image_model_configuration import normalize_capabilities
+from app.services.outbound_url import validate_public_http_url
 from app.services.setup_model_probe import (
     SetupKnowledgeProbeResult,
     SetupModelProbeError,
@@ -61,6 +62,10 @@ async def run_saved_knowledge_model_test(
         raise ModelKnowledgeConnectivityError("Base URL 不能为空")
     if not model["model_name"]:
         raise ModelKnowledgeConnectivityError("模型 ID 不能为空")
+    try:
+        validate_public_http_url(model["base_url"])
+    except ValueError as exc:
+        raise ModelKnowledgeConnectivityError(str(exc)) from exc
     try:
         return await asyncio.to_thread(probe_knowledge_model_details, model, provider)
     except SetupModelProbeError as exc:

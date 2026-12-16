@@ -1281,7 +1281,7 @@ class DocumentParserService:
 
         payload = {"url": source_url, "enable_ocr": bool(enable_ocr)}
         try:
-            async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
                 resp = await client.post(self._endpoint, json=payload)
             raw_text = str(resp.text or "")
             if self._settings.DEBUG:

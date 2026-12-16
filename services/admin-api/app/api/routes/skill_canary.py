@@ -44,7 +44,7 @@ def _token_ok(token: str) -> bool:
 async def _authorize(
     service_token: ServiceTokenHeader = "",
     authorization: Optional[str] = Header(default=None),
-) -> None:
+) -> dict[str, Any]:
     """Require a valid intra-service token (016 契约) **or** a live admin session.
 
     033 增量（FR-013）：admin-web 灰度配置页以登录管理员身份调用本路由，因此除
@@ -52,16 +52,32 @@ async def _authorize(
     服务调用路径不受影响（服务 token 校验优先，未提供时才回退到 admin 会话）。
     """
     if _token_ok(service_token):
-        return
+        return {"service": True, "tenant_id": ""}
     if authorization and authorization.startswith("Bearer "):
         # 复用既有 admin 会话校验（租户作用域），仅用于 UI 调用路径。
         from app.api.deps import _load_authenticated_account
         try:
-            await _load_authenticated_account(authorization)
-            return
+            account = await _load_authenticated_account(authorization)
         except HTTPException:
             pass
+        else:
+            tenant_id = str((account or {}).get("tenant_id") or "").strip()
+            if not tenant_id:
+                raise HTTPException(status_code=401, detail="invalid_service_token")
+            return {"service": False, "tenant_id": tenant_id}
     raise HTTPException(status_code=401, detail="invalid_service_token")
+
+
+async def _require_skill_access(db: Any, skill_id: str, actor: dict[str, Any]) -> None:
+    """管理员会话只能操作本租户的 Skill；服务 token 保持跨租户调用能力。"""
+    if actor.get("service"):
+        return
+    found = await db.skills.find_one(
+        {"_id": str(skill_id), "tenant_id": str(actor.get("tenant_id") or "")},
+        {"_id": 1},
+    )
+    if not found:
+        raise HTTPException(status_code=404, detail="skill_not_found")
 
 
 # 025 T035：prefix 曾误写 "/api/skills/canary"，叠加 api_router 的 "/api" 前缀后
@@ -69,7 +85,6 @@ async def _authorize(
 router = APIRouter(
     prefix="/skills/canary",
     tags=["skill-canary"],
-    dependencies=[Depends(_authorize)],
 )
 
 
@@ -119,6 +134,7 @@ def _parse_ratio(raw: Any) -> float:
 @router.post("")
 async def create_rollout(
     payload: dict[str, Any],
+    actor: dict[str, Any] = Depends(_authorize),
 ) -> dict[str, Any]:
     """Start a canary rollout for a Skill version (FR-4, FR-10 persistence).
 
@@ -155,6 +171,7 @@ async def create_rollout(
         shadow_enabled=shadow_enabled,
     )
     db = get_db()
+    await _require_skill_access(db, skill_id, actor)
     await db[COLLECTION].replace_one(
         {"skill_id": skill_id},
         _rollout_to_row(rollout),
@@ -181,10 +198,12 @@ async def create_rollout(
 async def record_rollout_calls(
     skill_id: str,
     payload: dict[str, Any],
+    actor: dict[str, Any] = Depends(_authorize),
 ) -> dict[str, Any]:
     """Record call/error counts for a canary rollout (FR-4 / FR-5)."""
 
     db = get_db()
+    await _require_skill_access(db, skill_id, actor)
     row = await db[COLLECTION].find_one({"skill_id": skill_id})
     if row is None:
         raise HTTPException(status_code=404, detail="rollout_not_found")
@@ -215,6 +234,7 @@ async def evaluate_rollout(
     skill_id: str,
     threshold: Optional[float] = None,
     min_samples: Optional[int] = None,
+    actor: dict[str, Any] = Depends(_authorize),
 ) -> dict[str, Any]:
     """Evaluate canary health and decide rollback (FR-5).
 
@@ -223,6 +243,7 @@ async def evaluate_rollout(
     """
 
     db = get_db()
+    await _require_skill_access(db, skill_id, actor)
     row = await db[COLLECTION].find_one({"skill_id": skill_id})
     if row is None:
         raise HTTPException(status_code=404, detail="rollout_not_found")
@@ -258,6 +279,7 @@ async def evaluate_rollout(
 async def advance_rollout(
     skill_id: str,
     min_samples: Optional[int] = None,
+    actor: dict[str, Any] = Depends(_authorize),
 ) -> dict[str, Any]:
     """Manually evaluate and advance the traffic ladder (033 FR-004 / decision #4).
 
@@ -266,6 +288,7 @@ async def advance_rollout(
     """
 
     db = get_db()
+    await _require_skill_access(db, skill_id, actor)
     row = await db[COLLECTION].find_one({"skill_id": skill_id})
     if row is None:
         raise HTTPException(status_code=404, detail="rollout_not_found")
@@ -301,6 +324,7 @@ async def advance_rollout(
 async def toggle_shadow(
     skill_id: str,
     payload: dict[str, Any],
+    actor: dict[str, Any] = Depends(_authorize),
 ) -> dict[str, Any]:
     """Enable / disable shadow mode for a rollout (033 FR-006, US4 影子开关).
 
@@ -309,6 +333,7 @@ async def toggle_shadow(
     """
 
     db = get_db()
+    await _require_skill_access(db, skill_id, actor)
     row = await db[COLLECTION].find_one({"skill_id": skill_id})
     if row is None:
         raise HTTPException(status_code=404, detail="rollout_not_found")
@@ -336,10 +361,12 @@ async def toggle_shadow(
 @router.post("/{skill_id}/rollback")
 async def do_rollback(
     skill_id: str,
+    actor: dict[str, Any] = Depends(_authorize),
 ) -> dict[str, Any]:
     """Manually trigger rollback for a canary rollout (FR-11)."""
 
     db = get_db()
+    await _require_skill_access(db, skill_id, actor)
     row = await db[COLLECTION].find_one({"skill_id": skill_id})
     if row is None:
         raise HTTPException(status_code=404, detail="rollout_not_found")

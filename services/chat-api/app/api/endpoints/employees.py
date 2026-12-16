@@ -19,6 +19,7 @@ from app.core.tenant import resolve_tenant_id
 from app.employees.repository import EmployeeRepository
 from app.employees.profile import materialize_employee_profile
 from app.employees.api_key_auth import EmployeeApiKeyPrincipal, require_scope
+from app.api.principal import _identity_tenant
 
 router = APIRouter()
 
@@ -26,7 +27,7 @@ router = APIRouter()
 async def _principal(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization if isinstance(authorization, str) else None)
     user_id = str(resolved["user"].get("_id") or "")
-    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
+    tenant_id = _identity_tenant(resolved)
     return user_id, tenant_id
 
 

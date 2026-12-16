@@ -49,6 +49,7 @@ from app.core.portal_sso import (
     mark_ticket_exchanged,
     verify_portal_ticket,
 )
+from app.api.principal import _identity_tenant
 from app.security.gatekeeper import (
     GatekeeperDenied,
     SCOPE_PORTAL_ISSUE_TICKET,
@@ -758,7 +759,7 @@ async def me(authorization: str | None = Header(default=None)) -> ApiResponse:
     stale_tenants = list(resolved["session"].get("available_tenants") or [])
     user = await _backfill_missing_avatar(resolved["user"], stale_tenants)
     available_tenants = await _load_available_tenants(str(user.get("login_name") or ""))
-    return ApiResponse(code=0, data=await _profile_with_policy(user, resolved["tenant_id"], available_tenants))
+    return ApiResponse(code=0, data=await _profile_with_policy(user, _identity_tenant(resolved), available_tenants))
 
 
 @router.post("/auth/me/refresh-tenants", response_model=ApiResponse)
@@ -778,7 +779,7 @@ async def refresh_tenant_snapshot(authorization: str | None = Header(default=Non
         {"_id": resolved["session"]["_id"]},
         {"$set": {"available_tenants": available_tenants, "updated_at": _now()}},
     )
-    return ApiResponse(code=0, data=await _profile_with_policy(user, resolved["tenant_id"], available_tenants))
+    return ApiResponse(code=0, data=await _profile_with_policy(user, _identity_tenant(resolved), available_tenants))
 
 
 @router.patch("/auth/profile", response_model=ApiResponse)
@@ -810,7 +811,7 @@ async def update_profile(
     return ApiResponse(
         code=0,
         message="个人资料已更新",
-        data=await _profile_with_policy(refreshed or current_user, resolved["tenant_id"], available_tenants),
+        data=await _profile_with_policy(refreshed or current_user, _identity_tenant(resolved), available_tenants),
     )
 
 
@@ -874,7 +875,7 @@ async def upload_profile_avatar(
     return ApiResponse(
         code=0,
         message="头像已更新",
-        data=await _profile_with_policy(refreshed or current_user, resolved["tenant_id"], available_tenants),
+        data=await _profile_with_policy(refreshed or current_user, _identity_tenant(resolved), available_tenants),
     )
 
 
@@ -997,7 +998,7 @@ async def get_org_details(
     authorization: str | None = Header(default=None)
 ) -> ApiResponse:
     resolved = await _resolve_session_user(authorization)
-    tenant_id = resolved["tenant_id"]
+    tenant_id = _identity_tenant(resolved)
     current_user = resolved["user"]
     
     db = get_db()
@@ -1181,7 +1182,7 @@ async def admin_sso(
     """
     resolved = await _resolve_session_user(authorization)
     current_user = resolved["user"]
-    tenant_id = resolved["tenant_id"]
+    tenant_id = _identity_tenant(resolved)
     username = current_user["login_name"]
     db = get_db()
     tenant = (await load_tenant_candidates(db, [current_user]))[0]

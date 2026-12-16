@@ -12,6 +12,9 @@ def read_bounded(body: Any, *, limit: int = MAX_RESPONSE_BYTES) -> bytes:
         raw = body.read(limit + 1)
     except TypeError:  # minimal response doubles expose read() without a size hint
         raw = body.read()
+    if raw is None:
+        # some test doubles populate .content on read() and return None
+        raw = getattr(body, "content", b"") or b""
     if len(raw) > limit:
         raise ValueError("upstream response body exceeds size limit")
     return raw

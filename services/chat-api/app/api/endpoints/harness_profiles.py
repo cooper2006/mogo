@@ -16,6 +16,7 @@ from fastapi import APIRouter, Body, Header, HTTPException
 
 from app.core.db import get_db
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.api.principal import _identity_tenant
 
 router = APIRouter(prefix="/api/v1/harness-profiles", tags=["harness-config"])
 
@@ -98,7 +99,7 @@ async def list_profiles(
     from app.services.end_user_session import resolve_session_user as _resolve
 
     resolved = await _resolve(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved.get("user", {}).get("_id") or resolved.get("user_id") or "")
 
     db = get_db()
@@ -132,7 +133,7 @@ async def get_profile(
     from app.services.end_user_session import resolve_session_user as _resolve
 
     resolved = await _resolve(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
 
     db = get_db()
     if db is None:
@@ -165,7 +166,7 @@ async def upsert_profile(
     from app.services.end_user_session import resolve_session_user as _resolve
 
     resolved = await _resolve(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved.get("user", {}).get("_id") or resolved.get("user_id") or "")
 
     # FR-9: only full_access_admin may write.
@@ -236,7 +237,7 @@ async def delete_profile(
     from app.services.end_user_session import resolve_session_user as _resolve
 
     resolved = await _resolve(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
     user_id = str(resolved.get("user", {}).get("_id") or resolved.get("user_id") or "")
 
     db = get_db()

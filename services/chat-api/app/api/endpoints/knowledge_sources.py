@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 
 from app.api.endpoints.auth import _resolve_session_user
+from app.api.principal import _identity_tenant
 from app.core.db import get_db
 from app.services.knowledge_preview_stream import preview_response
 from app.services.personal_knowledge.access import PersonalKnowledgeAccessService
@@ -44,7 +45,7 @@ def _serialize_chunk(chunk: dict[str, Any]) -> dict[str, Any]:
 async def _current_scope(authorization: str | None) -> tuple[str, str]:
     resolved = await _resolve_session_user(authorization)
     user_id = str(resolved["user"].get("_id") or "")
-    tenant_id = resolve_tenant_id(resolved.get("tenant_id") or resolved["user"].get("tenant_id"))
+    tenant_id = _identity_tenant(resolved)
     return user_id, tenant_id
 
 

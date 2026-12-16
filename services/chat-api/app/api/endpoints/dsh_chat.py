@@ -40,6 +40,7 @@ from app.dsh_runtime.turn_admission import admit_skill_selection
 from app.governance.position_policy import MongoEmployeePolicyResolver
 from app.governance.audit import record_position_policy_event
 from app.governance.topic_admission import TopicAdmissionDenied
+from app.api.principal import _identity_tenant
 from app.employees.session_binding import (
     EmployeeBindError,
     employee_turn_overrides,
@@ -203,7 +204,7 @@ def _latest_user(request: ChatRequest) -> Message:
 async def _identity(authorization: str | None) -> tuple[str, str, dict[str, Any]]:
     resolved = await _resolve_session_user(authorization if isinstance(authorization, str) else None)
     user = resolved["user"]
-    return resolve_tenant_id(resolved["tenant_id"]), str(user.get("_id") or ""), user
+    return _identity_tenant(resolved), str(user.get("_id") or ""), user
 
 
 def _accepted_user_message_id(candidate: str | None) -> str | None:

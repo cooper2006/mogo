@@ -14,6 +14,7 @@ from app.infrastructure.observability.config import log_print
 from typing import Any, Optional
 
 from fastapi import APIRouter, Header, HTTPException
+from app.api.principal import _identity_tenant
 
 router = APIRouter(prefix="/api/v1/kg", tags=["knowledge-graph"])
 
@@ -29,7 +30,7 @@ async def get_node(
     from app.knowledge_graph.persisted_store import TenantKgStore
 
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
     store = TenantKgStore(tenant_id=tenant_id)
     await store._ensure_loaded()
     node = store.get_node(node_id)
@@ -62,7 +63,7 @@ async def get_neighbours(
     from app.knowledge_graph.persisted_store import TenantKgStore
 
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
     store = TenantKgStore(tenant_id=tenant_id)
     await store._ensure_loaded()
     neighbours = store.neighbours(node_id, relation=relation)
@@ -95,7 +96,7 @@ async def extract_kg(
     from app.knowledge_graph.persisted_store import TenantKgStore
 
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
 
     record: Any
     if isinstance(payload.get("text"), str):
@@ -140,7 +141,7 @@ async def upsert_node(
     from app.knowledge_graph.schema import KgNode, ENTITY_TYPES
 
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
 
     node_id = str(payload.get("node_id") or "").strip()
     if not node_id:
@@ -184,7 +185,7 @@ async def resolve_source_ref(
     from app.knowledge_graph.persisted_store import TenantKgStore
 
     resolved_user = await _resolve_session_user(authorization)
-    tenant_id = str(resolved_user.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved_user)
 
     store = TenantKgStore(tenant_id=tenant_id)
     await store._ensure_loaded()
@@ -239,7 +240,7 @@ async def check_constraints(
     from app.knowledge_graph.persisted_store import TenantKgStore
 
     resolved = await _resolve_session_user(authorization)
-    tenant_id = str(resolved.get("tenant_id") or "")
+    tenant_id = _identity_tenant(resolved)
     store = TenantKgStore(tenant_id=tenant_id)
     await store._ensure_loaded()
 

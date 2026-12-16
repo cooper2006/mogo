@@ -1,7 +1,10 @@
 from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+
 import asyncio
+import json
 from typing import Any, Dict
 
 import httpx
@@ -59,10 +62,17 @@ class FirecrawlCollector:
             "Content-Type": "application/json",
         }
         payload = {"url": url, "formats": ["markdown"]}
-        async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
-            response = await client.post(endpoint, headers=headers, json=payload)
-        response.raise_for_status()
-        return response.json()
+        async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
+            async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
+                response.raise_for_status()
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > MAX_RESPONSE_BYTES:
+                        raise ValueError("firecrawl response exceeds size limit")
+                    chunks.append(chunk)
+        return json.loads(b"".join(chunks))
 
     @staticmethod
     def _as_dict(value: Any) -> Dict[str, Any]:

@@ -297,7 +297,7 @@ class AzureGptImageClient:
                 with httpx.Client(
                     timeout=self._image_http_timeout(),
                     limits=self._image_http_limits(),
-                    follow_redirects=True,
+                    follow_redirects=False,
                     http2=False,
                 ) as client:
                     resp = client.post(endpoint, headers=headers, json=json_payload)

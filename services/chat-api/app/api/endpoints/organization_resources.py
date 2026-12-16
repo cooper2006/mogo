@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from app.core.db import get_db
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.api.principal import _identity_tenant
 from app.services.org_skill_adapter import organization_skill_adapter
 from app.services.external_tools import external_tool_service
 
@@ -74,9 +75,7 @@ async def _tenant_and_user(
 ) -> tuple[str, str]:
     resolved = await _parse_authorization(authorization)
     user_id = str(resolved.get("user", {}).get("_id") or "")
-    tenant_id = resolve_tenant_id(
-        resolved.get("tenant_id") or resolved.get("user", {}).get("tenant_id"),
-    )
+    tenant_id = _identity_tenant(resolved)
     if not user_id:
         raise HTTPException(status_code=401, detail="no_user_in_session")
     return user_id, tenant_id

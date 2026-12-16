@@ -18,6 +18,7 @@ from app.core.tenant import add_tenant_scope, resolve_tenant_id
 from app.im_gateway.bindings import PersistedSessionBindingRegistry
 from app.im_gateway.router import ChannelRouter
 from app.im_gateway.webhook import NonceCache, verify_signature
+from app.api.principal import _identity_tenant
 
 router = APIRouter(prefix="/internal/im", tags=["im-gateway-internal"])
 
@@ -97,7 +98,7 @@ async def handle_webhook(
     # 013 FR-10: channel switch state is persisted (im_channels). The tenant
     # comes from the verified session identity, never the unsigned x-im-tenant
     # header, so a caller cannot target another tenant's channel/bindings.
-    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
+    tenant_id = _identity_tenant(resolved)
     if not await _bindings.is_channel_enabled(channel, tenant_id=tenant_id):
         raise HTTPException(status_code=409, detail="channel_disabled")
 

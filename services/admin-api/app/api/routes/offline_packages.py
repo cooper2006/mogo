@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.api.operations_access import get_system_operator
+from app.core.http_limits import read_bounded
 from app.services.offline_package_associations import attach_skill_names
 
 
@@ -29,11 +30,22 @@ def _json(method: str, path: str, body: dict | None = None) -> dict:
     base, headers = _connection()
     try:
         with httpx.Client(timeout=30, trust_env=False) as client:
-            response = client.request(method, f"{base}/v1/offline-packages{path}", headers=headers, json=body)
-            response.raise_for_status()
-            return response.json()
+            with client.stream(method, f"{base}/v1/offline-packages{path}", headers=headers, json=body) as response:
+                response.raise_for_status()
+                return json.loads(read_bounded(response, limit=8 * 1024 * 1024))
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="offline_package_store_unavailable") from exc
+
+
+async def _read_bounded_async(response: httpx.Response, *, limit: int = 2 * 1024 * 1024) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in response.aiter_bytes():
+        total += len(chunk)
+        if total > limit:
+            raise ValueError("upstream response body exceeds size limit")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 class OfflineMode(BaseModel):
@@ -63,8 +75,7 @@ def export(records: str = Query(default="", max_length=5000), _: dict = Depends(
         if 400 <= response.status_code < 500:
             detail = "offline_package_export_rejected"
             try:
-                response.read()
-                payload = json.loads(response.content)
+                payload = json.loads(read_bounded(response))
                 if isinstance(payload, dict) and isinstance(payload.get("detail"), str):
                     detail = payload["detail"]
             except (ValueError, httpx.HTTPError):
@@ -98,11 +109,13 @@ async def import_archive(request: Request, operator: dict = Depends(get_system_o
     base, headers = _connection()
     try:
         async with httpx.AsyncClient(timeout=3600, trust_env=False) as client:
-            response = await client.post(f"{base}/v1/offline-packages/import", headers={**headers, "Content-Type": "application/octet-stream"},
-                                         content=request.stream())
-            if response.status_code == 400:
-                raise HTTPException(status_code=400, detail=response.json().get("detail", "invalid_package_archive"))
-            response.raise_for_status()
-            return await attach_skill_names(response.json(), str(operator.get("tenant_id") or ""))
-    except httpx.HTTPError as exc:
+            async with client.stream("POST", f"{base}/v1/offline-packages/import", headers={**headers, "Content-Type": "application/octet-stream"},
+                                     content=request.stream()) as response:
+                if response.status_code == 400:
+                    payload = json.loads(await _read_bounded_async(response))
+                    raise HTTPException(status_code=400, detail=payload.get("detail", "invalid_package_archive"))
+                response.raise_for_status()
+                payload = json.loads(await _read_bounded_async(response, limit=8 * 1024 * 1024))
+                return await attach_skill_names(payload, str(operator.get("tenant_id") or ""))
+    except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="offline_package_store_unavailable") from exc
