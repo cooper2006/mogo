@@ -55,6 +55,9 @@ SCHEMES = ("http", "https")
 DEFAULT_SNAPSHOT_TTL_SECONDS = 2.0
 # Budget for a single check, including the (rare) allowlist load.
 DEFAULT_EGRESS_TIMEOUT_MS = 5000
+# Hard cap for the per-tenant snapshot cache: expired entries are pruned on
+# write and the oldest tenants are evicted once the cap is reached.
+DEFAULT_MAX_CACHE_ENTRIES = 1024
 
 _TEMPLATE_RE = re.compile(r"\{[^{}]*\}")
 
@@ -208,11 +211,13 @@ class EgressGuard:
         *,
         timeout_ms: int = DEFAULT_EGRESS_TIMEOUT_MS,
         ttl: float = DEFAULT_SNAPSHOT_TTL_SECONDS,
+        max_cache_entries: int = DEFAULT_MAX_CACHE_ENTRIES,
     ) -> None:
         self._loader = snapshot_loader or _default_snapshot_loader
         self._audit_sink = audit_sink or _default_audit_sink
         self._timeout = timeout_ms / 1000.0
         self._ttl = ttl
+        self._max_cache_entries = max(1, int(max_cache_entries))
         # tenant_id -> (expires_at_monotonic, entries)
         self._cache: dict[str, tuple[float, list[EgressEntry]]] = {}
         self._lock = asyncio.Lock()
@@ -234,7 +239,16 @@ class EgressGuard:
             except Exception:  # noqa: BLE001 — an unavailable allowlist is a deny
                 entries = []
             self._cache[tenant_id] = (now + self._ttl, entries)
+            self._prune_cache(now)
             return entries
+
+    def _prune_cache(self, now: float) -> None:
+        """Drop expired snapshots and enforce the cache size cap (caller holds lock)."""
+        expired = [key for key, (expires, _) in self._cache.items() if expires <= now]
+        for key in expired:
+            self._cache.pop(key, None)
+        while len(self._cache) > self._max_cache_entries:
+            self._cache.pop(next(iter(self._cache)), None)
 
     def invalidate(self, tenant_id: Optional[str] = None) -> None:
         """Drop the cached snapshot so the next call reloads config."""

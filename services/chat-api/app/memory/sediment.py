@@ -25,6 +25,7 @@ D4: the sedimented memory carries ``project_id`` / ``project_owner_id`` /
 from __future__ import annotations
 
 import time
+from collections import OrderedDict
 from typing import TYPE_CHECKING, Optional, Protocol, Tuple
 
 from app.infrastructure.observability.config import log_print
@@ -290,14 +291,21 @@ async def sediment_session_end(
 #: (it checks ``ended_at`` before acting) — so the duplicate memory is a
 #: cosmetic duplication, not data loss. If the hook consumer ever scales to
 #: multiple replicas, migrate this ledger to Redis/DB.
-_SEDIMENTED: set[str] = set()
+#:
+#: Bounded: the ledger is an insertion-ordered map capped at
+#: ``SEDIMENTED_MAX_ENTRIES``; the oldest claim is evicted first so the set
+#: cannot grow without limit over a long-running process.
+_SEDIMENTED: "OrderedDict[str, None]" = OrderedDict()
+SEDIMENTED_MAX_ENTRIES = 10000
 
 
 def mark_sedimented(session_id: str) -> bool:
     """Claim ``session_id`` for sedimentation. Returns False if already claimed."""
     if not session_id or session_id in _SEDIMENTED:
         return False
-    _SEDIMENTED.add(session_id)
+    _SEDIMENTED[session_id] = None
+    while len(_SEDIMENTED) > SEDIMENTED_MAX_ENTRIES:
+        _SEDIMENTED.popitem(last=False)
     return True
 
 

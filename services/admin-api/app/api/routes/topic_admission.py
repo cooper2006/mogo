@@ -11,6 +11,8 @@ from app.topic_admission.service import get_policy, preview, save_policy
 
 
 router = APIRouter()
+# Pagination depth cap for the optional offset override.
+MAX_TOPIC_RULES_OFFSET = 10000
 
 
 def _tenant_id(user: dict[str, Any]) -> str:
@@ -33,7 +35,7 @@ async def read_rules(
     status: str = Query(default="all", pattern="^(all|enabled|disabled)$"),
     page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=10, ge=1, le=50, alias="pageSize"),
-    offset: int | None = Query(default=None, ge=0),
+    offset: int | None = Query(default=None, ge=0, le=MAX_TOPIC_RULES_OFFSET),
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     return await search_rules(_tenant_id(current_user), q, status, page, page_size, offset)

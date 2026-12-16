@@ -13,7 +13,12 @@ async def read_upload_with_limit(
     """Read an UploadFile with a configurable hard size limit."""
     limit = int(max_bytes or 0)
     if limit <= 0:
-        return await file.read()
+        # Fail closed: a missing/invalid limit must never fall back to an
+        # unbounded read of the whole upload.
+        raise HTTPException(
+            status_code=413,
+            detail=f"{label} size limit is not configured; upload rejected.",
+        )
 
     chunks: list[bytes] = []
     total = 0

@@ -49,6 +49,10 @@ COMPACTION_KEEP_RECENT = 20
 MAX_UNPAGED_SESSIONS = 2000
 MAX_SHARED_SESSION_PARTICIPANTS = 5000
 MAX_FORK_MESSAGES = 2000
+# 分页深度上限：offset 无上界时 skip 会线性放大查询窗口（search 的 message_limit
+# 也随 offset 线性增长），因此给分页参数一个硬上限。
+MAX_SESSION_LIST_OFFSET = 10000
+MAX_SESSION_SEARCH_OFFSET = 1000
 
 
 async def _authorized_scope(
@@ -727,7 +731,7 @@ async def list_sessions(
     scope: str = Query("owner"),
     paged: bool = Query(False),
     limit: int = Query(30, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    offset: int = Query(0, ge=0, le=MAX_SESSION_LIST_OFFSET),
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     t0 = time.perf_counter()
@@ -878,7 +882,7 @@ async def search_sessions(
     tenant_id: str = Query(DEFAULT_TENANT_ID, alias="tenantId"),
     q: str = Query(..., min_length=1),
     limit: int = Query(20, ge=1, le=50),
-    offset: int = Query(0, ge=0),
+    offset: int = Query(0, ge=0, le=MAX_SESSION_SEARCH_OFFSET),
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     db = get_db()

@@ -19,6 +19,9 @@ from app.services.token_usage_analytics_helpers import (
 from app.services.token_usage_status import REQUEST_STATUS_VALUES, normalize_request_status
 
 router = APIRouter()
+# Pagination depth cap: an unbounded offset lets a client force deep slices
+# and large in-memory aggregations on every request.
+MAX_ANALYTICS_OFFSET = 10000
 
 # 007 pricing table（058 T015 收敛为单一来源，见 app.common.shared_constants）。
 from app.common.shared_constants import MODEL_PRICES, DEFAULT_PRICE
@@ -112,7 +115,7 @@ async def list_token_usage(
     stage: str = Query(default=""),
     statusText: str = Query(default="", alias="status"),
     q: str = Query(default=""),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=MAX_ANALYTICS_OFFSET),
     limit: int = Query(default=20, ge=1, le=200),
     groupBy: str = Query(default="user_request"),
     sessionId: str = Query(default=""),

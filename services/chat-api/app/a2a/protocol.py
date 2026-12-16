@@ -36,6 +36,10 @@ ERROR_CODES: dict[str, int] = {
     "mogo_denied": ERROR_MOGO_DENIED,
 }
 
+# Hard cap for the in-process task lifecycle map: the oldest entry is
+# evicted on overflow so repeated message/send calls cannot grow it forever.
+TASK_LIFECYCLE_MAX_TASKS = 10000
+
 
 class TaskState(str, Enum):
     SUBMITTED = "submitted"
@@ -110,7 +114,8 @@ class TaskLifecycle:
     supply a tenant_id fall back to ``""`` (platform-wide / unscoped).
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_tasks: int = TASK_LIFECYCLE_MAX_TASKS) -> None:
+        self._max_tasks = max(1, int(max_tasks))
         self._tasks: dict[tuple[str, str], dict[str, Any]] = {}
         # Keep a flat task-id -> task alias map so existing callers that look
         # up by task_id alone (pre-B4) keep working for the common single-tenant
@@ -139,6 +144,12 @@ class TaskLifecycle:
         existing = self._tasks.get(key)
         if existing is not None:
             return existing, False
+        if len(self._tasks) >= self._max_tasks:
+            oldest_key = next(iter(self._tasks))
+            self._tasks.pop(oldest_key, None)
+            alias = oldest_key[1]
+            if self._by_task_id.get(alias) == oldest_key:
+                self._by_task_id.pop(alias, None)
         task = {
             "id": task_id,
             "tenant_id": str(tenant_id or ""),

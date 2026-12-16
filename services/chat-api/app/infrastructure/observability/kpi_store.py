@@ -13,6 +13,7 @@ PERF_WINDOW_SECONDS = 60          # 延迟/吞吐滚动窗口
 PERF_BUCKET_SECONDS = 10          # 滚动窗口分桶粒度
 PERF_MAX_SAMPLES_PER_BUCKET = 5000  # 单桶样本上限（超限丢弃，避免内存无限增长）
 PERF_INFLIGHT_WINDOW_SECONDS = 60    # 并发观测窗口
+PERF_MAX_ENDPOINT_KEYS = 256          # 端点维度 key 上限（防任意路径打爆字典）
 
 # 并发分档（spec.md T007：按并发 1 / 10 / 50 / 100 观测吞吐）
 PERF_CONCURRENCY_BUCKETS: Tuple[int, ...] = (1, 10, 50, 100)
@@ -21,6 +22,7 @@ PERF_CONCURRENCY_BUCKETS: Tuple[int, ...] = (1, 10, 50, 100)
 class RuntimeKPIStore:
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
+        self._max_endpoint_keys = PERF_MAX_ENDPOINT_KEYS
         self._counters: Dict[str, float] = {
             "checkpoint_resume_success_rate": 0.0,
             "mean_steps_to_success": 0.0,
@@ -97,17 +99,20 @@ class RuntimeKPIStore:
         async with self._lock:
             self._inflight -= 1
             key = f"{endpoint}|{method}"
-            buckets = self._latency_buckets.setdefault(key, {})
-            bucket_ts = int(time.time()) // PERF_BUCKET_SECONDS * PERF_BUCKET_SECONDS
-            bucket = buckets.setdefault(bucket_ts, [])
-            if len(bucket) < PERF_MAX_SAMPLES_PER_BUCKET:
-                bucket.append(float(latency_ms))
-            self._request_count[key] = float(self._request_count.get(key, 0.0) + 1)
+            buckets = self._latency_buckets.get(key)
+            if buckets is None and len(self._latency_buckets) < self._max_endpoint_keys:
+                buckets = self._latency_buckets.setdefault(key, {})
+            if buckets is not None:
+                bucket_ts = int(time.time()) // PERF_BUCKET_SECONDS * PERF_BUCKET_SECONDS
+                bucket = buckets.setdefault(bucket_ts, [])
+                if len(bucket) < PERF_MAX_SAMPLES_PER_BUCKET:
+                    bucket.append(float(latency_ms))
+                self._request_count[key] = float(self._request_count.get(key, 0.0) + 1)
+                self._prune_buckets(buckets)
             # 状态码计数（`status:` 前缀键，供失败率统计）
             self._request_count[f"status:{status}"] = float(
                 self._request_count.get(f"status:{status}", 0.0) + 1
             )
-            self._prune_buckets(buckets)
 
     def _prune_buckets(self, buckets: Dict[int, List[float]]) -> None:
         """丢弃超出滚动窗口的桶。调用方须持锁。"""

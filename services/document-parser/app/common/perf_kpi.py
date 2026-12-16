@@ -31,6 +31,7 @@ PERF_WINDOW_SECONDS = 60            # 延迟/吞吐滚动窗口
 PERF_BUCKET_SECONDS = 10            # 滚动窗口分桶粒度
 PERF_MAX_SAMPLES_PER_BUCKET = 5000  # 单桶样本上限
 PERF_CONCURRENCY_BUCKETS: Tuple[int, ...] = (1, 10, 50, 100)  # 并发分档
+PERF_MAX_ENDPOINT_KEYS = 256         # 端点维度 key 上限（防任意路径打爆字典）
 
 
 class RequestKPIStore:
@@ -42,11 +43,13 @@ class RequestKPIStore:
         window_seconds: int = PERF_WINDOW_SECONDS,
         bucket_seconds: int = PERF_BUCKET_SECONDS,
         max_samples_per_bucket: int = PERF_MAX_SAMPLES_PER_BUCKET,
+        max_endpoint_keys: int = PERF_MAX_ENDPOINT_KEYS,
     ) -> None:
         self._lock = asyncio.Lock()
         self._window = window_seconds
         self._bucket = bucket_seconds
         self._max_samples = max_samples_per_bucket
+        self._max_endpoint_keys = max(1, int(max_endpoint_keys))
         self._latency_buckets: Dict[str, Dict[int, List[float]]] = {}
         self._request_count: Dict[str, float] = {}
         self._inflight = 0
@@ -71,18 +74,21 @@ class RequestKPIStore:
         async with self._lock:
             self._inflight -= 1
             key = f"{endpoint}|{method}"
-            buckets = self._latency_buckets.setdefault(key, {})
-            bucket_ts = int(time.time()) // self._bucket * self._bucket
-            bucket = buckets.setdefault(bucket_ts, [])
-            if len(bucket) < self._max_samples:
-                bucket.append(float(latency_ms))
-            self._request_count[key] = float(self._request_count.get(key, 0.0) + 1)
+            buckets = self._latency_buckets.get(key)
+            if buckets is None and len(self._latency_buckets) < self._max_endpoint_keys:
+                buckets = self._latency_buckets.setdefault(key, {})
+            if buckets is not None:
+                bucket_ts = int(time.time()) // self._bucket * self._bucket
+                bucket = buckets.setdefault(bucket_ts, [])
+                if len(bucket) < self._max_samples:
+                    bucket.append(float(latency_ms))
+                self._request_count[key] = float(self._request_count.get(key, 0.0) + 1)
+                cutoff = bucket_ts - self._window
+                for stale in [ts for ts in buckets if ts < cutoff]:
+                    del buckets[stale]
             self._request_count[f"status:{status}"] = float(
                 self._request_count.get(f"status:{status}", 0.0) + 1
             )
-            cutoff = bucket_ts - self._window
-            for stale in [ts for ts in buckets if ts < cutoff]:
-                del buckets[stale]
             self._updated_at = datetime.now(tz=timezone.utc)
 
     # ── 读取 ────────────────────────────────────────────────────────────────────
@@ -179,8 +185,16 @@ class RequestKPIStore:
 
 
 def default_endpoint(request: Request) -> str:
-    """端点标识：去掉 `/api/v1`（或 `/api`）前缀，便于与 baselines.yaml 对齐。"""
-    path = request.url.path
+    """端点标识：优先用路由模板（如 `/sessions/{session_id}`），再去掉
+    `/api/v1`（或 `/api`）前缀，便于与 baselines.yaml 对齐。
+
+    路由匹配后 `scope["route"]` 带的是模板而不是原始 URL，可避免任意路径
+    （404 扫描、带 id 的路径）为延迟桶制造无界 key。路由尚未匹配时回退原始
+    路径，由 `PERF_MAX_ENDPOINT_KEYS` 上限兜底。
+    """
+    scope = getattr(request, "scope", None)
+    route = scope.get("route") if isinstance(scope, dict) else None
+    path = str(getattr(route, "path", "") or request.url.path)
     for prefix in ("/api/v1", "/api"):
         if path == prefix:
             return "/"
@@ -216,6 +230,9 @@ class PerfMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             latency_ms = (time.perf_counter() - start) * 1000.0
+            # 路由完成后重新取端点：此时 scope["route"] 已是路径模板，
+            # 动态路径不会按原始 URL 各自建 key。
+            endpoint = default_endpoint(request)
             try:
                 await self._store.leave_request(endpoint, method, latency_ms, status=status)
             except Exception:  # noqa: BLE001 — 埋点失败不阻断请求
