@@ -73,11 +73,16 @@ _auth_attempts: dict[str, list[float]] = {}
 def _auth_client_ip(request: Request) -> str:
     direct_ip = request.client.host if request.client else "unknown"
     if direct_ip in ("127.0.0.1", "::1"):
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            return real_ip
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            real_ip = forwarded.split(",")[0].strip()
-            if real_ip:
-                return real_ip
+            # The rightmost hop is the address appended by our own proxy;
+            # earlier entries are client-supplied and spoofable.
+            trusted_ip = forwarded.split(",")[-1].strip()
+            if trusted_ip:
+                return trusted_ip
     return direct_ip
 
 

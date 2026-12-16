@@ -14,6 +14,9 @@ RASTER_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", 
 OTHER_IMAGE_EXTENSIONS = {".emf", ".wmf", ".wdp", ".svg", ".eps", ".heic", ".heif"}
 _SLIDE = re.compile(r"^ppt/slides/slide(\d+)\.xml$")
 _SHEET = re.compile(r"^xl/worksheets/sheet(\d+)\.xml$")
+_MAX_MEDIA_BYTES = 64 * 1024 * 1024
+_MAX_TOTAL_MEDIA_BYTES = 512 * 1024 * 1024
+_MAX_RELS_BYTES = 4 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,7 @@ def inspect_office_images(path: Path) -> OfficeImageInventory:
         parents = _relationship_parents(archive)
         output: list[EmbeddedImage] = []
         unsupported: list[str] = []
+        total_bytes = 0
         for entry in archive.infolist():
             name = entry.filename
             if not _is_media_part(name) or name not in parents:
@@ -49,6 +53,9 @@ def inspect_office_images(path: Path) -> OfficeImageInventory:
                 continue
             if not _is_media_image(name):
                 continue
+            if entry.file_size > _MAX_MEDIA_BYTES or total_bytes + entry.file_size > _MAX_TOTAL_MEDIA_BYTES:
+                raise ValueError("OOXML embedded media exceeds size limit")
+            total_bytes += entry.file_size
             locations = tuple(sorted(_locations(name, parents)))
             page_numbers = {int(match.group(1)) for item in locations if (match := _SLIDE.fullmatch(item))}
             page_no = next(iter(page_numbers)) if len(page_numbers) == 1 else None
@@ -68,6 +75,9 @@ def _relationship_parents(archive: ZipFile) -> dict[str, set[str]]:
     parents: dict[str, set[str]] = {}
     for rel_path in archive.namelist():
         if "/_rels/" not in rel_path or not rel_path.endswith(".rels"):
+            continue
+        info = archive.getinfo(rel_path)
+        if info.file_size > _MAX_RELS_BYTES:
             continue
         source = rel_path.replace("/_rels/", "/", 1).removesuffix(".rels")
         try:

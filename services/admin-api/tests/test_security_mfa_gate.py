@@ -220,9 +220,20 @@ class _FixedVerifier:
 # ---------------------------------------------------------------------------
 
 
-def test_client_ip_prefers_x_forwarded_for_first_hop() -> None:
+def test_client_ip_uses_rightmost_forwarded_hop() -> None:
     req = _Request(host="127.0.0.1", forwarded="203.0.113.7, 10.0.0.1")
-    assert mg.client_ip_from_request(req) == "203.0.113.7"
+    assert mg.client_ip_from_request(req) == "10.0.0.1"
+
+
+def test_client_ip_prefers_x_real_ip_from_proxy() -> None:
+    req = _Request(host="127.0.0.1", forwarded="203.0.113.7, 10.0.0.1")
+    req.headers["x-real-ip"] = "198.51.100.7"
+    assert mg.client_ip_from_request(req) == "198.51.100.7"
+
+
+def test_client_ip_ignores_forwarding_headers_from_direct_client() -> None:
+    req = _Request(host="198.51.100.9", forwarded="203.0.113.7")
+    assert mg.client_ip_from_request(req) == "198.51.100.9"
 
 
 def test_client_ip_falls_back_to_connection_host() -> None:

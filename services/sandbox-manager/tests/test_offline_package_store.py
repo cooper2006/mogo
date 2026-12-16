@@ -127,3 +127,16 @@ def test_export_skill_packages_no_env_skips_image_check(tmp_path: Path, monkeypa
     (source.root / "pip" / "example.whl").write_bytes(b"wheel")
     source.export_to(tmp_path / "out.zip")
     assert (tmp_path / "out.zip").is_file()
+
+
+def test_import_rejects_oversized_manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import zipfile
+    from app import offline_package_store
+
+    monkeypatch.setattr(offline_package_store, "MAX_MANIFEST_BYTES", 10)
+    archive = tmp_path / "manifest.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("manifest.json", "x" * 100)
+    target = OfflinePackageStore(tmp_path / "target")
+    with pytest.raises(ValueError, match="manifest exceeds"):
+        target.import_archive(archive)

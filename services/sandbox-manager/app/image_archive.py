@@ -19,6 +19,7 @@ from app.sandbox_env import sandbox_env
 
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024 * 1024
+MAX_METADATA_BYTES = 1024 * 1024
 SKILL_TAG = re.compile(r"^movo-skill-deps:[0-9a-f]{40}$")
 
 
@@ -70,6 +71,8 @@ def import_image(engine: DockerEngine, source: Path) -> dict:
     with zipfile.ZipFile(source) as archive:
         if set(archive.namelist()) != {"metadata.json", "image.tar"}:
             raise ValueError("Invalid image archive layout")
+        if archive.getinfo("metadata.json").file_size > MAX_METADATA_BYTES:
+            raise ValueError("Invalid image metadata")
         metadata = json.loads(archive.read("metadata.json"))
         name = str(metadata.get("image") or "")
         if metadata.get("version") != 1 or not _allowed_name(engine, name):

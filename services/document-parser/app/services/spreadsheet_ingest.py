@@ -9,12 +9,25 @@ from zipfile import ZipFile
 
 
 _SHEET_TAG = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}sheet"
+_MAX_WORKBOOK_XML_BYTES = 16 * 1024 * 1024
+_MAX_ENTRY_BYTES = 64 * 1024 * 1024
+_MAX_TOTAL_BYTES = 512 * 1024 * 1024
+_MAX_ENTRIES = 20000
 
 
 def normalized_workbook_path(source: Path, directory: Path) -> tuple[Path, list[str]]:
     """Normalize the known nonstandard OOXML sheet state in a temporary copy."""
     with ZipFile(source) as archive:
-        xml = archive.read("xl/workbook.xml")
+        infos = archive.infolist()
+        if len(infos) > _MAX_ENTRIES:
+            raise ValueError("OOXML archive has too many entries")
+        total = sum(info.file_size for info in infos)
+        if total > _MAX_TOTAL_BYTES or any(info.file_size > _MAX_ENTRY_BYTES for info in infos):
+            raise ValueError("OOXML archive exceeds size limit")
+        workbook_info = archive.getinfo("xl/workbook.xml")
+        if workbook_info.file_size > _MAX_WORKBOOK_XML_BYTES:
+            raise ValueError("workbook.xml exceeds size limit")
+        xml = archive.read(workbook_info)
         root = ElementTree.fromstring(xml)
         repaired = []
         for sheet in root.iter(_SHEET_TAG):

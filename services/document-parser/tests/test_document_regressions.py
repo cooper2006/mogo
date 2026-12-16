@@ -122,3 +122,32 @@ def test_pdf_parse_pipeline_preserves_recovered_text(monkeypatch):
     rag = parsing.build_rag_chunks(parsed.raw_chunks)
     assert 3 in parsed.raw["mogoParseQuality"]["recoveredPages"]
     assert any("综合性价比提升50%+" in chunk["text"].replace(" ", "") for chunk in rag)
+
+
+def test_office_image_sources_rejects_oversized_media(tmp_path, monkeypatch):
+    from app.services import office_image_sources
+
+    path = tmp_path / "sample.docx"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "word/_rels/document.xml.rels",
+            '<?xml version="1.0"?><Relationships>'
+            '<Relationship Id="rId1" Target="media/image1.png"/></Relationships>',
+        )
+        archive.writestr("word/media/image1.png", b"1234567890")
+    monkeypatch.setattr(office_image_sources, "_MAX_MEDIA_BYTES", 5)
+    with pytest.raises(ValueError, match="size limit"):
+        office_image_sources.inspect_office_images(path)
+
+
+def test_workbook_normalization_rejects_oversized_workbook_xml(tmp_path, monkeypatch):
+    from app.services import spreadsheet_ingest
+
+    source = tmp_path / "source.xlsx"
+    workbook = Workbook()
+    workbook.active.title = "Sheet1"
+    workbook.active.append(["a"])
+    workbook.save(source)
+    monkeypatch.setattr(spreadsheet_ingest, "_MAX_WORKBOOK_XML_BYTES", 5)
+    with pytest.raises(ValueError, match="size limit"):
+        normalized_workbook_path(source, tmp_path)

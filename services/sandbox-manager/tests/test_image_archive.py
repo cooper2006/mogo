@@ -74,3 +74,19 @@ def test_image_export_rejects_embedded_credentials(monkeypatch, tmp_path: Path) 
     engine.request = lambda *_args: httpx.Response(200, json={"Config": {"Env": ["PLUGIN_API_KEY=secret"]}})
     with pytest.raises(ValueError, match="credentials"):
         export_image(engine, name, tmp_path / "image.zip")
+
+
+def test_image_import_rejects_oversized_metadata(monkeypatch, tmp_path: Path) -> None:
+    import zipfile
+    from app import image_archive
+
+    name = "movo-sandbox-script:test"
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", name)
+    monkeypatch.setattr(image_archive, "MAX_METADATA_BYTES", 10)
+    engine = Engine(_docker_tar(name))
+    archive = tmp_path / "image.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("metadata.json", json.dumps({"image": name, "pad": "x" * 100}))
+        bundle.writestr("image.tar", b"")
+    with pytest.raises(ValueError, match="metadata"):
+        import_image(engine, archive)

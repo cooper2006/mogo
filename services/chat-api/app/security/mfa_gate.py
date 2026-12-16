@@ -84,17 +84,27 @@ def client_ip_from_request(request: Any | None) -> str:
     """从 FastAPI ``Request`` 提取客户端 IP，取不到时返回空串。"""
     if request is None:
         return ""
-    forwarded = ""
+    headers: Any = {}
     try:
-        headers = getattr(request, "headers", {})
-        forwarded = str(headers.get("x-forwarded-for") or "")
+        headers = getattr(request, "headers", {}) or {}
     except Exception:  # noqa: BLE001 - 头解析失败不影响主流程
-        forwarded = ""
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+        headers = {}
     client = getattr(request, "client", None)
-    host = getattr(client, "host", None)
-    return str(host) if host else ""
+    host = str(getattr(client, "host", None) or "")
+    # Only trust proxy headers from a loopback proxy; elsewhere they are
+    # client-controlled and would let a caller pick its own rate-limit key.
+    if host in ("127.0.0.1", "::1"):
+        try:
+            real_ip = str(headers.get("x-real-ip") or "").strip()
+            if real_ip:
+                return real_ip
+            forwarded = str(headers.get("x-forwarded-for") or "")
+        except Exception:  # noqa: BLE001 - 头解析失败不影响主流程
+            forwarded = ""
+        if forwarded:
+            # The rightmost hop is appended by our own proxy.
+            return forwarded.split(",")[-1].strip()
+    return host
 
 
 def current_totp_step(now: float | None = None) -> int:

@@ -146,6 +146,13 @@ class _FakeDb:
             result = dict(doc) if return_document in (ReturnDocument.AFTER, True) else None
         return result
 
+    async def update_one(self, filter_doc, update, **kwargs):
+        key = tuple(sorted((k, str(v)) for k, v in filter_doc.items() if k != "count"))
+        doc = self._data.get(key)
+        if doc is not None:
+            increment = int((update.get("$inc") or {}).get("count", 0))
+            doc["count"] = int(doc.get("count", 0)) + increment
+
 
 @pytest.mark.asyncio
 async def test_tenant_day_quota_exceeded():
@@ -159,6 +166,7 @@ async def test_tenant_day_quota_exceeded():
         ) is None
     exceeded = await store.check_and_consume(tenant_id="t1", user_id="u1", tool="web.search", limits=limits)
     assert exceeded == ("tenant", "day", 1000)
+    assert [doc["count"] for doc in db._data.values()] == [1000]
 
 
 @pytest.mark.asyncio

@@ -97,3 +97,15 @@ def test_candidate_filter_allows_active_and_reserved(monkeypatch) -> None:
 def test_candidate_filter_unknown_main_id_allows(monkeypatch) -> None:
     _patch_db(monkeypatch, {})
     assert asyncio.run(auth._tenant_blocked_for_login("acme")) is False
+
+
+def test_login_rate_limit_key_uses_last_forwarded_hop() -> None:
+    from types import SimpleNamespace
+
+    request = SimpleNamespace(
+        client=SimpleNamespace(host="127.0.0.1"),
+        headers={"x-forwarded-for": "203.0.113.7, 10.0.0.1"},
+    )
+    assert auth._login_rate_limit_key(request) == "login:10.0.0.1"
+    request.headers["x-real-ip"] = "198.51.100.7"
+    assert auth._login_rate_limit_key(request) == "login:198.51.100.7"

@@ -112,10 +112,14 @@ async def _render_mermaid(diagram: str, uploader: AliyunOSSUploader, user_id: st
                 await browser.close()
                 return _render_text_placeholder(diagram, uploader, user_id, "mermaid")
             tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
-            await svg.screenshot(path=tmp.name)
-            await browser.close()
-            _, object_path = uploader.upload_file_with_path(tmp.name, user_id)
-            return uploader.sign_url(object_path)
+            tmp_path = tmp.name
+            try:
+                await svg.screenshot(path=tmp_path)
+                await browser.close()
+                _, object_path = uploader.upload_file_with_path(tmp_path, user_id)
+                return uploader.sign_url(object_path)
+            finally:
+                os.unlink(tmp_path)
     except Exception as exc:
         log_print(f"[utils.markdown_assets._render_mermaid] suppressed {type(exc).__name__}: {exc}", flush=True)
         return _render_text_placeholder(diagram, uploader, user_id, "mermaid")
@@ -233,10 +237,14 @@ async def _render_chart(chart_json: str, uploader: AliyunOSSUploader, user_id: s
             canvas = await page.query_selector("#c")
             if canvas:
                 tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
-                await canvas.screenshot(path=tmp.name)
-                await browser.close()
-                _, object_path = uploader.upload_file_with_path(tmp.name, user_id)
-                return uploader.sign_url(object_path)
+                tmp_path = tmp.name
+                try:
+                    await canvas.screenshot(path=tmp_path)
+                    await browser.close()
+                    _, object_path = uploader.upload_file_with_path(tmp_path, user_id)
+                    return uploader.sign_url(object_path)
+                finally:
+                    os.unlink(tmp_path)
             await browser.close()
     except Exception as exc:
         log_print(f"[markdown_assets] render failed: {exc}", flush=True)
@@ -382,9 +390,13 @@ async def _render_chart(chart_json: str, uploader: AliyunOSSUploader, user_id: s
         draw.text((margin, margin + 40), "Chart data missing or invalid.", fill="red", font=font)
 
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
-    img.save(tmp.name, format="PNG")
-    _, object_path = uploader.upload_file_with_path(tmp.name, user_id)
-    return uploader.sign_url(object_path)
+    tmp_path = tmp.name
+    try:
+        img.save(tmp_path, format="PNG")
+        _, object_path = uploader.upload_file_with_path(tmp_path, user_id)
+        return uploader.sign_url(object_path)
+    finally:
+        os.unlink(tmp_path)
 
 
 def _render_text_placeholder(content: str, uploader: AliyunOSSUploader, user_id: str, title: str) -> str:
@@ -396,6 +408,10 @@ def _render_text_placeholder(content: str, uploader: AliyunOSSUploader, user_id:
     preview = content[:600] + ("..." if len(content) > 600 else "")
     draw.text((40, 80), preview, fill="#374151", font=font)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
-    img.save(tmp.name, format="PNG")
-    _, object_path = uploader.upload_file_with_path(tmp.name, user_id)
-    return uploader.sign_url(object_path)
+    tmp_path = tmp.name
+    try:
+        img.save(tmp_path, format="PNG")
+        _, object_path = uploader.upload_file_with_path(tmp_path, user_id)
+        return uploader.sign_url(object_path)
+    finally:
+        os.unlink(tmp_path)

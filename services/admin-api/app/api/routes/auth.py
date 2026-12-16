@@ -126,14 +126,18 @@ def _login_rate_limit_key(request: Request) -> str:
     to prevent header-spoofing bypass.
     """
     direct_ip = request.client.host if request.client else "unknown"
-    # Only trust X-Forwarded-For from loopback proxies.
+    # Only trust forwarding headers from loopback proxies.
     if direct_ip in ("127.0.0.1", "::1"):
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            return f"login:{real_ip}"
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            # Take the first (leftmost) IP in the chain — the original client.
-            real_ip = forwarded.split(",")[0].strip()
-            if real_ip:
-                return f"login:{real_ip}"
+            # The rightmost hop is appended by our own proxy; earlier entries
+            # are client-supplied and spoofable.
+            trusted_ip = forwarded.split(",")[-1].strip()
+            if trusted_ip:
+                return f"login:{trusted_ip}"
     return f"login:{direct_ip}"
 
 

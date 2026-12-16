@@ -94,6 +94,7 @@ class QuotaStore:
             for window, limit in limits_by_window.items():
                 checks.append((scope, window, dict(base_filters, dimension=scope, subject=subject, window=window), int(limit)))
 
+        applied: list[dict] = []
         for scope, window, filter_doc, limit in checks:
             from pymongo import ReturnDocument
 
@@ -103,8 +104,13 @@ class QuotaStore:
                 upsert=True,
                 return_document=ReturnDocument.AFTER,
             )
+            applied.append(filter_doc)
             count = int(result.get("count", 0)) if result else 0
             if count > limit:
+                for consumed in applied:
+                    await self.db[QUOTA_COUNTERS_COLLECTION].update_one(
+                        consumed, {"$inc": {"count": -1}}
+                    )
                 return scope, window, limit
         return None
 

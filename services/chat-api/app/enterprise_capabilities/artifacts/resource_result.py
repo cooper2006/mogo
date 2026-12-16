@@ -44,6 +44,8 @@ def _owned_resource(
     uploader: AliyunOSSUploader,
 ) -> dict[str, Any] | None:
     object_path = str(raw.get("object_path") or "").strip().lstrip("/")
+    if ".." in object_path.split("/"):
+        raise PermissionError("artifact reference is outside the authenticated user's storage scope")
     filename = str(raw.get("filename") or Path(object_path).name or "resource.bin").strip()
     content_type = str(
         raw.get("content_type")

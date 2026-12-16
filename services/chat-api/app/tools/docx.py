@@ -17,7 +17,6 @@ from app.tools.tooling import tool
 from app.core.config import get_settings
 from app.utils.i18n import get as i18n_get
 from app.utils.i18n import get_list as i18n_get_list
-from app.utils.oss_uploader import AliyunOSSUploader
 
 
 IMAGE_RE = re.compile(r"^!\[.*?\]\((.*?)\)")
@@ -713,36 +712,6 @@ def generate_docx_file(
 
                 if img_url.startswith("file://"):
                     raise RuntimeError("local file image is not allowed")
-
-                uploader = AliyunOSSUploader()
-                object_path = uploader.object_path_from_url(img_url)
-                if object_path:
-                    local_path = ""
-                    try:
-                        if uploader.storage_backend == "local":
-                            local_path = str(uploader.local_file_path(object_path))
-                    except Exception as exc:
-                        log_print(f"[tools.docx.generate_docx_file] suppressed {type(exc).__name__}: {exc}", flush=True)
-                        local_path = ""
-                    if local_path and _os.path.exists(local_path):
-                        _add_picture_resilient(doc, local_path, width=Cm(14))
-                        _center_last_picture(doc)
-                        image_fetch_ok += 1
-                        continue
-                    img_bytes = uploader.read_bytes(object_path)
-                    suffix = _guess_image_suffix(
-                        url=img_url,
-                        object_path=object_path,
-                        content_type=uploader.guess_content_type(object_path),
-                    )
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix or ".png") as tmp:
-                        tmp.write(img_bytes)
-                        tmp_path = tmp.name
-                    _add_picture_resilient(doc, tmp_path, width=Cm(14))
-                    _center_last_picture(doc)
-                    os.unlink(tmp_path)
-                    image_fetch_ok += 1
-                    continue
 
                 import httpx
                 from app.services.outbound_url_policy import request_with_outbound_policy_sync

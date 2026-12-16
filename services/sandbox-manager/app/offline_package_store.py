@@ -17,6 +17,7 @@ from app.sandbox_env import sandbox_env
 KINDS = ("pip", "npm", "pnpm", "pnpm-cache", "apt-archives", "apt-lists", "plugin-archives", "collections")
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ENTRY_BYTES = MAX_ARCHIVE_BYTES
+MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 
 
 def _sha256_file(path: Path) -> str:
@@ -139,6 +140,8 @@ class OfflinePackageStore:
         if not source.is_file() or not 0 < source.stat().st_size <= MAX_ARCHIVE_BYTES:
             raise ValueError("Invalid offline package archive size")
         with zipfile.ZipFile(source) as archive:
+            if archive.getinfo("manifest.json").file_size > MAX_MANIFEST_BYTES:
+                raise ValueError("Offline package manifest exceeds the size limit")
             manifest = json.loads(archive.read("manifest.json"))
             if manifest.get("version") != 1 or manifest.get("platform") != platform.machine() or manifest.get("os") != platform.system().lower():
                 raise ValueError("Offline package archive is incompatible with this host")
