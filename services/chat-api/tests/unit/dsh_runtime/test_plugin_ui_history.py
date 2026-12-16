@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import json as jsonlib
+from contextlib import asynccontextmanager
 
 from app.dsh_runtime.plugin_ui import history
 
@@ -42,17 +44,20 @@ class Http:
     def __init__(self):
         self.requests = []
 
-    async def post(self, url, *, headers, json):
+    @asynccontextmanager
+    async def stream(self, method, url, *, headers, json):
         self.requests.append((url, json))
-        return self
+        yield self
 
     status_code = 200
 
     def raise_for_status(self):
         pass
 
-    def json(self):
-        return {"copied": 1, "unavailable": 0, "availableSessionIds": ["dsh-owned"]}
+    async def aiter_bytes(self):
+        yield jsonlib.dumps(
+            {"copied": 1, "unavailable": 0, "availableSessionIds": ["dsh-owned"]}
+        ).encode()
 
 
 def test_plugin_history_uses_owned_conversations_only(monkeypatch):

@@ -3,10 +3,11 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 from typing import Any
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 MAX_SOURCE_BYTES = 512 * 1024 * 1024
 
+from app.common.http_limits import open_no_redirect_url
 from app.domain.jobs import ParseMarkdownRequest
 from app.integrations.storage import get_storage_adapter
 from app.services.document_parsing_service import (
@@ -35,7 +36,7 @@ def _copy_source_to_path(request: ParseMarkdownRequest, source_path: Path) -> No
     source_url = str(request.sourceUrl or "").strip()
     if source_url.startswith(("http://", "https://")):
         http_request = Request(source_url, headers={"User-Agent": "MOGO-DocumentParser/1.0"})
-        with urlopen(http_request, timeout=60) as response, source_path.open("wb") as output:
+        with open_no_redirect_url(http_request, timeout=60) as response, source_path.open("wb") as output:
             _write_bounded(response, output, getattr(response, "headers", {}).get("Content-Length"))
         return
 

@@ -31,7 +31,7 @@ async def read_summary(current_user: dict[str, Any] = Depends(get_current_admin_
 async def read_rules(
     q: str = Query(default="", max_length=80),
     status: str = Query(default="all", pattern="^(all|enabled|disabled)$"),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=10, ge=1, le=50, alias="pageSize"),
     offset: int | None = Query(default=None, ge=0),
     current_user: dict[str, Any] = Depends(get_current_admin_user),

@@ -12,6 +12,7 @@ import httpx
 from .dependency_status import dependency_status
 from .prewarm import DEPENDENCY_FILES
 from app.core.db import get_db
+from app.core.http_limits import read_bounded_json_async
 from .pending_upgrade import promote_if_ready
 from .retry_cache import ensure_retry_bundle_cached
 from app.core.sandbox_env import sandbox_env
@@ -85,13 +86,14 @@ async def retry_environment(skill: dict[str, Any]) -> str | None:
             return "unavailable"
         await ensure_retry_bundle_cached(get_db(), package)
         async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
-            response = await client.post(
+            async with client.stream(
+                "POST",
                 f"{url}/v1/skill-environments",
                 json={"digest": str((skill.get("pending_package") or {}).get("digest") or skill["package_digest"])},
                 headers={"Authorization": f"Bearer {token}"},
-            )
-            response.raise_for_status()
-            return str(response.json().get("status") or "preparing")
+            ) as response:
+                response.raise_for_status()
+                return str((await read_bounded_json_async(response)).get("status") or "preparing")
     except (httpx.HTTPError, ValueError, OSError, KeyError):
         LOG.exception("Skill dependency retry could not be started")
         return "unavailable"

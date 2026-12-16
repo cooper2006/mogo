@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+from app.core.http_limits import read_bounded_json_async
 from .errors import DshRuntimeError
 
 _logger = logging.getLogger(__name__)
@@ -101,15 +102,17 @@ class DshRuntimeHostManager:
                         f"DSH Runtime Host exited during startup with code {self._process.returncode}"
                     )
                 try:
-                    response = await client.get(f"{self.base_url}/health")
-                    if response.status_code == 200 and response.json().get("ok") is True:
-                        elapsed = asyncio.get_running_loop().time() - started_at
-                        _logger.info(
-                            "DSH Runtime Host became ready in %.1fs (timeout=%.1f)",
-                            elapsed,
-                            self._config.startup_timeout_seconds,
-                        )
-                        return
+                    async with client.stream("GET", f"{self.base_url}/health") as response:
+                        if response.status_code == 200:
+                            payload = await read_bounded_json_async(response)
+                            if payload.get("ok") is True:
+                                elapsed = asyncio.get_running_loop().time() - started_at
+                                _logger.info(
+                                    "DSH Runtime Host became ready in %.1fs (timeout=%.1f)",
+                                    elapsed,
+                                    self._config.startup_timeout_seconds,
+                                )
+                                return
                 except (httpx.HTTPError, ValueError):  # fail-open-exempt: 轮询探测失败后重试，不参与审批判定 (061 A6)
                     pass
                 await asyncio.sleep(0.05)

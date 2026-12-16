@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from app.core.http_limits import read_bounded_json_async
 from .models import SearchCandidate
 
 
@@ -25,13 +26,14 @@ class DeepSeekProvider:
         count = max(1, min(20, int(max_results or 8)))
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
-                response = await client.post(
+                async with client.stream(
+                    "POST",
                     self.endpoint,
                     headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
                     json={"query": query, "count": count, "need_content": False},
-                )
-                response.raise_for_status()
-                payload: Any = response.json()
+                ) as response:
+                    response.raise_for_status()
+                    payload: Any = await read_bounded_json_async(response)
         except httpx.HTTPStatusError as exc:
             logger.warning("deepseek_search_failed status=%s", exc.response.status_code)
             return []

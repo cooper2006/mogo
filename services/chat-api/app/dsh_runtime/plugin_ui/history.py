@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from urllib.parse import quote
 
+from app.core.http_limits import read_bounded_json_async
 from app.core.db import get_db
 
 
@@ -46,13 +47,16 @@ async def _hydrate_batch(db, http, host_url: str, headers: dict[str, str],
         })
     if not sessions:
         return
-    response = await http.post(
-        f"{host_url}/v1/runtimes/{quote(runtime_id, safe='')}/plugin-history/hydrate", headers=headers,
-                               json={"tenantId": tenant_id,
-                                     "targetProfileVersion": target_profile_version,
-                                     "sessions": sessions})
-    response.raise_for_status()
-    result = response.json()
+    async with http.stream(
+        "POST",
+        f"{host_url}/v1/runtimes/{quote(runtime_id, safe='')}/plugin-history/hydrate",
+        headers=headers,
+        json={"tenantId": tenant_id,
+              "targetProfileVersion": target_profile_version,
+              "sessions": sessions},
+    ) as response:
+        response.raise_for_status()
+        result = await read_bounded_json_async(response)
     if result.get("unavailable"):
         logger.warning("Plugin history sessions unavailable: tenant=%s count=%s",
                        tenant_id, result["unavailable"])

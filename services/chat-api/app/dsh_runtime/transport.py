@@ -28,6 +28,7 @@ from typing import Any, Callable, Protocol
 
 import httpx
 
+from app.core.http_limits import read_bounded_bytes_async, read_bounded_json_async
 from .errors import DshAffinityError, DshProtocolError, DshTransportError
 
 # ``/v1/runtimes/{runtime_id}/sessions/{session_id}/...`` and its nested paths.
@@ -279,18 +280,18 @@ class HttpKernelHostTransport:
 
         async def ask(url: str, client: httpx.AsyncClient) -> dict[str, Any]:
             try:
-                response = await client.get(path)
+                async with client.stream("GET", path) as response:
+                    status_code = response.status_code
+                    if status_code >= 400:
+                        return {
+                            "url": url,
+                            "owned": False,
+                            "instance_id": None,
+                            "error": f"HTTP {status_code}",
+                        }
+                    payload = await read_bounded_json_async(response)
             except httpx.HTTPError as exc:
                 return {"url": url, "owned": False, "instance_id": None, "error": str(exc)}
-            if response.status_code >= 400:
-                return {
-                    "url": url,
-                    "owned": False,
-                    "instance_id": None,
-                    "error": f"HTTP {response.status_code}",
-                }
-            try:
-                payload = response.json()
             except ValueError:
                 return {"url": url, "owned": False, "instance_id": None, "error": "non-JSON"}
             if not isinstance(payload, dict):
@@ -338,22 +339,22 @@ class HttpKernelHostTransport:
 
         async def ask(url: str, client: httpx.AsyncClient) -> dict[str, Any]:
             try:
-                response = await client.get(path)
+                async with client.stream("GET", path) as response:
+                    status_code = response.status_code
+                    if status_code == 404:
+                        # This replica no longer holds the session; keep asking the
+                        # rest, but remember that we have checked.
+                        return {"url": url, "found": False, "seed": None, "error": "session not live"}
+                    if status_code >= 400:
+                        return {
+                            "url": url,
+                            "found": False,
+                            "seed": None,
+                            "error": f"HTTP {status_code}",
+                        }
+                    payload = await read_bounded_json_async(response)
             except httpx.HTTPError as exc:
                 return {"url": url, "found": False, "seed": None, "error": str(exc)}
-            if response.status_code == 404:
-                # This replica no longer holds the session; keep asking the
-                # rest, but remember that we have checked.
-                return {"url": url, "found": False, "seed": None, "error": "session not live"}
-            if response.status_code >= 400:
-                return {
-                    "url": url,
-                    "found": False,
-                    "seed": None,
-                    "error": f"HTTP {response.status_code}",
-                }
-            try:
-                payload = response.json()
             except ValueError:
                 return {"url": url, "found": False, "seed": None, "error": "non-JSON"}
             if not isinstance(payload, dict) or "seed" not in payload:
@@ -395,11 +396,10 @@ class HttpKernelHostTransport:
         async def probe_one(index: int, url: str) -> dict[str, Any]:
             client = self._clients[index]
             try:
-                response = await client.get("/health")
+                async with client.stream("GET", "/health") as response:
+                    payload = await read_bounded_json_async(response)
             except httpx.HTTPError as exc:
                 return {"url": url, "healthy": False, "detail": None, "error": str(exc)}
-            try:
-                payload = response.json()
             except ValueError:
                 return {
                     "url": url,
@@ -457,44 +457,46 @@ class HttpKernelHostTransport:
             else httpx.USE_CLIENT_DEFAULT
         )
         try:
-            response = await client.request(
+            async with client.stream(
                 method,
                 path,
                 json=json,
                 params=params,
                 headers=routing_headers or None,
                 timeout=timeout,
-            )
+            ) as response:
+                try:
+                    payload = await read_bounded_json_async(response)
+                except ValueError as exc:
+                    raise DshProtocolError("DSH Runtime Host returned non-JSON data") from exc
+                if not isinstance(payload, dict):
+                    raise DshProtocolError("DSH Runtime Host returned a non-object response")
+                if response.is_error:
+                    error = payload.get("error") if isinstance(payload, dict) else None
+                    message = error.get("message") if isinstance(error, dict) else response.reason_phrase
+                    code = error.get("code") if isinstance(error, dict) else None
+                    message_text = str(message or "")
+                    lowered = message_text.lower()
+                    # Host 可达但明确回 "session ... not found" 时，是 kernel session
+                    # 已丢失（副本重启 / 过期 / pending 占位从未建成），与 affinity
+                    # 失效同属可恢复场景：必须归为 DshAffinityError，restore() 才会
+                    # 走 _rebuild_binding_from_seed 重建 binding。早期只认 code ==
+                    # "not_found"，而 host 这类响应没带该 code，于是冒泡成 503，
+                    # 老会话永远发不出消息（新会话不受影响）。
+                    session_missing = code == "not_found" or (
+                        "session" in lowered
+                        and ("not found" in lowered or "not live" in lowered)
+                    )
+                    if path.startswith("/v1/runtimes/") and session_missing:
+                        raise DshAffinityError(
+                            f"DSH Runtime Host has no such runtime/session: {message_text}"
+                        )
+                    raise DshTransportError(f"DSH Runtime Host rejected the request: {message_text}")
+                return payload
+        except DshProtocolError:
+            raise
         except httpx.HTTPError as exc:
             raise DshTransportError(f"DSH Runtime Host is unavailable: {exc}") from exc
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise DshProtocolError("DSH Runtime Host returned non-JSON data") from exc
-        if not isinstance(payload, dict):
-            raise DshProtocolError("DSH Runtime Host returned a non-object response")
-        if response.is_error:
-            error = payload.get("error") if isinstance(payload, dict) else None
-            message = error.get("message") if isinstance(error, dict) else response.reason_phrase
-            code = error.get("code") if isinstance(error, dict) else None
-            message_text = str(message or "")
-            lowered = message_text.lower()
-            # Host 可达但明确回 "session ... not found" 时，是 kernel session
-            # 已丢失（副本重启 / 过期 / pending 占位从未建成），与 affinity
-            # 失效同属可恢复场景：必须归为 DshAffinityError，restore() 才会
-            # 走 _rebuild_binding_from_seed 重建 binding。早期只认 code ==
-            # "not_found"，而 host 这类响应没带该 code，于是冒泡成 503，
-            # 老会话永远发不出消息（新会话不受影响）。
-            session_missing = code == "not_found" or (
-                "session" in lowered
-                and ("not found" in lowered or "not live" in lowered)
-            )
-            if path.startswith("/v1/runtimes/") and session_missing:
-                raise DshAffinityError(
-                    f"DSH Runtime Host has no such runtime/session: {message_text}"
-                )
-            raise DshTransportError(f"DSH Runtime Host rejected the request: {message_text}")
-        return payload
 
     async def stream(
         self,
@@ -517,7 +519,7 @@ class HttpKernelHostTransport:
                 headers=routing_headers or None,
             ) as response:
                 if response.is_error:
-                    body = await response.aread()
+                    body = await read_bounded_bytes_async(response)
                     try:
                         payload = jsonlib.loads(body)
                     except (TypeError, ValueError):

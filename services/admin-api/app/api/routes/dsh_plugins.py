@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_admin_user
 from app.core.config import settings
-from app.core.http_limits import read_bounded
+from app.core.http_limits import open_no_redirect_url, read_bounded
 
 router = APIRouter()
 
@@ -37,7 +37,7 @@ def _forward(method: str, path: str, tenant_id: str, body: dict | None = None):
         data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=330) as response:
+        with open_no_redirect_url(request, timeout=330) as response:
             return json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
@@ -64,7 +64,7 @@ def _forward_upload(tenant_id: str, filename: str, content: bytes):
         "Content-Type": f"multipart/form-data; boundary={boundary}",
     })
     try:
-        with urllib.request.urlopen(request, timeout=330) as response:
+        with open_no_redirect_url(request, timeout=330) as response:
             return json.loads(read_bounded(response).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:

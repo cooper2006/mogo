@@ -176,7 +176,7 @@ async def delete_entry(entry_id: str, current_user: dict[str, Any] = Depends(get
 
 @router.get("/logs")
 async def list_egress_logs(
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=20, ge=1, le=200),
     event: str = Query(default=""),
     domain: str = Query(default=""),

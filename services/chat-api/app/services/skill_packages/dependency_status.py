@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 import httpx
+from app.core.http_limits import read_bounded_json_async
 from app.core.sandbox_env import sandbox_env
 
 
@@ -17,11 +18,12 @@ async def dependency_status(digest: str) -> str:
         return "unavailable"
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
-            response = await client.get(
+            async with client.stream(
+                "GET",
                 f"{url}/v1/skill-environments/{digest}",
                 headers={"Authorization": f"Bearer {token}"},
-            )
-            response.raise_for_status()
-            return str(response.json().get("status") or "unavailable")
+            ) as response:
+                response.raise_for_status()
+                return str((await read_bounded_json_async(response)).get("status") or "unavailable")
     except (httpx.HTTPError, ValueError):
         return "unavailable"

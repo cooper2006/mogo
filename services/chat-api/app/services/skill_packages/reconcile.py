@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 
 from app.core.db import get_db
+from app.core.http_limits import read_bounded_json_async
 from app.execution_isolation.skill_bundle import SkillBundle, cache_skill_bundle
 
 from .archive_store import read_archive
@@ -22,9 +23,9 @@ POLL_SECONDS = 30
 
 
 async def _manager_identity(client: httpx.AsyncClient, base: str, headers: dict[str, str]) -> tuple[str, str]:
-    response = await client.get(f"{base}/v1/skill-environments/base", headers=headers)
-    response.raise_for_status()
-    value = response.json()
+    async with client.stream("GET", f"{base}/v1/skill-environments/base", headers=headers) as response:
+        response.raise_for_status()
+        value = await read_bounded_json_async(response)
     return str(value.get("instanceId") or ""), str(value.get("baseImageId") or "")
 
 

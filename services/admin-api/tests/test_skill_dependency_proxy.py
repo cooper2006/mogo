@@ -18,7 +18,7 @@ def test_dependency_status_uses_tenant_scoped_service_request(monkeypatch):
         assert timeout == 10
         return io.BytesIO(json.dumps({"data": {"status": "ready"}}).encode())
 
-    monkeypatch.setattr(skill_package_proxy.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(skill_package_proxy, "open_no_redirect_url", fake_urlopen)
     assert skill_package_proxy.organization_skill_dependency_status(
         main_id="tenant-a", skill_id="skill/one",
     ) == {"status": "ready"}
@@ -28,7 +28,7 @@ def test_dependency_status_preserves_backend_denial(monkeypatch):
     def denied(request, timeout):
         raise HTTPError(request.full_url, 404, "missing", {}, io.BytesIO(b""))
 
-    monkeypatch.setattr(skill_package_proxy.urllib.request, "urlopen", denied)
+    monkeypatch.setattr(skill_package_proxy, "open_no_redirect_url", denied)
     with pytest.raises(HTTPException) as error:
         skill_package_proxy.organization_skill_dependency_status(main_id="tenant-a", skill_id="missing")
     assert error.value.status_code == 404

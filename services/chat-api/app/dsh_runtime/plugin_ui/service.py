@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 import httpx
 
+from app.core.http_limits import read_bounded_json_async
 from app.dsh_runtime.profile.plugins import MongoPluginCatalog
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
@@ -95,12 +96,13 @@ class PluginUiService:
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(status_code=503, detail="plugin_ui_history_unavailable") from exc
         try:
-            inventory = await self._http.get(
+            async with self._http.stream(
+                "GET",
                 f"{self._runtime_host_url}/v1/runtimes/{quote(runtime.runtime_id, safe='')}/managed-plugins",
                 headers=self._host_headers(),
-            )
-            inventory.raise_for_status()
-            active = inventory.json()
+            ) as inventory:
+                inventory.raise_for_status()
+                active = await read_bounded_json_async(inventory)
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(status_code=503, detail="plugin_ui_runtime_unavailable") from exc
         if not any(bundle.get("name") == plugin["name"] and bundle.get("version") == plugin["version"]

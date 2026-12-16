@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import httpx
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_json_async
 from app.core.tenant import resolve_tenant_id
 from app.llm.factory import get_openai_compatible_client
 from app.llm.types import Message, Role
@@ -84,9 +85,11 @@ class SerperProvider:
         headers = {"X-API-KEY": self.api_key, "Content-Type": "application/json"}
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
-                resp = await client.post("https://google.serper.dev/search", json=payload, headers=headers)
-                resp.raise_for_status()
-                data = resp.json()
+                async with client.stream(
+                    "POST", "https://google.serper.dev/search", json=payload, headers=headers,
+                ) as resp:
+                    resp.raise_for_status()
+                    data = await read_bounded_json_async(resp)
         except Exception as exc:
             logger.warning("progressive_research_serper_failed query=%r error=%s", query[:120], exc)
             return []
@@ -125,9 +128,11 @@ class SerpApiProvider:
         }
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
-                resp = await client.get("https://serpapi.com/search.json", params=params)
-                resp.raise_for_status()
-                data = resp.json()
+                async with client.stream(
+                    "GET", "https://serpapi.com/search.json", params=params,
+                ) as resp:
+                    resp.raise_for_status()
+                    data = await read_bounded_json_async(resp)
         except Exception as exc:
             logger.warning("progressive_research_serpapi_failed query=%r error=%s", query[:120], exc)
             return []
@@ -175,9 +180,11 @@ class BaiduQianfanProvider:
         }
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
-                resp = await client.post(self.endpoint, json=payload, headers=headers)
-                resp.raise_for_status()
-                data = resp.json() if resp.content else {}
+                async with client.stream(
+                    "POST", self.endpoint, json=payload, headers=headers,
+                ) as resp:
+                    resp.raise_for_status()
+                    data = await read_bounded_json_async(resp)
         except Exception as exc:
             logger.warning("progressive_research_qianfan_failed query=%r error=%s", query[:120], exc)
             return []
@@ -263,9 +270,9 @@ class ClawSearchProvider:
         params = {"q": query}
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
-                resp = await client.get(self.endpoint, params=params)
-                resp.raise_for_status()
-                data = resp.json()
+                async with client.stream("GET", self.endpoint, params=params) as resp:
+                    resp.raise_for_status()
+                    data = await read_bounded_json_async(resp)
         except Exception as exc:
             logger.warning("progressive_research_claw_search_failed query=%r error=%s", query[:120], exc)
             return []

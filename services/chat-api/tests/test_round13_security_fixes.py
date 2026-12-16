@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -62,8 +63,8 @@ def test_lifecycle_action_escapes_path_segments(monkeypatch) -> None:
         status_code = 200
         text = "{}"
 
-        def json(self):
-            return {"data": {"ok": True}}
+        async def aiter_bytes(self):
+            yield b'{"data": {"ok": true}}'
 
     class _Client:
         def __init__(self, *args, **kwargs):
@@ -75,9 +76,10 @@ def test_lifecycle_action_escapes_path_segments(monkeypatch) -> None:
         async def __aexit__(self, *args):
             return False
 
-        async def post(self, url, **kwargs):
+        @asynccontextmanager
+        async def stream(self, method, url, **kwargs):
             captured["url"] = url
-            return _Response()
+            yield _Response()
 
     monkeypatch.setattr(lifecycle_module, "get_settings", lambda: SimpleNamespace(
         ADMIN_API_BASE_URL="http://admin", ADMIN_BACKEND_SERVICE_TOKEN="token",

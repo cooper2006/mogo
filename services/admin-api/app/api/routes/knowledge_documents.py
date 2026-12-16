@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from starlette.responses import StreamingResponse
 
-from app.core.http_limits import read_bounded
+from app.core.http_limits import open_no_redirect_url, read_bounded
 from app.api.deps import get_current_admin_user
 from app.api.pagination import PageParams, PageResponse
 from app.api.time_utils import utc_iso
@@ -530,7 +530,7 @@ def _request_preview_conversion(doc: dict[str, Any]) -> str:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with open_no_redirect_url(request, timeout=5) as response:
             raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
@@ -593,7 +593,7 @@ def _request_document_parse(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with open_no_redirect_url(request, timeout=5) as response:
             raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
@@ -637,7 +637,7 @@ def _request_document_index(doc: dict[str, Any], config: dict[str, Any]) -> str:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with open_no_redirect_url(request, timeout=5) as response:
             raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
@@ -670,7 +670,7 @@ def _request_document_vector_delete(doc: dict[str, Any], config: dict[str, Any])
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with open_no_redirect_url(request, timeout=10) as response:
             raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:

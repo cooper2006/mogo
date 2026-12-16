@@ -12,7 +12,7 @@ router = APIRouter()
 @router.get("/invites/{invite_id}/members")
 async def list_invite_members(
     invite_id: str,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=200),
     pageSize: int = Query(25, ge=1, le=100),
     current_user: dict = Depends(get_current_admin_user),
 ) -> dict:

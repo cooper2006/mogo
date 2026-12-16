@@ -381,7 +381,7 @@ async def update_user_policy(
 @router.get("/logs")
 async def list_allocation_logs(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
     tenant_id = _tenant_id(current_user)

@@ -34,7 +34,7 @@ async def scope_users(
     current_user: dict = Depends(get_current_admin_user),
     departmentId: str = Query(default=""),
     keyword: str = Query(default="", max_length=100),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
     main_id = str(current_user.get("tenant_id") or "default")

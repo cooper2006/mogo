@@ -2,6 +2,7 @@ from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
 import os
+import json
 import logging
 import tempfile
 import mimetypes
@@ -16,6 +17,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_bytes_async, read_bounded_text_async
 from app.services.outbound_url_policy import request_with_outbound_policy
 from app.services.document_processing_parse_client import document_processing_parse_client
 from app.skills_specs.pdf.scripts.extract_pdf_text import extract_text as extract_pdf_text
@@ -24,6 +26,8 @@ from app.enterprise_capabilities.artifacts.references import safe_owner_prefix
 
 
 logger = logging.getLogger(__name__)
+
+DOCUMENT_PARSER_RESPONSE_LIMIT = 32 * 1024 * 1024
 
 
 class DocumentParserService:
@@ -1287,24 +1291,28 @@ class DocumentParserService:
         payload = {"url": source_url, "enable_ocr": bool(enable_ocr)}
         try:
             async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
-                resp = await client.post(self._endpoint, json=payload)
-            raw_text = str(resp.text or "")
-            if self._settings.DEBUG:
-                logger.debug("document parser response received", extra={"event": "document_parser.response", "file_name": filename, "status": resp.status_code, "body_chars": len(raw_text)})
-            if resp.status_code >= 400:
-                local = await _try_local_parse_candidates()
-                if local.get("ok"):
-                    return local
-                return {
-                    "ok": False,
-                    "error": f"http_{resp.status_code}",
-                    "markdown": "",
-                    "source_url": source_url,
-                    "filename": filename,
-                    "parser": "link_markdown",
-                    "raw": raw_text[:1200],
-                }
-            data = resp.json() if raw_text else {}
+                async with client.stream("POST", self._endpoint, json=payload) as resp:
+                    if self._settings.DEBUG:
+                        logger.debug("document parser response received", extra={"event": "document_parser.response", "file_name": filename, "status": resp.status_code})
+                    if resp.status_code >= 400:
+                        raw_text = await read_bounded_text_async(resp, limit=1200)
+                        local = await _try_local_parse_candidates()
+                        if local.get("ok"):
+                            return local
+                        return {
+                            "ok": False,
+                            "error": f"http_{resp.status_code}",
+                            "markdown": "",
+                            "source_url": source_url,
+                            "filename": filename,
+                            "parser": "link_markdown",
+                            "raw": raw_text[:1200],
+                        }
+                    raw_bytes = await read_bounded_bytes_async(resp, limit=DOCUMENT_PARSER_RESPONSE_LIMIT)
+                    raw_text = raw_bytes.decode("utf-8", errors="replace")
+                    if self._settings.DEBUG:
+                        logger.debug("document parser response received", extra={"event": "document_parser.response", "file_name": filename, "status": resp.status_code, "body_chars": len(raw_text)})
+                    data = json.loads(raw_text) if raw_text.strip() else {}
         except Exception as exc:
             if self._settings.DEBUG:
                 logger.warning("document parser request failed", extra={"event": "document_parser.request_failed", "file_name": filename, "error": str(exc)})

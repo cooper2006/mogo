@@ -7,6 +7,7 @@ from typing import Any, Dict
 import httpx
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_json_async, read_bounded_text_async
 from app.utils.oss_uploader import ObjectStorageClient
 
 
@@ -56,29 +57,30 @@ class DocumentProcessingParseClient:
         timeout = max(float(timeout_seconds or 0.0), configured_timeout)
         try:
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-                resp = await client.post(
+                async with client.stream(
+                    "POST",
                     f"{base_url}/api/v1/documents/parse-markdown",
                     json=payload,
                     headers={
                         "Authorization": f"Bearer {token}",
                         "Accept": "application/json",
                     },
-                )
-            if resp.status_code >= 400:
-                logger.info(
-                    "document_processing_parse_failed filename=%s status=%s body=%s",
-                    filename[:120],
-                    resp.status_code,
-                    str(resp.text or "")[:300],
-                )
-                return {
-                    "ok": False,
-                    "error": f"document_processing_http_{resp.status_code}",
-                    "parser": "document_processing",
-                    "filename": filename,
-                    "source_url": f"object://{source.get('storageKey')}",
-                }
-            data = resp.json() if str(resp.text or "").strip() else {}
+                ) as resp:
+                    if resp.status_code >= 400:
+                        logger.info(
+                            "document_processing_parse_failed filename=%s status=%s body=%s",
+                            filename[:120],
+                            resp.status_code,
+                            await read_bounded_text_async(resp, limit=300),
+                        )
+                        return {
+                            "ok": False,
+                            "error": f"document_processing_http_{resp.status_code}",
+                            "parser": "document_processing",
+                            "filename": filename,
+                            "source_url": f"object://{source.get('storageKey')}",
+                        }
+                    data = await read_bounded_json_async(resp)
         except Exception as exc:
             logger.info("document_processing_parse_unavailable filename=%s error=%s", filename[:120], str(exc)[:300])
             return {

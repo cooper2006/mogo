@@ -536,7 +536,7 @@ def _default_policies() -> dict[str, Any]:
 @router.get("")
 async def list_admin_memories(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=20, ge=1, le=100),
     scope: str = Query(default=""),
     tenant_id: str = Query(default=""),
@@ -817,7 +817,7 @@ class PromotionApprovalResolution(BaseModel):
 @router.get("/approvals")
 async def list_pending_approvals(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
     """T035 待审批队列：promotion_status == "pending" 的记忆列表。

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 
+from app.core.http_limits import read_bounded_json
 from .validator import ValidatedSkillPackage
 from app.core.sandbox_env import sandbox_env
 
@@ -30,13 +31,14 @@ def _start(package: ValidatedSkillPackage) -> str:
     if len(token) < 32:
         raise RuntimeError("Sandbox manager token is missing")
     with httpx.Client(timeout=10, trust_env=False) as client:
-        response = client.post(
+        with client.stream(
+            "POST",
             f"{url}/v1/skill-environments",
             json={"digest": package.archive_digest},
             headers={"Authorization": f"Bearer {token}"},
-        )
-        response.raise_for_status()
-        return str(response.json().get("status") or "preparing")
+        ) as response:
+            response.raise_for_status()
+            return str(read_bounded_json(response).get("status") or "preparing")
 
 
 async def prewarm_skill_dependencies(package: ValidatedSkillPackage) -> str:

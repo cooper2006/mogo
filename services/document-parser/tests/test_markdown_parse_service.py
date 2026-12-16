@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import urllib.error
 from io import BytesIO
 from pathlib import Path
 import sys
@@ -72,7 +73,7 @@ def test_parse_markdown_sync_can_read_source_url_without_storage(monkeypatch) ->
     def fail_storage(_storage_type):
         raise AssertionError("storage adapter should not be used when sourceUrl is provided")
 
-    monkeypatch.setattr(markdown_parse_service, "urlopen", fake_urlopen)
+    monkeypatch.setattr(markdown_parse_service, "open_no_redirect_url", fake_urlopen)
     monkeypatch.setattr(markdown_parse_service, "get_storage_adapter", fail_storage)
     monkeypatch.setattr(
         markdown_parse_service,
@@ -108,3 +109,12 @@ def test_copy_source_to_path_rejects_oversized_download(monkeypatch) -> None:
     )
     with pytest.raises(ValueError, match="size limit"):
         markdown_parse_service._copy_source_to_path(request, Path("/tmp/mogo-test-source"))
+
+
+def test_open_no_redirect_url_refuses_redirects() -> None:
+    from app.common import http_limits
+
+    with pytest.raises(urllib.error.URLError, match="refusing to follow redirect"):
+        http_limits._NoRedirectHandler().redirect_request(
+            None, None, 302, "Found", {}, "https://attacker.example/"
+        )

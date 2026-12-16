@@ -1239,7 +1239,7 @@ async def delete_user_identity(identity_id: str, current_user: dict = Depends(ge
 @router.get("/audit-logs")
 async def list_audit_logs(
     current_user: dict = Depends(get_current_admin_user),
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     pageSize: int = Query(default=20, ge=1, le=200),
 ) -> dict[str, Any]:
     tenant_id = _tenant_id(current_user)

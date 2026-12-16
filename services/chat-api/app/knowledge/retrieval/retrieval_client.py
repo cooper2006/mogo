@@ -5,6 +5,7 @@ from typing import List
 import httpx
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_json_async
 from app.knowledge.retrieval.schemas import RetrievalChunkItem, RetrievalSearchPayload, RetrievalSearchResult
 
 
@@ -49,16 +50,17 @@ class KnowledgeRetrievalClient:
                     rerank=rerank,
                 )
                 try:
-                    resp = await client.post(
+                    async with client.stream(
+                        "POST",
                         f"{self.base_url}/api/v1/retrieval/search",
                         json=payload.model_dump(),
                         headers={
                             "Authorization": f"Bearer {self.service_token}",
                             "Content-Type": "application/json",
                         },
-                    )
-                    resp.raise_for_status()
-                    data = resp.json()
+                    ) as resp:
+                        resp.raise_for_status()
+                        data = await read_bounded_json_async(resp)
                 except Exception as exc:
                     raise KnowledgeRetrievalError(f"内部知识检索失败: {type(exc).__name__}: {exc}") from exc
                 result = RetrievalSearchResult.model_validate(data)

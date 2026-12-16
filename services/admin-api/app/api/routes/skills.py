@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
-from app.core.http_limits import read_bounded
+from app.core.http_limits import open_no_redirect_url, read_bounded
 from app.security.service_token import service_token_headers
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import utc_iso
@@ -113,7 +113,7 @@ def _request_backend(method: str, path: str, tenant_id: str, body: Any | None = 
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(_backend_url(path, tenant_id), data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with open_no_redirect_url(request, timeout=60) as response:
             raw = read_bounded(response).decode("utf-8")
     except urllib.error.HTTPError as exc:
         detail = read_bounded(exc).decode("utf-8", errors="replace")

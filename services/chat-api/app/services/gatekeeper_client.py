@@ -17,6 +17,7 @@ from typing import Any, Optional
 import httpx
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_json_async
 from app.security import gatekeeper as _gk
 from app.security.service_token import service_token_headers
 
@@ -149,20 +150,22 @@ class GatekeeperClient:
         }
         try:
             async with httpx.AsyncClient(timeout=self._timeout) as client:
-                response = await client.post(
+                async with client.stream(
+                    "POST",
                     f"{base_url}/api/v1/internal/gatekeeper/evaluate",
                     json=payload,
                     headers=service_token_headers(token),
-                )
+                ) as response:
+                    if response.status_code >= 400:
+                        raise GateDeniedError(
+                            f"门禁服务返回 {response.status_code}（fail-closed）",
+                            status_code=response.status_code,
+                        )
+                    body = await read_bounded_json_async(response)
+        except GateDeniedError:
+            raise
         except Exception as exc:  # transport / timeout -> fail closed
             raise GateDeniedError(f"门禁服务不可用（fail-closed）：{exc}") from exc
-
-        if response.status_code >= 400:
-            raise GateDeniedError(
-                f"门禁服务返回 {response.status_code}（fail-closed）",
-                status_code=response.status_code,
-            )
-        body = response.json()
         data = body.get("data", body) if isinstance(body, dict) else {}
         decision = str(data.get("decision") or "")
         if decision != "allow":

@@ -89,7 +89,7 @@ async def create_tenant(
 
 @router.get("/tenants")
 async def list_tenants(
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=200),
     page_size: int = Query(50, ge=1, le=500),
     keyword: str = Query(""),
     status_filter: str = Query("", alias="status"),

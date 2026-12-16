@@ -17,7 +17,7 @@ router = APIRouter()
 @router.get("/invites")
 async def list_org_invites(
     request: Request,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=200),
     pageSize: int = Query(20, ge=1, le=100),
     departmentId: str | None = None,
     statusFilter: str | None = Query(None, pattern="^(active|expired|revoked|used)$"),

@@ -30,7 +30,7 @@ async def get_sandbox_admin(authorization: str | None = Header(default=None)) ->
 
 @router.get("")
 async def list_sandbox_executions(
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=20, ge=1, le=200),
     agent_id: str = Query(default=""),
     status: str = Query(default=""),

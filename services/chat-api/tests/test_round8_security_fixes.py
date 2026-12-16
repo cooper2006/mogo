@@ -4,6 +4,7 @@ import asyncio
 import io
 import os
 import tempfile
+from contextlib import asynccontextmanager
 
 import pytest
 
@@ -115,8 +116,8 @@ def test_knowledge_upload_client_has_bounded_timeout(monkeypatch):
     class _Response:
         status_code = 200
 
-        def json(self):
-            return {"data": {"ok": True}}
+        async def aiter_bytes(self):
+            yield b'{"data": {"ok": true}}'
 
     class _Client:
         def __init__(self, timeout=None):
@@ -128,8 +129,9 @@ def test_knowledge_upload_client_has_bounded_timeout(monkeypatch):
         async def __aexit__(self, *args):
             return False
 
-        async def post(self, *args, **kwargs):
-            return _Response()
+        @asynccontextmanager
+        async def stream(self, *args, **kwargs):
+            yield _Response()
 
     class _File:
         filename = "doc.txt"

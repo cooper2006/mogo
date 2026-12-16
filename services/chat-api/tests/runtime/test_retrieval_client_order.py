@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from contextlib import asynccontextmanager
 
 from app.knowledge.retrieval import retrieval_client as module
 
@@ -16,6 +18,9 @@ def test_cross_knowledge_base_merge_uses_relevance_not_match_type(monkeypatch):
         def json(self):
             return self.data
 
+        async def aiter_bytes(self):
+            yield json.dumps(self.data).encode()
+
     class Client:
         async def __aenter__(self):
             return self
@@ -23,11 +28,13 @@ def test_cross_knowledge_base_merge_uses_relevance_not_match_type(monkeypatch):
         async def __aexit__(self, *_):
             pass
 
-        async def post(self, _url, *, json, **_kwargs):
+        @asynccontextmanager
+        async def stream(self, _method, _url, *, json, **_kwargs):
             if json["knowledgeBaseId"] == "first":
-                return Response({"items": [{"documentId": "semantic", "chunkId": "a", "score": 9.0}]})
-            return Response({"items": [{"documentId": "exact", "chunkId": "b", "score": 1.0,
-                                        "matchType": "exact_identifier"}]})
+                yield Response({"items": [{"documentId": "semantic", "chunkId": "a", "score": 9.0}]})
+            else:
+                yield Response({"items": [{"documentId": "exact", "chunkId": "b", "score": 1.0,
+                                           "matchType": "exact_identifier"}]})
 
     monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_: Client())
     client = object.__new__(module.KnowledgeRetrievalClient)
@@ -48,6 +55,9 @@ def test_retrieval_mode_is_controlled_by_processing_service_config(monkeypatch):
         def json(self):
             return {"retrievalMode": "hybrid", "items": []}
 
+        async def aiter_bytes(self):
+            yield b'{"retrievalMode": "hybrid", "items": []}'
+
     class Client:
         async def __aenter__(self):
             return self
@@ -55,9 +65,10 @@ def test_retrieval_mode_is_controlled_by_processing_service_config(monkeypatch):
         async def __aexit__(self, *_):
             pass
 
-        async def post(self, _url, *, json, **_kwargs):
+        @asynccontextmanager
+        async def stream(self, _method, _url, *, json, **_kwargs):
             seen.append(json)
-            return Response()
+            yield Response()
 
     monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_: Client())
     client = object.__new__(module.KnowledgeRetrievalClient)

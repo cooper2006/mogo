@@ -83,19 +83,21 @@ async def fetch_rollout_plan(skill_id: str) -> Optional[dict[str, Any]]:
     import httpx
 
     from app.core.config import get_settings
+    from app.core.http_limits import read_bounded_json_async
 
     settings = get_settings()
     base_url = str(settings.ADMIN_API_BASE_URL or "http://127.0.0.1:8100").rstrip("/")
     token = str(settings.ADMIN_BACKEND_SERVICE_TOKEN or "")
     try:
         async with httpx.AsyncClient(timeout=PLAN_FETCH_TIMEOUT_SECONDS) as client:
-            response = await client.get(
+            async with client.stream(
+                "GET",
                 f"{base_url}/api/skills/canary/{skill_id}",
                 headers={"X-Service-Token": token} if token else {},
-            )
-        if response.status_code != 200:
-            return None
-        body = response.json()
+            ) as response:
+                if response.status_code != 200:
+                    return None
+                body = await read_bounded_json_async(response)
         data = (body or {}).get("data") or {}
         if not data.get("skill_id"):
             return None
