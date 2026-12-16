@@ -400,6 +400,10 @@ async def _find_verified_users(username: str, password: str, preferred_tenant_id
     rows = await db[USER_COLLECTION].find(query).to_list(length=200)
     matched: list[dict[str, Any]] = []
     for row in rows:
+        # 自助注册账号带 email_verified=False，不能作为已验证登录身份；
+        # 存量/后台开通的账号还没有这个字段，按 legacy 可信处理。
+        if row.get("email_verified") is False:
+            continue
         password_hash = str(row.get("password_hash") or "")
         password_salt = str(row.get("password_salt") or "")
         if not password_hash or not password_salt:
@@ -465,7 +469,10 @@ async def _create_login_challenge(username: str, candidates: list[dict[str, Any]
 
 @router.post("/auth/login", response_model=ApiResponse)
 async def login(payload: LoginRequest, request: Request) -> ApiResponse:
-    rate_key = f"login:{_auth_client_ip(request)}"
+    username = payload.username.strip()
+    # 限流键按「来源 IP + 账号」隔离：NAT 出口不连带锁住其他账号，
+    # 也不能用一个账号的成功登录清掉另一个账号的失败计数。
+    rate_key = f"login:{_auth_client_ip(request)}:{username.lower()}"
     _auth_rate_limit_guard(
         rate_key,
         limit=_LOGIN_MAX_FAILURES,
@@ -477,7 +484,6 @@ async def login(payload: LoginRequest, request: Request) -> ApiResponse:
     if not setup_state or not bool(setup_state.get("completed")):
         return ApiResponse(code=1, message="系统尚未完成初始化，请先在管理后台执行 Setup")
 
-    username = payload.username.strip()
     preferred_tenant_id = payload.effective_tenant_id
     preferred_tenant_id = resolve_tenant_id(preferred_tenant_id) if preferred_tenant_id else None
     matched_users = await _find_verified_users(username=username, password=payload.password, preferred_tenant_id=preferred_tenant_id)
@@ -486,7 +492,6 @@ async def login(payload: LoginRequest, request: Request) -> ApiResponse:
     if not matched_users:
         _auth_rate_limit_record(rate_key, window=_LOGIN_RATE_WINDOW_SECONDS)
         return ApiResponse(code=1, message="用户名或密码错误")
-    _auth_rate_limit_reset(rate_key)
 
     # End-user runtime does not accept fallback tenant id "default".
     matched_users = [item for item in matched_users if _is_valid_tenant_id(resolve_tenant_id(item.get("tenant_id")))]
@@ -1198,6 +1203,10 @@ async def admin_sso(
     """
     resolved = await _resolve_session_user(authorization)
     current_user = resolved["user"]
+    # 自助注册可以把管理员邮箱注册成同名终端用户；未完成邮箱验证的账号
+    # 绝不允许换取管理端票据（存量账号无此字段，按 legacy 可信处理）。
+    if current_user.get("email_verified") is False:
+        return ApiResponse(code=1, message="您没有访问管理后台的权限")
     tenant_id = _identity_tenant(resolved)
     username = current_user["login_name"]
     db = get_db()
@@ -1208,7 +1217,19 @@ async def admin_sso(
         return ApiResponse(code=1, message="您没有访问管理后台的权限")
 
     # 1. 后台账号与用户端账号分离：SSO 只校验已有后台账号，不自动补建。
-    admin_account = await db[ADMIN_ACCOUNT_COLLECTION].find_one({"username": username, "tenant_id": tenant_id})
+    # 绑定只认后台账号自己的 email 或显式 admin_user_id，绝不再按 login_name 匹配。
+    explicit_admin_id = str(current_user.get("admin_user_id") or "").strip()
+    admin_email = str(current_user.get("email") or "").strip().lower()
+    admin_account = None
+    if explicit_admin_id:
+        if is_valid_backend_id(explicit_admin_id):
+            admin_account = await db[ADMIN_ACCOUNT_COLLECTION].find_one(
+                {"tenant_id": tenant_id, "_id": to_backend_id(explicit_admin_id)}
+            )
+    elif admin_email:
+        admin_account = await db[ADMIN_ACCOUNT_COLLECTION].find_one(
+            {"tenant_id": tenant_id, "email": admin_email}
+        )
     if not admin_account or admin_account.get("status") != "active" or admin_account.get("group_code") == "member":
         return ApiResponse(code=1, message="您没有访问管理后台的权限")
 

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import sys
@@ -85,6 +86,11 @@ def _matches(doc: dict, query: dict) -> bool:
     return True
 
 
+class _UpdateResult:
+    def __init__(self, matched_count: int = 0) -> None:
+        self.matched_count = matched_count
+
+
 class FakeCollection:
     def __init__(self, name: str) -> None:
         self.name = name
@@ -102,15 +108,17 @@ class FakeCollection:
             raise RuntimeError("mongo down")
         self.docs.append(dict(doc))
 
-    async def update_one(self, query: dict, update: dict, upsert: bool = False) -> None:
+    async def update_one(self, query: dict, update: dict, upsert: bool = False) -> _UpdateResult:
         for doc in self.docs:
             if _matches(doc, query or {}):
                 doc.update(update.get("$set", {}))
-                return
+                return _UpdateResult(1)
         if upsert:
             merged = dict(query)
             merged.update(update.get("$set", {}))
             self.docs.append(merged)
+            return _UpdateResult(1)
+        return _UpdateResult(0)
 
     async def update_many(self, query: dict, update: dict, upsert: bool = False) -> None:
         for doc in self.docs:
@@ -512,3 +520,48 @@ async def test_refresh_rejects_revoked_session_and_revokes_family(fake_db, fixed
     assert exc_info.value.status_code == 401
     assert "not active" in str(exc_info.value.detail).lower()
     assert fake_db[REFRESH_TOKEN_COLLECTION].docs == []
+
+
+@pytest.mark.asyncio
+async def test_refresh_concurrent_replay_claims_once(fake_db, fixed_clock, monkeypatch) -> None:
+    """Regression for the read-then-write TOCTOU on is_current.
+
+    Both coroutines pass the is_current check, but the conditional update must
+    let exactly one of them claim the credential; the loser is a replay and
+    revokes the whole family.
+    """
+    monkeypatch.setattr(
+        org_user_repository, "find_account_by_username",
+        _account(ADMIN, TENANT),
+    )
+    token, _tid = _register_credential(fake_db, session_id="sess-1")
+    _add_active_session(fake_db, "sess-1")
+
+    # Force an interleaving after the credential read but before the claim.
+    sessions = fake_db["admin_sessions"]
+    original_update = sessions.update_one
+
+    async def _yielding_update(query, update, upsert=False):
+        await asyncio.sleep(0)
+        return await original_update(query, update, upsert)
+
+    monkeypatch.setattr(sessions, "update_one", _yielding_update)
+
+    results = await asyncio.gather(
+        refresh_token(RefreshTokenRequest(refreshToken=token)),
+        refresh_token(RefreshTokenRequest(refreshToken=token)),
+        return_exceptions=True,
+    )
+
+    successes = [r for r in results if not isinstance(r, BaseException)]
+    replays = [
+        r for r in results
+        if isinstance(r, HTTPException)
+        and r.status_code == 401
+        and "reuse" in str(r.detail).lower()
+    ]
+    assert len(successes) == 1, results
+    assert len(replays) == 1, results
+    # The detected replay revokes the whole family: no live credential survives.
+    assert fake_db[REFRESH_TOKEN_COLLECTION].docs == []
+    assert fake_db["admin_sessions"].docs == []

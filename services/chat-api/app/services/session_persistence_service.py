@@ -437,27 +437,46 @@ class SessionPersistenceService:
         if not normalized:
             raise ValueError("No messages to append")
         # Idempotency for service-side persistence and historical client retries.
+        # Filter out ids already stored instead of comparing a count: a partial
+        # overlap ([A,C] then [A,B,C]) used to re-insert A/C and hit the unique
+        # message_id index.
         message_ids = [str(m.get("message_id") or "").strip() for m in normalized if str(m.get("message_id") or "").strip()]
         if message_ids:
-            existing = await db.chat_messages.count_documents(
-                add_tenant_scope({"session_id": oid, "user_id": str(user_id), "message_id": {"$in": message_ids}}, mid)
-            )
-            if existing >= len(message_ids):
-                return session_doc
+            existing_ids = {
+                str(row.get("message_id") or "")
+                async for row in db.chat_messages.find(
+                    add_tenant_scope({"session_id": oid, "user_id": str(user_id), "message_id": {"$in": message_ids}}, mid)
+                )
+            }
+            if existing_ids:
+                normalized = [m for m in normalized if str(m.get("message_id") or "").strip() not in existing_ids]
+                if not normalized:
+                    return session_doc
+
+        # 延迟导入：避免在模块导入期拉起整个 app.dsh_runtime 包（gateway 等）。
+        from app.dsh_runtime.conversation.sequence_allocator import reserve_message_sequence
 
         now = datetime.now(tz=timezone.utc)
-        seq = await _next_seq(db, oid, str(user_id), mid)
-        message_docs = [
-            self._message_doc(
-                session_id=oid,
-                user_id=str(user_id),
-                tenant_id=mid,
-                message=m,
-                created_at=now,
-                seq=seq + i,
+        # 用 chat_sessions.next_message_seq 的原子 $inc 逐条预留序号；旧的
+        # max(seq)+1 读后写会让两个并发 append 拿到同一序号（唯一序号索引
+        # E11000 或乱序）。$max 兜底历史 writer 已推进过的 seq。
+        legacy_max_seq = max(0, (await _next_seq(db, oid, str(user_id), mid)) - 1)
+        session_scope = add_tenant_scope({"_id": oid, "user_id": str(user_id)}, mid)
+        message_docs: List[Dict[str, Any]] = []
+        for message in normalized:
+            reserved = await reserve_message_sequence(db.chat_sessions, session_scope, legacy_max_seq)
+            if reserved is None:
+                raise LookupError("Session not found")
+            message_docs.append(
+                self._message_doc(
+                    session_id=oid,
+                    user_id=str(user_id),
+                    tenant_id=mid,
+                    message=message,
+                    created_at=now,
+                    seq=int(reserved.get("next_message_seq") or 1),
+                )
             )
-            for i, m in enumerate(normalized)
-        ]
         await db.chat_messages.insert_many(message_docs)
         await self._rekey_execution_logs(session_id=oid, tenant_id=mid, messages=normalized)
 

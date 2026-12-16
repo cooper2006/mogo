@@ -61,10 +61,19 @@ async def create_tenant(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="orgName is required")
     if not admin_username:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="adminUsername is required")
-    if len(admin_password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="adminPassword must have at least 6 characters")
+    verdict = validate_password_policy(admin_password)
+    if verdict.is_rejected:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=verdict.public_message)
 
     employee = payload.get("employee")
+    employee_password = (employee or {}).get("password") if employee else None
+    if employee_password is not None:
+        employee_verdict = validate_password_policy(str(employee_password))
+        if employee_verdict.is_rejected:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=employee_verdict.public_message,
+            )
     model = payload.get("model")
     additional_models = payload.get("additionalModels") or payload.get("additional_models")
     external_search = payload.get("externalSearch") or payload.get("external_search")
@@ -76,7 +85,7 @@ async def create_tenant(
         admin_password=admin_password,
         admin_display_name=admin_display_name,
         employee_username=(employee or {}).get("username") if employee else None,
-        employee_password=(employee or {}).get("password") if employee else None,
+        employee_password=employee_password,
         employee_name=(employee or {}).get("name") if employee else None,
         model=model,
         additional_models=additional_models,

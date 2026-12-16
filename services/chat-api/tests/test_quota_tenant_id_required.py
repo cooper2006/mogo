@@ -10,33 +10,21 @@ import pytest
 
 from app.core.billing import (
     TenantIdRequiredError,
-    check_quota_before_request,
     deduct_points_after_request,
+    settle_points_reservation,
 )
-
-
-@pytest.mark.asyncio
-async def test_check_quota_rejects_empty_tenant() -> None:
-    with pytest.raises(TenantIdRequiredError):
-        await check_quota_before_request("", {})
-
-
-@pytest.mark.asyncio
-async def test_check_quota_rejects_default_tenant() -> None:
-    with pytest.raises(TenantIdRequiredError):
-        await check_quota_before_request("default", {})
-
-
-@pytest.mark.asyncio
-async def test_check_quota_rejects_whitespace_tenant() -> None:
-    with pytest.raises(TenantIdRequiredError):
-        await check_quota_before_request("   ", {})
 
 
 @pytest.mark.asyncio
 async def test_deduct_rejects_empty_tenant() -> None:
     with pytest.raises(TenantIdRequiredError):
         await deduct_points_after_request("", 10)
+
+
+@pytest.mark.asyncio
+async def test_settle_reservation_rejects_default_tenant() -> None:
+    with pytest.raises(TenantIdRequiredError):
+        await settle_points_reservation("default", reserved=80, actual=80)
 
 
 def test_tenant_id_required_error_code() -> None:

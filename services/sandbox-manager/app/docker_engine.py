@@ -6,6 +6,27 @@ import json
 
 import httpx
 
+MAX_CAPTURED_OUTPUT_BYTES = 4 * 1024 * 1024
+
+
+def _read_bounded_log_stream(response, limit: int = MAX_CAPTURED_OUTPUT_BYTES) -> bytes:
+    """Read a Docker multiplexed stream up to ``limit`` bytes, dropping the rest."""
+    buf = bytearray()
+    for chunk in response.iter_bytes():
+        buf.extend(chunk)
+        if len(buf) >= limit:
+            break
+    accepted = 0
+    offset = 0
+    while offset + 8 <= len(buf):
+        size = int.from_bytes(buf[offset + 4:offset + 8], "big")
+        frame_end = offset + 8 + size
+        if frame_end > len(buf) or frame_end > limit:
+            break
+        accepted = frame_end
+        offset = frame_end
+    return bytes(buf[:accepted])
+
 
 def split_docker_logs(raw: bytes) -> tuple[bytes, bytes]:
     stdout = bytearray()
@@ -76,23 +97,35 @@ class DockerEngine:
         return int(response.json()["StatusCode"])
 
     def logs(self, container_id: str) -> bytes:
-        return self.request("GET", f"/containers/{container_id}/logs", params={"stdout": 1, "stderr": 1}).content
+        with self.client.stream(
+            "GET", f"/containers/{container_id}/logs",
+            params={"stdout": 1, "stderr": 1},
+        ) as response:
+            response.raise_for_status()
+            return _read_bounded_log_stream(response)
 
     def recent_logs(self, container_id: str, lines: int = 200) -> bytes:
         """Tail logs of a still-running build container for live output."""
-        return self.request("GET", f"/containers/{container_id}/logs", params={"stdout": 1, "stderr": 1, "tail": lines}).content
+        with self.client.stream(
+            "GET", f"/containers/{container_id}/logs",
+            params={"stdout": 1, "stderr": 1, "tail": lines},
+        ) as response:
+            response.raise_for_status()
+            return _read_bounded_log_stream(response)
 
     def execute(self, container_id: str, command: list[str], timeout: float) -> tuple[int, bytes, bytes]:
         created = self.request("POST", f"/containers/{container_id}/exec", json={
             "AttachStdout": True, "AttachStderr": True, "Cmd": command,
             "User": "65534:65534", "WorkingDir": "/job/work",
         }).json()["Id"]
-        response = self.client.post(
-            f"/exec/{created}/start", json={"Detach": False, "Tty": False}, timeout=timeout,
-        )
-        response.raise_for_status()
+        with self.client.stream(
+            "POST", f"/exec/{created}/start",
+            json={"Detach": False, "Tty": False}, timeout=timeout,
+        ) as response:
+            response.raise_for_status()
+            raw = _read_bounded_log_stream(response)
         status = self.request("GET", f"/exec/{created}/json").json()
-        stdout, stderr = split_docker_logs(response.content)
+        stdout, stderr = split_docker_logs(raw)
         return int(status["ExitCode"]), stdout, stderr
 
     def kill(self, container_id: str) -> None:

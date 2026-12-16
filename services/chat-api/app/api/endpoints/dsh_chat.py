@@ -219,6 +219,15 @@ def _accepted_user_message_id(candidate: str | None) -> str | None:
     return candidate
 
 
+def _estimated_quota_tokens(request: ChatRequest) -> int:
+    """请求前预扣估算：输入字符数粗估 + 回复预留。
+
+    仅用于原子预扣；响应后由用量记录按实际 total_tokens 差额修正。
+    """
+    chars = sum(len(str(getattr(m, "content", "") or "")) for m in request.messages)
+    return max(1, chars // 4 + 128)
+
+
 @router.post("/chat/completions")
 async def chat_completions(
     request: ChatRequest,
@@ -241,15 +250,20 @@ async def _start_chat_completions(
 ):
     """Internal start helper; trusted context is never part of ChatRequest."""
     tenant_id, user_id, user = await _identity(authorization)
-    try:
-        await assert_quota_available(tenant_id, user)
-    except QuotaExceededError as exc:
-        raise HTTPException(status_code=402, detail=str(exc)) from exc
     latest = _latest_user(request)
     text = latest.content.strip()
     if not text:
         raise HTTPException(status_code=400, detail="A non-empty text message is required")
+    try:
+        quota_summary = await assert_quota_available(
+            tenant_id, user, _estimated_quota_tokens(request)
+        )
+    except QuotaExceededError as exc:
+        raise HTTPException(status_code=402, detail=str(exc)) from exc
+    reserved_tokens = int(quota_summary.get("reservedTokens") or 0)
     output_spec = dict(request.output_spec or {})
+    if reserved_tokens > 0:
+        output_spec["quota_reserved_tokens"] = reserved_tokens
     selected_skill_id = str(output_spec.get("selected_skill_id") or output_spec.get("selectedSkillId") or "").strip()
     # 009 T009：把该轮的请求上下文交给 PreToolUse 钩子。`request` 必须传真实数据，
     # 否则 require_field 规则对空 payload 恒判"缺字段"→ 配了该规则就全量封锁

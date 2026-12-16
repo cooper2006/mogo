@@ -99,6 +99,9 @@ class TokenUsageDispatcher:
                     "reason": reason,
                     "trace_id": record.trace_id,
                     "user_id": record.user_id,
+                    "quota_reserved_tokens": int(
+                        (record.request_payload or {}).get("quota_reserved_tokens") or 0
+                    ),
                     "processed": False,
                 }
             )
@@ -120,17 +123,30 @@ class TokenUsageDispatcher:
             await self._try_dlq_append(record, reason="queue_full")
             return False
 
+    @staticmethod
+    async def _settle_billing(record: TokenUsageRecord, *, first_insert: bool) -> None:
+        """仅首次落库时结算点数；预扣记录按实际用量做差额修正。"""
+        if not first_insert:
+            return
+        from app.core.billing import settle_points_reservation
+
+        reserved = int((record.request_payload or {}).get("quota_reserved_tokens") or 0)
+        await settle_points_reservation(
+            resolve_tenant_id(record.tenant_id),
+            reserved=reserved,
+            actual=int(record.total_tokens or 0),
+        )
+
     async def _run(self) -> None:
         while True:
             record = await self._queue.get()  # type: ignore[union-attr]
             try:
                 repo = TokenUsageRepository(get_db())
-                await repo.insert(record)
+                first_insert = await repo.upsert_for_billing(record)
 
-                # 异步累计扣减组织点数
+                # 异步累计扣减组织点数（同一 request_id 只结算一次）
                 try:
-                    from app.core.billing import deduct_points_after_request
-                    await deduct_points_after_request(record.tenant_id or record.tenant_id, record.total_tokens)
+                    await self._settle_billing(record, first_insert=first_insert)
                 except Exception as b_err:
                     logger.error(f"Failed to process billing for record {record.request_id}: {b_err}")
 
@@ -192,8 +208,15 @@ async def _reconcile_token_usage():
                 stage=str(record.get("stage") or ""),
                 model_name=str(record.get("model_name") or ""),
                 total_tokens=int(record.get("total_tokens") or 0),
+                request_payload={
+                    "quota_reserved_tokens": int(record.get("quota_reserved_tokens") or 0)
+                },
             )
-            await repo.insert(record_model)
+            # 幂等 upsert：重复重放不会新增第二条日志，也不会重复扣点。
+            first_insert = await repo.upsert_for_billing(record_model)
+            await TokenUsageDispatcher._settle_billing(
+                record_model, first_insert=first_insert
+            )
             # 标记已处理
             await db[DLQ_COLLECTION].update_one(
                 {"request_id": record["request_id"]}, {"$set": {"processed": True}}

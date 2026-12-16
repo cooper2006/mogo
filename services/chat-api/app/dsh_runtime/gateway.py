@@ -487,6 +487,7 @@ class DshAgentKernelGateway(AgentKernelContract):
             "GET",
             f"/v1/runtimes/{binding.runtime_id}/sessions/{session_id}/events",
             params={"after": 0, "head_only": 1},
+            sticky_key=self._isolation_key(binding.runtime_id),
         )
         head = response.get("head")
         if isinstance(head, bool) or not isinstance(head, int) or head < 0:

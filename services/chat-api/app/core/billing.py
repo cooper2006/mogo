@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 ORGANIZATION_COLLECTION = "organizations"
 USER_COLLECTION = "end_users"
 
+_ORG_TENANT_INDEX_READY = False
+
 
 class ModelConfigError(ValueError):
     pass
@@ -37,55 +39,75 @@ def _now() -> datetime:
     return datetime.now(tz=timezone.utc)
 
 
+async def ensure_organization_tenant_index() -> None:
+    """幂等创建 organizations.tenant_id 唯一索引。
+
+    建议在服务启动/迁移处显式调用；这里只做一次惰性兜底，避免每个请求都
+    重复发 DDL。已存在等价索引或测试假 DB 不支持 create_index 时按告警跳过。
+    """
+    global _ORG_TENANT_INDEX_READY
+    if _ORG_TENANT_INDEX_READY:
+        return
+    try:
+        await get_db()[ORGANIZATION_COLLECTION].create_index(
+            [("tenant_id", 1)], unique=True, name="organization_tenant_id_unique"
+        )
+    except Exception as exc:
+        logger.warning(
+            "organization tenant_id unique index unavailable",
+            extra={"event": "db.index.reused_conflict", "error": str(exc)},
+        )
+    finally:
+        _ORG_TENANT_INDEX_READY = True
+
+
 async def get_or_create_organization(tenant_id: str, default_org_name: str = "个人空间", owner_id: str = "") -> Dict[str, Any]:
     """
     获取或自动兜底创建组织信息。
     """
     db = get_db()
-    # Phase 1: match either tenant_id (canonical) or legacy tenant_id.
-    org = await db[ORGANIZATION_COLLECTION].find_one({"tenant_id": tenant_id})
-    if not org:
-        from app.product.extensions import get_product_extension
+    await ensure_organization_tenant_index()
+    from app.product.extensions import get_product_extension
 
-        defaults = dict(get_product_extension().organization_defaults)
-        org = {
-            "tenant_id": tenant_id,
-            "org_name": default_org_name,
-            "owner_user_id": str(owner_id),
-            **defaults,
-            "created_at": _now(),
-            "updated_at": _now(),
-        }
-        await db[ORGANIZATION_COLLECTION].insert_one(org)
-    return org
+    defaults = dict(get_product_extension().organization_defaults)
+    org = {
+        "tenant_id": tenant_id,
+        "org_name": default_org_name,
+        "owner_user_id": str(owner_id),
+        **defaults,
+        "created_at": _now(),
+        "updated_at": _now(),
+    }
+    # 唯一索引 + $setOnInsert upsert：并发首访只会落一条组织文档。
+    await db[ORGANIZATION_COLLECTION].update_one(
+        {"tenant_id": tenant_id}, {"$setOnInsert": org}, upsert=True
+    )
+    return await db[ORGANIZATION_COLLECTION].find_one({"tenant_id": tenant_id}) or org
 
 
-async def check_quota_before_request(tenant_id: str, config: Dict[str, Any]) -> None:
+async def settle_points_reservation(tenant_id: str, *, reserved: int, actual: int) -> None:
+    """响应后修正请求前的原子预扣，按实际 tokens 结算。
+
+    ``reserved<=0`` 时退化为原有的普通扣减；预扣路径只执行一次差额修正，
+    重复回调（DLQ 重放）由调用方的 request_id upsert 去重。
     """
-    在 LLM 请求发起前，检查当前组织是否仍有可用额度。
-    若模型配置中 tenant_id 是 'default' (使用的是平台默认提供的共享模型)，才需要强制进行点数扣减检验。
-    若当前组织已升级并启用了自有模型 (is_own_model = True)，或模型属于用户自有，不予拦截。
-    """
-    # 058 T021 fail-closed：空/缺省/纯空白 tenant_id 一律拒绝，且必须在任何 DB
-    # 访问之前生效（否则共享模型额度会被算到 "default" 或空白租户名下）。
     if not str(tenant_id or "").strip() or str(tenant_id).strip() == DEFAULT_TENANT_ID:
         raise TenantIdRequiredError()
-
-    # 只有当使用的是平台默认提供的共享模型时，才受平台额度限制
-    config_tenant_id = config.get("tenant_id") or DEFAULT_TENANT_ID
-    is_shared_model = str(config_tenant_id).strip() == DEFAULT_TENANT_ID
-
+    reserved = max(int(reserved or 0), 0)
+    if reserved == 0:
+        await deduct_points_after_request(tenant_id, int(actual or 0))
+        return
+    db = get_db()
     org = await get_or_create_organization(tenant_id)
-
-    # 如果是共享模型，并且没有开启自有模型特权，则强校验点数
-    if is_shared_model and not org.get("is_own_model", False):
-        used = org.get("used_points", 0)
-        total = org.get("total_points", 1000000)
-        if used >= total:
-            raise ModelConfigError(
-                f"您的组织/空间额度已耗尽 (当前已使用: {used}/{total} Tokens)。"
-                "企业空间请进入管理后台配置自己的模型密钥，或联系管理员进行额度充值。"
-            )
+    if org.get("tier") == "free" or not org.get("is_own_model", False):
+        delta = int(actual or 0) - reserved
+        await db[ORGANIZATION_COLLECTION].update_one(
+            {"tenant_id": tenant_id},
+            {
+                "$inc": {"used_points": delta, "reserved_points": -reserved},
+                "$set": {"updated_at": _now()},
+            },
+        )
 
 
 async def deduct_points_after_request(tenant_id: str, total_tokens: int) -> None:

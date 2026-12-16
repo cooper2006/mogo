@@ -13,6 +13,9 @@ rollback_conditions:
       op: "gt_baseline_plus_2pct" # 超过基线 2 个百分点
       window_minutes: 5
       severity: P0
+    # SHORTCUT（未接入 baseline 前本条不生效）：p95 PromQL 已 *1000 返回毫秒，
+    # hit() 对 >1.0 的延迟量级保守不触发；待 T045 的 baseline 持久化接入后，
+    # 改为 value > baseline * 1.2 本条才会真正生效。当前仅作口径占位。
     - id: p95_latency_delta
       metric: p95_latency_ms
       op: "gt_baseline_plus_20pct" # 超过基线 20%

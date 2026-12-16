@@ -44,6 +44,8 @@ from app.enterprise_capabilities.runtime.adapters import build_default_registry
 from app.governance.position_policy import MongoEmployeePolicyResolver
 from app.governance.topic_admission import TopicAdmissionService
 from app.services.presentation.execution import PresentationJobRepository
+from app.infrastructure.observability.config import log_print
+from app.dsh_runtime.turn_recovery import TurnTerminalRecovery
 
 
 class DshRuntimeApplication:
@@ -57,6 +59,8 @@ class DshRuntimeApplication:
         self.desktop_bootstrap: DesktopRuntimeBootstrapService | None = None
         self.desktop_bindings: DesktopCodeBindingService | None = None
         self.directory_browser: DirectoryBrowserService | None = None
+        # 重启扫描与 per-poll 会话收敛共用的 claim reconciler；在 start() 中接线。
+        self.claim_recovery: TurnTerminalRecovery | None = None
         # 组织级话题准入闸门：服务端回合与桌面回合都必须在模型调用前经过它。
         self.topic_admission: TopicAdmissionService | None = None
         self.plugin_ui: PluginUiService | None = None
@@ -187,6 +191,30 @@ class DshRuntimeApplication:
             authoritative_deliveries=authoritative_deliveries,
             topic_admission=self.topic_admission,
         )
+        # 重启后收敛孤儿 claim：与 session_live 的 per-poll 收敛共用同一 reconciler。
+        # 扫描失败绝不阻断启动——剩余 claim 由后续 SSE 会话的 best-effort 收敛
+        # 或下一次重启扫描重试（见 session_live._converge_before_first_poll）。
+        self.claim_recovery = TurnTerminalRecovery(
+            gateway=gateway,
+            conversations=conversations,
+            bindings=bindings,
+            events=events,
+            profiles=publisher,
+            authoritative_deliveries=authoritative_deliveries,
+        )
+        try:
+            finalized = await self.claim_recovery.reconcile_all_active_claims()
+            if finalized:
+                log_print(
+                    f"[dsh_runtime.application] startup claim sweep finalized {finalized} claim(s)",
+                    flush=True,
+                )
+        except Exception as exc:
+            log_print(
+                "[dsh_runtime.application] startup claim sweep suppressed "
+                f"{type(exc).__name__}: {exc}",
+                flush=True,
+            )
 
     async def stop(self) -> None:
         if self.plugin_ui is not None:
@@ -202,6 +230,7 @@ class DshRuntimeApplication:
         self.desktop_bindings = None
         self.topic_admission = None
         self.plugin_ui = None
+        self.claim_recovery = None
         self._transport = None
         self.host_healthy = False
 

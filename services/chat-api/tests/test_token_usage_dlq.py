@@ -25,6 +25,7 @@ class _FakeCollection:
     def __init__(self) -> None:
         self.docs: list[dict] = []
         self._last_filter: dict | None = None
+        self.update_calls: list[tuple] = []
 
     async def insert_one(self, doc) -> None:
         self.docs.append(doc)
@@ -38,17 +39,70 @@ class _FakeCollection:
             return [d for d in self.docs if d.get("processed") == self._last_filter["processed"]]
         return list(self.docs)
 
-    async def update_one(self, filter_, update):
-        rid = (filter_ or {}).get("request_id")
+    async def find_one(self, filter_=None, *a, **k):
         for d in self.docs:
-            if d.get("request_id") == rid:
-                d["processed"] = True
+            if all(self._matches(d, key, cond) for key, cond in (filter_ or {}).items()):
+                return dict(d)
+        return None
+
+    async def create_index(self, *a, **k):
+        return "organization_tenant_id_unique"
+
+    @staticmethod
+    def _matches(doc: dict, key: str, cond) -> bool:
+        if not isinstance(cond, dict):
+            return doc.get(key) == cond
+        for op, value in cond.items():
+            if op == "$lte" and not (int(doc.get(key) or 0) <= value):
+                return False
+            if op == "$gte" and not (int(doc.get(key) or 0) >= value):
+                return False
+            if op == "$ne" and doc.get(key) == value:
+                return False
+        return True
+
+    async def update_one(self, filter_, update, **kwargs):
+        self.update_calls.append((dict(filter_ or {}), update, kwargs))
+        target = None
+        for d in self.docs:
+            if all(self._matches(d, key, cond) for key, cond in (filter_ or {}).items()):
+                target = d
+                break
+        if target is None and kwargs.get("upsert"):
+            doc = dict(filter_ or {})
+            doc.update(update.get("$setOnInsert") or {})
+            self.docs.append(doc)
+            return _UpdateResult(0, upserted_id=doc.get("_id") or len(self.docs))
+        if target is None:
+            return _UpdateResult(0)
+        for key, value in (update.get("$set") or {}).items():
+            target[key] = value
+        for key, value in (update.get("$inc") or {}).items():
+            target[key] = int(target.get(key) or 0) + int(value)
+        return _UpdateResult(1)
+
+
+class _UpdateResult:
+    def __init__(self, matched_count: int = 0, upserted_id=None) -> None:
+        self.matched_count = matched_count
+        self.upserted_id = upserted_id
 
 
 class _FakeDB:
     def __init__(self) -> None:
         self.token_usage_dlq = _FakeCollection()
         self.token_usage_logs = _FakeCollection()
+        self.organizations = _FakeCollection()
+        self.organizations.docs.append(
+            {
+                "tenant_id": "t1",
+                "tier": "free",
+                "is_own_model": False,
+                "used_points": 0,
+                "total_points": 1000,
+                "points_unlimited": False,
+            }
+        )
 
     def __getitem__(self, name: str):
         return getattr(self, name)
@@ -64,6 +118,9 @@ def fake_db(monkeypatch):
     import app.core.db as core_db
 
     monkeypatch.setattr(core_db, "get_db", lambda: db)
+    import app.core.billing as core_billing
+
+    monkeypatch.setattr(core_billing, "get_db", lambda: db)
     return db
 
 
@@ -142,10 +199,10 @@ async def test_reconcile_failure_retains_dlq(fake_db) -> None:
         }
     )
 
-    async def _boom(doc):
+    async def _boom_update(filter_, update, **kwargs):
         raise RuntimeError("db down")
 
-    fake_db.token_usage_logs.insert_one = _boom
+    fake_db.token_usage_logs.update_one = _boom_update
     await _reconcile_token_usage()
     # 重放失败 → DLQ 保留（不标记 processed）
     assert fake_db.token_usage_dlq.docs[0]["processed"] is False
@@ -177,3 +234,67 @@ async def test_worker_persists_record_without_name_error(fake_db) -> None:
     )
     assert fake_db.token_usage_logs.docs[0]["request_id"] == "r-worker"
     assert fake_db.token_usage_dlq.docs == []
+
+
+@pytest.mark.asyncio
+async def test_try_dlq_append_keeps_reservation(fake_db) -> None:
+    """队列满转 DLQ 时必须保留预扣值，重放才能正确差额结算。"""
+    record = _make_record("r-reserved")
+    record.request_payload["quota_reserved_tokens"] = 80
+    await TokenUsageDispatcher()._try_dlq_append(record, "queue_full")
+    assert fake_db.token_usage_dlq.docs[0]["quota_reserved_tokens"] == 80
+
+
+@pytest.mark.asyncio
+async def test_settle_billing_only_once(fake_db) -> None:
+    """同一 request_id 的重复回调不得重复扣点。"""
+    record = _make_record("r-settle")
+    record.total_tokens = 50
+    record.request_payload["quota_reserved_tokens"] = 80
+    await TokenUsageDispatcher._settle_billing(record, first_insert=True)
+    inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
+    assert len(inc_calls) == 1
+    assert inc_calls[0][1]["$inc"] == {"used_points": -30, "reserved_points": -80}
+    await TokenUsageDispatcher._settle_billing(record, first_insert=False)
+    assert len([c for c in fake_db.organizations.update_calls if "$inc" in c[1]]) == 1
+
+
+@pytest.mark.asyncio
+async def test_reconcile_is_idempotent_by_request_id(fake_db) -> None:
+    """日志已落库时重放只跳过计费，不产生第二条文档。"""
+    fake_db.token_usage_logs.docs.append(
+        {"request_id": "r-dup", "tenant_id": "t1", "total_tokens": 50}
+    )
+    fake_db.token_usage_logs.update_calls.clear()
+    fake_db.token_usage_dlq.docs.append(
+        {
+            "request_id": "r-dup",
+            "tenant_id": "t1",
+            "total_tokens": 50,
+            "processed": False,
+        }
+    )
+    await _reconcile_token_usage()
+    assert len(fake_db.token_usage_logs.docs) == 1
+    assert fake_db.token_usage_logs.update_calls[0][2].get("upsert") is True
+    assert not any("$inc" in c[1] for c in fake_db.organizations.update_calls)
+
+
+@pytest.mark.asyncio
+async def test_reconcile_replays_reservation_settlement(fake_db) -> None:
+    """DLQ 重放首次落库时必须补做差额结算（修复免费重放）。"""
+    fake_db.token_usage_dlq.docs.append(
+        {
+            "request_id": "r-replay",
+            "tenant_id": "t1",
+            "total_tokens": 50,
+            "quota_reserved_tokens": 80,
+            "processed": False,
+        }
+    )
+    await _reconcile_token_usage()
+    assert len(fake_db.token_usage_logs.docs) == 1
+    assert fake_db.token_usage_dlq.docs[0]["processed"] is True
+    inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
+    assert len(inc_calls) == 1
+    assert inc_calls[0][1]["$inc"] == {"used_points": -30, "reserved_points": -80}

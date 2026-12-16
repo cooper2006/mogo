@@ -64,6 +64,30 @@ def project_tenant_candidate(
     }
 
 
+def _admin_account_for_user(
+    user: dict[str, Any],
+    admin_by_email: dict[tuple[str, str], dict[str, Any]],
+    admin_by_id: dict[tuple[str, str], dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Resolve the admin account bound to an end user for SSO capability checks.
+
+    Self-registered users carry email_verified=False and must not gain admin
+    access by registering the same login name as an admin account. An explicit
+    admin_user_id wins; otherwise bind on the admin account own email.
+    Users without the field are legacy/provisioned accounts and stay trusted.
+    """
+    if user.get("email_verified") is False:
+        return None
+    tenant_id = _tenant_id_of(user)
+    explicit_admin_id = str(user.get("admin_user_id") or "").strip()
+    if explicit_admin_id:
+        return admin_by_id.get((tenant_id, explicit_admin_id))
+    email = str(user.get("email") or "").strip().lower()
+    if not email:
+        return None
+    return admin_by_email.get((tenant_id, email))
+
+
 async def load_tenant_candidates(db: Any, users: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     user_rows = list(users)
     tenant_ids = sorted({_tenant_id_of(row) for row in user_rows if _tenant_id_of(row)})
@@ -82,7 +106,18 @@ async def load_tenant_candidates(db: Any, users: Iterable[dict[str, Any]]) -> li
                 "tenant_id": tenant_id,
                 "org_name": str(account.get("org_name") or "").strip(),
             }
-    admin_by_identity = {(_tenant_id_of(row), str(row.get("username") or "")): row for row in admin_accounts}
+    # Bind through the admin account own email or an explicit admin_user_id;
+    # login_name is self-asserted by end users (see self-service register).
+    admin_by_email = {
+        (_tenant_id_of(row), str(row.get("email") or "").strip().lower()): row
+        for row in admin_accounts
+        if str(row.get("email") or "").strip()
+    }
+    admin_by_id = {
+        (_tenant_id_of(row), str(row.get("_id") or "")): row
+        for row in admin_accounts
+        if row.get("_id")
+    }
     # FR-024: a tenant that is no longer active must not be selectable. The
     # ``tenants`` registry is owned by admin-api but lives in the same database,
     # so read it directly rather than trusting the derived organization status.
@@ -91,7 +126,7 @@ async def load_tenant_candidates(db: Any, users: Iterable[dict[str, Any]]) -> li
         project_tenant_candidate(
             row,
             organization_by_tenant.get(_tenant_id_of(row)),
-            admin_by_identity.get((_tenant_id_of(row), str(row.get("login_name") or ""))),
+            _admin_account_for_user(row, admin_by_email, admin_by_id),
         )
         for row in user_rows
         if _tenant_id_of(row) in active_tenant_ids

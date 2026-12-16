@@ -53,10 +53,6 @@ class QuotaExceededError(ValueError):
         self.kind = kind
 
 
-VALID_PERIODS = {"monthly", "daily", "hourly"}
-DEFAULT_TIMEZONE = "Asia/Shanghai"
-
-
 # 058 R-3：utc_now 单一来源，统一使用
 # ``from app.common.shared_constants import utc_now``（文件顶部 :11）。
 # 不得在此重新定义本地版本——曾有一版返回 naive UTC，覆盖 import 后造成
@@ -567,7 +563,41 @@ def _layer_denial_message(scope_type: str, summary: dict[str, Any]) -> str:
     return "个人赠送额度已用尽，请升级或切换到有可用额度的空间。"
 
 
-async def assert_quota_available(tenant_id: str, user: dict[str, Any]) -> dict[str, Any]:
+async def reserve_quota_points(tenant_id: str, est_tokens: int) -> int:
+    """请求前原子预扣 estimated tokens，返回实际预扣数（0 表示未预扣）。
+
+    以数据库中的 ``used_points`` 作条件（``used_points <= total_points - est``）
+    一次性 ``$inc``，并发请求只有一个能通过比较并写入；未通过者由调用方按
+    配额超限拒绝。仅个人/组织点数额度走此路径，企业分派额度仍由
+    ``sum_usage(token_usage_logs)`` 统计。
+    """
+    est = max(int(est_tokens or 0), 0)
+    if est <= 0:
+        return 0
+    db = get_db()
+    org = await db[ORG_COLLECTION].find_one({"tenant_id": tenant_id}) or {}
+    if org.get("points_unlimited", True):
+        return 0
+    total = int(org.get("total_points") or 0)
+    if total <= 0:
+        return 0
+    # 估算值不得超过总额度，否则小额度租户会被永远拒绝。
+    est = min(est, total)
+    if org.get("tier") == "free" or not org.get("is_own_model", False):
+        result = await db[ORG_COLLECTION].update_one(
+            {"tenant_id": tenant_id, "used_points": {"$lte": max(0, total - est)}},
+            {
+                "$inc": {"used_points": est, "reserved_points": est},
+                "$set": {"updated_at": utc_now()},
+            },
+        )
+        return est if getattr(result, "matched_count", 0) else 0
+    return 0
+
+
+async def assert_quota_available(
+    tenant_id: str, user: dict[str, Any], est_tokens: int = 0
+) -> dict[str, Any]:
     summary = await get_quota_summary(tenant_id, user)
     if summary.get("status") != "active":
         raise QuotaExceededError(
@@ -587,4 +617,10 @@ async def assert_quota_available(tenant_id: str, user: dict[str, Any]) -> dict[s
             scope_id=scope_id,
             kind="exceeded",
         )
+    # 企业空间额度由 sum_usage(token_usage_logs) 统计，不在 org.used_points 上预扣。
+    reserved = 0
+    if str(summary.get("spaceType") or "").lower() != "enterprise":
+        reserved = await reserve_quota_points(tenant_id, est_tokens)
+    if reserved > 0:
+        summary["reservedTokens"] = reserved
     return summary

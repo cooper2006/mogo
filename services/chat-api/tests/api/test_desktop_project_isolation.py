@@ -48,7 +48,7 @@ class _ProjectCollection:
     def __init__(self) -> None:
         self.documents: list[dict] = []
 
-    async def update_one(self, scope: dict, update: dict, upsert: bool = False) -> None:
+    async def update_one(self, scope: dict, update: dict, upsert: bool = False):
         document = next((item for item in self.documents if _match(item, scope)), None)
         if document is None:
             assert upsert
@@ -59,12 +59,18 @@ class _ProjectCollection:
                 return None
             self.documents.append(document)
         document.update(update.get("$set", {}))
+        return _UpdateResult(1)
 
     async def find_one(self, scope: dict):
         return next((item for item in self.documents if _match(item, scope)), None)
 
     def find(self, scope: dict) -> _Cursor:
         return _Cursor([item for item in self.documents if _match(item, scope)])
+
+
+class _UpdateResult:
+    def __init__(self, matched: int) -> None:
+        self.matched_count = matched
 
 
 class _Database:
@@ -137,5 +143,59 @@ def test_each_tenant_gets_its_own_default_project(monkeypatch) -> None:
             projects._default_project_doc_id("tenant-a"),
             projects._default_project_doc_id("tenant-b"),
         }
+
+    asyncio.run(scenario())
+
+
+def test_same_workspace_id_across_tenants_is_isolated(monkeypatch) -> None:
+    """回归：两个租户用同一个客户端可控 workspace_id 建项目不再撞 E11000。
+
+    旧实现把 workspace_id 直接写进全局 _id；pg_compat 下第二次 INSERT 被静默
+    跳过，租户 B 拿不到自己的项目。物理主键须带 (tenant, user) 分片。
+    """
+    database = _Database()
+
+    async def identity(authorization: str | None):
+        tenant_id, user_id = authorization.split(":", 1)
+        return tenant_id, user_id
+
+    monkeypatch.setattr(projects, "get_db", lambda: database)
+    monkeypatch.setattr(projects, "_identity", identity)
+
+    async def scenario() -> None:
+        first = await projects.create_desktop_project(
+            projects.DesktopProjectCreate(workspace_id="shared", title="Alice shared", worktree=False),
+            authorization="tenant-a:alice",
+        )
+        second = await projects.create_desktop_project(
+            projects.DesktopProjectCreate(workspace_id="shared", title="Bob shared", worktree=False),
+            authorization="tenant-b:bob",
+        )
+        assert first.code == 0 and second.code == 0
+        # 对外契约不变：id 仍是客户端原始 workspace_id。
+        assert first.data["_id"] == second.data["_id"] == "shared"
+        assert first.data["title"] == "Alice shared"
+        assert second.data["title"] == "Bob shared"
+
+        alice = await projects.list_desktop_projects(authorization="tenant-a:alice")
+        bob = await projects.list_desktop_projects(authorization="tenant-b:bob")
+        assert sorted(item["workspace_id"] for item in alice.data) == ["", "shared"]
+        assert sorted(item["workspace_id"] for item in bob.data) == ["", "shared"]
+
+        real = [d for d in database.projects.documents if not d.get("is_default")]
+        assert len(real) == 2
+        assert {d["_id"] for d in real} == {
+            projects._project_doc_id("tenant-a", "alice", "shared"),
+            projects._project_doc_id("tenant-b", "bob", "shared"),
+        }
+
+        # 按外部 workspace_id patch 只影响对应租户的文档。
+        patched = await projects.patch_project(
+            "shared", projects.ProjectPatch(status="archived"), authorization="tenant-b:bob"
+        )
+        assert patched.code == 0
+        by_id = {d["_id"]: d for d in real}
+        assert by_id[projects._project_doc_id("tenant-a", "alice", "shared")]["status"] == "active"
+        assert by_id[projects._project_doc_id("tenant-b", "bob", "shared")]["status"] == "archived"
 
     asyncio.run(scenario())

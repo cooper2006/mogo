@@ -5,9 +5,11 @@ import urllib.request
 from typing import Any
 
 from app.common.http_limits import open_no_redirect_url, read_bounded
+from app.domain.jobs import validate_callback_url
 
 
 def post_callback(callback_url: str, callback_token: str, payload: dict[str, Any]) -> None:
+    validate_callback_url(callback_url)
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
         callback_url,

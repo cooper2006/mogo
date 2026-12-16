@@ -413,6 +413,17 @@ class _PurgeTaskStore:
         if task:
             task["progress"][phase] = value
         await self._upsert(tenant_id, task_id, task or {"status": "running", "progress": {phase: value}})
+        # Refresh the tenant's purge lock on every persisted phase transition.
+        # Without this heartbeat a long-running purge (> PURGE_LOCK_TIMEOUT)
+        # loses its lock to a startup reaper on another replica, which then
+        # starts a second purge against the same tenant.
+        try:
+            await get_db()[TENANT_COLLECTION].update_one(
+                {"tenant_id": tenant_id, "purge_lock": "active"},
+                {"$set": {"purge_lock_at": datetime.now(timezone.utc)}},
+            )
+        except Exception:
+            logger.warning("purge_progress %s: failed to refresh purge lock heartbeat", key)
 
     def finish(self, key: str, ok: bool, error: str = "") -> None:
         task = self._tasks.get(key)

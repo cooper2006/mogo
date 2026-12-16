@@ -137,7 +137,10 @@ async def test_crud_survives_collection_rename(db):
     ids = {item["_id"] for item in alice.data}
     assert ids == {"alice-workspace", "default"}
 
-    item = await projects.get_db().projects.find_one({"tenant_id": "tenant", "user_id": "alice", "_id": "alice-workspace"})
+    # 真实项目物理主键按 (tenant, user, workspace) 分片；对外 id 仍是 workspace_id。
+    item = await projects.get_db().projects.find_one(
+        {"tenant_id": "tenant", "user_id": "alice", "_id": projects._project_doc_id("tenant", "alice", "alice-workspace")}
+    )
     assert item["title"] == "Alice"
     assert item["status"] == "active"
     assert item["workspace_id"] == "alice-workspace"
@@ -170,7 +173,7 @@ async def test_default_project_is_idempotent(db):
     assert len(defaults) == 1
     alice_docs = {d["_id"] for d in db.projects.documents if d["user_id"] == "alice"}
     bob_docs = {d["_id"] for d in db.projects.documents if d["user_id"] == "bob"}
-    assert alice_docs == {doc_id, "alice-workspace"}
+    assert alice_docs == {doc_id, projects._project_doc_id("tenant", "alice", "alice-workspace")}
     assert bob_docs == set()
     bob_visible = await projects.list_desktop_projects(authorization="tenant:bob")
     assert {item["_id"] for item in bob_visible.data} == {"default"}
@@ -239,7 +242,9 @@ async def test_patch_only_accepts_status(db):
 async def test_create_and_list_serialize_all_fields(db):
     """046 FR-002：projects 记录 tenant_id / user_id / status / 时间戳。"""
     await _create("Alice", "alice-workspace")
-    item = await projects.get_db().projects.find_one({"tenant_id": "tenant", "user_id": "alice", "_id": "alice-workspace"})
+    item = await projects.get_db().projects.find_one(
+        {"tenant_id": "tenant", "user_id": "alice", "_id": projects._project_doc_id("tenant", "alice", "alice-workspace")}
+    )
     assert item["tenant_id"] == "tenant"
     assert item["user_id"] == "alice"
     assert item["status"] == "active"

@@ -177,6 +177,11 @@ class InstrumentedLLMClient(BaseLLMClient):
     ) -> None:
         try:
             provider_meta = self._inner.consume_invocation_record() or {}
+            # 请求前原子预扣的估算 tokens 由 output_spec 透传；只消费一次，
+            # 避免同一轮多次 LLM 调用重复结算同一笔预扣。
+            reserved_tokens = int(
+                (self._output_spec or {}).pop("quota_reserved_tokens", 0) or 0
+            )
             response_usage = response.usage if response is not None else None
             usage = dict(provider_meta.get("usage") or response_usage or {})
             response_payload = provider_meta.get("response_payload")
@@ -230,7 +235,10 @@ class InstrumentedLLMClient(BaseLLMClient):
                 prompt=extract_prompt(messages),
                 request_title_zh=title_zh,
                 request_title_en=title_en,
-                request_payload=build_request_payload(messages=messages, kwargs=kwargs),
+                request_payload={
+                    **build_request_payload(messages=messages, kwargs=kwargs),
+                    **({"quota_reserved_tokens": reserved_tokens} if reserved_tokens > 0 else {}),
+                },
                 response_payload=build_response_payload(response_payload or raw_response),
                 start_time=started_at,
                 end_time=finished_at,

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import os
 from typing import Literal
+from urllib.parse import unquote, urlsplit
 
-from pydantic import BaseModel, Field
+from fastapi import HTTPException, status
+from pydantic import BaseModel, Field, field_validator
 
 
 JobStatus = Literal["queued", "running", "succeeded", "failed"]
@@ -16,9 +19,70 @@ class StorageRef(BaseModel):
     mimeType: str = ""
 
 
+# Only fixed internal callback endpoints may receive the worker Bearer token.
+_CALLBACK_BASE_URLS_ENV = "MOGO_DOC_PROCESSING_ALLOWED_CALLBACK_BASE_URLS"
+_DEFAULT_ALLOWED_CALLBACK_BASE_URLS = (
+    "http://127.0.0.1:8101",
+    "http://127.0.0.1:8100",
+    "http://admin-api:8100",
+    "http://127.0.0.1:8000",
+    "http://chat-api:8000",
+    "http://backend:8000",
+)
+_ALLOWED_CALLBACK_PATH_PREFIXES = (
+    "/api/v1/knowledge/documents/",
+    "/api/v1/chat/file-previews/",
+)
+
+
+def _allowed_callback_targets() -> tuple[tuple[str, int | None], ...]:
+    configured = os.environ.get(_CALLBACK_BASE_URLS_ENV, "")
+    bases = [item.strip() for item in configured.split(",") if item.strip()]
+    if not bases:
+        bases = list(_DEFAULT_ALLOWED_CALLBACK_BASE_URLS)
+    targets: list[tuple[str, int | None]] = []
+    for base in bases:
+        parts = urlsplit(base)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            continue
+        if parts.username or parts.password or parts.query or parts.fragment:
+            continue
+        targets.append((parts.hostname.lower(), parts.port))
+    return tuple(targets)
+
+
+def validate_callback_url(url: str) -> None:
+    """Reject callback URLs outside the configured internal allowlist."""
+    parts = urlsplit(url)
+    if parts.scheme not in {"http", "https"} or not parts.hostname:
+        raise ValueError("callback url must be an absolute http(s) URL")
+    if parts.username or parts.password:
+        raise ValueError("callback url must not contain credentials")
+    if parts.fragment:
+        raise ValueError("callback url must not contain a fragment")
+    path = unquote(parts.path)
+    if not any(path.startswith(prefix) for prefix in _ALLOWED_CALLBACK_PATH_PREFIXES):
+        raise ValueError("callback url path is not an allowed internal callback")
+    if any(segment in {".", ".."} for segment in path.split("/")):
+        raise ValueError("callback url path must not contain traversal segments")
+    if (parts.hostname.lower(), parts.port) not in _allowed_callback_targets():
+        raise ValueError("callback url host is not in the internal callback allowlist")
+
+
 class CallbackRef(BaseModel):
     url: str = Field(min_length=1)
     token: str = Field(min_length=1)
+
+    @field_validator("url")
+    @classmethod
+    def _validate_callback_url(cls, value: str) -> str:
+        try:
+            validate_callback_url(value)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+            ) from exc
+        return value
 
 
 class PreviewConvertJobRequest(BaseModel):

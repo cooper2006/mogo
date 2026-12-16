@@ -1364,6 +1364,33 @@ async def refresh_token(payload: RefreshTokenRequest) -> dict[str, object]:
             status_code=status.HTTP_403_FORBIDDEN, detail="Tenant is not active"
         )
 
+    # Atomically claim the current credential. Only one of N concurrent
+    # refreshes can flip is_current from True to False; every loser is a replay
+    # and revokes the whole family. This closes the read-then-write window
+    # between the is_current check above and the write below.
+    claimed = await db[REFRESH_TOKEN_COLLECTION].update_one(
+        {
+            "token_id": token_id,
+            "family_id": family_id,
+            "username": username,
+            "tenant_id": tenant_id,
+            "is_current": True,
+        },
+        {"$set": {"is_current": False, "rotated_at": now_ts}},
+    )
+    if getattr(claimed, "matched_count", 0) == 0:
+        await _revoke_refresh_family(
+            db, family_id, tenant_id, username, reason="replay_detected"
+        )
+        logger.warning(
+            "refresh token replay detected (concurrent claim): user=%s tenant=%s family=%s token=%s",
+            username, tenant_id, family_id, token_id[:8],
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected. All sessions revoked.",
+        )
+
     new_refresh, new_refresh_exp, new_token_id, new_family = create_refresh_token(
         {"username": username, "tenant_id": tenant_id},
         family_id=family_id,
@@ -1376,10 +1403,6 @@ async def refresh_token(payload: RefreshTokenRequest) -> dict[str, object]:
         "created_at": now_ts,
         "is_current": True,
     })
-    await db[REFRESH_TOKEN_COLLECTION].update_one(
-        {"token_id": token_id, "family_id": family_id},
-        {"$set": {"is_current": False, "rotated_at": now_ts}},
-    )
 
     # Issue a new access token.
     token, expires_at, sid = create_access_token(

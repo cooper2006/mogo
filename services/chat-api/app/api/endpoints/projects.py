@@ -24,6 +24,7 @@ subtree through ``end_user_org_relations``).
 
 from __future__ import annotations
 
+import json
 import re
 
 import logging
@@ -51,6 +52,21 @@ DEFAULT_PROJECT_ID = "default"
 #: ``"default"`` 当物理主键，第二个租户访问时 upsert 匹配不到却试图 INSERT
 #: 同 _id 文档，触发 E11000 → GET /projects 500。
 DEFAULT_PROJECT_DOC_PREFIX = "default:"
+
+
+#: 真实项目的物理主键按 (tenant, user, workspace_id) 分片。客户端可控的
+#: workspace_id 直接当全局 _id 时，两个租户建同名工作区会撞 E11000
+#: （pg_compat 下静默跳过 INSERT，租户 B 拿不到自己的项目）。对外仍由
+#: _serialize_project 暴露原始 workspace_id。
+PROJECT_DOC_PREFIX = "project:"
+
+
+def _project_doc_id(tenant_id: str, user_id: str, workspace_id: str) -> str:
+    # JSON 数组保证三元组到物理主键的单射映射，避免分隔符歧义。
+    return (
+        f"{PROJECT_DOC_PREFIX}"
+        f"{json.dumps([tenant_id, user_id, workspace_id], ensure_ascii=False, separators=(",", ":"))}"
+    )
 
 
 def _default_project_doc_id(tenant_id: str) -> str:
@@ -102,6 +118,9 @@ def _serialize_project(doc: dict) -> dict:
         or raw_id.startswith(DEFAULT_PROJECT_DOC_PREFIX)
     ):
         raw_id = DEFAULT_PROJECT_ID
+    elif raw_id.startswith(PROJECT_DOC_PREFIX):
+        # 物理主键带租户/用户分片；HTTP 契约仍是客户端原始的 workspace_id。
+        raw_id = str(doc.get("workspace_id") or raw_id)
     return {
         "_id": raw_id,
         "tenant_id": str(doc.get("tenant_id") or ""),
@@ -237,12 +256,13 @@ async def create_desktop_project(
         # 保留 id：否则 $setOnInsert._id 会去撞默认项目的物理主键。
         return ApiResponse(code=400, message="workspace_id 不能使用保留的默认项目标识")
     now = datetime.now(tz=timezone.utc)
+    doc_id = _project_doc_id(tenant_id, user_id, payload.workspace_id)
     scope = {"tenant_id": tenant_id, "user_id": user_id, "workspace_id": payload.workspace_id}
     await get_db().projects.update_one(
         scope,
         {
             "$setOnInsert": {
-                "_id": payload.workspace_id,
+                "_id": doc_id,
                 "tenant_id": tenant_id,
                 "user_id": user_id,
                 "status": "active",
@@ -294,7 +314,12 @@ async def patch_project(
         # 对外 id 与物理分片 id 都不可改，防止绕过 046 Edge Case 3。
         return ApiResponse(code=400, message="默认项目不可归档或删除")
     db = get_db()
-    scope = {"tenant_id": tenant_id, "_id": project_id}
+    # 对外 id 是 workspace_id；物理 id 带 (tenant, user) 分片。两种形态都
+    # 接受，同时兼容尚未迁移的历史裸 _id 文档。
+    # 同时带上原值和按 workspace_id 推导的分片 id：前者覆盖物理 id 与历史
+    # 裸 _id，后者覆盖对外 workspace_id（包括恰好以 project: 开头的值）。
+    doc_ids = [project_id, _project_doc_id(tenant_id, user_id, project_id)]
+    scope = {"tenant_id": tenant_id, "_id": {"$in": doc_ids}}
     existing = await db.projects.find_one(scope)
     if not existing:
         return ApiResponse(code=404, message="项目不存在")

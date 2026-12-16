@@ -77,6 +77,7 @@ class _Result:
     def __init__(self, count: int = 0) -> None:
         self.deleted_count = count
         self.matched_count = count
+        self.modified_count = count
 
 
 class _MemCol:
@@ -104,6 +105,16 @@ class _MemCol:
             self.docs.append(new_doc)
             return _Result(1)
         return _Result(0)
+
+    async def update_many(self, flt, update):
+        changed = 0
+        for doc in self.docs:
+            if _matches(doc, flt):
+                doc.update(update.get("$set", {}))
+                for key in update.get("$unset") or {}:
+                    doc.pop(key, None)
+                changed += 1
+        return _Result(changed)
 
     async def delete_many(self, flt):
         before = len(self.docs)
@@ -928,6 +939,51 @@ def test_mark_persisted_degrades_when_mongo_unavailable(monkeypatch) -> None:
 
     # get_persisted returns None when Mongo is unavailable.
     assert asyncio.run(store.get_persisted(MAIN_ID, "task-x")) is None
+
+
+def test_mark_persisted_refreshes_purge_lock_heartbeat(monkeypatch) -> None:
+    """A persisted phase transition renews purge_lock_at so another replica's
+    startup reaper cannot release a lock held by a still-running purge."""
+    from datetime import datetime, timedelta, timezone
+
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+    _no_phases(monkeypatch)
+
+    tenant = mem["tenants"].docs[0]
+    tenant["purge_lock"] = "active"
+    stale_at = datetime.now(timezone.utc) - timedelta(hours=3)
+    tenant["purge_lock_at"] = stale_at
+
+    store = tenant_purge._PurgeTaskStore()
+    monkeypatch.setattr(tenant_purge, "_task_store", store)
+    store.create(MAIN_ID, "task-hb")
+
+    asyncio.run(store.mark_persisted(MAIN_ID, "task-hb", "mongo", "running"))
+
+    assert tenant["purge_lock"] == "active"
+    assert tenant["purge_lock_at"] > stale_at, "heartbeat must renew the lock timestamp"
+    # The refreshed lock is no longer eligible for the 2h stale reaper.
+    assert asyncio.run(tenant_purge.release_stale_purge_locks()) == 0
+    assert tenant["purge_lock"] == "active"
+
+
+def test_reaper_still_releases_actually_stale_lock(monkeypatch) -> None:
+    """The reaper must still free a genuinely abandoned lock (no heartbeat)."""
+    from datetime import datetime, timedelta, timezone
+
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+
+    tenant = mem["tenants"].docs[0]
+    tenant["purge_lock"] = "active"
+    tenant["purge_lock_at"] = datetime.now(timezone.utc) - timedelta(hours=3)
+
+    assert asyncio.run(tenant_purge.release_stale_purge_locks()) == 1
+    assert "purge_lock" not in tenant
+    assert "purge_lock_at" not in tenant
 
 
 # ---------------------------------------------------------------------------

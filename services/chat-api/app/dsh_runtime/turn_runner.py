@@ -98,6 +98,19 @@ class DshTurnRunner:
         terminal_projection: dict[str, Any] | None = None
         browser_intervention: dict[str, Any] | None = None
         writer_aborted = False
+        credential_lease = ActiveTurnCredentialLease(
+            self._gateway,
+            session_id=str(binding["kernel_session_id"]),
+            interval_seconds=self._credential_refresh_interval_seconds,
+        )
+        # L3: hold a backpressure slot for the whole turn so a slow turn
+        # blocks its slot, not just the send call.
+        # Construct the writer only AFTER the slot is acquired: its __init__
+        # spawns a background task that holds tenant/user/conversation data,
+        # and a cancellation while queued on acquire() would strand it (no
+        # try/except has been entered yet to call abort()).
+        if self._backpressure is not None:
+            await self._backpressure.acquire()
         writer = DurableKernelEventWriter(
             events=self._events,
             bindings=self._bindings,
@@ -107,15 +120,6 @@ class DshTurnRunner:
             conversation_id=str(binding["conversation_id"]),
             message_id=message_id,
         )
-        credential_lease = ActiveTurnCredentialLease(
-            self._gateway,
-            session_id=str(binding["kernel_session_id"]),
-            interval_seconds=self._credential_refresh_interval_seconds,
-        )
-        # L3: hold a backpressure slot for the whole turn so a slow turn
-        # blocks its slot, not just the send call.
-        if self._backpressure is not None:
-            await self._backpressure.acquire()
         try:
             profile = await self._profiles.get(str(binding["profile_version"]))
             tool_ui = tool_presentations(profile)

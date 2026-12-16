@@ -73,14 +73,14 @@ def hit(op, value):
         return False
     if op.startswith("gt_baseline_plus_"):
         pct = float(op.split("_")[-1].replace("pct", "")) / 100.0
-        # 正确语义是「超过基线 N%」（延迟类）或「超过基线 N 个百分点」（比例类），
+        # SHORTCUT：正确语义是「超过基线 N%」（延迟类）或「超过基线 N 个百分点」（比例类），
         # 两者都依赖 T045 采集并持久化的 baseline 值；当前尚无 baseline 持久化机制，
-        # 此处只做保守兜底，杜绝「毫秒值与绝对 pct 比较导致恒真」的误触发：
+        # 此处只做保守兜底（显式标注为 shortcut），杜绝「毫秒值与绝对 pct 比较导致恒真」的误触发：
         #  - 比例类（0~1，error_rate 等）：沿用「超过绝对 pct」近似，基线为 0 时语义正确；
         #  - 延迟类（值 > 1，PromQL 已 *1000 转毫秒）：不与绝对 pct 比较，保守不触发并告警。
         if value > 1.0:
             sys.stderr.write(
-                f"[warn] hit(): metric value={value} 疑为延迟量级（毫秒/秒），无 baseline 无法判定 {op}，"
+                f"[warn][shortcut] hit(): metric value={value} 疑为延迟量级（毫秒/秒），无 baseline 持久化，无法判定 {op}，"
                 f"保守不触发；正确修法=接入 baseline 后改为 value > baseline*(1+pct)\n"
             )
             return False

@@ -158,15 +158,16 @@ mogo_restore_mongo_main() {
   fi
 
   # 3) 目标库非空时的保护
+  #    覆盖源库必须同时显式 --drop 与 --yes：只给 --yes 而漏 --drop 时，
+  #    mongorestore 会合并进旧数据（"恢复成功"却混入旧文档），必须拒绝。
   local uri existing
   uri="$(mogo_backup_uri)"
-  if (( drop == 0 )) && (( consistency_only == 0 )); then
+  if (( consistency_only == 0 )); then
     existing="$(mogo_backup_collection_counts "$(mogo_backup_uri_with_db "${uri}" "${target_db}")" 2>/dev/null | wc -l | tr -d ' ')"
     if [[ "${existing}" != "0" ]] && [[ "${target_db}" == "${dbname}" ]]; then
-      if (( assume_yes == 0 )); then
+      if (( drop == 0 )) || (( assume_yes == 0 )); then
         mogo_backup_die "目标库 ${target_db} 非空：确认覆盖请加 --drop --yes（默认拒绝合并写入）"
       fi
-      mogo_backup_log "目标库非空，按 --drop 覆盖"
     fi
   fi
 

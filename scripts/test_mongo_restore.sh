@@ -8,6 +8,7 @@
 #   2. 密文被篡改 → 校验和不匹配，拒绝恢复（不调用 mongorestore）
 #   3. 口令错误 → 解密失败，拒绝恢复
 #   4. 目标库非空且未加 --drop --yes → 拒绝（防止 mongorestore 静默合并）
+#   4b. 目标库非空但只给 --yes 漏 --drop → 仍拒绝（防静默合并）
 #   5. 恢复出来的数据少一条 → 一致性校验必须失败（不能让"恢复成功"蒙混过关）
 #   6. --consistency-only 只校验不写库
 #   7. --from-offsite 从异地副本取回后恢复
@@ -141,6 +142,19 @@ nonempty_status=$?
 set -e
 [[ "${nonempty_status}" != "0" ]] || fail "目标库非空且未确认时仍恢复"
 assert_contains "${nonempty_out}" "目标库" "非空保护的报错"
+
+# ── 4b. 目标库非空但只给 --yes 漏 --drop → 仍拒绝（防静默合并）─────────
+printf '== 目标库非空仅 --yes 无 --drop ==\n'
+: >"${FAKE_MONGO_CALLS}"
+set +e
+yes_only_out="$(bash "${ROOT_DIR}/scripts/backup/restore_mongo.sh" --archive "${ARCHIVE}" --yes 2>&1)"
+yes_only_status=$?
+set -e
+[[ "${yes_only_status}" != "0" ]] || fail "目标库非空且仅给 --yes（漏 --drop）时仍恢复（会静默合并旧数据）"
+assert_contains "${yes_only_out}" "目标库" "非空保护（仅 --yes）的报错"
+if grep -q '^mongorestore' "${FAKE_MONGO_CALLS}"; then
+  fail "仅 --yes 无 --drop 时不应调用 mongorestore（会合并旧数据）"
+fi
 
 # ── 5. 恢复少一条 → 一致性校验失败 ─────────────────────────────────────
 printf '== 数据缺失被捕获 ==\n'

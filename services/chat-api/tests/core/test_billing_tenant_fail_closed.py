@@ -12,18 +12,6 @@ from app.core import billing
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tenant_id", ["", "default", "   "])
-async def test_check_quota_before_request_rejects_missing_tenant(tenant_id, monkeypatch):
-    def _must_not_touch_db(*args, **kwargs):
-        raise AssertionError("fail-closed 应在任何 DB 访问之前生效")
-
-    monkeypatch.setattr(billing, "get_db", _must_not_touch_db)
-    with pytest.raises(billing.TenantIdRequiredError) as exc:
-        await billing.check_quota_before_request(tenant_id, {"tenant_id": "default"})
-    assert exc.value.code == "tenant_id_required"
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("tenant_id", ["", "default"])
 async def test_deduct_points_after_request_rejects_missing_tenant(tenant_id, monkeypatch):
     def _must_not_touch_db(*args, **kwargs):
@@ -36,28 +24,12 @@ async def test_deduct_points_after_request_rejects_missing_tenant(tenant_id, mon
 
 
 @pytest.mark.asyncio
-async def test_valid_tenant_proceeds_to_db(monkeypatch):
-    """有效 tenant_id 不应被误拦；用假 DB 走完共享模型额度检查路径。"""
+@pytest.mark.parametrize("tenant_id", ["", "default", "   "])
+async def test_settle_points_reservation_rejects_missing_tenant(tenant_id, monkeypatch):
+    def _must_not_touch_db(*args, **kwargs):
+        raise AssertionError("fail-closed 应在任何 DB 访问之前生效")
 
-    class _Cursor:
-        async def to_list(self, length=None):
-            return []
-
-    class _Coll:
-        async def find_one(self, query):
-            return {"tenant_id": "real-tenant", "used_points": 0, "total_points": 1000,
-                    "is_own_model": False, "tier": "free"}
-
-        def find(self, query):
-            return _Cursor()
-
-        async def insert_one(self, doc):
-            return None
-
-    class _Db:
-        def __getitem__(self, name):
-            return _Coll()
-
-    monkeypatch.setattr(billing, "get_db", lambda: _Db())
-    # 不抛异常即通过
-    await billing.check_quota_before_request("real-tenant", {"tenant_id": "default"})
+    monkeypatch.setattr(billing, "get_db", _must_not_touch_db)
+    with pytest.raises(billing.TenantIdRequiredError) as exc:
+        await billing.settle_points_reservation(tenant_id, reserved=80, actual=80)
+    assert exc.value.code == "tenant_id_required"
