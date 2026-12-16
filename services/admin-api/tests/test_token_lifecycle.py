@@ -227,6 +227,17 @@ def _register_credential(
     return token, token_id
 
 
+def _add_active_session(fake_db: FakeDB, session_id: str) -> None:
+    fake_db["admin_sessions"].docs.append({
+        "session_id": session_id,
+        "tenant_id": TENANT,
+        "username": ADMIN,
+        "status": "active",
+        "created_at": FIXED_NOW - 600,
+        "last_activity_at": FIXED_NOW - 60,
+    })
+
+
 def _sign_refresh(username: str, tenant_id: str, session_id: str) -> tuple[str, str]:
     refresh, _exp, token_id, _fam = create_refresh_token(
         {"username": username, "tenant_id": tenant_id}, family_id=session_id
@@ -257,10 +268,12 @@ async def test_refresh_rotation_issues_new_token_and_invalidates_old(
         _account(ADMIN, TENANT),
     )
     token, token_id = _register_credential(fake_db, session_id="sess-1")
+    _add_active_session(fake_db, "sess-1")
 
     result = await refresh_token(RefreshTokenRequest(refreshToken=token))
 
     assert "accessToken" in result and "refreshToken" in result
+    assert result["sessionId"] == "sess-1"
     assert result["sessionId"]
     old = next(d for d in fake_db[REFRESH_TOKEN_COLLECTION].docs if d["token_id"] == token_id)
     assert old["is_current"] is False
@@ -330,6 +343,7 @@ async def test_refresh_access_token_is_scoped_to_one_hour(
 
     monkeypatch.setattr(org_user_repository, "find_account_by_username", _account(ADMIN, TENANT))
     token, _tid = _register_credential(fake_db, session_id="sess-1")
+    _add_active_session(fake_db, "sess-1")
     result = await refresh_token(RefreshTokenRequest(refreshToken=token))
     payload = json.loads(
         base64.urlsafe_b64decode(str(result["accessToken"]).split(".")[0] + "==").decode()
@@ -375,6 +389,7 @@ async def test_refresh_rejects_session_past_absolute_timeout(
         "session_id": "sess-1",
         "tenant_id": TENANT,
         "username": ADMIN,
+        "status": "active",
         "created_at": FIXED_NOW - ABSOLUTE_TIMEOUT_SECONDS - 60,
     })
 
@@ -397,6 +412,7 @@ async def test_refresh_rejects_session_past_idle_timeout(
         "session_id": "sess-1",
         "tenant_id": TENANT,
         "username": ADMIN,
+        "status": "active",
         "created_at": FIXED_NOW - 3600,  # 绝对超时内
         "last_activity_at": FIXED_NOW - IDLE_TIMEOUT_SECONDS - 60,  # 空闲超时外
     })
@@ -419,6 +435,7 @@ async def test_refresh_within_both_windows_updates_last_activity(
         "session_id": "sess-1",
         "tenant_id": TENANT,
         "username": ADMIN,
+        "status": "active",
         "created_at": FIXED_NOW - 3600,
         "last_activity_at": FIXED_NOW - 600,
     })
@@ -430,15 +447,18 @@ async def test_refresh_within_both_windows_updates_last_activity(
 
 
 @pytest.mark.asyncio
-async def test_refresh_with_missing_session_doc_still_rotates(
+async def test_refresh_with_missing_session_doc_is_rejected(
     fake_db, fixed_clock, monkeypatch
 ) -> None:
-    """会话文档缺失（历史数据）时不做超时判定，仍允许轮换 —— 向后兼容。"""
+    """A refresh credential without an active session document must fail closed."""
     monkeypatch.setattr(org_user_repository, "find_account_by_username", _account(ADMIN, TENANT))
     token, _tid = _register_credential(fake_db, session_id="sess-1")
 
-    result = await refresh_token(RefreshTokenRequest(refreshToken=token))
-    assert "accessToken" in result
+    with pytest.raises(HTTPException) as exc_info:
+        await refresh_token(RefreshTokenRequest(refreshToken=token))
+    assert exc_info.value.status_code == 401
+    assert "not active" in str(exc_info.value.detail).lower()
+    assert fake_db[REFRESH_TOKEN_COLLECTION].docs == []
 
 
 @pytest.mark.asyncio
@@ -447,7 +467,7 @@ async def test_absolute_timeout_boundary_is_inclusive(fake_db, fixed_clock, monk
     monkeypatch.setattr(org_user_repository, "find_account_by_username", _account(ADMIN, TENANT))
     token, _tid = _register_credential(fake_db, session_id="sess-a")
     fake_db["admin_sessions"].docs.append({
-        "session_id": "sess-a", "tenant_id": TENANT, "username": ADMIN,
+        "session_id": "sess-a", "tenant_id": TENANT, "username": ADMIN, "status": "active",
         "created_at": FIXED_NOW - ABSOLUTE_TIMEOUT_SECONDS,
         "last_activity_at": FIXED_NOW,  # 最近活跃，避免误触发空闲超时
     })
@@ -457,7 +477,7 @@ async def test_absolute_timeout_boundary_is_inclusive(fake_db, fixed_clock, monk
     # 再往前推 1s → 超时
     token2, _tid2 = _register_credential(fake_db, session_id="sess-b")
     fake_db["admin_sessions"].docs.append({
-        "session_id": "sess-b", "tenant_id": TENANT, "username": ADMIN,
+        "session_id": "sess-b", "tenant_id": TENANT, "username": ADMIN, "status": "active",
         "created_at": FIXED_NOW - ABSOLUTE_TIMEOUT_SECONDS - 1,
         "last_activity_at": FIXED_NOW,
     })
@@ -478,3 +498,17 @@ def test_timeout_constants_are_spec_values() -> None:
 
 def test_refresh_collection_name_is_stable() -> None:
     assert REFRESH_TOKEN_COLLECTION == "admin_refresh_tokens"
+
+
+@pytest.mark.asyncio
+async def test_refresh_rejects_revoked_session_and_revokes_family(fake_db, fixed_clock, monkeypatch) -> None:
+    monkeypatch.setattr(org_user_repository, "find_account_by_username", _account(ADMIN, TENANT))
+    token, _tid = _register_credential(fake_db, session_id="sess-1")
+    _add_active_session(fake_db, "sess-1")
+    fake_db["admin_sessions"].docs[0]["status"] = "revoked"
+
+    with pytest.raises(HTTPException) as exc_info:
+        await refresh_token(RefreshTokenRequest(refreshToken=token))
+    assert exc_info.value.status_code == 401
+    assert "not active" in str(exc_info.value.detail).lower()
+    assert fake_db[REFRESH_TOKEN_COLLECTION].docs == []

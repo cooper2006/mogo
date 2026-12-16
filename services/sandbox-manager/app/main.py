@@ -19,6 +19,7 @@ from .skill_build_records import MAX_LOG_CHARS, SkillBuildRecords
 from .task_containers import TaskContainers
 from .offline_routes import router as offline_router
 from .image_archive_routes import router as image_archive_router
+from .json_body_limit import JsonBodyLimitMiddleware
 from app.sandbox_env import sandbox_env
 
 
@@ -31,6 +32,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.add_middleware(JsonBodyLimitMiddleware)
 # 离线包导入导出与 Sandbox 镜像归档：A1 合并时这两组路由被回退，
 # 导致 /v1/offline-packages 与 /v1/sandbox-images 全部 404。
 app.include_router(offline_router)
@@ -94,7 +96,9 @@ def _authorize(authorization: str | None) -> None:
     # 用 .get 而不是 os.environ[...]：密钥缺失时返回 401 而不是抛 KeyError 变 500。
     token = sandbox_env("SANDBOX_MANAGER_TOKEN")
     supplied = (authorization or "").removeprefix("Bearer ")
-    if not token or not hmac.compare_digest(supplied, token):
+    if not token or not supplied or not hmac.compare_digest(
+        supplied.encode("utf-8", "surrogatepass"), token.encode("utf-8", "surrogatepass")
+    ):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 

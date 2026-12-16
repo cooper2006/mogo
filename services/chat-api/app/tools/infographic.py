@@ -12,6 +12,7 @@ import dashscope
 from dashscope import MultiModalConversation
 
 from app.core.config import get_settings
+from app.core.http_limits import read_bounded_bytes_async
 from app.services.image_generation import generate_image_asset as generate_configured_image_asset
 from app.services.outbound_url_policy import (
     OutboundURLPolicyError,
@@ -77,17 +78,19 @@ async def generate_infographic_v1(
     }
     try:
         async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
-            resp = await client.post(endpoint, headers=headers, content=json.dumps(payload, ensure_ascii=False))
-            text = resp.text or ""
-            if resp.status_code >= 400:
+            async with client.stream("POST", endpoint, headers=headers, content=json.dumps(payload, ensure_ascii=False)) as resp:
+                status_code = resp.status_code
+                raw = await read_bounded_bytes_async(resp)
+            text = raw.decode("utf-8", errors="replace")
+            if status_code >= 400:
                 return {
                     "ok": False,
-                    "error": f"http_{resp.status_code}",
+                    "error": f"http_{status_code}",
                     "raw": text[:1200],
                     "image_url": "",
                     "request_id": "",
                 }
-            data = resp.json()
+            data = json.loads(raw) if raw else {}
     except Exception as exc:
         log_print(f"[tools.infographic.generate_infographic_v1] suppressed {type(exc).__name__}: {exc}", flush=True)
         return {"ok": False, "error": str(exc), "image_url": "", "request_id": ""}

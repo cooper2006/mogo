@@ -7,6 +7,13 @@ from app.middleware import timeout as timeout_middleware
 from app.core.tenant_identity import is_platform_tenant_id, is_reserved_tenant_id
 from app.repositories.org_user_repository import find_account_by_username
 from app.repositories.admin_session_repository import find_session
+from app.core import db as core_db
+
+
+async def _tenant_is_active(tenant_id: str) -> bool:
+    db = core_db.get_db()
+    row = await db["tenants"].find_one({"tenant_id": tenant_id}, {"status": 1})
+    return row is None or str(row.get("status") or "") == "active"
 
 
 async def _load_authenticated_account(authorization: str | None) -> dict:
@@ -49,6 +56,8 @@ async def _load_authenticated_account(authorization: str | None) -> dict:
     user = await find_account_by_username(str(username), tenant_id)
     if user is None or user.get("status") != "active":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Admin user is not available")
+    if not await _tenant_is_active(tenant_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tenant is not active")
 
     role_name = user.get("role_name") or "组织管理员"
     org_name = user.get("org_name") or user.get("group_code") or "组织账户"

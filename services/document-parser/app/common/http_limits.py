@@ -14,8 +14,14 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         raise urllib.error.URLError(f"refusing to follow redirect: {newurl}")
 
 
-def open_no_redirect_url(request: urllib.request.Request, *, timeout: float):
-    opener = urllib.request.build_opener(_NoRedirectHandler())
+def open_no_redirect_url(
+    request: urllib.request.Request, *, timeout: float, bypass_proxy: bool = False
+):
+    handlers: list[Any] = [_NoRedirectHandler()]
+    if bypass_proxy:
+        # Internal endpoints must never inherit a desktop HTTP proxy.
+        handlers.append(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(*handlers)
     return opener.open(request, timeout=timeout)
 
 

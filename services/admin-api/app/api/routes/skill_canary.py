@@ -11,6 +11,8 @@ the ``skill_rollouts`` collection so they survive process restarts.
 
 from __future__ import annotations
 
+from app.core.security import constant_time_equals
+
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -38,7 +40,7 @@ COLLECTION = "skill_rollouts"
 def _token_ok(token: str) -> bool:
     from app.core.config import settings
     expected = str(settings.backend_service_token or "")
-    return bool(token and expected and __import__("hmac").compare_digest(token, expected))
+    return bool(token and expected and constant_time_equals(token, expected))
 
 
 async def _authorize(

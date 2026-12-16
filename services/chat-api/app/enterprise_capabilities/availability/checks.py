@@ -10,6 +10,7 @@ from app.product.extensions import get_product_extension
 from app.dsh_runtime.profile.search_availability import search_available
 from app.services.presentation.availability import presentation_available
 from app.core.sandbox_env import sandbox_env
+from app.core.http_limits import UpstreamResponseTooLarge, read_bounded_json_async
 
 
 async def browser(tenant_id: str, user_id: str) -> bool:
@@ -75,9 +76,17 @@ async def scripts(tenant_id: str, user_id: str) -> bool:
     token = sandbox_env("SANDBOX_MANAGER_TOKEN", "")
     if len(token) < 32:
         return False
-    async with httpx.AsyncClient(timeout=0.7) as client:
-        response = await client.get(endpoint + "/v1/readiness", headers={"Authorization": f"Bearer {token}"})
-        return response.is_success and response.json().get("scripts") is True
+    async with httpx.AsyncClient(timeout=0.7, follow_redirects=False) as client:
+        async with client.stream(
+            "GET", endpoint + "/v1/readiness", headers={"Authorization": f"Bearer {token}"}
+        ) as response:
+            if not response.is_success:
+                return False
+            try:
+                data = await read_bounded_json_async(response)
+            except (UpstreamResponseTooLarge, ValueError):
+                return False
+            return isinstance(data, dict) and data.get("scripts") is True
 
 
 async def profile_scripts(tenant_id: str, user_id: str) -> bool:

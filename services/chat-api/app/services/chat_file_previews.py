@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import asyncio
 import hashlib
 import hmac
@@ -167,7 +169,7 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
 
 async def accept_callback(identifier: str, attempt: str, token: str, payload: dict[str, Any]) -> None:
     expected = get_settings().MOGO_DOC_PROCESSING_CALLBACK_TOKEN
-    if not expected or not hmac.compare_digest(token, expected):
+    if not expected or not constant_time_equals(token, expected):
         raise HTTPException(status_code=403, detail="Invalid callback token")
     db = get_db()
     record = await db.chat_file_previews.find_one({"_id": identifier})

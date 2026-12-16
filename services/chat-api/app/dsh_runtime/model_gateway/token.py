@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import base64
 import hashlib
 import hmac
@@ -50,7 +52,7 @@ class ModelGatewayTokenService:
         try:
             encoded, signature = token.split(".", 1)
             expected = self._encode(hmac.new(self._key, encoded.encode("ascii"), hashlib.sha256).digest())
-            if not hmac.compare_digest(expected, signature):
+            if not constant_time_equals(expected, signature):
                 raise ValueError("Model Gateway token signature is invalid")
             payload = json.loads(self._decode(encoded))
         except (KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:

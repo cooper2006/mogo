@@ -16,6 +16,7 @@ import httpx
 from dashscope import MultiModalConversation
 
 from app.core.tenant import resolve_tenant_id
+from app.core.http_limits import read_bounded_bytes_async
 from app.llm.configured_image_models import get_default_image_model_config, get_image_model_config
 from app.llm.configured_models import ModelConfigError
 from app.llm.providers.azure_gpt_image import AzureGptImageClient, AzureGptImageConfig
@@ -371,17 +372,21 @@ class ConfiguredImageGenerationService:
         )
         timeout_value = float(timeout_seconds or settings.get("timeout_seconds") or 90.0)
         async with httpx.AsyncClient(timeout=timeout_value, follow_redirects=False) as client:
-            resp = await client.post(
+            async with client.stream(
+                "POST",
                 url,
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
                 },
                 content=json.dumps(payload, ensure_ascii=False),
-            )
-        if resp.status_code >= 400:
-            raise RuntimeError(f"image generation failed http_{resp.status_code}: {resp.text[:1200]}")
-        data = resp.json()
+            ) as resp:
+                status_code = resp.status_code
+                raw = await read_bounded_bytes_async(resp)
+        if status_code >= 400:
+            detail = raw[:1200].decode("utf-8", errors="replace")
+            raise RuntimeError(f"image generation failed http_{status_code}: {detail}")
+        data = json.loads(raw) if raw else {}
         if runtime_kind == "custom_images":
             image_bytes = await self._decode_configured_image_response(
                 data,
@@ -499,17 +504,21 @@ class ConfiguredImageGenerationService:
         if size:
             parameters["size"] = size
         async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
-            resp = await client.post(
+            async with client.stream(
+                "POST",
                 endpoint,
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {api_key}",
                 },
                 content=json.dumps(payload, ensure_ascii=False),
-            )
-        if resp.status_code >= 400:
-            raise RuntimeError(f"dashscope image generation failed http_{resp.status_code}: {resp.text[:1200]}")
-        return dict(resp.json() or {})
+            ) as resp:
+                status_code = resp.status_code
+                raw = await read_bounded_bytes_async(resp)
+        if status_code >= 400:
+            detail = raw[:1200].decode("utf-8", errors="replace")
+            raise RuntimeError(f"dashscope image generation failed http_{status_code}: {detail}")
+        return dict(json.loads(raw) if raw else {})
 
     async def _call_dashscope_multimodal(
         self,

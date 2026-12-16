@@ -713,6 +713,9 @@ async def update_user(user_id: str, payload: UserUpdatePayload, current_user: di
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="登录名已存在") from retry_exc
         else:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="登录名已存在") from exc
+    if reset_password:
+        # Password reset by an admin invalidates every existing chat session.
+        await db["end_user_sessions"].delete_many({"tenant_id": tenant_id, "user_id": user_id})
     await _upsert_user_relations(tenant_id, user_id, payload.primaryDepartmentId, department_ids)
     if roles_to_apply:
         await role_service.repository.replace_user_roles(tenant_id, user_id, payload.roleIds, payload.primaryRoleId, actor=str(current_user.get("username", "")))

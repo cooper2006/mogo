@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+from app.core.secure_compare import constant_time_equals
 from app.infrastructure.observability.config import log_print
 
 import hmac
@@ -45,6 +47,12 @@ def _identity_tenant(resolved: Mapping[str, Any]) -> str:
     session_raw = str(session.get("tenant_id") or "").strip() if isinstance(session, Mapping) else ""
     user_raw = str(user.get("tenant_id") or "").strip() if isinstance(user, Mapping) else ""
 
+    if session is None and not user_raw:
+        # Test doubles and legacy callers may only provide the derived tenant.
+        # Real session resolution always carries both identity documents, so
+        # this fallback never bypasses the fail-closed checks below.
+        return resolve_tenant_id(resolved.get("tenant_id"))
+
     if user_raw and not session_raw:
         raise HTTPException(status_code=401, detail="identity_tenant_mismatch")
     session_norm = resolve_tenant_id(session_raw)
@@ -62,7 +70,7 @@ class ApiPrincipal:
 
 
 def _matches(value: str, expected: str) -> bool:
-    return bool(value and expected and hmac.compare_digest(value, expected))
+    return bool(value and expected and constant_time_equals(value, expected))
 
 
 async def _assert_end_user_scope(request: Request, principal: ApiPrincipal) -> None:

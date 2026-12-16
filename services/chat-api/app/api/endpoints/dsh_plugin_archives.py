@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import hmac
 import re
 
@@ -26,7 +28,7 @@ DIGEST = re.compile(r"^[0-9a-f]{64}$")
 async def download(archive_id: str, digest: str, request: Request, authorization: str = Header(default="")):
     settings = get_settings()
     host_secret = str(settings.DSH_RUNTIME_HOST_TOKEN or "")
-    host_authorized = bool(host_secret and hmac.compare_digest(authorization, f"Bearer {host_secret}"))
+    host_authorized = bool(host_secret and constant_time_equals(authorization, f"Bearer {host_secret}"))
     claims = None
     if not host_authorized and not (
         not host_secret and not authorization and request.client and request.client.host in {"127.0.0.1", "::1"}

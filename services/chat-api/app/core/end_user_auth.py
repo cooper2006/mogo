@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import hashlib
 import hmac
 import secrets
@@ -18,7 +20,7 @@ def hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
 
 def verify_password(password: str, password_hash: str, salt: str) -> bool:
     computed_hash, _ = hash_password(password, salt)
-    return hmac.compare_digest(computed_hash, str(password_hash or ""))
+    return constant_time_equals(computed_hash, str(password_hash or ""))
 
 
 def build_session_token(secret: str, token_id: str) -> str:
@@ -41,6 +43,6 @@ def parse_and_verify_session_token(secret: str, token: str) -> str | None:
         token_id.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
-    if not hmac.compare_digest(signature, expected):
+    if not constant_time_equals(signature, expected):
         return None
     return token_id

@@ -21,6 +21,8 @@ Payload 字段：``service_id`` / ``audience`` / ``tenant_id`` / ``iat`` /
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import base64
 import hashlib
 import hmac
@@ -252,7 +254,7 @@ def _sign(secret: str, unsigned: str) -> str:
 
 
 def _signature_matches(secret: str, unsigned: str, expected: str) -> bool:
-    return hmac.compare_digest(_sign(secret, unsigned), expected)
+    return constant_time_equals(_sign(secret, unsigned), expected)
 
 
 # ---------------------------------------------------------------------------

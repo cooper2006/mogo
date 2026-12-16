@@ -181,13 +181,18 @@ async def reset_tenant_admin_password(
 
     # 022 FR-13（T021）：管理员代重置口令 → 首次登录强制改密（5h 兜底过期）
     db = get_db()
+    tenant_key = str(tenant.get("tenant_id"))
     await set_account_password(
-        username, new_password, str(tenant.get("tenant_id")), must_change_password=True
+        username, new_password, tenant_key, must_change_password=True
     )
     await db[ACCOUNT_COLLECTION].update_one(
-        {"username": username, "tenant_id": str(tenant.get("tenant_id"))},
+        {"username": username, "tenant_id": tenant_key},
         {"$set": {"must_change_password_set_at": int(time.time())}},
     )
+    # A platform-forced password reset must invalidate all existing sessions
+    # and refresh-token families for the account.
+    await db["admin_sessions"].delete_many({"tenant_id": tenant_key, "username": username})
+    await db["admin_refresh_tokens"].delete_many({"tenant_id": tenant_key, "username": username})
     await tenant_lifecycle._record_audit(
         str(tenant.get("tenant_id")),
         _actor(platform_admin),

@@ -19,7 +19,9 @@ def _authorize(authorization: str | None) -> None:
     # 前缀已统一为 MOGO_，密钥在 bootstrap 时写入同一个名字。
     token = sandbox_env("SANDBOX_MANAGER_TOKEN")
     supplied = (authorization or "").removeprefix("Bearer ")
-    if not token or not hmac.compare_digest(token, supplied):
+    if not token or not supplied or not hmac.compare_digest(
+        token.encode("utf-8", "surrogatepass"), supplied.encode("utf-8", "surrogatepass")
+    ):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 

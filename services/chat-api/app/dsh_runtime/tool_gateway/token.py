@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import base64
 import hashlib
 import hmac
@@ -58,7 +60,7 @@ class ToolGatewayTokenService:
         try:
             encoded, signature = token.split(".", 1)
             expected = self._encode(hmac.new(self._key, encoded.encode(), hashlib.sha256).digest())
-            if not hmac.compare_digest(signature, expected):
+            if not constant_time_equals(signature, expected):
                 raise ValueError
             payload = json.loads(self._decode(encoded))
             if payload.get("aud") != "askai-tool-gateway" or int(payload.get("exp") or 0) <= int(time.time()):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import hashlib
 import hmac
 import time
@@ -32,7 +34,7 @@ def verify_local_file_signature(
     if not secret or not signature or expires_at < int(now if now is not None else time.time()):
         return False
     expected = _signature(object_path, expires_at, secret)
-    return hmac.compare_digest(signature, expected)
+    return constant_time_equals(signature, expected)
 
 
 def _signature(object_path: str, expires_at: int, secret: str) -> str:

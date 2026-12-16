@@ -7,6 +7,8 @@ committed — they are injected via the environment / secret store (FR-8).
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import hashlib
 import hmac
 import time
@@ -50,7 +52,7 @@ def verify_signature(
     if abs(current - int(timestamp)) > int(window_seconds):
         raise WebhookSignatureError("timestamp outside the replay window")
     expected = sign_payload(secret=secret, body=body, nonce=nonce, timestamp=timestamp)
-    if not hmac.compare_digest(expected, signature):
+    if not constant_time_equals(expected, signature):
         raise WebhookSignatureError("signature mismatch")
 
 

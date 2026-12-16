@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import hashlib
 import secrets
 import uuid
@@ -79,7 +81,7 @@ class SuspensionService:
                 to_status=SuspensionStatus.EXPIRED,
             )
             return None
-        if current.resume_token_hash and not secrets.compare_digest(
+        if current.resume_token_hash and not constant_time_equals(
             current.resume_token_hash,
             self._hash_token(resume_token),
         ):

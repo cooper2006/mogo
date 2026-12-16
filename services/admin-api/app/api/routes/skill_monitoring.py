@@ -14,6 +14,8 @@ Both degrade honestly: no data → ``data_available=False`` /
 
 from __future__ import annotations
 
+from app.core.security import constant_time_equals
+
 from datetime import date, datetime, timezone
 from typing import Any, Optional
 
@@ -36,7 +38,7 @@ def _require_service(token: str) -> None:
     from app.core.config import settings
 
     expected = str(settings.backend_service_token or "")
-    if not token or not expected or not __import__("hmac").compare_digest(token, expected):
+    if not token or not expected or not constant_time_equals(token, expected):
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
 

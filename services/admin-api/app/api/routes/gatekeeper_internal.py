@@ -13,6 +13,8 @@ redacted body to the tool backend — otherwise PII would still reach the backen
 
 from __future__ import annotations
 
+from app.core.security import constant_time_equals
+
 import hmac
 from typing import Any, Optional
 
@@ -79,7 +81,7 @@ def _require_service(
 
     # 回退：既有静态共享密钥（ADMIN_BACKEND_SERVICE_TOKEN）。
     expected = str(settings.backend_service_token or "")
-    if str(token or "") and expected and hmac.compare_digest(str(token), expected):
+    if str(token or "") and expected and constant_time_equals(str(token), expected):
         return None
     raise HTTPException(status_code=401, detail="invalid_service_token")
 

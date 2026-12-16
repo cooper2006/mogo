@@ -13,6 +13,7 @@ import httpx
 
 from app.llm.providers.pools import PROVIDER_AZURE_GPT_IMAGE, register_provider_pool
 from app.services.outbound_url_policy import request_with_outbound_policy_sync
+from app.core.http_limits import read_bounded_bytes
 
 LogHook = Callable[[str, Dict[str, Any]], None]
 
@@ -300,7 +301,17 @@ class AzureGptImageClient:
                     follow_redirects=False,
                     http2=False,
                 ) as client:
-                    resp = client.post(endpoint, headers=headers, json=json_payload)
+                    with client.stream("POST", endpoint, headers=headers, json=json_payload) as streamed:
+                        status_code = streamed.status_code
+                        response_headers = streamed.headers
+                        request = streamed.request
+                        body = read_bounded_bytes(streamed)
+                    resp = httpx.Response(
+                        status_code,
+                        headers=response_headers,
+                        content=body,
+                        request=request,
+                    )
             except (httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError, httpx.TimeoutException) as exc:
                 last_exc = exc
                 retryable = attempt < max_attempts

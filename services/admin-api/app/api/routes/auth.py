@@ -822,6 +822,7 @@ async def logout(
         session_id = subject.get("session_id")
         if session_id:
             await revoke_session(str(session_id))
+            await get_db()[REFRESH_TOKEN_COLLECTION].delete_many({"family_id": str(session_id)})
     return {"success": True}
 
 
@@ -1279,9 +1280,12 @@ async def refresh_token(payload: RefreshTokenRequest) -> dict[str, object]:
     # ── QF-350 / 022 FR-11（T016）：一次性轮换 + 重放检测 ────────────────
     # `admin_refresh_tokens` 是"当前有效凭证登记表"：每个 token_id 恰好一条，
     # `is_current=True` 表示该凭证尚未被轮换消费过。
-    credential = await db[REFRESH_TOKEN_COLLECTION].find_one(
-        {"token_id": token_id, "family_id": family_id}
-    )
+    credential = await db[REFRESH_TOKEN_COLLECTION].find_one({
+        "token_id": token_id,
+        "family_id": family_id,
+        "username": username,
+        "tenant_id": tenant_id,
+    })
     if credential is None:
         # 从未签发、或整个 family 已被吊销 —— 与"重放"同样处置，统一清场。
         await _revoke_refresh_family(db, family_id, tenant_id, username, reason="unknown_token")
@@ -1303,9 +1307,19 @@ async def refresh_token(payload: RefreshTokenRequest) -> dict[str, object]:
         )
 
     # ── QF-352 / 022 FR-11（T017）：会话超时判定（绝对 24h / 空闲 30min）──
-    session_doc = await db["admin_sessions"].find_one(
-        {"session_id": family_id, "tenant_id": tenant_id}
-    )
+    session_doc = await db["admin_sessions"].find_one({
+        "session_id": family_id,
+        "tenant_id": tenant_id,
+        "username": username,
+    })
+    if session_doc is None or session_doc.get("status") != "active":
+        await _revoke_refresh_family(
+            db, family_id, tenant_id, username, reason="session_not_active"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session is not active",
+        )
     if session_doc:
         session_created = _epoch_seconds(session_doc.get("created_at"))
         last_activity = _epoch_seconds(session_doc.get("last_activity_at")) or session_created
@@ -1333,8 +1347,21 @@ async def refresh_token(payload: RefreshTokenRequest) -> dict[str, object]:
 
     # ── 轮换：旧凭证置为非当前，新凭证登记为当前 ─────────────────────────
     user = await find_account_by_username(username, tenant_id)
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if user is None or user.get("status") != "active":
+        await _revoke_refresh_family(
+            db, family_id, tenant_id, username, reason="user_not_active"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="User is not available"
+        )
+    tenant_row = await db["tenants"].find_one({"tenant_id": tenant_id}, {"status": 1})
+    if tenant_row is not None and str(tenant_row.get("status") or "") != "active":
+        await _revoke_refresh_family(
+            db, family_id, tenant_id, username, reason="tenant_not_active"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Tenant is not active"
+        )
 
     new_refresh, new_refresh_exp, new_token_id, new_family = create_refresh_token(
         {"username": username, "tenant_id": tenant_id},
@@ -1363,6 +1390,11 @@ async def refresh_token(payload: RefreshTokenRequest) -> dict[str, object]:
             "org_name": str(user.get("org_name") or user.get("group_code") or ""),
         },
         expires_in_seconds=3600,
+        session_id=family_id,
+    )
+    await db["admin_sessions"].update_one(
+        {"session_id": family_id, "tenant_id": tenant_id},
+        {"$set": {"token_expires_at": expires_at, "updated_at": now_ts}},
     )
 
     return {

@@ -55,13 +55,14 @@ def create_access_token(
     token_type: str = ADMIN_ACCESS_TOKEN_TYPE,
     issuer: str = ADMIN_ACCESS_TOKEN_ISSUER,
     audience: str = ADMIN_ACCESS_TOKEN_AUDIENCE,
+    session_id: str | None = None,
 ) -> tuple[str, int, str]:
     expires_at = int(time.time()) + int(expires_in_seconds or settings.access_token_ttl_seconds)
-    session_id = str(uuid.uuid4())
+    resolved_session_id = str(session_id or uuid.uuid4())
     payload = {
         "sub": {
             **subject,
-            "session_id": session_id,
+            "session_id": resolved_session_id,
         },
         "exp": expires_at,
         "typ": token_type,
@@ -77,7 +78,7 @@ def create_access_token(
         hashlib.sha256,
     ).digest()
     encoded_signature = base64.urlsafe_b64encode(signature).decode("utf-8").rstrip("=")
-    return f"{encoded_payload}.{encoded_signature}", expires_at, session_id
+    return f"{encoded_payload}.{encoded_signature}", expires_at, resolved_session_id
 
 
 def _decode_signed_payload(token: str) -> dict[str, object]:

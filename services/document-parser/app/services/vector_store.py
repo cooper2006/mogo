@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
 from app.core.config import settings
 from app.services.secret_codec import decrypt_admin_secret
 
@@ -240,17 +241,15 @@ class WeaviateVectorStore:
             method=method,
         )
         try:
-            # Weaviate 是内网服务（docker 内网名 weaviate 或本机 127.0.0.1），
-            # 生产从不走 HTTP 代理。macOS 系统代理（如 Steam++ 127.0.0.1:26561）
-            # 可能把内网地址也路由到代理 → 连接失败/404。这里显式绕过系统代理。
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(request, timeout=30) as response:
-                raw = response.read().decode("utf-8")
+            # Weaviate is an internal service. Bypass desktop proxies, refuse
+            # redirects, and bound the response body before decoding JSON.
+            with open_no_redirect_url(request, timeout=30, bypass_proxy=True) as response:
+                raw = read_bounded(response).decode("utf-8")
                 return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as exc:
             if allow_404 and exc.code == 404:
                 return {}
-            detail = exc.read().decode("utf-8", errors="replace")
+            detail = read_error_detail(exc)
             raise VectorStoreError(f"Weaviate request failed: HTTP {exc.code} {detail[:500]}") from exc
         except urllib.error.URLError as exc:
             raise VectorStoreError(f"Weaviate unavailable: {exc}") from exc

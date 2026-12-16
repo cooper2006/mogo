@@ -7,6 +7,8 @@ and are shareable across replicas.
 
 from __future__ import annotations
 
+from app.core.security import constant_time_equals
+
 import logging
 from typing import Any, Optional
 
@@ -70,7 +72,7 @@ async def discover_capabilities(
     from app.core.config import settings
 
     expected = str(settings.backend_service_token or "")
-    if not service_token or not expected or not __import__("hmac").compare_digest(service_token, expected):
+    if not service_token or not expected or not constant_time_equals(service_token, expected):
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
     candidates = list(payload.get("candidates") or [])
@@ -97,7 +99,7 @@ async def list_capabilities(
     from app.core.config import settings
 
     expected = str(settings.backend_service_token or "")
-    if not service_token or not expected or not __import__("hmac").compare_digest(service_token, expected):
+    if not service_token or not expected or not constant_time_equals(service_token, expected):
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
     if state is not None and state not in ASSET_STATES:
@@ -123,7 +125,7 @@ async def get_capability(
     from app.core.config import settings
 
     expected = str(settings.backend_service_token or "")
-    if not service_token or not expected or not __import__("hmac").compare_digest(service_token, expected):
+    if not service_token or not expected or not constant_time_equals(service_token, expected):
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
     asset = await _get_registry().get(asset_id)
@@ -142,7 +144,7 @@ async def get_capability(
 def _require_service(service_token: str) -> None:
     from app.core.config import settings
     expected = str(settings.backend_service_token or "")
-    if not service_token or not expected or not __import__("hmac").compare_digest(service_token, expected):
+    if not service_token or not expected or not constant_time_equals(service_token, expected):
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
 

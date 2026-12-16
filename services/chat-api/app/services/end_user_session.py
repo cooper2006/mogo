@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.end_user_auth import parse_and_verify_session_token
 from app.core.tenant import add_tenant_scope, resolve_tenant_id
+from app.services.end_user_tenant_access import is_tenant_selectable
 from app.security.session_timeout import (
     ABSOLUTE_TIMEOUT_SECONDS,
     IDLE_TIMEOUT_SECONDS,
@@ -92,6 +93,8 @@ async def resolve_session_user(authorization: str | None) -> dict:
         raise HTTPException(status_code=401, detail="invalid_session_user")
 
     tenant_id = resolve_tenant_id(session_doc.get("tenant_id"))
+    if not await is_tenant_selectable(db, tenant_id):
+        raise HTTPException(status_code=403, detail="tenant_not_active")
     user_doc = await db[USER_COLLECTION].find_one(
         add_tenant_scope({"_id": to_backend_id(user_id), "status": "active"}, tenant_id)
     )

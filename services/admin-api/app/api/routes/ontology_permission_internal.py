@@ -17,6 +17,8 @@ GET /admin-api/api/internal/ontology-permissions?tenantId=<t>&userId=<u>
 
 from __future__ import annotations
 
+from app.core.security import constant_time_equals
+
 import hmac
 
 from fastapi import APIRouter, HTTPException, Query
@@ -30,7 +32,7 @@ router = APIRouter()
 
 def _require_service(token: str) -> None:
     expected = str(settings.backend_service_token or "")
-    if not token or not expected or not hmac.compare_digest(token, expected):
+    if not token or not expected or not constant_time_equals(token, expected):
         raise HTTPException(status_code=401, detail="invalid_service_token")
 
 

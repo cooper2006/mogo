@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.secure_compare import constant_time_equals
+
 import base64
 import binascii
 from dataclasses import dataclass
@@ -53,7 +55,7 @@ class PluginUiTickets:
         try:
             encoded, signature = token.split(".", 1)
             expected = _encode(hmac.digest(self._secret, encoded.encode("ascii"), hashlib.sha256))
-            if not hmac.compare_digest(signature, expected):
+            if not constant_time_equals(signature, expected):
                 raise ValueError("invalid plugin UI ticket")
             payload = json.loads(_decode(encoded))
             if not isinstance(payload, dict) or int(payload["e"]) <= time.time():

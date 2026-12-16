@@ -1,3 +1,4 @@
+from app.core.secure_compare import constant_time_equals
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 from functools import lru_cache
@@ -365,7 +366,7 @@ class Settings(BaseSettings):
             ("END_USER_AUTH_SECRET", self.END_USER_AUTH_SECRET),
             ("ASKAI_ADMIN_JWT_SECRET", self.ASKAI_ADMIN_JWT_SECRET),
         ):
-            if value and hmac.compare_digest(portal_secret, str(value)):
+            if value and constant_time_equals(portal_secret, str(value)):
                 raise ValueError(
                     f"PORTAL_SSO_SECRET must not equal {name} in production"
                 )
@@ -377,7 +378,7 @@ class Settings(BaseSettings):
         if str(self.APP_ENV or "").strip().lower() in {"prod", "production"}:
             portal_secret = str(getattr(self, "PORTAL_SSO_SECRET", "") or "")
             if portal_secret and portal_secret != str(self.END_USER_AUTH_SECRET or ""):
-                if self.ASKAI_ADMIN_JWT_SECRET and hmac.compare_digest(
+                if self.ASKAI_ADMIN_JWT_SECRET and constant_time_equals(
                     portal_secret, str(self.ASKAI_ADMIN_JWT_SECRET)
                 ):
                     raise ValueError(
