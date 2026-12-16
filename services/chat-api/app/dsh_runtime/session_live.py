@@ -797,6 +797,7 @@ class SessionLiveService:
                 tenant_id=tenant_id,
                 user_id=lease.user_id,
                 after_cursor=position,
+                limit=FETCH_SENTINEL_ROWS,
             )
             rows = fetched[:FETCH_SENTINEL_ROWS]
 
@@ -807,6 +808,7 @@ class SessionLiveService:
                 tenant_id=tenant_id,
                 user_id=lease.user_id,
                 after_cursor=position - 1,
+                limit=1,
             )
             if not probe[:1]:
                 return _thread_changed_result(

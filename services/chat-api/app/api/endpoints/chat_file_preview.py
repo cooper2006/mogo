@@ -163,16 +163,27 @@ def _oss_pdf_content(storage: ObjectStorageClient, object_path: str, range_heade
     return StreamingResponse(chunks(), status_code=206 if byte_range else 200, media_type="application/pdf", headers=headers)
 
 
+_TEXT_PREVIEW_MAX_BYTES = 5 * 1024 * 1024
+
+
 def _text_content(object_path: str, suffix: str):
     if suffix not in TEXT_SUFFIXES | HTML_SUFFIXES | CODE_SUFFIXES:
         raise HTTPException(status_code=415, detail="Unsupported preview format")
     storage = ObjectStorageClient()
     if storage.storage_backend == "local":
         file_path = storage.local_file_path(object_path)
-        if file_path.stat().st_size > 5 * 1024 * 1024:
+        # 缺失文件先判 404，避免 stat() 抛 FileNotFoundError 变成 500。
+        if not file_path.is_file():
+            raise HTTPException(status_code=404, detail="File not found")
+        if file_path.stat().st_size > _TEXT_PREVIEW_MAX_BYTES:
             raise HTTPException(status_code=413, detail="Text preview is too large")
-    content = storage.read_bytes(object_path)
-    if len(content) > 5 * 1024 * 1024:
+    # 读取阶段直接设上限：OSS 分支流式累加，防止先把整个对象（默认 512MiB）
+    # 缓冲进内存后才做长度检查；超限由 read_bytes 抛 ValueError。
+    try:
+        content = storage.read_bytes(object_path, max_bytes=_TEXT_PREVIEW_MAX_BYTES)
+    except ValueError as exc:
+        raise HTTPException(status_code=413, detail="Text preview is too large") from exc
+    if len(content) > _TEXT_PREVIEW_MAX_BYTES:
         raise HTTPException(status_code=413, detail="Text preview is too large")
     return Response(content=content.decode("utf-8", errors="replace"), media_type="text/plain; charset=utf-8")
 

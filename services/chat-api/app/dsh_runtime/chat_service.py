@@ -637,11 +637,14 @@ class DshChatService:
                     f"message {message_id} failed, proceeding with stale binding: {exc}",
                     flush=True,
                 )
+        # 前端按 next_cursor 逐页拉取，单次快照只返回有界增量，
+        # 避免长会话一次性把全部事件读入内存。
         rows = await self._events.list_for_message(
             message_id,
             tenant_id=tenant_id,
             user_id=user_id,
             after_cursor=after_cursor,
+            limit=1000,
         )
         all_rows = await self._events.all_for_message(message_id, tenant_id=tenant_id, user_id=user_id)
         terminal = next(

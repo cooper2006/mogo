@@ -386,6 +386,7 @@ class RateLimiter:
         qps: float = 20.0,
         burst: int | None = None,
         max_concurrent: int = 100,
+        max_keys: int = 10000,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if qps <= 0:
@@ -393,6 +394,7 @@ class RateLimiter:
         self.qps = float(qps)
         self.burst = int(burst if burst is not None else max(1, int(qps)))
         self.max_concurrent = int(max_concurrent)
+        self._max_keys = max(1, int(max_keys))
         self._clock = clock
         self._tokens: dict[str, float] = {}
         self._updated: dict[str, float] = {}
@@ -403,6 +405,16 @@ class RateLimiter:
         last = self._updated.get(key, now)
         tokens = self._tokens.get(key, float(self.burst))
         tokens = min(float(self.burst), tokens + (now - last) * self.qps)
+        if key not in self._tokens and len(self._tokens) >= self._max_keys:
+            # Client-controlled tenant headers / IPs can create unbounded keys.
+            # Evict the oldest idle key in insertion order to bound memory.
+            oldest = next(
+                (k for k in self._tokens if self._inflight.get(k, 0) <= 0),
+                None,
+            )
+            if oldest is None:
+                oldest = next(iter(self._tokens))
+            self.forget(oldest)
         self._tokens[key] = tokens
         self._updated[key] = now
         return tokens

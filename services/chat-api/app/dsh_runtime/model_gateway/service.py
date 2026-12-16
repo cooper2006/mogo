@@ -30,6 +30,9 @@ from .tool_visibility import visible_tools
 logger = logging.getLogger(__name__)
 
 
+MAX_MAX_TOKENS = 1_000_000
+
+
 class ModelGatewayRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -40,7 +43,7 @@ class ModelGatewayRequest(BaseModel):
     system: str | None = None
     messages: list[dict[str, Any]]
     tools: list[dict[str, Any]] | None = None
-    maxTokens: int | None = Field(default=None, ge=1)
+    maxTokens: int | None = Field(default=None, ge=1, le=MAX_MAX_TOKENS)
     sessionId: str | None = None
     # 046+：runtime-host（himovo 移植）在新契约中携带 knowledge QA 开关。
     # chat-api 侧知识检索语义尚未接线，先接受该字段保证旧/新客户端契约兼容

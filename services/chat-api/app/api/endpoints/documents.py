@@ -18,6 +18,9 @@ from app.services.local_file_secret import resolve_local_file_signing_secret
 
 router = APIRouter()
 
+# 签名 URL 有效期上限（7 天）：防止客户端签发超长有效的文件链接。
+MAX_SIGN_EXPIRES_SECONDS = 7 * 24 * 3600
+
 
 def _require_owned_path(object_path: str, principal: ApiPrincipal) -> str:
     try:
@@ -40,7 +43,7 @@ class DocumentRenderRequest(BaseModel):
 class DocumentSignRequest(BaseModel):
     user_id: str = Field(..., description="User ID from login")
     object_path: str = Field(..., description="OSS object path")
-    expires: Optional[int] = Field(None, description="Signed URL expiration in seconds")
+    expires: Optional[int] = Field(None, ge=1, le=MAX_SIGN_EXPIRES_SECONDS, description="Signed URL expiration in seconds")
 
 
 class ApiResponse(BaseModel):

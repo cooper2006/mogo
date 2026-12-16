@@ -14,9 +14,9 @@ scope ids are computed server-side, never read from caller input).
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from app.memory.scope import (
@@ -36,6 +36,8 @@ from app.memory.tiering import NoopSummarizer, tier_content
 router = APIRouter(prefix="/api/v1/memories", tags=["memory"])
 
 _VALID_SCOPES = frozenset(s.value for s in MemoryScope)
+MAX_MEMORY_PAGE = 10000
+MAX_MEMORY_PAGE_SIZE = 200
 _VALID_STATUSES = frozenset({"active", "archived"})
 # Window used when scanning the viewer's visible records before server-side
 # filtering / pagination. The store's ``list_for_viewer`` keeps its signature;
@@ -243,12 +245,12 @@ async def create_memory(
 async def list_memories(
     *,
     authorization: str = Header(default=""),
-    page: int = 1,
-    page_size: int = 20,
+    page: Annotated[int, Query(ge=1, le=MAX_MEMORY_PAGE)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=MAX_MEMORY_PAGE_SIZE)] = 20,
     status: str = "",
     keyword: str = "",
     scope: str = "",
-    limit: int = 0,
+    limit: Annotated[int, Query(ge=0, le=MAX_MEMORY_PAGE_SIZE)] = 0,
     cursor: str = "",
 ) -> dict[str, Any]:
     """List memories visible to the current viewer (FR-2 / T030).

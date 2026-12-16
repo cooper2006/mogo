@@ -190,6 +190,7 @@ class KernelEventRepository:
         tenant_id: str,
         user_id: str,
         after_cursor: int = 0,
+        limit: int | None = None,
     ) -> list[dict[str, Any]]:
         # P3 session_live：事件在写入时归因到 run 作者，但会话内任一成员
         # 都可读（session-sharing 语义），故过滤不含 user_id；user_id 保留在
@@ -203,6 +204,8 @@ class KernelEventRepository:
             },
             {"_id": 0, "tenant_id": 0, "user_id": 0, "conversation_id": 0, "message_id": 0, "kernel_session_id": 0, "created_at": 0},
         ).sort("stream_seq", 1)
+        if limit is not None:
+            cursor = cursor.limit(max(0, int(limit)))
         async for row in cursor:
             result.append(row)
         return result

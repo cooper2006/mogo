@@ -64,6 +64,7 @@ USER_ORG_REL_COLLECTION = "end_user_org_relations"
 
 #: 049 FR-001: 单个项目的成员上限（spec 规定 500；官方 UI 不会一次选这么多）。
 MAX_PROJECT_MEMBERS = 500
+MAX_MEMBER_CANDIDATE_PAGE = 10000
 
 
 class DesktopProjectCreate(BaseModel):
@@ -418,7 +419,7 @@ async def list_project_departments(authorization: str | None = Header(default=No
 async def list_project_member_candidates(
     department_id: str = "",
     keyword: str = "",
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=MAX_MEMBER_CANDIDATE_PAGE)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     authorization: str | None = Header(default=None),
 ):
