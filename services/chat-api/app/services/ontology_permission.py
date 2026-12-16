@@ -49,6 +49,8 @@ ORG_UNIT_COLLECTION = "org_units"
 GATE_EVENTS_COLLECTION = "gate_events"
 
 DEFAULT_CACHE_TTL_SECONDS = 60.0
+#: 进程内授权缓存条目硬上限；超出后先清过期条目，再按写入顺序淘汰最旧条目。
+CACHE_MAX_ENTRIES = 4096
 
 #: 视为「可见」的 access_mode。
 VISIBLE_ACCESS_MODES = frozenset({"read", "write"})
@@ -305,7 +307,15 @@ def _cache_get(key: tuple[str, str]) -> frozenset[str] | None:
 
 
 def _cache_put(key: tuple[str, str], value: frozenset[str]) -> None:
-    _cache[key] = (time.monotonic(), value)
+    now = time.monotonic()
+    if key not in _cache and len(_cache) >= CACHE_MAX_ENTRIES:
+        for stale in [k for k, (stamped_at, _v) in _cache.items() if now - stamped_at > _cache_ttl]:
+            _cache.pop(stale, None)
+    if key not in _cache and len(_cache) >= CACHE_MAX_ENTRIES:
+        # dict 保序：最前面的就是最早写入的条目。
+        for stale in list(_cache)[: len(_cache) - CACHE_MAX_ENTRIES + 1]:
+            _cache.pop(stale, None)
+    _cache[key] = (now, value)
 
 
 def invalidate(tenant_id: str, user_id: str | None = None) -> None:

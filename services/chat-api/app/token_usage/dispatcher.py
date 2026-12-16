@@ -8,6 +8,7 @@ from typing import Optional
 from prometheus_client import Counter
 
 from app.core.config import get_settings
+from app.core.background_tasks import spawn_background_task
 from app.core.db import get_db
 from app.token_usage.models import TokenUsageRecord
 from app.token_usage.push import TokenUsagePushService
@@ -164,7 +165,7 @@ async def token_usage_reconciliation_loop():
 
     while True:
         await asyncio.sleep(3600)  # 每小时对账
-        asyncio.create_task(_reconcile_token_usage())
+        spawn_background_task(_reconcile_token_usage(), name="token-usage-reconcile")
 
 
 async def _reconcile_token_usage():

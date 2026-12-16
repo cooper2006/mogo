@@ -6,8 +6,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 import logging
-import asyncio
 
+from app.core.background_tasks import spawn_background_task
 from app.dsh_runtime.bindings import KernelBindingRepository
 from app.dsh_runtime.conversation import ConversationRepository
 from app.execution_isolation.task_audit import cleanup_task_audit, finalize_task_audit
@@ -139,10 +139,13 @@ class TurnStateFinalizer:
                 "clear the session active_run",
             )
             if audit_pending:
-                asyncio.create_task(cleanup_task_audit(
-                    message_id=message_id,
-                    audit_id=f"{binding['tenant_id']}:{message_id}",
-                ))
+                spawn_background_task(
+                    cleanup_task_audit(
+                        message_id=message_id,
+                        audit_id=f"{binding['tenant_id']}:{message_id}",
+                    ),
+                    name=f"task-audit-cleanup-{message_id}",
+                )
         elif intervention is not None:
             await self._step(
                 lambda: self._conversations.suspend_active_run(

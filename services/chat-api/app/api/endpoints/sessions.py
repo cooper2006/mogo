@@ -48,6 +48,7 @@ COMPACTION_TRIGGER_MESSAGES = 40
 COMPACTION_KEEP_RECENT = 20
 MAX_UNPAGED_SESSIONS = 2000
 MAX_SHARED_SESSION_PARTICIPANTS = 5000
+MAX_FORK_MESSAGES = 2000
 
 
 async def _authorized_scope(
@@ -1436,7 +1437,12 @@ async def fork_session(
 
     messages = await db.chat_messages.find(
         add_tenant_scope({"session_id": oid, "user_id": user_id}, tenant_id)
-    ).sort("seq", 1).to_list(length=100000)
+    ).sort("seq", 1).to_list(length=MAX_FORK_MESSAGES + 1)
+    if len(messages) > MAX_FORK_MESSAGES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Session has too many messages to fork (limit {MAX_FORK_MESSAGES})",
+        )
 
     def _to_inbound(m: Any) -> Dict[str, Any]:
         return {

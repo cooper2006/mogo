@@ -18,6 +18,9 @@ class ScheduledTaskScheduler:
     def __init__(self) -> None:
         self.worker_id = f"scheduler-{uuid.uuid4().hex[:12]}"
         self._task: asyncio.Task | None = None
+        # 手动触发（dispatch_now）派出的运行任务：保留强引用，完成后由回调移除，
+        # 避免任务在完成前被事件循环 GC。
+        self._run_tasks: set[asyncio.Task] = set()
         self._stopping = asyncio.Event()
 
     async def start(self) -> None:
@@ -46,8 +49,24 @@ class ScheduledTaskScheduler:
     async def dispatch_now(self, job: dict) -> dict | None:
         run = await scheduled_task_repository.create_run(job, scheduled_for=utc_now(), manual=True)
         if run:
-            asyncio.create_task(self._claim_and_execute(job, run), name=f"scheduled-run-{run['run_id']}")
+            task = asyncio.create_task(
+                self._claim_and_execute(job, run), name=f"scheduled-run-{run['run_id']}"
+            )
+            self._run_tasks.add(task)
+            task.add_done_callback(self._on_run_task_done)
         return run
+
+    def _on_run_task_done(self, task: asyncio.Task) -> None:
+        self._run_tasks.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            logger.error(
+                "scheduled run task failed",
+                exc_info=exc,
+                extra={"event": "scheduled.run_task_failed"},
+            )
 
     async def _claim_and_execute(self, job: dict, run: dict) -> None:
         claimed = await scheduled_task_repository.claim_pending_run(

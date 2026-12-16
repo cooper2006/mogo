@@ -69,6 +69,7 @@ _LOGIN_MAX_FAILURES = 5
 _REGISTER_RATE_WINDOW_SECONDS = 300
 _REGISTER_MAX_ATTEMPTS = 10
 _auth_attempts: dict[str, list[float]] = {}
+_AUTH_ATTEMPTS_MAX_KEYS = 10000
 
 
 def _auth_client_ip(request: Request) -> str:
@@ -92,8 +93,24 @@ def _auth_rate_limit_guard(key: str, *, limit: int, window: float, message: str)
     now = time.time()
     recent = [ts for ts in _auth_attempts.get(key, []) if now - ts < window]
     _auth_attempts[key] = recent
+    if len(_auth_attempts) > _AUTH_ATTEMPTS_MAX_KEYS:
+        _auth_rate_limit_prune(now, window)
     if len(recent) >= limit:
         raise HTTPException(status_code=429, detail=message)
+
+
+def _auth_rate_limit_prune(now: float, window: float) -> None:
+    """清理过期 key；仍然超限时按最后一次尝试时间淘汰最旧 key，保证硬上限。"""
+    for stale in [k for k, v in _auth_attempts.items() if not v or now - v[-1] >= window]:
+        _auth_attempts.pop(stale, None)
+    overflow = len(_auth_attempts) - _AUTH_ATTEMPTS_MAX_KEYS
+    if overflow > 0:
+        oldest = sorted(
+            _auth_attempts,
+            key=lambda k: _auth_attempts[k][-1] if _auth_attempts[k] else 0.0,
+        )[:overflow]
+        for stale in oldest:
+            _auth_attempts.pop(stale, None)
 
 
 def _auth_rate_limit_record(key: str, *, window: float) -> None:
@@ -101,9 +118,8 @@ def _auth_rate_limit_record(key: str, *, window: float) -> None:
     recent = [ts for ts in _auth_attempts.get(key, []) if now - ts < window]
     recent.append(now)
     _auth_attempts[key] = recent
-    if len(_auth_attempts) > 10000:
-        for stale in [k for k, v in _auth_attempts.items() if not v or now - v[-1] >= window]:
-            _auth_attempts.pop(stale, None)
+    if len(_auth_attempts) > _AUTH_ATTEMPTS_MAX_KEYS:
+        _auth_rate_limit_prune(now, window)
 
 
 def _auth_rate_limit_reset(key: str) -> None:

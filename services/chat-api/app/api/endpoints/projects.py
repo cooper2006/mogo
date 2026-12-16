@@ -28,9 +28,9 @@ import re
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Annotated, Any, Dict, Optional
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel, Field
 
 from app.api.endpoints.auth import _resolve_session_user
@@ -418,6 +418,8 @@ async def list_project_departments(authorization: str | None = Header(default=No
 async def list_project_member_candidates(
     department_id: str = "",
     keyword: str = "",
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     authorization: str | None = Header(default=None),
 ):
     """049 FR-004: 项目成员候选（active end_users，可按部门子树过滤）。
@@ -451,25 +453,31 @@ async def list_project_member_candidates(
         ).to_list(length=20000)
         candidate_ids = [str(row.get("user_id") or "") for row in relation_rows if row.get("user_id")]
         if not candidate_ids:
-            return ApiResponse(data={"items": [], "total": 0})
+            return ApiResponse(data={"items": [], "total": 0, "page": page, "pageSize": page_size})
         query["_id"] = {"$in": candidate_ids}
+    total = await db[USER_COLLECTION].count_documents(add_tenant_scope(query, tenant_id))
     users = await db[USER_COLLECTION].find(
         add_tenant_scope(query, tenant_id)
-    ).sort("updated_at", -1).to_list(length=5000)
+    ).sort("updated_at", -1).skip((page - 1) * page_size).to_list(length=page_size)
+    user_ids = [str(user.get("_id") or "") for user in users]
 
-    # 部门名：优先 is_primary 关系，回退 primary_org_id。
+    # 部门名：优先 is_primary 关系，回退 primary_org_id。只查本页用户，
+    # 不再整租户扫全量关系与部门表。
     primary_rows = await db[USER_ORG_REL_COLLECTION].find(
-        add_tenant_scope({"is_primary": True}, tenant_id),
-    ).to_list(length=20000)
+        add_tenant_scope({"is_primary": True, "user_id": {"$in": user_ids}}, tenant_id),
+    ).to_list(length=max(page_size * 2, 1))
     primary_map = {
         str(row.get("user_id") or ""): str(row.get("org_id") or "")
         for row in primary_rows
         if row.get("user_id")
     }
+    dept_ids = {str(user.get("primary_org_id") or "") for user in users}
+    dept_ids.update(primary_map.values())
+    dept_ids.discard("")
     department_rows = await db[DEPARTMENT_COLLECTION].find(
-        add_tenant_scope({}, tenant_id),
+        add_tenant_scope({"_id": {"$in": list(dept_ids)}}, tenant_id),
         {"_id": 1, "name": 1},
-    ).to_list(length=5000)
+    ).to_list(length=max(len(dept_ids), 1)) if dept_ids else []
     department_name_map = {str(row.get("_id") or ""): str(row.get("name") or "") for row in department_rows}
 
     items = []
@@ -485,4 +493,4 @@ async def list_project_member_candidates(
             "departmentId": dept_id,
             "departmentName": department_name_map.get(dept_id, ""),
         })
-    return ApiResponse(data={"items": items, "total": len(items)})
+    return ApiResponse(data={"items": items, "total": total, "page": page, "pageSize": page_size})

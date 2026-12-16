@@ -59,6 +59,10 @@ class _Cursor:
     def sort(self, _field: str, _direction: int):
         return self
 
+    def skip(self, count: int):
+        self._documents = self._documents[count:]
+        return self
+
     def __aiter__(self):
         self._iterator = iter(self._documents)
         return self
@@ -102,6 +106,9 @@ class _Collection:
 
     def find(self, scope: dict, projection: dict | None = None) -> _Cursor:
         return _Cursor([item for item in self.documents if _match(item, scope)])
+
+    async def count_documents(self, scope: dict) -> int:
+        return sum(1 for item in self.documents if _match(item, scope))
 
 
 class _Database:
@@ -299,3 +306,22 @@ async def test_member_candidates_default_tenant_legacy_rows(db):
         department_id="legacy-dept", keyword="", authorization="default:alice",
     )
     assert {item["id"] for item in filtered.data["items"]} == {"legacy-user"}
+
+
+@pytest.mark.asyncio
+async def test_member_candidates_paginate_with_total(db):
+    """049 FR-004：候选分页返回 total / page / pageSize，且页间不重复。"""
+    for index in range(5):
+        _seed_user(db, f"user-{index}", f"User {index}")
+    first = await projects.list_project_member_candidates(
+        department_id="", keyword="", authorization="tenant:alice", page=1, page_size=2,
+    )
+    second = await projects.list_project_member_candidates(
+        department_id="", keyword="", authorization="tenant:alice", page=2, page_size=2,
+    )
+    assert first.data["total"] == 5
+    assert first.data["page"] == 1 and first.data["pageSize"] == 2
+    assert len(first.data["items"]) == 2 and len(second.data["items"]) == 2
+    assert {i["id"] for i in first.data["items"]}.isdisjoint(
+        {i["id"] for i in second.data["items"]}
+    )

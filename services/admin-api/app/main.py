@@ -166,6 +166,11 @@ def create_app() -> FastAPI:
     # 023 T087: 限流 + 背压中间件（租户级速率/并发 + 在途量上限 → 429）
     from app.middleware.resilience import ResilienceMiddleware, middleware_kwargs
     app.add_middleware(ResilienceMiddleware, **middleware_kwargs())
+    # 025 FR-5 (T013): request body size / JSON shape limits. Registered after
+    # ResilienceMiddleware so oversized payloads are rejected before they
+    # consume a concurrency slot.
+    from app.middleware.payload_limit import PayloadLimitMiddleware
+    app.add_middleware(PayloadLimitMiddleware)
     app.add_middleware(SystemAuditMiddleware)
     # 025 Phase 1（T004）：trace_id 注入中间件——最后 add 即最外层，
     # 保证任何异常处理器 / 业务代码都能从 request.state.trace_id 取到值。

@@ -159,6 +159,14 @@ export type ProjectMemberCandidate = {
   departmentName: string
 }
 
+/** 049 FR-004: 成员候选分页结果。 */
+export type ProjectMemberCandidatePage = {
+  items: ProjectMemberCandidate[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 /** 049 FR-004: 成员弹窗左侧部门树节点（org_units 扁平表）。 */
 export type ProjectDepartmentNode = {
   id: string
@@ -222,12 +230,20 @@ export async function listProjectMemberCandidates(
   departmentId: string | null | undefined,
   keyword: string,
   authToken?: string | null,
-): Promise<ProjectMemberCandidate[]> {
+  page = 1,
+  pageSize = 50,
+): Promise<ProjectMemberCandidatePage> {
   const response = await client.get('/askai-api/api/v1/projects/member-candidates', {
-    params: { department_id: departmentId || '', keyword: keyword || '' },
+    params: { department_id: departmentId || '', keyword: keyword || '', page, page_size: pageSize },
     headers: authHeaders(authToken),
   })
-  return Array.isArray(response.data?.data?.items) ? response.data.data.items : []
+  const data = response.data?.data || {}
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    total: Number(data.total) || 0,
+    page: Number(data.page) || page,
+    pageSize: Number(data.pageSize) || pageSize,
+  }
 }
 
 /** 049 FR-004: 成员弹窗部门树（本租户 active 部门）。 */

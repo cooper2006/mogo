@@ -15,6 +15,7 @@ import logging
 from typing import Any
 
 from app.services.feature_audit import record_feature_event
+from app.core.background_tasks import spawn_background_task
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +86,7 @@ def _schedule_insert(feature: str, record: dict[str, Any], db: Any) -> None:
     import asyncio
 
     try:
-        loop = asyncio.get_running_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
         # No running loop (sync context): buffer it for the next async flush.
         _DEFAULT_SINK.buffered.append(record)
@@ -108,7 +109,7 @@ def _schedule_insert(feature: str, record: dict[str, Any], db: Any) -> None:
             }
         )
 
-    loop.create_task(_do_insert())
+    spawn_background_task(_do_insert(), name=f"feature-audit-{feature}")
 
 
 _DEFAULT_SINK = FeatureAuditSink()

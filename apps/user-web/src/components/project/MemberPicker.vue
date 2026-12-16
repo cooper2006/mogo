@@ -42,6 +42,11 @@ const departmentId = ref('')
 const keyword = ref('')
 const candidates = ref<ProjectMemberCandidate[]>([])
 const candidatesLoading = ref(false)
+const candidatesLoadingMore = ref(false)
+const candidatesTotal = ref(0)
+const candidatesPage = ref(1)
+const CANDIDATE_PAGE_SIZE = 50
+let candidatesRequestSeq = 0
 const selected = ref<string[]>([])
 const saving = ref(false)
 
@@ -77,20 +82,31 @@ async function loadDepartments(): Promise<void> {
   }
 }
 
-async function loadCandidates(): Promise<void> {
+async function loadCandidates(page = 1): Promise<void> {
   if (!props.authToken) return
-  candidatesLoading.value = true
+  const requestSeq = ++candidatesRequestSeq
+  if (page === 1) candidatesLoading.value = true
+  else candidatesLoadingMore.value = true
   try {
-    const items = await listProjectMemberCandidates(departmentId.value, keyword.value, props.authToken)
-    candidates.value = items
-    for (const item of items) {
+    const result = await listProjectMemberCandidates(
+      departmentId.value, keyword.value, props.authToken, page, CANDIDATE_PAGE_SIZE,
+    )
+    if (requestSeq !== candidatesRequestSeq) return
+    candidates.value = page === 1 ? result.items : [...candidates.value, ...result.items]
+    candidatesTotal.value = result.total
+    candidatesPage.value = page
+    for (const item of result.items) {
       if (selected.value.includes(item.id)) selectedInfo.value = { ...selectedInfo.value, [item.id]: item }
     }
   } catch (err) {
-    candidates.value = []
+    if (requestSeq !== candidatesRequestSeq) return
+    if (page === 1) candidates.value = []
     reportLoadError('成员列表', err)
   } finally {
-    candidatesLoading.value = false
+    if (requestSeq === candidatesRequestSeq) {
+      candidatesLoading.value = false
+      candidatesLoadingMore.value = false
+    }
   }
 }
 
@@ -166,7 +182,7 @@ function memberLabel(id: string): string {
         <p v-if="!departmentsLoading && departments.length === 0" class="px-2 py-1.5 text-[12px] text-gray-400">{{ t('暂无部门数据') }}</p>
       </aside>
       <section class="flex min-w-0 flex-1 flex-col">
-        <NInput v-model:value="keyword" size="small" clearable :placeholder="t('搜索姓名 / 账号 / 手机号')" @keyup.enter="loadCandidates" @clear="loadCandidates" />
+        <NInput v-model:value="keyword" size="small" clearable :placeholder="t('搜索姓名 / 账号 / 手机号')" @keyup.enter="loadCandidates()" @clear="loadCandidates()" />
         <div class="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-gray-200">
           <p v-if="candidatesLoading" class="px-3 py-4 text-[12px] text-gray-400">{{ t('加载中…') }}</p>
           <p v-else-if="candidates.length === 0" class="px-3 py-4 text-[12px] text-gray-400">{{ t('该部门下没有可选成员') }}</p>
@@ -183,6 +199,15 @@ function memberLabel(id: string): string {
             <span class="min-w-0 flex-1 truncate text-[13px] text-gray-700">{{ item.name || item.loginName || item.id.slice(0, 8) }}</span>
             <span class="shrink-0 text-[11px] text-gray-400">{{ item.departmentName }}</span>
           </label>
+          <button
+            v-if="!candidatesLoading && candidates.length < candidatesTotal"
+            type="button"
+            class="w-full px-3 py-2 text-[12px] text-blue-600 hover:bg-gray-50 disabled:opacity-60"
+            :disabled="candidatesLoadingMore"
+            @click="loadCandidates(candidatesPage + 1)"
+          >
+            {{ candidatesLoadingMore ? t('加载中…') : `${t('加载更多')}（${candidates.length} / ${candidatesTotal}）` }}
+          </button>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-1.5">
           <span class="text-[12px] text-gray-500">{{ t('members.selected_count', { count: selected.length }) }}</span>

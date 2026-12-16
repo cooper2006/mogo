@@ -26,6 +26,11 @@ JsonBody = dict[str, Any] | list[Any] | str | float | bool | None
 # JSON 顶层标量不参与结构限制（depth 从 1 计；数组/对象自身算一层）
 _BASE_DEPTH = 1
 
+# Upload requests enforce their own streaming size limits (knowledge uploads,
+# skill package zips). Do not buffer them here, or the generic 10MiB cap would
+# reject them with 413 before the endpoint's own limit applies.
+_SKIPPED_CONTENT_TYPES = ("multipart/form-data", "application/octet-stream")
+
 
 class _ShapeError(Exception):
     """结构校验失败，携带面向客户端的原因说明。"""
@@ -70,6 +75,12 @@ class PayloadLimitMiddleware:
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers") or [])
+        content_type = headers.get(b"content-type", b"").decode("latin-1").lower()
+        if content_type.startswith(_SKIPPED_CONTENT_TYPES):
             await self.app(scope, receive, send)
             return
 

@@ -41,6 +41,11 @@ const departmentId = ref('')
 const keyword = ref('')
 const candidates = ref<ProjectMemberCandidate[]>([])
 const loading = ref(false)
+const loadingMore = ref(false)
+const candidatesTotal = ref(0)
+const candidatesPage = ref(1)
+const CANDIDATE_PAGE_SIZE = 50
+let candidatesRequestSeq = 0
 const selectedId = ref<string>('')
 const selectedName = ref<string>('')
 
@@ -62,15 +67,27 @@ async function loadDepartments(): Promise<void> {
   }
 }
 
-async function loadCandidates(): Promise<void> {
-  loading.value = true
+async function loadCandidates(page = 1): Promise<void> {
+  const requestSeq = ++candidatesRequestSeq
+  if (page === 1) loading.value = true
+  else loadingMore.value = true
   try {
-    candidates.value = await listProjectMemberCandidates(departmentId.value, keyword.value, authToken())
+    const result = await listProjectMemberCandidates(
+      departmentId.value, keyword.value, authToken(), page, CANDIDATE_PAGE_SIZE,
+    )
+    if (requestSeq !== candidatesRequestSeq) return
+    candidates.value = page === 1 ? result.items : [...candidates.value, ...result.items]
+    candidatesTotal.value = result.total
+    candidatesPage.value = page
   } catch {
-    candidates.value = []
+    if (requestSeq !== candidatesRequestSeq) return
+    if (page === 1) candidates.value = []
     message.error(t('orchestration.prop.approver_user_load_failed'))
   } finally {
-    loading.value = false
+    if (requestSeq === candidatesRequestSeq) {
+      loading.value = false
+      loadingMore.value = false
+    }
   }
 }
 
@@ -140,8 +157,8 @@ function confirm(): void {
           size="small"
           clearable
           :placeholder="t('orchestration.prop.approver_search_placeholder')"
-          @keyup.enter="loadCandidates"
-          @clear="loadCandidates"
+          @keyup.enter="loadCandidates()"
+          @clear="loadCandidates()"
         />
         <div class="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-gray-200">
           <p v-if="loading" class="px-3 py-4 text-[12px] text-gray-400">
@@ -167,6 +184,15 @@ function confirm(): void {
                 <span class="shrink-0 text-[11px] text-gray-400">{{ item.departmentName }}</span>
               </label>
             </NRadioGroup>
+            <button
+              v-if="candidates.length < candidatesTotal"
+              type="button"
+              class="w-full px-3 py-2 text-[12px] text-blue-600 hover:bg-gray-50 disabled:opacity-60"
+              :disabled="loadingMore"
+              @click="loadCandidates(candidatesPage + 1)"
+            >
+              {{ loadingMore ? t('orchestration.prop.approver_loading') : `${t('加载更多')}（${candidates.length} / ${candidatesTotal}）` }}
+            </button>
           </template>
         </div>
         <div class="mt-2 flex items-center gap-2 text-[12px] text-gray-500">
