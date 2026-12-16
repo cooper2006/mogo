@@ -8,6 +8,7 @@ super-admin dependency (``get_current_platform_admin``). See
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 from typing import Any
@@ -113,8 +114,7 @@ async def list_tenants(
     db = get_db()
     query: dict[str, Any] = {}
     if keyword:
-        escaped = keyword.replace("\\", "\\\\").replace("$", "\\$").replace(".", "\\.")
-        query["name"] = {"$regex": escaped, "$options": "i"}
+        query["name"] = {"$regex": re.escape(keyword), "$options": "i"}
     if status_filter:
         query["status"] = status_filter
     else:

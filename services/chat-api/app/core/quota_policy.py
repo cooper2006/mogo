@@ -570,6 +570,10 @@ async def reserve_quota_points(tenant_id: str, est_tokens: int) -> int:
     一次性 ``$inc``，并发请求只有一个能通过比较并写入；未通过者由调用方按
     配额超限拒绝。仅个人/组织点数额度走此路径，企业分派额度仍由
     ``sum_usage(token_usage_logs)`` 统计。
+
+    NOTE: currently unwired. ``assert_quota_available`` no longer calls this
+    because the reserved value cannot reach async token-usage settlement;
+    kept as the atomic primitive for a future end-to-end reservation flow.
     """
     est = max(int(est_tokens or 0), 0)
     if est <= 0:
@@ -617,10 +621,9 @@ async def assert_quota_available(
             scope_id=scope_id,
             kind="exceeded",
         )
-    # 企业空间额度由 sum_usage(token_usage_logs) 统计，不在 org.used_points 上预扣。
-    reserved = 0
-    if str(summary.get("spaceType") or "").lower() != "enterprise":
-        reserved = await reserve_quota_points(tenant_id, est_tokens)
-    if reserved > 0:
-        summary["reservedTokens"] = reserved
+    # Request-time reservation was removed: the reserved value never reached
+    # the async token-usage settlement path, so every reserved request was
+    # charged twice (reservation plus actual tokens). Real tokens are deducted
+    # exactly once by the dispatcher after the response. ``est_tokens`` is kept
+    # for call-site compatibility only.
     return summary

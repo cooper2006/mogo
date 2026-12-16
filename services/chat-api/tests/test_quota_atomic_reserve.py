@@ -133,3 +133,25 @@ async def test_organization_created_once_under_concurrency(monkeypatch) -> None:
     assert len(db.organizations.docs) == 1
     assert db.organizations.docs[0]["tenant_id"] == "t1"
     assert db.organizations.indexes[0][1]["unique"] is True
+
+
+@pytest.mark.asyncio
+async def test_assert_quota_available_does_not_reserve(monkeypatch) -> None:
+    db = _Db()
+    _seed(db)
+    _patch_db(monkeypatch, db)
+
+    async def _summary(tenant_id, user):
+        return {
+            "status": "active",
+            "unlimited": False,
+            "remainingPoints": 100,
+            "limitingScope": "personal",
+        }
+
+    monkeypatch.setattr(quota_policy, "get_quota_summary", _summary)
+    result = await quota_policy.assert_quota_available("t1", {}, est_tokens=80)
+
+    assert "reservedTokens" not in result
+    assert "reserved_points" not in db.organizations.docs[0]
+    assert db.organizations.docs[0]["used_points"] == 0

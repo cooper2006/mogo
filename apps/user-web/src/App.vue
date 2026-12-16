@@ -2361,6 +2361,8 @@ function openSessionSearch() {
   sessionSearchOpen.value = true
 }
 
+let sessionSearchGeneration = 0
+
 function closeSessionSearch() {
   sessionSearchOpen.value = false
   sessionSearchQuery.value = ''
@@ -2368,6 +2370,7 @@ function closeSessionSearch() {
   sessionSearchHasMore.value = false
   sessionSearchLoading.value = false
   sessionSearchDidRun.value = false
+  sessionSearchGeneration += 1
 }
 
 async function runSessionSearch(reset = true) {
@@ -2380,17 +2383,21 @@ async function runSessionSearch(reset = true) {
     sessionSearchLoading.value = false
     return
   }
+  const generation = ++sessionSearchGeneration
   sessionSearchLoading.value = true
   try {
     const page = await searchSessions(userId, getTenantId(), queryText, {
       limit: sessionSearchPageSize,
       offset: reset ? 0 : sessionSearchResults.value.length,
     }, authToken.value || null)
+    if (generation !== sessionSearchGeneration) return
     sessionSearchResults.value = reset ? page.items : [...sessionSearchResults.value, ...page.items]
     sessionSearchHasMore.value = page.has_more
     sessionSearchDidRun.value = true
   } finally {
-    sessionSearchLoading.value = false
+    if (generation === sessionSearchGeneration) {
+      sessionSearchLoading.value = false
+    }
   }
 }
 
@@ -2405,6 +2412,7 @@ function scheduleSessionSearch() {
     sessionSearchHasMore.value = false
     sessionSearchDidRun.value = false
     sessionSearchLoading.value = false
+    sessionSearchGeneration += 1
     return
   }
   sessionSearchTimer = setTimeout(() => {

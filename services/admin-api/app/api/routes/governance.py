@@ -24,6 +24,8 @@ from pydantic import BaseModel, Field
 
 from ..deps import get_current_admin_user, get_current_platform_admin
 from ...governance import permission_grants, risk
+from ...governance.gatekeeper import GateContext
+from ...governance.layers.rbac import RbacLayer
 from ...governance.rbac_model import has_permission
 
 # api_router 已以 /api 挂载（app/main.py），此处只带 /governance，实际路径为
@@ -200,8 +202,19 @@ async def check_permission(
     code: str, actor: dict[str, Any] = Depends(get_current_admin_user)
 ) -> dict[str, Any]:
     """Whether the caller's *own* effective codes satisfy ``code`` (admin self-check)."""
-    granted = {str(actor.get("user_id") or "")}
-    return {"code": code, "satisfied": has_permission(granted, code) or "*" in granted}
+    tenant_id = _tenant(actor)
+    roles = [str(r) for r in (actor.get("role_ids") or actor.get("roles") or [])]
+    if not roles and tenant_id:
+        roles = [f"system:{tenant_id}:full_access_admin"]
+    ctx = GateContext(
+        tool="governance.permission.check",
+        tenant_id=tenant_id,
+        user_id=_actor_id(actor),
+        roles=roles,
+        annotations={"required_code": code},
+    )
+    granted = await RbacLayer()._effective_codes(ctx)
+    return {"code": code, "satisfied": has_permission(granted, code)}
 
 
 __all__ = ["router"]

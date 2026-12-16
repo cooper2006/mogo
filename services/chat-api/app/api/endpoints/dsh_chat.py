@@ -260,10 +260,7 @@ async def _start_chat_completions(
         )
     except QuotaExceededError as exc:
         raise HTTPException(status_code=402, detail=str(exc)) from exc
-    reserved_tokens = int(quota_summary.get("reservedTokens") or 0)
     output_spec = dict(request.output_spec or {})
-    if reserved_tokens > 0:
-        output_spec["quota_reserved_tokens"] = reserved_tokens
     selected_skill_id = str(output_spec.get("selected_skill_id") or output_spec.get("selectedSkillId") or "").strip()
     # 009 T009：把该轮的请求上下文交给 PreToolUse 钩子。`request` 必须传真实数据，
     # 否则 require_field 规则对空 payload 恒判"缺字段"→ 配了该规则就全量封锁
