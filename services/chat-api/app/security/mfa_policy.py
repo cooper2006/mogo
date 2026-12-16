@@ -32,6 +32,10 @@ LOCKOUT_WINDOW_SECONDS = 300
 TOTP_STEP_SECONDS = 30
 TOTP_WINDOW = 1  # ±1 步，与现有 totp 校验窗口一致
 TOTP_USED_STEP_TTL_SECONDS = 90  # 与 90 秒防重放窗口对齐
+# 内存实现必须设硬上限：失败 key 含 client_ip，攻击者可伪造大量 IP 撑爆进程内存。
+MAX_TRACKED_FAILURE_KEYS = 10000
+MAX_USED_STEP_SCOPES = 10000
+MAX_USED_STEPS_PER_SCOPE = 64
 
 PLATFORM_ADMIN_ROLE = "platform_admin"
 TENANT_ADMIN_ROLE = "tenant_admin"
@@ -298,8 +302,20 @@ class InMemoryFailureTracker:
         now = float(now) if now is not None else _now_epoch()
         state = await self.get(key, now=now)
         new_state = record_failure(state, now)
+        self._evict_expired_and_overflow(now, reserve=key)
         self._states[key] = new_state
         return new_state
+
+    def _evict_expired_and_overflow(self, now: float, *, reserve: str | None = None) -> None:
+        # 先清过期计数，再按 window_start 淘汰最旧条目，保证字典大小恒定有界。
+        for stale_key in [k for k, s in self._states.items() if normalize_lockout_state(s, now) == reset_failures()]:
+            self._states.pop(stale_key, None)
+        reserved = 1 if reserve is not None and reserve not in self._states else 0
+        overflow = len(self._states) - (MAX_TRACKED_FAILURE_KEYS - reserved)
+        if overflow > 0:
+            oldest = sorted(self._states, key=lambda k: self._states[k].window_start)[:overflow]
+            for old_key in oldest:
+                self._states.pop(old_key, None)
 
     async def reset(self, key: str) -> None:
         self._states.pop(key, None)
@@ -322,7 +338,24 @@ class InMemoryUsedStepStore:
     def __init__(self) -> None:
         self._entries: dict[str, list[tuple[int, datetime]]] = {}
 
+    def _prune_scope(self, scope: str, now: datetime) -> None:
+        bucket = self._entries.get(scope)
+        if not bucket:
+            return
+        kept = [(step, expires) for step, expires in bucket if expires > now]
+        if kept:
+            self._entries[scope] = kept
+        else:
+            self._entries.pop(scope, None)
+
+    def _prune_scopes(self) -> None:
+        overflow = len(self._entries) - MAX_USED_STEP_SCOPES
+        if overflow > 0:
+            for old_scope in list(self._entries)[:overflow]:
+                self._entries.pop(old_scope, None)
+
     async def used_steps_for(self, scope: str) -> set[int]:
+        self._prune_scope(scope, datetime.now(timezone.utc))
         entries = self._entries.get(scope)
         if not entries:
             return set()
@@ -330,9 +363,13 @@ class InMemoryUsedStepStore:
         return {step for step, expires in entries if expires > now}
 
     async def mark_used(self, scope: str, steps: Iterable[int], *, expires_at: datetime) -> None:
+        self._prune_scope(scope, datetime.now(timezone.utc))
         bucket = self._entries.setdefault(scope, [])
         for step in steps:
             bucket.append((int(step), expires_at))
+        if len(bucket) > MAX_USED_STEPS_PER_SCOPE:
+            del bucket[: len(bucket) - MAX_USED_STEPS_PER_SCOPE]
+        self._prune_scopes()
 
 
 class MongoMfaLockoutTracker:

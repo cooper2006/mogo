@@ -41,6 +41,13 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(require_api_principal)])
 
+# 批量列表字段必须设长度上限，避免单次请求把无界数组送进模型生成/写库。
+MAX_BATCH_TAGS = 200
+MAX_BATCH_SOURCES = 500
+MAX_BATCH_RECORDING_ITEMS = 500
+MAX_BATCH_WORKFLOW_ITEMS = 500
+MAX_BATCH_ISSUES = 200
+
 
 def _encode_composite_yaml(
     *,
@@ -77,11 +84,11 @@ class SkillGenerateRequest(BaseModel):
     category: Optional[str] = Field(default="document", description="Skill category")
     role: Optional[str] = Field(default=None, description="Skill role: execution/renderer/style")
     skill_type: Optional[str] = Field(default="style", description="Skill type: style/execution/renderer/composite_task")
-    tags: Optional[List[str]] = Field(default_factory=list, description="Skill tags")
+    tags: Optional[List[str]] = Field(default_factory=list, max_length=MAX_BATCH_TAGS, description="Skill tags")
     visibility: Optional[str] = Field(default="private", description="Visibility")
-    formats: Optional[List[str]] = Field(default_factory=list, description="Supported formats")
+    formats: Optional[List[str]] = Field(default_factory=list, max_length=MAX_BATCH_TAGS, description="Supported formats")
     notes: Optional[str] = Field(default="", description="Additional notes")
-    sources: Optional[List[str]] = Field(default_factory=list, description="OSS object paths for source docs")
+    sources: Optional[List[str]] = Field(default_factory=list, max_length=MAX_BATCH_SOURCES, description="OSS object paths for source docs")
     resources: Optional[Dict[str, List[Dict[str, str]]]] = Field(
         default_factory=dict, description="Typed resources"
     )
@@ -153,10 +160,10 @@ class SkillFromRecordingRequest(BaseModel):
     tenant_id: Optional[str] = Field(None, validation_alias=AliasChoices("tenantId", "tenant_id"))
     name: str = Field(...)
     description: Optional[str] = Field(default="")
-    triggers: Optional[List[str]] = Field(default_factory=list)
+    triggers: Optional[List[str]] = Field(default_factory=list, max_length=MAX_BATCH_TAGS)
     site_profile_id: Optional[str] = Field(default="")
-    events: List[RecordingEventModel] = Field(default_factory=list)
-    edits: Optional[List[RecordingEditModel]] = Field(default_factory=list)
+    events: List[RecordingEventModel] = Field(default_factory=list, max_length=MAX_BATCH_RECORDING_ITEMS)
+    edits: Optional[List[RecordingEditModel]] = Field(default_factory=list, max_length=MAX_BATCH_RECORDING_ITEMS)
     variables: Optional[Dict[str, str]] = Field(default_factory=dict)
     visibility: Optional[str] = Field(default="private")
     is_active: Optional[bool] = Field(default=False)
@@ -175,22 +182,22 @@ class WorkflowStepsGenerateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=120, description="Workflow skill name")
     description: Optional[str] = Field(default="", description="Skill description")
     scenario: Optional[str] = Field(default="", description="Applicable business scenario")
-    existing_steps: Optional[List[str]] = Field(default_factory=list, validation_alias=AliasChoices("existing_steps", "existingSteps"))
+    existing_steps: Optional[List[str]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("existing_steps", "existingSteps"))
     max_steps: Optional[int] = Field(default=8, validation_alias=AliasChoices("max_steps", "maxSteps"))
     mode: Optional[str] = Field(default="generate", description="generate | optimize | supplement | supplement_step")
     supplement: Optional[str] = Field(default="", description="New business point to supplement into existing steps")
-    node_catalog: Optional[List[Dict[str, Any]]] = Field(default_factory=list, validation_alias=AliasChoices("node_catalog", "nodeCatalog"))
+    node_catalog: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("node_catalog", "nodeCatalog"))
 
 
 class WorkflowNodesGenerateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=120, description="Workflow skill name")
     description: Optional[str] = Field(default="", description="Skill description")
     scenario: Optional[str] = Field(default="", description="Applicable business scenario")
-    existing_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, validation_alias=AliasChoices("existing_nodes", "existingNodes"))
+    existing_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("existing_nodes", "existingNodes"))
     max_nodes: Optional[int] = Field(default=8, validation_alias=AliasChoices("max_nodes", "maxNodes"))
     mode: Optional[str] = Field(default="generate", description="generate | optimize | supplement | supplement_step")
     supplement: Optional[str] = Field(default="", description="New business point to supplement into existing nodes")
-    node_catalog: Optional[List[Dict[str, Any]]] = Field(default_factory=list, validation_alias=AliasChoices("node_catalog", "nodeCatalog"))
+    node_catalog: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("node_catalog", "nodeCatalog"))
 
 
 class WorkflowNodePolishRequest(BaseModel):
@@ -198,16 +205,16 @@ class WorkflowNodePolishRequest(BaseModel):
     description: Optional[str] = Field(default="", description="Skill description")
     scenario: Optional[str] = Field(default="", description="Applicable business scenario")
     node: Dict[str, Any] = Field(default_factory=dict, description="Current workflow node")
-    existing_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, validation_alias=AliasChoices("existing_nodes", "existingNodes"))
-    node_catalog: Optional[List[Dict[str, Any]]] = Field(default_factory=list, validation_alias=AliasChoices("node_catalog", "nodeCatalog"))
+    existing_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("existing_nodes", "existingNodes"))
+    node_catalog: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("node_catalog", "nodeCatalog"))
 
 
 class WorkflowLogicCheckRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=120, description="Workflow skill name")
     description: Optional[str] = Field(default="", description="Skill description")
     scenario: Optional[str] = Field(default="", description="Applicable business scenario")
-    steps: List[str] = Field(default_factory=list, description="Current natural language workflow steps")
-    nodes: List[Dict[str, Any]] = Field(default_factory=list, description="Current semantic workflow nodes")
+    steps: List[str] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, description="Current natural language workflow steps")
+    nodes: List[Dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, description="Current semantic workflow nodes")
 
 
 class ScriptPluginCheckRequest(BaseModel):
@@ -217,7 +224,7 @@ class ScriptPluginCheckRequest(BaseModel):
 
 
 class ScriptPluginFixRequest(ScriptPluginCheckRequest):
-    issues: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="Current check issues")
+    issues: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_ISSUES, description="Current check issues")
 
 
 class ScriptPluginGenerateRequest(BaseModel):
@@ -228,8 +235,8 @@ class ScriptPluginGenerateRequest(BaseModel):
     skill_description: Optional[str] = Field(default="", validation_alias=AliasChoices("skill_description", "skillDescription"))
     scenario: Optional[str] = Field(default="", description="Applicable business scenario")
     selected_input_source: Optional[str] = Field(default="all", validation_alias=AliasChoices("selected_input_source", "selectedInputSource"))
-    selected_input_types: Optional[List[str]] = Field(default_factory=list, validation_alias=AliasChoices("selected_input_types", "selectedInputTypes"))
-    workflow_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, validation_alias=AliasChoices("workflow_nodes", "workflowNodes"))
+    selected_input_types: Optional[List[str]] = Field(default_factory=list, max_length=MAX_BATCH_TAGS, validation_alias=AliasChoices("selected_input_types", "selectedInputTypes"))
+    workflow_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, max_length=MAX_BATCH_WORKFLOW_ITEMS, validation_alias=AliasChoices("workflow_nodes", "workflowNodes"))
 
 
 async def _download_object(object_path: str) -> bytes:

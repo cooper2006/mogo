@@ -27,6 +27,8 @@ LOCK_RETRY_SECONDS = 0.05
 LOCK_MAX_WAIT_SECONDS = 1.0
 BLOOM_MAX_ITEMS = 1_000_000
 BLOOM_FALSE_POSITIVE = 0.01
+# 本地锁字典必须设硬上限：singleflight key 可高基数，永不淘汰会撑爆内存。
+MAX_LOCAL_LOCKS = 10000
 
 
 class BloomFilterGuard:
@@ -165,13 +167,27 @@ class MutexGuard:
     def _lock_key(self, key: str) -> str:
         return f"mogo:mutex:{self._manager.namespace}:{key}"
 
-    def _local(self, key: str) -> threading.Lock:
+    def _local(self, key: str) -> Optional[threading.Lock]:
+        lock = self._local_locks.get(key)
+        if lock is not None:
+            return lock
+        if len(self._local_locks) >= MAX_LOCAL_LOCKS:
+            # 只淘汰未持有的锁；若全部仍被持有则返回 None 让 acquire 走兜底，
+            # 避免释放仍被持有的锁而破坏互斥语义。
+            for old_key in list(self._local_locks):
+                if not self._local_locks[old_key].locked():
+                    self._local_locks.pop(old_key, None)
+                    break
+            else:
+                return None
         return self._local_locks.setdefault(key, threading.Lock())
 
     def acquire(self, key: str) -> bool:
         """尝试获取互斥锁，立即返回是否成功。"""
         if self._manager.backend == "memory":
             lock = self._local(key)
+            if lock is None:
+                return False
             return lock.acquire(blocking=False)
         return self._manager.set_if_absent(self._lock_key(key), "1", ttl=self._lock_ttl)
 

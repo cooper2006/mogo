@@ -9,6 +9,9 @@ from app.core.db import get_db
 from app.governance.action_receipt import ActionReceipt
 from app.infrastructure.observability.config import log_print
 
+# 内存缓存三张索引只增不减，攻击者可用不同 idempotency_key 撑爆进程内存。
+MAX_CACHED_RECEIPTS = 5000
+
 
 class ActionReceiptStore:
     def __init__(self, running_timeout_seconds: int = 300) -> None:
@@ -134,6 +137,26 @@ class ActionReceiptStore:
         business_key = str(receipt.business_key or "").strip()
         if business_key:
             self._by_business.setdefault(business_key, {})[receipt.action_id] = deepcopy(cached)
+        self._evict_if_needed()
+
+    def _evict_if_needed(self) -> None:
+        # 三张索引同步淘汰最旧 receipt，避免总容量无界增长。
+        overflow = len(self._by_action_id) - MAX_CACHED_RECEIPTS
+        if overflow <= 0:
+            return
+        victims = sorted(self._by_action_id.values(), key=lambda item: item.updated_at)[:overflow]
+        for row in victims:
+            self._by_action_id.pop(row.action_id, None)
+            self._by_idempotency.pop(row.idempotency_key, None)
+            business_key = str(row.business_key or "").strip()
+            if not business_key:
+                continue
+            bucket = self._by_business.get(business_key)
+            if bucket is None:
+                continue
+            bucket.pop(row.action_id, None)
+            if not bucket:
+                self._by_business.pop(business_key, None)
 
     async def recover_stale_running(self) -> int:
         async with self._lock:

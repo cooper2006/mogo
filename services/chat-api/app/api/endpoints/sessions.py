@@ -49,6 +49,9 @@ COMPACTION_KEEP_RECENT = 20
 MAX_UNPAGED_SESSIONS = 2000
 MAX_SHARED_SESSION_PARTICIPANTS = 5000
 MAX_FORK_MESSAGES = 2000
+# 会话创建/追加消息一次性载入内存并写库，必须限制批量大小。
+MAX_SESSION_CREATE_MESSAGES = 200
+MAX_SESSION_APPEND_MESSAGES = 200
 # 分页深度上限：offset 无上界时 skip 会线性放大查询窗口（search 的 message_limit
 # 也随 offset 线性增长），因此给分页参数一个硬上限。
 MAX_SESSION_LIST_OFFSET = 10000
@@ -95,7 +98,7 @@ class SessionCreate(BaseModel):
     user_id: str = Field(..., description="User ID from login")
     tenant_id: Optional[str] = Field(None, validation_alias=AliasChoices("tenantId", "tenant_id"), description="Tenant / main account ID")
     title: Optional[str] = Field(None, description="Session title")
-    messages: Optional[List[MessageIn]] = Field(default_factory=list)
+    messages: Optional[List[MessageIn]] = Field(default_factory=list, max_length=MAX_SESSION_CREATE_MESSAGES)
     # 051 FR-003: 会话创建可选 employee_id；声明后档案注入（边界/知识库/记忆/模型）。
     # 未声明员工的会话行为零改动（零回归硬约束）。
     employee_id: Optional[str] = Field(None, validation_alias=AliasChoices("employeeId", "employee_id"), description="Digital employee id to bind")
@@ -152,7 +155,7 @@ class SessionSearchResult(SessionSummary):
 class MessageAppend(BaseModel):
     user_id: str = Field(..., description="User ID from login")
     tenant_id: Optional[str] = Field(None, validation_alias=AliasChoices("tenantId", "tenant_id"), description="Tenant / main account ID")
-    messages: List[MessageIn] = Field(..., description="Messages to append")
+    messages: List[MessageIn] = Field(..., max_length=MAX_SESSION_APPEND_MESSAGES, description="Messages to append")
 
 
 class SessionUpdate(BaseModel):

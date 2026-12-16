@@ -36,6 +36,12 @@ from app.services.workflow_validation import validate_workflow_config
 router = APIRouter()
 
 SKILL_TYPES = {"writing_style", "workflow", "ordinary", "expert_package"}
+# Batch list fields must be bounded so a single request cannot push an
+# unbounded array into model generation or persistence.
+MAX_BATCH_STEPS = 500
+MAX_BATCH_NODES = 500
+MAX_BATCH_ISSUES = 200
+MAX_BATCH_INPUT_TYPES = 200
 
 
 def _now() -> datetime.datetime:
@@ -189,7 +195,7 @@ class WorkflowStepsGeneratePayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = ""
     scenario: str = ""
-    existingSteps: list[str] = Field(default_factory=list)
+    existingSteps: list[str] = Field(default_factory=list, max_length=MAX_BATCH_STEPS)
     maxSteps: int = Field(default=8, ge=4, le=10)
     mode: str = "generate"
     supplement: str = ""
@@ -199,19 +205,19 @@ class WorkflowNodesGeneratePayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = ""
     scenario: str = ""
-    existingNodes: list[dict[str, Any]] = Field(default_factory=list)
+    existingNodes: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_NODES)
     maxNodes: int = Field(default=8, ge=4, le=12)
     mode: str = "generate"
     supplement: str = ""
-    nodeCatalog: list[dict[str, Any]] = Field(default_factory=list)
+    nodeCatalog: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_NODES)
 
 
 class WorkflowLogicCheckPayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = ""
     scenario: str = ""
-    steps: list[str] = Field(default_factory=list)
-    nodes: list[dict[str, Any]] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list, max_length=MAX_BATCH_STEPS)
+    nodes: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_NODES)
 
 
 class WorkflowNodePolishPayload(BaseModel):
@@ -219,8 +225,8 @@ class WorkflowNodePolishPayload(BaseModel):
     description: str = ""
     scenario: str = ""
     node: dict[str, Any] = Field(default_factory=dict)
-    existingNodes: list[dict[str, Any]] = Field(default_factory=list)
-    nodeCatalog: list[dict[str, Any]] = Field(default_factory=list)
+    existingNodes: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_NODES)
+    nodeCatalog: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_NODES)
 
 
 class ScriptPluginCheckPayload(BaseModel):
@@ -230,7 +236,7 @@ class ScriptPluginCheckPayload(BaseModel):
 
 
 class ScriptPluginFixPayload(ScriptPluginCheckPayload):
-    issues: list[dict[str, Any]] = Field(default_factory=list)
+    issues: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_ISSUES)
 
 
 class ScriptPluginGeneratePayload(BaseModel):
@@ -241,8 +247,8 @@ class ScriptPluginGeneratePayload(BaseModel):
     skillDescription: str = ""
     scenario: str = ""
     selectedInputSource: str = "all"
-    selectedInputTypes: list[str] = Field(default_factory=list)
-    workflowNodes: list[dict[str, Any]] = Field(default_factory=list)
+    selectedInputTypes: list[str] = Field(default_factory=list, max_length=MAX_BATCH_INPUT_TYPES)
+    workflowNodes: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_BATCH_NODES)
 
 
 class WritingStyleEnrichPayload(BaseModel):

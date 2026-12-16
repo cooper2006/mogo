@@ -17,6 +17,8 @@ from typing import Any, Optional
 from .timeline import Timeline, merge_linear
 
 DEFAULT_HEARTBEAT_TTL_SECONDS = 30.0
+# 内存 fallback 必须限制容量：TTL 只在查询时过滤，不删 key，会话/用户可无限增长。
+MAX_TRACKED_SESSIONS = 10000
 
 
 class CoPresence:
@@ -50,6 +52,10 @@ class CoPresence:
             )
             return
         self._beats.setdefault(session_id, {})[user_id] = beat
+        # 会话数为无界维度，写入后按插入顺序淘汰最旧会话。
+        if len(self._beats) > MAX_TRACKED_SESSIONS:
+            for old_session in list(self._beats)[: len(self._beats) - MAX_TRACKED_SESSIONS]:
+                self._beats.pop(old_session, None)
 
     async def online(self, session_id: str, *, now: float | None = None) -> set[str]:
         """The editors currently online (heartbeat younger than the TTL).
@@ -97,6 +103,9 @@ class CoPresence:
             )
         else:
             self._seq_state[session_id] = merged
+            if len(self._seq_state) > MAX_TRACKED_SESSIONS:
+                for old_session in list(self._seq_state)[: len(self._seq_state) - MAX_TRACKED_SESSIONS]:
+                    self._seq_state.pop(old_session, None)
         return merged
 
     async def _existing_seqs(self, session_id: str) -> list[int]:
