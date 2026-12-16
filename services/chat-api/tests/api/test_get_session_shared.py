@@ -482,6 +482,11 @@ def test_owner_get_clears_scheduled_unread_but_a_participant_get_does_not(api_db
     async def _fake_resolve(authorization: str | None) -> dict[str, Any]:
         return {"user": {"_id": owner_id}, "tenant_id": TENANT}
     monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
+    with pytest.raises(HTTPException) as exc_info:
+        harness.run(sessions.mark_scheduled_read(
+            session_id=session_id, user_id=viewer_id, tenant_id=TENANT,
+        ))
+    assert exc_info.value.status_code == 404
     harness.run(sessions.mark_scheduled_read(
         session_id=session_id, user_id=owner_id, tenant_id=TENANT,
     ))

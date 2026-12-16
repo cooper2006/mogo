@@ -189,7 +189,7 @@ async def _motor_sweep(collection, query, policy, disposition: str, tenant_id: s
     find_query: dict = {"last_accessed_at": {"$lt": cutoff}}
     if tenant_filter is not None:
         find_query["tenant_id"] = tenant_filter
-    rows = await collection.find(find_query).to_list(length=None)
+    rows = await collection.find(find_query).to_list(length=5000)  # shortcut: one sweep handles 5000 expired rows, upgrade to batched loop if larger backlogs appear
     stamps = [
         {"memory_id": r["memory_id"], "tenant_id": r.get("tenant_id", "")}
         for r in rows

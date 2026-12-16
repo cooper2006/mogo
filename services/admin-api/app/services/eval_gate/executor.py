@@ -18,6 +18,8 @@ import urllib.request
 from typing import Any
 
 from app.core.config import settings
+from app.core.http_limits import read_bounded
+from app.services.outbound_url import open_no_redirect_url
 
 from .gateway_auth import build_generate_request, issue_model_gateway_token
 from .judges import aggregate, judge_case
@@ -92,15 +94,17 @@ def _call_gateway_blocking(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read().decode("utf-8", errors="replace")
+        with open_no_redirect_url(request, timeout=timeout) as response:
+            raw = read_bounded(response).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         detail = ""
         try:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            detail = read_bounded(exc).decode("utf-8", errors="replace")[:500]
         except Exception:  # pragma: no cover - defensive
             detail = ""
         raise GatewayError(f"模型网关返回 {exc.code}: {detail or exc.reason}") from exc
+    except ValueError as exc:
+        raise GatewayError("模型网关响应超过大小限制") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise GatewayError(f"模型网关不可用或超时：{exc}", retryable=True) from exc
 

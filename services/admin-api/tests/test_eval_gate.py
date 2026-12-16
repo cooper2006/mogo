@@ -612,12 +612,12 @@ def test_call_gateway_blocking_sends_bearer_token_only(monkeypatch):
         def read(self):
             return b'{"type":"text-delta","text":"ok"}\n{"type":"finish"}\n'
 
-    def _fake_urlopen(request, timeout=None):
+    def _fake_urlopen(request, timeout=None, context=None):
         captured["request"] = request
         captured["timeout"] = timeout
         return _Resp()
 
-    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    monkeypatch.setattr(ex, "open_no_redirect_url", _fake_urlopen)
     out = ex._call_gateway_blocking("问", tenant_id="t1", model="m1", timeout=7)
     assert out == "ok"
 

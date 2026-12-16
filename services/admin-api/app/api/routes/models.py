@@ -39,6 +39,7 @@ from app.repositories.model_repository import (
     update_instance_health,
     update_instance,
 )
+from app.services.outbound_url import open_no_redirect_url
 from app.services.model_connectivity import (
     backend_model_test_events,
     backend_vision_probe,
@@ -661,7 +662,7 @@ def _iter_sse_response_chunks(
     request: urllib.request.Request,
 ) -> Iterator[dict[str, object]]:
     context = _build_ssl_context()
-    with urllib.request.urlopen(request, timeout=60, context=context) as response:
+    with open_no_redirect_url(request, timeout=60, context=context) as response:
         for raw_line in response:
             line = raw_line.decode("utf-8", errors="replace").strip()
             if not line or line.startswith(":"):
@@ -871,7 +872,7 @@ def _discover_openai_compatible_models(base_url: str, api_key: str) -> list[dict
         "Accept": "application/json",
     }
     request = urllib.request.Request(target, headers=headers, method="GET")
-    with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
+    with open_no_redirect_url(request, timeout=30, context=_build_ssl_context()) as response:
         raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("data") or []
     seen: set[str] = set()
@@ -906,7 +907,7 @@ def _discover_azure_models(base_url: str, api_key: str, api_version: str) -> lis
         "Accept": "application/json",
     }
     request = urllib.request.Request(target, headers=headers, method="GET")
-    with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
+    with open_no_redirect_url(request, timeout=30, context=_build_ssl_context()) as response:
         raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("data") or []
     seen: set[str] = set()
@@ -940,7 +941,7 @@ def _discover_anthropic_models(base_url: str, api_key: str) -> list[dict[str, st
         "Accept": "application/json",
     }
     request = urllib.request.Request(target, headers=headers, method="GET")
-    with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
+    with open_no_redirect_url(request, timeout=30, context=_build_ssl_context()) as response:
         raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("data") or []
     seen: set[str] = set()
@@ -971,7 +972,7 @@ def _discover_gemini_models(base_url: str, api_key: str) -> list[dict[str, str]]
     target = f"{base_url.rstrip('/')}/v1beta/models?key={encoded_key}"
     headers = {"Accept": "application/json"}
     request = urllib.request.Request(target, headers=headers, method="GET")
-    with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
+    with open_no_redirect_url(request, timeout=30, context=_build_ssl_context()) as response:
         raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("models") or []
     seen: set[str] = set()
@@ -1000,7 +1001,7 @@ def _discover_ollama_models(base_url: str, api_key: str) -> list[dict[str, str]]
     target = f"{base_url.rstrip('/')}/api/tags"
     headers = {"Accept": "application/json"}
     request = urllib.request.Request(target, headers=headers, method="GET")
-    with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
+    with open_no_redirect_url(request, timeout=30, context=_build_ssl_context()) as response:
         raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("models") or []
     seen: set[str] = set()
@@ -1062,7 +1063,7 @@ def _anthropic_test_events(
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=60, context=_build_ssl_context()) as response:
+        with open_no_redirect_url(request, timeout=60, context=_build_ssl_context()) as response:
             data = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
         blocks = data.get("content") or []
         text = "".join(str(block.get("text") or "") for block in blocks if block.get("type") == "text")
@@ -1108,7 +1109,7 @@ def _gemini_test_events(
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=60, context=_build_ssl_context()) as response:
+        with open_no_redirect_url(request, timeout=60, context=_build_ssl_context()) as response:
             data = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
         parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts") or []
         text = "".join(str(part.get("text") or "") for part in parts)
@@ -1152,7 +1153,7 @@ def _ollama_test_events(
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=60, context=_build_ssl_context()) as response:
+        with open_no_redirect_url(request, timeout=60, context=_build_ssl_context()) as response:
             data = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
         text = str((data.get("message") or {}).get("content") or "")
         if not text:

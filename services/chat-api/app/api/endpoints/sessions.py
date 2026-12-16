@@ -1293,8 +1293,11 @@ async def mark_scheduled_read(
         oid = to_backend_id(session_id)
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid session id") from exc
+    actor_user_id, actor_tenant_id = await _authorized_scope(
+        authorization, claimed_user_id=str(user_id), claimed_tenant_id=tenant_id
+    )
     updated = await db.chat_sessions.update_one(
-        add_tenant_scope({"_id": oid, "user_id": str(user_id), "scheduled_unread": True}, tenant_id),
+        add_tenant_scope({"_id": oid, "user_id": actor_user_id, "scheduled_unread": True}, actor_tenant_id),
         {"$set": {"scheduled_unread": False, "updated_at": datetime.now(timezone.utc)}},
     )
     return ApiResponse(

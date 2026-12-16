@@ -52,7 +52,7 @@ async def resolve_project_context(
         rows = await db[PROJECT_COLLECTION].find(
             add_tenant_scope({"_id": project_id}, tenant_id),
             {"_id": 1, "user_id": 1, "status": 1},
-        ).to_list(length=None)
+        ).to_list(length=2)
     except Exception as exc:
         from app.infrastructure.observability.config import log_print
 

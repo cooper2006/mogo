@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 import httpx
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.operations_access import get_system_operator
+from app.core.http_limits import MAX_RESPONSE_BYTES
 
 
 router = APIRouter()
@@ -53,11 +55,29 @@ async def import_archive(request: Request, _: dict = Depends(get_system_operator
     base, headers = _connection()
     try:
         async with httpx.AsyncClient(timeout=3600, trust_env=False) as client:
-            response = await client.post(f"{base}/v1/sandbox-images/import", headers={**headers, "Content-Type": "application/octet-stream"},
-                                         content=request.stream())
-            if response.status_code == 400:
-                raise HTTPException(status_code=400, detail=response.json().get("detail", "invalid_image_archive"))
-            response.raise_for_status()
-            return response.json()
+            async with client.stream("POST", f"{base}/v1/sandbox-images/import",
+                                     headers={**headers, "Content-Type": "application/octet-stream"},
+                                     content=request.stream()) as response:
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > MAX_RESPONSE_BYTES:
+                        raise HTTPException(status_code=502, detail="sandbox_manager_response_too_large")
+                    chunks.append(chunk)
+                status_code = response.status_code
+                raw = b"".join(chunks)
+        if status_code == 400:
+            try:
+                detail = json.loads(raw.decode("utf-8", errors="replace")).get("detail", "invalid_image_archive")
+            except (ValueError, AttributeError):
+                detail = "invalid_image_archive"
+            raise HTTPException(status_code=400, detail=detail)
+        if status_code >= 400:
+            raise HTTPException(status_code=503, detail="sandbox_manager_unavailable")
+        try:
+            return json.loads(raw.decode("utf-8", errors="replace"))
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail="sandbox_manager_invalid_response") from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=503, detail="sandbox_manager_unavailable") from exc

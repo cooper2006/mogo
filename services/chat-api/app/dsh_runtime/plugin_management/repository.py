@@ -44,7 +44,7 @@ class PluginInstallationRepository:
     async def list_enabled_installations(self) -> list[dict[str, Any]]:
         return await get_db().dsh_plugin_installations.find({
             "engine": "dsh", "enabled": True,
-        }).to_list(length=None)
+        }).to_list(length=5000)
 
     async def restore_legacy_surface_pending(self, dsh_version: str) -> None:
         await get_db().dsh_plugin_installations.update_many({
@@ -115,7 +115,7 @@ class PluginInstallationRepository:
         owner_filter = {"$in": ["", user_id]} if user_id else ""
         rows = await get_db().dsh_plugin_installations.find({
             "tenant_id": tenant_id, "owner_user_id": owner_filter, "engine": "dsh",
-        }).sort([("owner_user_id", 1), ("name", 1)]).to_list(length=None)
+        }).sort([("owner_user_id", 1), ("name", 1)]).to_list(length=1000)
         return [_public(row) for row in rows]
 
     async def save(

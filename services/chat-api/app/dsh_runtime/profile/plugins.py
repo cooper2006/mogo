@@ -18,7 +18,7 @@ class MongoPluginCatalog:
             "$or": [{"enabled": True}, {"owner_user_id": ""}],
             "owner_user_id": {"$in": ["", user_id]},
             "engine": "dsh",
-        }).sort([("owner_user_id", 1), ("name", 1)]).to_list(length=None)
+        }).sort([("owner_user_id", 1), ("name", 1)]).to_list(length=2000)
         organization_rows = [row for row in rows if not row.get("owner_user_id")]
         allowed_ids = await filter_allowed_resource_ids(
             "plugin", main_id=tenant_id, user_id=user_id,

@@ -24,6 +24,7 @@ from app.a2a.protocol import (
 )
 
 GATE_TOOL = "a2a.outbound"
+MAX_A2A_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
 def agent_endpoints() -> dict[str, str]:
@@ -55,16 +56,33 @@ def build_transport(timeout_seconds: float = 30.0):
         if not url:
             # Fail closed: never substitute a model-supplied URL (SSRF).
             raise ValueError(f"a2a agent not configured: {agent_name}")
-        async with httpx.AsyncClient(timeout=timeout or timeout_seconds) as client:
-            response = await client.post(
+        async with httpx.AsyncClient(
+            timeout=timeout or timeout_seconds, follow_redirects=False
+        ) as client:
+            async with client.stream(
+                "POST",
                 url,
                 json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
-            )
-        body = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
-        if int(response.status_code) >= 400:
+            ) as response:
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > MAX_A2A_RESPONSE_BYTES:
+                        raise ValueError("a2a response body exceeds size limit")
+                    chunks.append(chunk)
+                status_code = response.status_code
+                content_type = response.headers.get("content-type", "")
+                raw = b"".join(chunks)
+        body = (
+            json.loads(raw.decode("utf-8", errors="replace"))
+            if content_type.startswith("application/json") and raw
+            else {}
+        )
+        if int(status_code) >= 400:
             return JsonRpcResponse(
                 id=body.get("id"),
-                error=JsonRpcError(-32603, f"transport status {response.status_code}"),
+                error=JsonRpcError(-32603, f"transport status {status_code}"),
             )
         return JsonRpcResponse(
             id=body.get("id"),

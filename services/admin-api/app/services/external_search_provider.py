@@ -14,6 +14,7 @@ except Exception:  # pragma: no cover - optional dependency
 
 from app.core.config import settings
 from app.core.http_limits import read_bounded
+from app.services.outbound_url import open_public_url
 
 
 PROVIDERS: dict[str, dict[str, Any]] = {
@@ -156,7 +157,7 @@ def _ssl_context() -> ssl.SSLContext:
 def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) -> dict[str, Any]:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(request, timeout=25.0, context=_ssl_context()) as response:
+    with open_public_url(request, timeout=25.0, context=_ssl_context()) as response:
         raw = read_bounded(response).decode("utf-8")
     return json.loads(raw) if raw else {}
 
@@ -164,7 +165,7 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) -> di
 def _get_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
     query = urllib.parse.urlencode(params)
     request = urllib.request.Request(f"{url}?{query}", headers={"Accept": "application/json"}, method="GET")
-    with urllib.request.urlopen(request, timeout=25.0, context=_ssl_context()) as response:
+    with open_public_url(request, timeout=25.0, context=_ssl_context()) as response:
         raw = read_bounded(response).decode("utf-8")
     return json.loads(raw) if raw else {}
 

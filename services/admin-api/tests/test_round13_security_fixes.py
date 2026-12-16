@@ -24,7 +24,7 @@ def test_external_search_reads_are_bounded(monkeypatch) -> None:
         def read(self, limit=-1):
             return b"x" * MAX_RESPONSE_BYTES if limit == -1 else b"x" * (limit + 1)
 
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: _Response())
+    monkeypatch.setattr(esp, "open_public_url", lambda *args, **kwargs: _Response())
     monkeypatch.setattr(esp, "_ssl_context", lambda: None)
     with pytest.raises(ValueError):
         esp._get_json("http://example.com", {})

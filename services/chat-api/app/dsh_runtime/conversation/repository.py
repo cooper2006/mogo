@@ -152,7 +152,7 @@ class ConversationRepository:
             return 0
         pending = await self._messages.find(
             {**scope, "seq": None}, sort=[("created_at", 1), ("_id", 1)]
-        ).to_list(length=None)
+        ).to_list(length=100000)  # shortcut: single backfill caps at 100k unsequenced rows
         if not pending:
             return 0
         assigned = 0
@@ -290,7 +290,7 @@ class ConversationRepository:
         # 传 ``sort=`` 会抛 TypeError（实测 2026-12-05 会话实时流零帧，
         # 日志每 3 分钟 48 次 ``find() got an unexpected keyword argument 'sort'``）。
         cursor = self._messages.find(query).sort("seq", 1)
-        return await cursor.to_list(length=None)
+        return await cursor.to_list(length=10000)  # shortcut: single session live read caps at 10k messages
 
     async def update_assistant_projection(
         self,

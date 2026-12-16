@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import utc_iso
 from app.core.db import get_db
+from app.core.http_limits import read_bounded
 from app.repositories.model_repository import decrypt_secret, encrypt_secret, mask_secret
 from app.services.external_search_provider import (
     PROVIDERS,
@@ -241,7 +242,7 @@ async def test_external_search_provider(
     except urllib.error.HTTPError as exc:
         results = []
         status_text = "failed"
-        error = exc.read().decode("utf-8", errors="replace")[:1000] or str(exc)
+        error = read_bounded(exc).decode("utf-8", errors="replace")[:1000] or str(exc)
     except Exception as exc:
         results = []
         status_text = "failed"

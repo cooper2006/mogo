@@ -42,7 +42,7 @@ def test_discover_openai_compatible_parses_models(monkeypatch) -> None:
             ],
         }
     )
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: fake)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", lambda *a, **k: fake)
     result = models_route._discover_openai_compatible_models("https://api.openai.com/v1/", "sk-test")
     assert [item["id"] for item in result] == ["gpt-4o", "gpt-4o-mini"]
     assert result[0]["ownedBy"] == "openai"
@@ -57,7 +57,7 @@ def test_discover_azure_parses_deployments(monkeypatch) -> None:
             ]
         }
     )
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: fake)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", lambda *a, **k: fake)
     result = models_route._discover_azure_models("https://example.openai.azure.com/", "key", "2024-10-21")
     assert [item["id"] for item in result] == ["gpt-4o-prod", "gpt-4o-mini-prod"]
     assert result[0]["name"] == "GPT-4o Production"
@@ -67,7 +67,7 @@ def test_discover_openai_compatible_surfaces_http_error(monkeypatch) -> None:
     def _boom(*args, **kwargs):
         raise urllib.error.HTTPError(url="", code=401, msg="", hdrs=None, fp=None)
 
-    monkeypatch.setattr(urllib.request, "urlopen", _boom)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", _boom)
     client = _mount_app()
     resp = client.post(
         "/discover",
@@ -110,7 +110,7 @@ def test_discover_anthropic_parses_models(monkeypatch) -> None:
             ]
         }
     )
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: fake)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", lambda *a, **k: fake)
     result = models_route._discover_anthropic_models("https://api.anthropic.com", "sk-test")
     assert [item["id"] for item in result] == ["claude-3-5-sonnet-20241022", "claude-3-5-haiku-20241022"]
     assert result[0]["ownedBy"] == "anthropic"
@@ -125,7 +125,7 @@ def test_discover_gemini_strips_models_prefix(monkeypatch) -> None:
             ]
         }
     )
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: fake)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", lambda *a, **k: fake)
     result = models_route._discover_gemini_models("https://generativelanguage.googleapis.com", "key")
     assert [item["id"] for item in result] == ["gemini-1.5-pro", "gemini-1.5-flash"]
     assert result[0]["name"] == "Gemini 1.5 Pro"
@@ -133,7 +133,7 @@ def test_discover_gemini_strips_models_prefix(monkeypatch) -> None:
 
 def test_discover_ollama_parses_models(monkeypatch) -> None:
     fake = _FakeResponse({"models": [{"name": "llama3.1"}, {"name": "qwen2.5:7b"}]})
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: fake)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", lambda *a, **k: fake)
     result = models_route._discover_ollama_models("http://localhost:11434", "")
     assert [item["id"] for item in result] == ["llama3.1", "qwen2.5:7b"]
     assert result[0]["ownedBy"] == "ollama"
@@ -302,7 +302,7 @@ def test_discover_loopback_base_url_includes_hint(monkeypatch) -> None:
     def _boom(*_a, **_k):
         raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
 
-    monkeypatch.setattr(urllib.request, "urlopen", _boom)
+    monkeypatch.setattr(models_route, "open_no_redirect_url", _boom)
     client = _mount_app()
     resp = client.post(
         "/discover",

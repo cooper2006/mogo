@@ -35,6 +35,7 @@ import datetime
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 from app.core.ids import new_backend_id
 from app.api.endpoints import sessions
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
@@ -258,10 +259,12 @@ def test_owner_scheduled_unread_lifecycle_stays_owner_scoped(api_db, monkeypatch
         return {"user": {"_id": owner_id}, "tenant_id": TENANT}
     monkeypatch.setattr(sessions, "_resolve_session_user", _fake_resolve)
 
-    # A participant's explicit read cannot clear the owner's flag (user_id filter).
-    harness.run(sessions.mark_scheduled_read(
-        session_id=session_id, user_id=viewer_id, tenant_id=TENANT,
-    ))
+    # A participant's explicit read cannot clear the owner's flag.
+    with pytest.raises(HTTPException) as exc_info:
+        harness.run(sessions.mark_scheduled_read(
+            session_id=session_id, user_id=viewer_id, tenant_id=TENANT,
+        ))
+    assert exc_info.value.status_code == 404
     row = harness.run(harness.db.chat_sessions.find_one({"_id": session_id}))
     assert row.get("scheduled_unread") is True
 

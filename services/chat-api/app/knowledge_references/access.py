@@ -2,6 +2,8 @@ from app.core.db import get_db
 from app.product.extensions import get_product_extension
 from app.enterprise_capabilities.knowledge.document_reader import _resolve_document
 
+MAX_DIRECTORY_TREE_ROWS = 2000
+
 
 async def visible_documents(documents, *, tenant_id, user_id):
     policy = get_product_extension().knowledge_access_policy
@@ -27,7 +29,7 @@ async def directory_tree(*, tenant_id, user_id, scope):
     if scope == 'personal':
         collection = 'personal_knowledge_directories'
         query['owner_user_id'] = user_id
-    return await get_db()[collection].find(query).to_list(length=None)
+    return await get_db()[collection].find(query).to_list(length=MAX_DIRECTORY_TREE_ROWS)
 
 
 def descendants(rows, directory_id):
