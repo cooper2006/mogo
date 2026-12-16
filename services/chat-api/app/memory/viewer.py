@@ -114,12 +114,20 @@ def build_viewer_context(
     # ``user`` 身份文档）顶层塞进来的 "tenant_id" 不具身份效力，必须置空，
     # 否则 is_valid 误判为 True（fail-closed 要求）。真实
     # resolve_session_user 返回的 end_users 文档自带 tenant_id，生产路径不受影响。
-    if isinstance(resolved.get("user"), Mapping):
-        tenant_id = str(user_doc.get("tenant_id") or resolved.get("tenant_id") or "")
-    else:
+    session_doc = resolved.get("session")
+    session_raw = str(session_doc.get("tenant_id") or "").strip() if isinstance(session_doc, Mapping) else ""
+    user_raw = str(user_doc.get("tenant_id") or "").strip() if isinstance(resolved.get("user"), Mapping) else ""
+    # Fail closed on identity tenant mismatch or a missing session tenant
+    # (same rule as app.api.principal._identity_tenant).
+    if not isinstance(resolved.get("user"), Mapping):
         tenant_id = ""
-    if tenant_id:
-        tenant_id = resolve_tenant_id(tenant_id)
+    elif user_raw and not session_raw:
+        tenant_id = ""
+    elif user_raw or session_raw:
+        tenant_id = "" if resolve_tenant_id(session_raw) != resolve_tenant_id(user_raw) else resolve_tenant_id(user_raw)
+    else:
+        top_raw = str(resolved.get("tenant_id") or "").strip()
+        tenant_id = resolve_tenant_id(top_raw) if top_raw else ""
 
     # auth's org_id is end_users.primary_org_id -- a *seed* for the department
     # set, never the set itself (D3 requires descendant expansion).

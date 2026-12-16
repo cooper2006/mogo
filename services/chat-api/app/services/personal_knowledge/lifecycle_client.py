@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import urllib.parse
+
 from typing import Any
 
 import httpx
@@ -46,7 +48,8 @@ class KnowledgeLifecycleClient:
         base_url = str(settings.ADMIN_API_BASE_URL or "http://127.0.0.1:8100").rstrip("/")
         async with httpx.AsyncClient(timeout=120) as client:
             response = await client.post(
-                f"{base_url}/api/v1/internal/personal-knowledge/{resource_id}/{action}",
+                f"{base_url}/api/v1/internal/personal-knowledge/"
+                f"{urllib.parse.quote(str(resource_id), safe='')}/{urllib.parse.quote(str(action), safe='')}",
                 json={"tenantId": tenant_id, "ownerUserId": owner_user_id},
                 headers=service_token_headers(str(settings.ADMIN_BACKEND_SERVICE_TOKEN or "")),
             )

@@ -279,11 +279,20 @@ def _serialize(
     return item
 
 
-async def _project_names(db: Any, tenant_id: str) -> dict[tuple[str, str], str]:
-    """一次查询构建 ``(project_id, project_owner_id) -> title`` 映射。"""
-    rows = await db[PROJECTS_COLLECTION].find({"tenant_id": tenant_id}).to_list(length=None)
+async def _project_names(db: Any, tenant_id: str, rows: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
+    """仅按当前页出现的项目 ID 查询 ``(project_id, project_owner_id) -> title`` 映射。"""
+    project_ids = sorted({
+        str(row.get("project_id") or "").strip()
+        for row in rows
+        if str(row.get("scope") or "") == "project" and str(row.get("project_id") or "").strip()
+    })
+    if not project_ids:
+        return {}
+    projects = await db[PROJECTS_COLLECTION].find(
+        {"tenant_id": tenant_id, "_id": {"$in": project_ids}},
+    ).to_list(length=None)
     mapping: dict[tuple[str, str], str] = {}
-    for row in rows:
+    for row in projects:
         key = (str(row.get("_id") or ""), str(row.get("user_id") or ""))
         mapping[key] = str(row.get("title") or row.get("name") or "")
     return mapping
@@ -573,7 +582,7 @@ async def list_admin_memories(
         size=page_size,
     )
 
-    proj_map = await _project_names(db, tenant)
+    proj_map = await _project_names(db, tenant, page_rows)
     owner_map = await _owner_names(db, page_rows)
     items: list[dict[str, Any]] = []
     for row in page_rows:
@@ -832,7 +841,7 @@ async def list_pending_approvals(
         skip=skip,
         size=page_size,
     )
-    proj_map = await _project_names(db, tenant)
+    proj_map = await _project_names(db, tenant, page_rows)
     items = []
     for row in page_rows:
         project_name = None

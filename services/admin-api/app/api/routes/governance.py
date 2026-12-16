@@ -22,7 +22,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from ..deps import get_current_admin_user
+from ..deps import get_current_admin_user, get_current_platform_admin
 from ...governance import permission_grants, risk
 from ...governance.rbac_model import has_permission
 
@@ -105,7 +105,7 @@ async def get_autonomy_matrix(actor: dict[str, Any] = Depends(get_current_admin_
 
 @router.put("/autonomy-matrix/cells")
 async def update_matrix_cell(
-    body: MatrixCellIn, actor: dict[str, Any] = Depends(get_current_admin_user)
+    body: MatrixCellIn, actor: dict[str, Any] = Depends(get_current_platform_admin)
 ) -> dict[str, Any]:
     """Update one cell; R4 cells are frozen to ``deny`` (red line, FR-4)."""
     if body.risk == "R4" and body.decision != "deny":

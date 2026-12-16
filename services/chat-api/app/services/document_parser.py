@@ -16,6 +16,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from app.core.config import get_settings
+from app.services.outbound_url_policy import request_with_outbound_policy
 from app.services.document_processing_parse_client import document_processing_parse_client
 from app.skills_specs.pdf.scripts.extract_pdf_text import extract_text as extract_pdf_text
 from app.utils.oss_uploader import AliyunOSSUploader
@@ -961,8 +962,10 @@ class DocumentParserService:
                     "filename": filename,
                     "parser": f"local_{ext or 'document'}",
                 }
-            async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
-                resp = await client.get(source_url)
+            async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
+                resp = await request_with_outbound_policy(
+                    client, "GET", str(source_url), max_bytes=64 * 1024 * 1024,
+                )
             if resp.status_code >= 400:
                 return {
                     "ok": False,
@@ -1232,8 +1235,10 @@ class DocumentParserService:
             try:
                 if self._settings.DEBUG:
                     logger.debug("document direct read started", extra={"event": "document_parser.direct_read_started", "file_name": filename, "ext": ext})
-                async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
-                    resp = await client.get(source_url)
+                async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
+                    resp = await request_with_outbound_policy(
+                        client, "GET", str(source_url), max_bytes=64 * 1024 * 1024,
+                    )
                 if resp.status_code < 400:
                     markdown = str(resp.text or "").strip()
                     if self._settings.DEBUG:

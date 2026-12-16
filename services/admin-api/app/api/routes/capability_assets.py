@@ -270,7 +270,7 @@ async def list_capabilities_admin(
         "updated_at": 1,
     }
     rows = await db[COLLECTION].find(query, projection).sort("asset_id", 1).to_list(
-        length=None
+        length=1000
     )
     return {"code": 0, "message": "ok", "data": {"items": rows, "total": len(rows)}}
 
