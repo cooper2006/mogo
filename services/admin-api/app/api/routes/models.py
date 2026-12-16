@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 from starlette.responses import StreamingResponse
 
+from app.core.http_limits import read_bounded
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import utc_iso
 from app.core.config import settings
@@ -283,7 +284,7 @@ async def discover_provider_models(
         else:
             models = await asyncio.to_thread(_discover_openai_compatible_models, base_url, api_key)
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"无法从模型服务获取模型列表 (HTTP {exc.code}): {detail[:400]}",
@@ -687,7 +688,7 @@ def _is_max_tokens_unsupported(exc: urllib.error.HTTPError) -> bool:
     if exc.code != 400:
         return False
     try:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
     except Exception:
         return False
     text = detail.lower()
@@ -698,7 +699,7 @@ def _is_temperature_value_unsupported(exc: urllib.error.HTTPError) -> bool:
     if exc.code != 400:
         return False
     try:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
     except Exception:
         return False
     text = detail.lower()
@@ -852,7 +853,7 @@ def _azure_openai_test_events(
     try:
         yield from _stream_chat_completion_with_token_fallback(url, headers, body)
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         yield {"type": "error", "message": f"模型接口返回 {exc.code}: {detail[:600]}"}
     except urllib.error.URLError as exc:
         yield {"type": "error", "message": _format_url_error(exc, endpoint)}
@@ -871,7 +872,7 @@ def _discover_openai_compatible_models(base_url: str, api_key: str) -> list[dict
     }
     request = urllib.request.Request(target, headers=headers, method="GET")
     with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
-        raw = json.loads(response.read().decode("utf-8", errors="replace"))
+        raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("data") or []
     seen: set[str] = set()
     result: list[dict[str, str]] = []
@@ -906,7 +907,7 @@ def _discover_azure_models(base_url: str, api_key: str, api_version: str) -> lis
     }
     request = urllib.request.Request(target, headers=headers, method="GET")
     with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
-        raw = json.loads(response.read().decode("utf-8", errors="replace"))
+        raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("data") or []
     seen: set[str] = set()
     result: list[dict[str, str]] = []
@@ -940,7 +941,7 @@ def _discover_anthropic_models(base_url: str, api_key: str) -> list[dict[str, st
     }
     request = urllib.request.Request(target, headers=headers, method="GET")
     with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
-        raw = json.loads(response.read().decode("utf-8", errors="replace"))
+        raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("data") or []
     seen: set[str] = set()
     result: list[dict[str, str]] = []
@@ -971,7 +972,7 @@ def _discover_gemini_models(base_url: str, api_key: str) -> list[dict[str, str]]
     headers = {"Accept": "application/json"}
     request = urllib.request.Request(target, headers=headers, method="GET")
     with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
-        raw = json.loads(response.read().decode("utf-8", errors="replace"))
+        raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("models") or []
     seen: set[str] = set()
     result: list[dict[str, str]] = []
@@ -1000,7 +1001,7 @@ def _discover_ollama_models(base_url: str, api_key: str) -> list[dict[str, str]]
     headers = {"Accept": "application/json"}
     request = urllib.request.Request(target, headers=headers, method="GET")
     with urllib.request.urlopen(request, timeout=30, context=_build_ssl_context()) as response:
-        raw = json.loads(response.read().decode("utf-8", errors="replace"))
+        raw = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
     items = raw.get("models") or []
     seen: set[str] = set()
     result: list[dict[str, str]] = []
@@ -1062,7 +1063,7 @@ def _anthropic_test_events(
             method="POST",
         )
         with urllib.request.urlopen(request, timeout=60, context=_build_ssl_context()) as response:
-            data = json.loads(response.read().decode("utf-8", errors="replace"))
+            data = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
         blocks = data.get("content") or []
         text = "".join(str(block.get("text") or "") for block in blocks if block.get("type") == "text")
         if not text:
@@ -1070,7 +1071,7 @@ def _anthropic_test_events(
             return
         yield {"type": "delta", "content": text}
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         yield {"type": "error", "message": f"模型接口返回 {exc.code}: {detail[:600]}"}
     except urllib.error.URLError as exc:
         yield {"type": "error", "message": _format_url_error(exc, base_url)}
@@ -1108,7 +1109,7 @@ def _gemini_test_events(
             method="POST",
         )
         with urllib.request.urlopen(request, timeout=60, context=_build_ssl_context()) as response:
-            data = json.loads(response.read().decode("utf-8", errors="replace"))
+            data = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
         parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts") or []
         text = "".join(str(part.get("text") or "") for part in parts)
         if not text:
@@ -1116,7 +1117,7 @@ def _gemini_test_events(
             return
         yield {"type": "delta", "content": text}
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         yield {"type": "error", "message": f"模型接口返回 {exc.code}: {detail[:600]}"}
     except urllib.error.URLError as exc:
         yield {"type": "error", "message": _format_url_error(exc, base_url)}
@@ -1152,14 +1153,14 @@ def _ollama_test_events(
             method="POST",
         )
         with urllib.request.urlopen(request, timeout=60, context=_build_ssl_context()) as response:
-            data = json.loads(response.read().decode("utf-8", errors="replace"))
+            data = json.loads(read_bounded(response).decode("utf-8", errors="replace"))
         text = str((data.get("message") or {}).get("content") or "")
         if not text:
             yield {"type": "error", "message": "模型返回内容为空"}
             return
         yield {"type": "delta", "content": text}
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         yield {"type": "error", "message": f"模型接口返回 {exc.code}: {detail[:600]}"}
     except urllib.error.URLError as exc:
         yield {"type": "error", "message": _format_url_error(exc, base_url)}
@@ -1204,7 +1205,7 @@ def _openai_compatible_test_events(
     try:
         yield from _stream_chat_completion_with_token_fallback(url, headers, body)
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         yield {"type": "error", "message": f"模型接口返回 {exc.code}: {detail[:600]}"}
     except urllib.error.URLError as exc:
         yield {"type": "error", "message": _format_url_error(exc, base_url)}

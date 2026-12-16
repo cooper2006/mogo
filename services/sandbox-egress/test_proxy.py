@@ -13,7 +13,7 @@ proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "169.254.169.254", "10.0.0.1", "192.168.1.1"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "169.254.169.254", "10.0.0.1", "192.168.1.1", "64:ff9b::7f00:1", "224.0.0.1"])
 def test_private_and_metadata_destinations_are_rejected(host: str) -> None:
     with pytest.raises(PermissionError):
         asyncio.run(proxy._public_destination(host, 443))

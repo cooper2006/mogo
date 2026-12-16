@@ -1,4 +1,6 @@
 import asyncio
+
+import pytest
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -210,3 +212,12 @@ def test_review_rejects_an_owned_but_not_currently_uploaded_docx(monkeypatch):
         assert "current turn" in str(exc)
     else:
         raise AssertionError("older document was allowed")
+
+
+def test_docx_review_rejects_archive_with_too_many_entries():
+    stream = BytesIO()
+    with ZipFile(stream, "w") as package:
+        for index in range(4097):
+            package.writestr(f"word/part{index}.xml", b"<x/>")
+    with pytest.raises(ValueError, match="too many entries"):
+        read_document_xml(stream.getvalue())

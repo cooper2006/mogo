@@ -11,6 +11,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
+from app.core.http_limits import read_bounded
 from app.security.kms import KmsConfigError
 from app.security.service_token import service_token_headers
 from app.security.tool_credentials import encrypt_credentials, merge_credential_preserve, redact_credentials
@@ -187,9 +188,9 @@ def _request_backend(method: str, path: str, tenant_id: str, body: Any | None = 
     request = urllib.request.Request(_backend_url(path, tenant_id), data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read().decode("utf-8")
+            raw = read_bounded(response).decode("utf-8")
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        detail = read_bounded(exc).decode("utf-8", errors="replace")
         try:
             parsed = json.loads(detail)
             message = parsed.get("detail") or parsed.get("message") or detail

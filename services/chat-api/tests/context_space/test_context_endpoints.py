@@ -191,7 +191,7 @@ def test_trace_readback_is_tenant_scoped(client, monkeypatch):
     could replay another tenant's retrieval trace by id.
     """
     context_space._TRACE_RING.clear()
-    context_space._remember_trace({"trace_id": "trace-t1", "candidates": []}, "t1")
+    context_space._remember_trace({"trace_id": "trace-t1", "candidates": []}, "t1", "u1")
 
     # The default client authenticates as tenant t1 → allowed.
     assert client.get("/api/v1/context/trace/trace-t1").status_code == 200
@@ -238,3 +238,11 @@ def test_router_is_registered_in_main():
     assert "app.include_router(context_space.router)" in src, (
         "021 router is not registered in main.py — the address space is unreachable in production"
     )
+
+
+def test_trace_readback_is_user_scoped(client, monkeypatch):
+    """Same-tenant users must not read back each other's retrieval traces."""
+    context_space._TRACE_RING.clear()
+    context_space._remember_trace({"trace_id": "trace-u2", "candidates": []}, "t1", "u2")
+    assert client.get("/api/v1/context/trace/trace-u2").status_code == 404
+    context_space._TRACE_RING.clear()

@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Request
 
-from app.core.tenant import resolve_tenant_id
+from app.core.tenant import add_tenant_scope, resolve_tenant_id
 
 from app.im_gateway.bindings import PersistedSessionBindingRegistry
 from app.im_gateway.router import ChannelRouter
@@ -25,6 +25,26 @@ router = APIRouter(prefix="/internal/im", tags=["im-gateway-internal"])
 _router = ChannelRouter()
 _nonce_cache = NonceCache()
 _bindings = PersistedSessionBindingRegistry()
+
+
+async def _session_owned_by(tenant_id: str, user_id: str, session_id: str) -> bool:
+    from app.core.db import get_db
+    from app.core.ids import is_valid_backend_id
+
+    if not user_id or not is_valid_backend_id(session_id):
+        return False
+    db = get_db()
+    if db is None:
+        return False
+    owner = await db["chat_sessions"].find_one(
+        add_tenant_scope({"_id": session_id, "user_id": user_id}, tenant_id)
+    )
+    if owner is not None:
+        return True
+    participant = await db["session_participants"].find_one(
+        {"tenant_id": tenant_id, "conversation_id": session_id, "user_id": user_id, "removed_at": None}
+    )
+    return participant is not None
 
 
 @router.post("/webhook/{channel}")
@@ -40,7 +60,7 @@ async def handle_webhook(
     from app.api.endpoints.auth import _resolve_session_user
     from app.core.config import get_settings
 
-    await _resolve_session_user(authorization)
+    resolved = await _resolve_session_user(authorization)
 
     settings = get_settings()
     secret = str(settings.IM_WEBHOOK_SECRET or "")
@@ -74,10 +94,10 @@ async def handle_webhook(
     except Exception as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
 
-    # 013 FR-10: channel switch state is persisted (im_channels). A disabled
-    # channel rejects new messages (FR-9); DB unavailability degrades to
-    # "enabled" (fail-open for routing, the switch itself was never persisted).
-    tenant_id = resolve_tenant_id(await request.headers.get("x-im-tenant"))
+    # 013 FR-10: channel switch state is persisted (im_channels). The tenant
+    # comes from the verified session identity, never the unsigned x-im-tenant
+    # header, so a caller cannot target another tenant's channel/bindings.
+    tenant_id = resolve_tenant_id(resolved.get("tenant_id"))
     if not await _bindings.is_channel_enabled(channel, tenant_id=tenant_id):
         raise HTTPException(status_code=409, detail="channel_disabled")
 
@@ -92,6 +112,9 @@ async def handle_webhook(
     # wins, FR-14) so a restart does not lose the 1:1 mapping.
     session_ref = str(payload.get("session_id") or payload.get("mogoSessionId") or "")
     if session_ref:
+        user_id = str((resolved.get("user") or {}).get("_id") or "")
+        if not await _session_owned_by(tenant_id, user_id, session_ref):
+            raise HTTPException(status_code=403, detail="session_not_owned")
         await _bindings.bind(
             channel=msg.channel,
             conversation_id=msg.channel_conversation_id,

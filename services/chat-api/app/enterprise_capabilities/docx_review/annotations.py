@@ -9,7 +9,16 @@ from zipfile import ZipFile
 from lxml import etree
 
 from .comment_content import append_comment, missing_comment_fields
-from .source import W, ReviewBlock, qn, read_document_xml, review_blocks
+from .source import (
+    MAX_UNCOMPRESSED_BYTES,
+    W,
+    ReviewBlock,
+    qn,
+    read_document_xml,
+    read_zip_part,
+    review_blocks,
+    validate_zip_limits,
+)
 
 
 REL = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -111,9 +120,10 @@ def annotate_docx(source_bytes: bytes, findings: list[dict], *, language: str = 
     root = read_document_xml(source_bytes)
     blocks = {block.id: block for block in review_blocks(root)}
     with ZipFile(BytesIO(source_bytes)) as source:
+        validate_zip_limits(source)
         names = set(source.namelist())
         comments = (
-            etree.fromstring(source.read("word/comments.xml"))
+            etree.fromstring(read_zip_part(source, "word/comments.xml"))
             if "word/comments.xml" in names else etree.Element(qn("comments"), nsmap={"w": W})
         )
         used_ids = [int(value) for item in comments.findall(qn("comment")) if (value := item.get(qn("id"))) and value.isdigit()]
@@ -165,7 +175,7 @@ def annotate_docx(source_bytes: bytes, findings: list[dict], *, language: str = 
         replacements = {"word/document.xml": _serialize(root), "word/comments.xml": _serialize(comments)}
         rel_path = "word/_rels/document.xml.rels"
         rels = (
-            etree.fromstring(source.read(rel_path))
+            etree.fromstring(read_zip_part(source, rel_path))
             if rel_path in names else etree.Element(f"{{{REL}}}Relationships", nsmap={None: REL})
         )
         if not any(item.get("Type") == COMMENTS_REL for item in rels):
@@ -176,7 +186,7 @@ def annotate_docx(source_bytes: bytes, findings: list[dict], *, language: str = 
             relation.set("Type", COMMENTS_REL)
             relation.set("Target", "comments.xml")
             replacements[rel_path] = _serialize(rels)
-        content_types = etree.fromstring(source.read("[Content_Types].xml"))
+        content_types = etree.fromstring(read_zip_part(source, "[Content_Types].xml"))
         if not any(item.get("PartName") == "/word/comments.xml" for item in content_types):
             override = etree.SubElement(content_types, f"{{{CT}}}Override")
             override.set("PartName", "/word/comments.xml")
@@ -185,13 +195,17 @@ def annotate_docx(source_bytes: bytes, findings: list[dict], *, language: str = 
         output = BytesIO()
         with ZipFile(output, "w") as target:
             for member in source.infolist():
-                target.writestr(member, replacements.pop(member.filename, source.read(member.filename)))
+                part = replacements.pop(member.filename, None)
+                if part is None:
+                    part = read_zip_part(source, member.filename, max_bytes=MAX_UNCOMPRESSED_BYTES)
+                target.writestr(member, part)
             for path, content in replacements.items():
                 target.writestr(path, content)
     result = output.getvalue()
     with ZipFile(BytesIO(result)) as verified:
-        verified_xml = etree.fromstring(verified.read("word/document.xml"))
-        verified_comments = etree.fromstring(verified.read("word/comments.xml"))
+        validate_zip_limits(verified)
+        verified_xml = etree.fromstring(read_zip_part(verified, "word/document.xml"))
+        verified_comments = etree.fromstring(read_zip_part(verified, "word/comments.xml"))
         for item in accepted:
             identifier = str(item["comment_id"])
             for tag in ("commentRangeStart", "commentRangeEnd", "commentReference"):

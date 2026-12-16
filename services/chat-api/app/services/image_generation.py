@@ -370,7 +370,7 @@ class ConfiguredImageGenerationService:
             overrides={"size": size, "quality": quality, "output_format": output_format},
         )
         timeout_value = float(timeout_seconds or settings.get("timeout_seconds") or 90.0)
-        async with httpx.AsyncClient(timeout=timeout_value, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=timeout_value, follow_redirects=False) as client:
             resp = await client.post(
                 url,
                 headers={
@@ -498,7 +498,7 @@ class ConfiguredImageGenerationService:
                 parameters[field] = settings[field]
         if size:
             parameters["size"] = size
-        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
             resp = await client.post(
                 endpoint,
                 headers={

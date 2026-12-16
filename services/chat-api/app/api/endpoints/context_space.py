@@ -75,18 +75,18 @@ def _is_legacy_memory_uri(uri: str) -> bool:
 
 
 _TRACE_RING_SIZE = 200
-# trace_id -> (tenant_id, trace). Traces are tenant-scoped: the ring is process
-# wide, so without the tenant guard any authenticated user could read back any
-# other tenant's trace by id (R3 audit, 2026-10-06).
-_TRACE_RING: dict[str, tuple[str, dict[str, Any]]] = {}
+# trace_id -> (tenant_id, user_id, trace). Traces are scoped to the tenant and
+# the resolving user: the ring is process wide, so without both guards an
+# authenticated tenant member could read back another user's trace by id.
+_TRACE_RING: dict[str, tuple[str, str, dict[str, Any]]] = {}
 
 
-def _remember_trace(trace: dict[str, Any], tenant_id: str = "") -> None:
+def _remember_trace(trace: dict[str, Any], tenant_id: str = "", user_id: str = "") -> None:
     """Store a trace for later readback, evicting the oldest when full."""
     trace_id = str(trace.get("trace_id") or "")
     if not trace_id:
         return
-    _TRACE_RING[trace_id] = (tenant_id, trace)
+    _TRACE_RING[trace_id] = (tenant_id, user_id, trace)
     while len(_TRACE_RING) > _TRACE_RING_SIZE:
         oldest = next(iter(_TRACE_RING))
         _TRACE_RING.pop(oldest, None)
@@ -157,7 +157,7 @@ async def resolve_context(
         trace = out.get("trace") or {}
         if trace:
             traces.append(trace)
-            _remember_trace(trace, tenant_id)
+            _remember_trace(trace, tenant_id, viewer.user_id)
         items.append(ResolvedItem(uri=uri, ok=True, resolved=out.get("resolved") or {}))
 
     return ResolveResponse(
@@ -184,9 +184,9 @@ async def get_context_trace(
     tenant_id = viewer.tenant_id
     entry = _TRACE_RING.get(str(trace_id))
     # 404 (not 403) for a foreign trace so its existence is not disclosed.
-    if entry is None or entry[0] != tenant_id:
+    if entry is None or entry[0] != tenant_id or entry[1] != viewer.user_id:
         raise HTTPException(status_code=404, detail="trace not found")
-    return ResolveResponse(code=0, message="ok", data={"trace": entry[1]})
+    return ResolveResponse(code=0, message="ok", data={"trace": entry[2]})
 
 
 __all__ = ["TraceRecord", "router"]

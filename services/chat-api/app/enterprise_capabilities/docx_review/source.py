@@ -11,6 +11,9 @@ from lxml import etree
 
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+MAX_PART_BYTES = 16 * 1024 * 1024
+MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
+MAX_MEMBERS = 4096
 
 
 def qn(local: str) -> str:
@@ -28,9 +31,25 @@ def source_hash(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def validate_zip_limits(package: ZipFile) -> None:
+    infos = package.infolist()
+    if len(infos) > MAX_MEMBERS:
+        raise ValueError("DOCX has too many entries")
+    if sum(info.file_size for info in infos) > MAX_UNCOMPRESSED_BYTES:
+        raise ValueError("DOCX uncompressed size is too large")
+
+
+def read_zip_part(package: ZipFile, name: str, *, max_bytes: int = MAX_PART_BYTES) -> bytes:
+    info = package.getinfo(name)
+    if info.file_size > max_bytes:
+        raise ValueError(f"DOCX part {name} exceeds size limit")
+    return package.read(name)
+
+
 def read_document_xml(content: bytes) -> etree._Element:
     with ZipFile(BytesIO(content)) as package:
-        return etree.fromstring(package.read("word/document.xml"))
+        validate_zip_limits(package)
+        return etree.fromstring(read_zip_part(package, "word/document.xml"))
 
 
 def review_blocks(root: etree._Element) -> list[ReviewBlock]:

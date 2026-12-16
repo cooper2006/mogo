@@ -92,7 +92,7 @@ class ReleasedWorkspace:
                 member_path = Path(member.name)
                 if member_path.is_absolute() or ".." in member_path.parts:
                     raise ValueError(f"unsafe path in rollback source archive: {member.name}")
-            bundle.extractall(root)
+            bundle.extractall(root, filter="data")
         self.path = root / self.relative_path
         if not self.path.is_dir():
             raise ValueError(

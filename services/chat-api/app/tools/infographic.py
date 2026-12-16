@@ -76,7 +76,7 @@ async def generate_infographic_v1(
         "Authorization": f"Bearer {api_key}",
     }
     try:
-        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
             resp = await client.post(endpoint, headers=headers, content=json.dumps(payload, ensure_ascii=False))
             text = resp.text or ""
             if resp.status_code >= 400:

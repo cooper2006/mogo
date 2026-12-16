@@ -23,7 +23,10 @@ async def _public_destination(host: str, port: int) -> tuple[str, int]:
     records = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
     for _, _, _, _, address in records:
         ip = ipaddress.ip_address(address[0])
-        if ip.is_global:
+        if ip.is_global and not (
+            ip.is_multicast or ip.is_reserved or ip.is_private
+            or ip.is_loopback or ip.is_link_local or ip.is_unspecified
+        ):
             return str(ip), port
     raise PermissionError("Destination is not public")
 

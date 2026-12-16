@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from starlette.responses import StreamingResponse
 
+from app.core.http_limits import read_bounded
 from app.api.deps import get_current_admin_user
 from app.api.pagination import PageParams, PageResponse
 from app.api.time_utils import utc_iso
@@ -522,7 +523,7 @@ def _request_preview_conversion(doc: dict[str, Any]) -> str:
     )
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
-            raw = response.read().decode("utf-8")
+            raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
         raise RuntimeError(f"document processing service unavailable: {exc}") from exc
@@ -585,7 +586,7 @@ def _request_document_parse(
     )
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
-            raw = response.read().decode("utf-8")
+            raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
         raise RuntimeError(f"document processing service unavailable: {exc}") from exc
@@ -629,7 +630,7 @@ def _request_document_index(doc: dict[str, Any], config: dict[str, Any]) -> str:
     )
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
-            raw = response.read().decode("utf-8")
+            raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
         raise RuntimeError(f"document processing service unavailable: {exc}") from exc
@@ -662,7 +663,7 @@ def _request_document_vector_delete(doc: dict[str, Any], config: dict[str, Any])
     )
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
-            raw = response.read().decode("utf-8")
+            raw = read_bounded(response).decode("utf-8")
             parsed = json.loads(raw) if raw else {}
     except urllib.error.URLError as exc:
         raise RuntimeError(f"document processing service unavailable: {exc}") from exc
