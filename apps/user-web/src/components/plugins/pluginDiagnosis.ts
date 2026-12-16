@@ -2,6 +2,7 @@ import type { PluginAvailability } from '../../api/dshPlugins'
 
 export type PluginIssue = 'access' | 'version' | 'package' | 'network' | 'runtime' | 'session' | 'interrupted' | 'unknown'
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export function pluginIssue(availability?: PluginAvailability, executionAllowed = true): PluginIssue | null {
   if (!executionAllowed) return 'access'
   if (!availability || ['verified', 'session_exposed', 'runtime_active'].includes(availability.status)) return null

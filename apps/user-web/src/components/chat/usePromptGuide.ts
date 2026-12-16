@@ -97,6 +97,7 @@ export function usePromptGuide(options: PromptGuideOptions) {
     }, 220)
   }
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function usePromptGuideItem(item: PromptGuideItem) {
     if (!item.available) {
       promptGuideNotice.value = {

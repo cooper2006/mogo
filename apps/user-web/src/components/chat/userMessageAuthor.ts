@@ -41,6 +41,7 @@ function initialsFromName(name: string | null): string {
 function safeAvatarUrl(avatarUrl: string | null | undefined): string | null {
   const raw = (avatarUrl ?? '').trim()
   if (!raw) return null
+  // eslint-disable-next-line no-control-regex -- intentional: reject control characters in URLs
   if (/[\u0000-\u0020\u007f]/.test(raw)) return null
   let parsed: URL
   try {

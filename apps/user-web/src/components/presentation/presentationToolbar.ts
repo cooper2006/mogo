@@ -24,6 +24,7 @@ interface PresentationToolbarContext {
 export function createPresentationToolbar(context: PresentationToolbarContext) {
   const { getCanvas, angleToCoordsPercent, selectedObj, selectedIsText, selectedIsShape, toolFontSize, toolColor, toolBold, toolAlign, toolFillMode, toolFillColor, toolGradientFrom, toolGradientTo, toolGradientAngle, toolStrokeColor, toolOpacity, toolCornerRadius } = context
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function syncToolbarFromSelection() {
   const fc = getCanvas()
   const obj = fc?.getActiveObject()

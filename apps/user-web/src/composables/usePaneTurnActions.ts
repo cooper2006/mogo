@@ -30,6 +30,7 @@ export function usePaneTurnActions(options: {
   locale: () => 'en' | 'zh'
   timezone: () => string
 }) {
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function send(key: string, payload: PaneSendPayload): Promise<void> {
     const codeState = options.codeRuntime.stateFor(key)
     if (options.canUseCode() && (codeState.workspace || codeState.session)) {

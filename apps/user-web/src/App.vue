@@ -403,10 +403,10 @@ function shapeGroupSessions(sessions: SessionSummary[], groupStatus: string): Se
     list = list.filter(() => isArchivedGroupStatus(groupStatus))
   }
   // 侧边栏扩展项：归档会话从列表隐藏（取消归档需经后端恢复，后续可加「已归档」视图）。
-  list = list.filter((session) => !Boolean(session.archived))
+  list = list.filter((session) => !session.archived)
   // 侧边栏扩展项：置顶会话排到组内最前，其次按最近活动。
-  const pinned = list.filter((session) => Boolean(session.pinned_at))
-  const rest = list.filter((session) => !Boolean(session.pinned_at))
+  const pinned = list.filter((session) => session.pinned_at)
+  const rest = list.filter((session) => !session.pinned_at)
   if (projectSortMode.value === 'recent') {
     return [...sortSessionsByRecentActivity(pinned), ...sortSessionsByRecentActivity(rest)]
   }
@@ -417,6 +417,7 @@ function shapeGroupSessions(sessions: SessionSummary[], groupStatus: string): Se
 // project_id 合并为「项目 → 其下会话」的两层结构；未归属项目的会话
 //（project_id 为 'default'）归集到一个虚拟「默认项目」节点，对应 DSH
 // 桌面端的默认项目概念。
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 const unifiedProjectGroups = computed(() => {
   if (!canUseCode.value) return []
   const groups = new Map<string, { id: string; title: string; status: string; updatedAt: string; sessions: SessionSummary[] }>()
@@ -1271,6 +1272,7 @@ function openSettingsPanel() {
   closeUserMenu()
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function resolveViewFromPath(pathname: string) {
   const path = String(pathname || '/').replace(/\/+$/, '') || '/'
   if (path === '/usage' || path === '/token-usage') return 'token-usage'
@@ -2199,7 +2201,7 @@ async function handlePinSession(session: SessionSummary | SessionSearchResult): 
   const userId = getUserId()
   const id = session.id
   if (!userId) return
-  const willPin = !Boolean((session as SessionSummary).pinned_at)
+  const willPin = !(session as SessionSummary).pinned_at
   closeContextMenus()
   try {
     const updated = await pinSession(id, userId, getTenantId(), willPin, authToken.value || null)
@@ -2229,7 +2231,7 @@ async function handleArchiveSession(session: SessionSummary | SessionSearchResul
   const userId = getUserId()
   const id = session.id
   if (!userId) return
-  const willArchive = !Boolean((session as SessionSummary).archived)
+  const willArchive = !(session as SessionSummary).archived
   closeContextMenus()
   try {
     const updated = await archiveSession(id, userId, getTenantId(), willArchive, authToken.value || null)

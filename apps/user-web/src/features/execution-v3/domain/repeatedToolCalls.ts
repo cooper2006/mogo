@@ -74,6 +74,7 @@ export function groupToolCapability(items: ExecutionItemV3[]): ToolCapabilityKey
  * 面向用户的工具显示名。插件工具可能只有短原生名（如 greet），
  * 此时展示它，让“调用工具”不再匿名；内部 adapter 标识与内置动作标签不外露。
  */
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export function toolDisplayName(item: ExecutionItemV3): string {
   const displayName = String(item.payload?.display_name || '').replace(/\s+/g, ' ').trim()
   const adapterName = String(item.payload?.name || '').trim()

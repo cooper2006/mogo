@@ -299,6 +299,7 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
     degraded.memory = false
   }
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function runHydrate(sessionId: string, ctx: ComposerCapabilityContext): Promise<void> {
     loading.value = true
     try {

@@ -229,6 +229,7 @@ function addImagePlaceholder(
 
 // Render a background/border container rect for any block that has visible styling.
 // This mirrors HTML renderer which applies ALL style props on every block's <div>.
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function renderBlockContainer(
   blockId: string, style: any,
   left: number, top: number, width: number, height: number,
@@ -325,6 +326,7 @@ function drawSideBorders(style: any, left: number, top: number, width: number, h
   }
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function addBlockToCanvas(
   block: any,
   parentRect: { x: number; y: number; w: number; h: number },

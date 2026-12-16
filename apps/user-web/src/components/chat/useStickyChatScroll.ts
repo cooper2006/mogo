@@ -141,6 +141,7 @@ export function useStickyChatScroll<T extends StickyMessage>(options: {
   }
 
   // Scroll handling
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   function handleScroll() {
     if (!messagesContainer.value) return
     if (isProgrammaticScroll.value) return

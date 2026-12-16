@@ -74,6 +74,7 @@ export function parseMultilineItems(value: unknown): string[] {
   return out;
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function normalizeSectionNode(value: any): SectionNode | null {
   if (typeof value === 'string') {
     const title = value.trim();

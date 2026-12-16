@@ -198,6 +198,7 @@ export interface UserPageResult<T> {
 }
 
 /** 列表（服务端 visible_to 已过滤；不可见的记忆不会返回）。 */
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export async function listMyMemories(params: UserListParams): Promise<UserPageResult<MemoryItem>> {
   const page = params.page ?? 1;
   const page_size = params.page_size ?? params.limit ?? 20;

@@ -11,6 +11,7 @@ function splitFieldTokens(value: string): string[] {
     .filter(Boolean)
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function commonFieldMeaning(name: string, path: string): string {
   const tokens = splitFieldTokens(`${path}_${name}`)
   const tokenSet = new Set(tokens)

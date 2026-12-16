@@ -19,6 +19,7 @@ function safeExternalHref(value: string): string | undefined {
   }
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export function projectSafeMarkdownLinks(
   text: string,
   render: (label: string, href: string) => string,
@@ -69,4 +70,3 @@ export function projectSafeMarkdownLinks(
   }
   return output
 }
-

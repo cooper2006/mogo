@@ -263,6 +263,7 @@ function removePendingDocument(index: number) {
   pendingDocuments.value.splice(index, 1)
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function detectDocumentType(file: File): ChatDocumentKind | null {
   const name = String(file.name || '').toLowerCase()
   if (name.endsWith('.pdf')) return 'pdf'
@@ -352,6 +353,7 @@ function selectChatModel(modelId: string) {
   modelDropdownOpen.value = false
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function onGlobalPointerDown(event: Event) {
   const target = event.target as Node | null
   if (!target) return

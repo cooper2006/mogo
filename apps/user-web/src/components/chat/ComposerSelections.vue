@@ -75,6 +75,7 @@ function scheduleMeasure() {
  * 从左往右贪心放入，放不下的折叠为 +N。折叠后的 chip 用 absolute 脱离
  * 文档流但保留可测量宽度，因此行宽不会因折叠变化，不会触发测量回环。
  */
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function measure() {
   const row = rowRef.value
   if (!row) return

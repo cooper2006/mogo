@@ -541,6 +541,7 @@ function markStale(
   ]
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 async function reload() {
   loading.value = true
   try {

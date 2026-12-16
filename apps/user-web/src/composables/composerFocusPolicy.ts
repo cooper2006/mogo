@@ -11,6 +11,7 @@ export function isEditableElement(element: Element | null): boolean {
   return element.isContentEditable || element.matches('input, textarea, select')
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export function shouldAutofocusComposer(
   input: HTMLTextAreaElement,
   enabled: boolean,

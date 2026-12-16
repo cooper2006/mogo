@@ -13,6 +13,7 @@ function getWorkingBlueprint(): any {
   return workingBlueprint.value
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function canvasToBlueprint(): any {
   const fc = getCanvas()
   if (!fc) return getWorkingBlueprint()

@@ -22,6 +22,7 @@ function onPluginMessage(event: MessageEvent) {
   if (event.origin !== new URL(props.url).origin) return
   if (event.data?.type !== 'movo:plugin-open-session') return
   const sessionId = event.data.sessionId
+  // eslint-disable-next-line no-control-regex -- intentional: reject control characters in session ids
   if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 256 || /[\u0000-\u001f\u007f]/.test(sessionId)) return
   emit('openSession', sessionId)
 }

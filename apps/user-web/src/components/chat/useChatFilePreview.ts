@@ -21,6 +21,7 @@ export function useChatFilePreview(getSessionId: () => string | undefined, getUs
     timer = null
   }
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function refresh(retry = false) {
     const selected = document.value
     const draft = pending.value

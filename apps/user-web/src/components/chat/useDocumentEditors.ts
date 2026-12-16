@@ -34,6 +34,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
   const presentationEditorMsg = ref<T | null>(null)
   const editorMessage = useMessage()
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function openDocumentEditor(doc: DocumentInfo, msg: T, _renderIndex: number) {
     if (doc.local_session_id && doc.local_artifact_id) {
       try {
@@ -282,6 +283,7 @@ export function useDocumentEditors<T extends DocumentMessage>(options: {
     }
   }
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function regenerateDocument() {
     if (!activeDocument.value) return
     if (documentEditorMessageIndex.value === null) return

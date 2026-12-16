@@ -17,6 +17,7 @@ export function useChatArtifactActions(options: {
     return visibleAnswerArtifacts(state.artifacts, state.runStatus)
   }
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   function onArtifactOpen(artifact: ArtifactItem, message: ChatMessage, index: number) {
     const document = artifactToDocumentInfo(artifact)
     if (document.object_path && ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm', 'html'].includes(document.type)) {

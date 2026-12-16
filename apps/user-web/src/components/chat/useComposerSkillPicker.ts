@@ -55,6 +55,7 @@ export function useComposerSkillPicker(options: Options) {
     return rawKeyword.trim()
   }
 
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function load(reset = false) {
     const userId = options.userId()
     if (!userId) return

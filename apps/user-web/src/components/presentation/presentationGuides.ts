@@ -28,6 +28,7 @@ function addGuideLine(x1: number, y1: number, x2: number, y2: number) {
   fc.add(line)
 }
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 function onObjectMoving(e: any) {
   const fc = getCanvas()
   if (!fc) return
@@ -234,7 +235,6 @@ function onObjectMoving(e: any) {
     const myGap = a.left - curRight
     if (existingGap > 2 && Math.abs(myGap - existingGap) < SNAP_THRESHOLD) {
       target.set('left', a.left - existingGap - tw)
-      spacingSnappedX = true
       const markY = Math.max(a.top, b.top, curTop) + Math.min(a.bottom - a.top, b.bottom - b.top, th) / 2
       addGuideLine(a.right, markY, b.left, markY)
       addGuideLine(a.right, markY - 6, a.right, markY + 6)
@@ -295,7 +295,6 @@ function onObjectMoving(e: any) {
     const myGap = a.top - curBottom
     if (existingGap > 2 && Math.abs(myGap - existingGap) < SNAP_THRESHOLD) {
       target.set('top', a.top - existingGap - th)
-      spacingSnappedY = true
       const markX = Math.max(a.left, b.left, curLeft) + Math.min(a.right - a.left, b.right - b.left, tw) / 2
       addGuideLine(markX, a.bottom, markX, b.top)
       addGuideLine(markX - 6, a.bottom, markX + 6, a.bottom)

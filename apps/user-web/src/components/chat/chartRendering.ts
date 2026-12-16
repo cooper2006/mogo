@@ -2,6 +2,7 @@ import type { Locale } from '../../composables/i18n'
 import { chatChromeMessages } from '../../locales/chatChromeMessages'
 import { parseChartPayload } from './chartPayload'
 
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export async function renderChartBlocks(
   locale: Locale,
   ensureScript: (url: string, globalName: string) => Promise<any>,

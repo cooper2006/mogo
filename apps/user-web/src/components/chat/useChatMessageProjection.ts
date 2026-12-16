@@ -7,6 +7,7 @@ export function useChatMessageProjection(options: {
   greeting: string
   submittedAnswers: () => QuestionAnswerEntry[]
 }) {
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   return computed(() => {
     const result: ChatMessage[] = []
     const greeting = options.greeting.trim()

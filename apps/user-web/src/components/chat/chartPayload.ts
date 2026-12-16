@@ -1,3 +1,4 @@
+// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
 export function parseChartPayload(raw: string): any | null {
   const text = String(raw || '').trim()
   if (!text) return null

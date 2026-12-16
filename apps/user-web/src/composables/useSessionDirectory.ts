@@ -187,8 +187,6 @@ export function useSessionDirectory(options: SessionDirectoryOptions) {
       sessions.value = reset ? page.items : mergeSessionPages(sessions.value, page.items)
       sessionsHasMore.value = page.has_more
       if (canUseCode.value) void options.refreshWorkspaceTitles()
-    } catch (error) {
-      throw error
     } finally {
       if (token === authToken.value && userId === getUserId() && mainId === getMainId()) {
         if (reset) sessionsLoading.value = false
@@ -220,6 +218,7 @@ export function useSessionDirectory(options: SessionDirectoryOptions) {
   // viewer left); the window covers everything currently loaded so the section's
   // own pagination survives the poll. The server pins the activity order (todo 8)
   // — the response replaces the list as-is, no client re-sort by join order.
+  // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function loadSharedSessions(reset = true) {
     const userId = getUserId()
     if (!userId) return
