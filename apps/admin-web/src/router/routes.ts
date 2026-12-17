@@ -345,6 +345,24 @@ export const appRoutes: RouteRecordRaw[] = [
           },
         ],
       },
+      // 深链兼容：技能 / 工具 / 连接器三个子页在 /assets 的 children 里用绝对路径
+      // 注册到根层级（/skills、/tools、/connectors），/assets/skills 等本身无匹配，
+      // 手输 URL / 书签 / 外链会落到空壳。这里补重定向到实际注册的绝对路径。
+      {
+        path: '/assets/skills',
+        redirect: '/skills',
+        meta: { hideInMenu: true },
+      },
+      {
+        path: '/assets/tools',
+        redirect: '/tools',
+        meta: { hideInMenu: true },
+      },
+      {
+        path: '/assets/connectors',
+        redirect: '/connectors',
+        meta: { hideInMenu: true },
+      },
       // 037: 门户上架 / 审批已并入「资产中心」二级菜单，旧路径保留重定向（书签兼容）
       {
         path: '/portal/listings',
