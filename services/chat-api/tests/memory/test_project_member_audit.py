@@ -87,11 +87,22 @@ class _FakeProjects:
             snap["member_user_ids"] = list(snap["member_user_ids"])
         return snap
 
+    def _id_matches(self, wanted) -> bool:
+        """Mirror Mongo's `_id` match, including the `$in` scope patch_project uses.
+
+        049/017: patch_project looks up by both the external workspace id and the
+        sharded physical doc id via `{"_id": {"$in": [...]}}`; seed docs keep the
+        bare `_id`, so the fake must honor that operator instead of plain equality.
+        """
+        if isinstance(wanted, dict) and "$in" in wanted:
+            return self._doc.get("_id") in wanted["$in"]
+        return self._doc.get("_id") == wanted
+
     async def find_one(self, scope: dict, projection=None) -> dict | None:
         if self._doc is None:
             return None
         if (
-            self._doc.get("_id") == scope.get("_id")
+            self._id_matches(scope.get("_id"))
             and self._doc.get("tenant_id") == scope.get("tenant_id")
         ):
             return self._snapshot()
@@ -101,7 +112,7 @@ class _FakeProjects:
         self.update_calls.append((scope, update))
         if self.force_matched_zero or self._doc is None:
             return _UpdateResult(0)
-        if self._doc.get("_id") == scope.get("_id"):
+        if self._id_matches(scope.get("_id")):
             self._doc.update(update.get("$set", {}))
             return _UpdateResult(1)
         return _UpdateResult(0)

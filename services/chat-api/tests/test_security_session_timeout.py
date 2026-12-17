@@ -147,9 +147,39 @@ def test_epoch_seconds_handles_chat_api_datetimes() -> None:
 # ---------------------------------------------------------------------------
 
 
+class FakeCursor:
+    """Async cursor stub exposing the to_list(length) API used by services."""
+
+    def __init__(self, docs: list[dict]) -> None:
+        self.docs = docs
+
+    async def to_list(self, length: int | None = None) -> list[dict]:
+        # pymongo treats length 0/None as "no limit".
+        if not length:
+            return list(self.docs)
+        return [dict(doc) for doc in self.docs[:length]]
+
+
 class FakeCollection:
     def __init__(self, docs: list[dict]) -> None:
         self.docs = docs
+
+    def find(self, query: dict, projection=None) -> FakeCursor:
+        # Minimal find stub for callers using find(...).to_list(...), e.g.
+        # _selectable_tenant_ids. Supports $in; other values use plain
+        # equality, mirroring find_one above. An empty tenants collection
+        # leaves every tenant grandfathered in, as production expects.
+        def matches(doc: dict) -> bool:
+            for key, expected in (query or {}).items():
+                value = doc.get(key)
+                if isinstance(expected, dict) and "$in" in expected:
+                    if value not in expected["$in"]:
+                        return False
+                elif value != expected:
+                    return False
+            return True
+
+        return FakeCursor([dict(doc) for doc in self.docs if matches(doc)])
 
     async def find_one(self, query: dict, projection=None) -> dict | None:
         for doc in self.docs:

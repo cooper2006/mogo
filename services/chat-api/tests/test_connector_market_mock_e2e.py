@@ -72,6 +72,11 @@ def mock_upstream(monkeypatch: pytest.MonkeyPatch) -> tuple[str, int]:
     """
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    # SEC-20261214-05 hardens outbound policy to block loopback/private targets.
+    # Enable the dev-only escape hatch so this local mock remains reachable; the
+    # production default stays deny-private (no production code is relaxed here).
+    monkeypatch.setenv("MOGO_ALLOW_PRIVATE_OUTBOUND", "1")
+    monkeypatch.delenv("APP_ENV", raising=False)
     _MockHandler.seen = []
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

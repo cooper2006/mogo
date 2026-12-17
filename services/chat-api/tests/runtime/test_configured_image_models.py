@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from app.api.endpoints import models as model_endpoints
+from app.api.principal import ApiPrincipal
 from app.infrastructure.request_context import reset_request_context, set_request_context
 from app.services.image_generation import ConfiguredImageGenerationService
 from app.llm.configured_models import ModelConfigError
@@ -49,7 +50,10 @@ def test_available_models_supports_capability_filter(monkeypatch):
     monkeypatch.setattr(model_endpoints, "list_model_options", _fake_list_model_options)
     monkeypatch.setattr(model_endpoints, "list_chat_model_options", _fake_list_chat_model_options)
 
-    result = asyncio.run(model_endpoints.available_models(tenant_id="tenant_a", capability="image_generation"))
+    principal = ApiPrincipal(kind="admin_service", tenant_id="tenant_a")
+    result = asyncio.run(model_endpoints.available_models(
+        tenant_id="tenant_a", capability="image_generation", principal=principal
+    ))
 
     assert result == {"code": 0, "data": [{"id": "img_a"}]}
 
@@ -99,7 +103,8 @@ def test_image_model_test_uses_configured_image_model(monkeypatch):
         tenant_id="tenant_b",
         size="1536x864",
     )
-    result = asyncio.run(model_endpoints.image_model_test("img_model_2", payload))
+    principal = ApiPrincipal(kind="admin_service", tenant_id="tenant_b")
+    result = asyncio.run(model_endpoints.image_model_test("img_model_2", payload, principal=principal))
 
     assert result["code"] == 0
     assert result["data"]["success"] is True

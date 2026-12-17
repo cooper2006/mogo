@@ -46,7 +46,7 @@ def _install_fake_resolver(
         if error is not None:
             raise error
         return resolved if resolved is not None else {
-            "session": {"_id": "s1"},
+            "session": {"_id": "s1", "tenant_id": "t1"},
             "user": {"_id": "u1", "tenant_id": "t1"},
             "tenant_id": "t1",
             "org_id": "",

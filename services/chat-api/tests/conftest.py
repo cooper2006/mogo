@@ -13,6 +13,10 @@ os.environ.setdefault("TZ", "Asia/Shanghai")
 os.environ.setdefault("LANG", "en_US.UTF-8")
 os.environ.setdefault("LC_ALL", "en_US.UTF-8")
 
+# Remember whether a real database was configured before the test fallback is
+# applied, so real_mongo_db still skips when no database was configured.
+_TEST_MONGODB_URI_CONFIGURED = bool(os.environ.get("MONGODB_URI", "").strip())
+
 # The session-versioning / hooks / resilience tests exercise pure logic and only
 # import Mongo-backed modules (or the DSH runtime package) for their constants. On
 # interpreters where the pinned ``motor==2.5.1`` cannot be imported (e.g. Python
@@ -111,6 +115,27 @@ def _reset_db_state():
 
 
 @pytest.fixture(autouse=True)
+def _fake_empty_mongo_uri_for_pure_logic(monkeypatch):
+    """Give pure-logic tests a loopback Mongo URI in-process, not via env.
+
+    Several tests pass ``get_db()`` as an argument even when storage is stubbed,
+    so an empty ``settings.MONGODB_URI`` makes motor raise
+    ConfigurationError("Empty host") at client construction. Patch the settings
+    object rather than ``os.environ``: the Node Runtime Host is spawned as a
+    subprocess and would inherit an env override, turning its fast startup into
+    a 45s timeout in the real-host e2e tests.
+    """
+    if _TEST_MONGODB_URI_CONFIGURED:
+        return
+
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(
+        get_settings(), "MONGODB_URI", "mongodb://127.0.0.1:27017", raising=False
+    )
+
+
+@pytest.fixture(autouse=True)
 def _panwei_backend_stub(monkeypatch):
     """（迁移适配）PanWeiDB 模式下隔离 db 门面缓存，并给「不连真库」的单测提供
     惰性池替身。
@@ -204,7 +229,7 @@ def real_mongo_db():
     from uuid import uuid4
 
     uri = os.environ.get("MONGODB_URI", "").strip()
-    if not uri:
+    if not _TEST_MONGODB_URI_CONFIGURED:
         pytest.skip("MONGODB_URI 未配置：跳过需要真实 MongoDB 的用例")
 
     from motor.motor_asyncio import AsyncIOMotorClient
