@@ -78,3 +78,30 @@ def test_personal_plugin_actions_require_execution(monkeypatch) -> None:
         asyncio.run(dsh_plugins.upload_plugin("personal", _File(), principal))
     assert error.value.status_code == 403
     assert len(calls) == 3
+
+
+def test_payload_limit_cached_receive_waits_for_disconnect() -> None:
+    """Regression: replaying http.request forever spins StreamingResponse.listen_for_disconnect at 100% CPU."""
+    receive_calls = 0
+
+    async def receive():
+        nonlocal receive_calls
+        receive_calls += 1
+        if receive_calls == 1:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.disconnect"}
+
+    seen: list[str] = []
+
+    async def app(scope, receive, send):
+        seen.append((await receive())["type"])
+        seen.append((await receive())["type"])
+
+    async def send(message):
+        pass
+
+    middleware = PayloadLimitMiddleware(app)
+    scope = {"type": "http", "method": "GET", "path": "/stream", "headers": []}
+    asyncio.run(middleware(scope, receive, send))
+    assert seen == ["http.request", "http.disconnect"]
+    assert receive_calls == 2

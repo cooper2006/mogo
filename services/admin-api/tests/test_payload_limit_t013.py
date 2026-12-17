@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -43,6 +44,33 @@ def _make_app() -> FastAPI:
 
     app.add_middleware(PayloadLimitMiddleware, limits=LIMITS)
     return app
+
+
+def test_cached_receive_waits_for_disconnect() -> None:
+    """Regression: replaying http.request forever spins StreamingResponse.listen_for_disconnect at 100% CPU."""
+    receive_calls = 0
+
+    async def receive():
+        nonlocal receive_calls
+        receive_calls += 1
+        if receive_calls == 1:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.disconnect"}
+
+    seen: list[str] = []
+
+    async def app(scope, receive, send):
+        seen.append((await receive())["type"])
+        seen.append((await receive())["type"])
+
+    async def send(message):
+        pass
+
+    middleware = PayloadLimitMiddleware(app, limits=LIMITS)
+    scope = {"type": "http", "method": "GET", "path": "/stream", "headers": []}
+    asyncio.run(middleware(scope, receive, send))
+    assert seen == ["http.request", "http.disconnect"]
+    assert receive_calls == 2
 
 
 @pytest.fixture()

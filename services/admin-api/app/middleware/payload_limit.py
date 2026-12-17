@@ -116,8 +116,22 @@ class PayloadLimitMiddleware:
         # 以缓存流转发下游，下游仍能读到完整 body。
         payload = bytes(body)
 
+        body_sent = False
+
         async def cached_receive() -> dict[str, Any]:
-            return {"type": "http.request", "body": payload, "more_body": False}
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {"type": "http.request", "body": payload, "more_body": False}
+            # The buffered body is consumed. StreamingResponse.listen_for_disconnect()
+            # loops on receive() until http.disconnect; replaying http.request here
+            # spins the event loop at 100% CPU. Wait for the real client disconnect
+            # instead, matching Starlette's wrapped_receive semantics. Normalize any
+            # unexpected message to http.disconnect as a safeguard.
+            message = await receive()
+            if message["type"] != "http.disconnect":
+                return {"type": "http.disconnect"}
+            return message
 
         await self.app(scope, cached_receive, send)
 
