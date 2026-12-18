@@ -6,6 +6,17 @@ image.
 
 ## Unreleased
 
+## v0.2.13 - 2026-12-18
+
+### Fixed
+
+- **SSE 对话流 100% CPU 死循环根治**：`PayloadLimitMiddleware.cached_receive` 原无条件立即重放缓存的 `http.request`、从不返回 `http.disconnect`，使 Starlette `StreamingResponse.listen_for_disconnect` 的 `while True: await receive()` 陷入纯 CPU 忙循环、饿死事件循环（仅 SSE 对话流触发，普通 JSON 响应不受影响）。改为消费完缓存 body 后透传 `receive()` 阻塞等待真实客户端断连，非 disconnect 消息归一为 `http.disconnect`；chat-api 与 admin-api 同缺陷一并修复，并新增两条断连等待回归测试锁定语义（`d49fa0ac`）。
+- **admin-web 三条深链路由重定向**：`/assets/skills`、`/assets/tools`、`/assets/connectors` 原写成带前导斜杠的绝对路径，导致深链 / 书签打开时呈现空壳；改为重定向到菜单实际使用的 `/skills`、`/tools`、`/connectors`，并沉淀双端复测记录（`2524b5f6`）。
+
+### Changed
+
+- **DSH 内核升级**：升级到 `0.3.0-rc.3` 列车（`59b09ff0`）。
+
 ## v0.2.12 - 2026-12-08
 
 ### Added
