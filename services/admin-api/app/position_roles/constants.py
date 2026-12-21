@@ -7,7 +7,7 @@ AGENT_CAPABILITY_KEYS = (
 )
 
 FULL_ACCESS_ROLE_KEY = "full_access_admin"
-FULL_ACCESS_ROLE_NAME = "全能力管理员"
+FULL_ACCESS_ROLE_NAME = "全能力 AI 助手"
 
 POSITION_ROLE_COLLECTION = "position_roles"
 USER_ROLE_COLLECTION = "end_user_position_roles"

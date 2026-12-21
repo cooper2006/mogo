@@ -69,7 +69,7 @@ class PositionRoleService:
     async def update_role(self, tenant_id: str, role_id: str, payload: dict[str, Any], actor: str) -> dict[str, Any]:
         existing = await self._role(tenant_id, role_id)
         if existing.get("system_key") == FULL_ACCESS_ROLE_KEY:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="全能力管理员由系统维护，不能修改")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="全能力 AI 助手由系统维护，不能修改")
         patch = self._document(tenant_id, payload)
         await self._ensure_unique_name(tenant_id, patch["name"], exclude_role_id=role_id)
         await self.validate_resource_ids(tenant_id, patch["tool_ids"], patch["skill_ids"])
@@ -100,7 +100,7 @@ class PositionRoleService:
     async def set_status(self, tenant_id: str, role_id: str, enabled: bool, actor: str) -> None:
         existing = await self._role(tenant_id, role_id)
         if existing.get("system_key") == FULL_ACCESS_ROLE_KEY and not enabled:
-            raise HTTPException(status_code=409, detail="全能力管理员不能停用")
+            raise HTTPException(status_code=409, detail="全能力 AI 助手不能停用")
         await self.db[POSITION_ROLE_COLLECTION].update_one(
             {"_id": role_id, "tenant_id": tenant_id}, {"$set": {"status": "active" if enabled else "disabled", "updated_at": utcnow()}}
         )

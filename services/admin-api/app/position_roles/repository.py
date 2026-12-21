@@ -58,11 +58,11 @@ class PositionRoleRepository:
                 "$setOnInsert": {
                     "_id": role_id,
                     "tenant_id": tenant_id,
-                    "name": FULL_ACCESS_ROLE_NAME,
                     "description": "系统保障角色，自动拥有企业全部 Agent 能力、工具与 Skill。",
                     "created_at": now,
                 },
                 "$set": {
+                    "name": FULL_ACCESS_ROLE_NAME,
                     "status": "active",
                     "protected": True,
                     "capabilities": {key: True for key in AGENT_CAPABILITY_KEYS},
