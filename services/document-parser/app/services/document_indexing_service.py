@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from app.core.db import get_db
@@ -10,6 +11,7 @@ from app.services.embedding_provider import embed_texts
 from app.services.vector_store import get_vector_store
 
 CHUNK_COLLECTION = "knowledge_document_chunks"
+logger = logging.getLogger(__name__)
 
 
 def run_document_index(job_id: str, request: IndexDocumentJobRequest) -> None:
@@ -58,17 +60,26 @@ def run_document_index(job_id: str, request: IndexDocumentJobRequest) -> None:
         "vectorStoreType": "weaviate",
         "collectionName": vector_store.collection,
     }
-    post_callback(
-        request.callback.url,
-        request.callback.token,
-        {
-            "jobId": job_id,
-            "status": "succeeded",
-            **result,
-            "error": "",
-        },
-    )
+    # Persist the local terminal state before notifying admin-api; a callback
+    # transport failure must not trigger a non-idempotent duplicate delivery.
     mark_job_succeeded(job_id, result)
+    try:
+        post_callback(
+            request.callback.url,
+            request.callback.token,
+            {
+                "jobId": job_id,
+                "status": "succeeded",
+                **result,
+                "error": "",
+            },
+        )
+    except Exception:
+        logger.warning(
+            "success callback failed after job succeeded",
+            extra={"jobId": job_id},
+            exc_info=True,
+        )
 
 
 def post_index_failure_callback(job_id: str, request: IndexDocumentJobRequest, message: str) -> None:

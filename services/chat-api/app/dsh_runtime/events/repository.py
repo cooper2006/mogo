@@ -212,3 +212,21 @@ class KernelEventRepository:
 
     async def all_for_message(self, message_id: str, *, tenant_id: str, user_id: str) -> list[dict[str, Any]]:
         return await self.list_for_message(message_id, tenant_id=tenant_id, user_id=user_id, after_cursor=0)
+
+    async def reserve_stream_ordinals(self, message_id: str, span: int = 1) -> list[int]:
+        """Reserve durable per-message stream ordinals for a late kernel row.
+
+        Used by the failure path after a turn channel has been closed: the
+        row still needs ordinals drawn from the same durable sequence as the
+        persisted projections. At that point the channel is gone and no other
+        writer targets the message, so reading the current head and advancing
+        is safe. The max-plus-one rule mirrors terminal_projection.
+        """
+        width = max(1, int(span))
+        cursor = self._projections.find(
+            {"message_id": message_id}, {"_id": 0, "stream_seq": 1}
+        ).sort("stream_seq", -1).limit(1)
+        head = 0
+        async for row in cursor:
+            head = int(row.get("stream_seq") or 0)
+        return list(range(head + 1, head + 1 + width))

@@ -62,7 +62,14 @@ def build_bulk_write(operations: Sequence[Mapping[str, Any]]) -> List[Dict[str, 
     requests: List[Dict[str, Any]] = []
     for op in operations or ():
         kind = op.get("op")
-        if kind == BULK_INSERT:
+        if kind == BULK_UPSERT:
+            requests.append({
+                "op": "update",
+                "filter": op["filter"],
+                "update": op["update"],
+                "upsert": bool(op.get("upsert", True)),
+            })
+        elif kind == BULK_INSERT:
             requests.append({"op": "insert", "doc": op["doc"]})
         elif kind == BULK_UPDATE:
             req: Dict[str, Any] = {"op": "update", "filter": op["filter"], "update": op["update"]}

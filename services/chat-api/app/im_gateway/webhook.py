@@ -20,6 +20,9 @@ REPLAY_WINDOW_SECONDS = 300  # 5 minutes
 # bound, a flood of signed requests with unique nonces grows _seen forever.
 MAX_NONCE_ENTRIES = 10000
 
+# Key prefix for the shared (Redis) nonce store used by SharedNonceCache.
+REDIS_NONCE_KEY_PREFIX = "mogo:im:webhook:nonce:"
+
 
 class WebhookSignatureError(PermissionError):
     """Raised when a webhook signature is missing, malformed, or invalid."""
@@ -91,3 +94,78 @@ class NonceCache:
 
     def __len__(self) -> int:
         return len(self._seen)
+
+
+@dataclass
+class SharedNonceCache:
+    """Replay-protection nonce store shared across chat-api replicas.
+
+    Uses a Redis SET key value NX EX window so a webhook replayed against a
+    different worker is still rejected. Falls back to the in-process
+    NonceCache when Redis is not configured or unreachable (single-instance
+    semantics, same degradation contract as ProjectIdResolver).
+
+    Keys are derived from the nonce only and carry a TTL equal to the replay
+    window, so the Redis keyspace stays bounded by the window and never grows
+    without bound.
+    """
+
+    window_seconds: int = REPLAY_WINDOW_SECONDS
+    redis_url: str = ""
+    key_prefix: str = REDIS_NONCE_KEY_PREFIX
+    _memory: "NonceCache | None" = field(default=None, repr=False)
+    _redis: "object | None" = field(default=None, repr=False)
+
+    @property
+    def backend(self) -> str:
+        return "redis" if self._redis is not None else "memory"
+
+    def _connect(self) -> None:
+        if self._redis is not None or not self.redis_url:
+            return
+        try:
+            import redis as _redis_mod
+
+            client = _redis_mod.Redis.from_url(
+                self.redis_url,
+                socket_timeout=2,
+                socket_connect_timeout=2,
+                health_check_interval=30,
+            )
+            client.ping()
+            self._redis = client
+        except Exception:
+            self._redis = None
+
+    def _memory_cache(self) -> "NonceCache":
+        if self._memory is None:
+            self._memory = NonceCache(window_seconds=self.window_seconds)
+        return self._memory
+
+    def check_and_store(self, nonce: str, *, now: int | None = None) -> bool:
+        """Record nonce; returns False when it is a replay.
+
+        Mirrors NonceCache semantics; raises WebhookSignatureError on an
+        empty nonce so the caller can answer 401 consistently.
+        """
+        if not nonce:
+            raise WebhookSignatureError("missing nonce")
+        self._connect()
+        if self._redis is not None:
+            try:
+                key = f"{self.key_prefix}{nonce}"
+                # SET NX EX is atomic: only the first replica to see the nonce
+                # wins, every later arrival sees False.
+                return bool(
+                    self._redis.set(
+                        key,
+                        int(now if now is not None else time.time()),
+                        nx=True,
+                        ex=max(1, int(self.window_seconds)),
+                    )
+                )
+            except Exception:
+                # Redis went away mid-request: degrade to the in-process cache
+                # rather than turning replay protection into an outage.
+                self._redis = None
+        return self._memory_cache().check_and_store(nonce, now=now)

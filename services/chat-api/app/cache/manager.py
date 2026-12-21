@@ -175,7 +175,7 @@ class CacheManager:
                 self._misses += 1
                 return default
             self._hits += 1
-            return payload.get("value", default)
+            return payload.get("v", default)
         # memory 降级
         entry = self._memory.get(full)
         if entry is None or entry.expired:

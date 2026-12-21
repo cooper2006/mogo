@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import tempfile
 from pathlib import Path
 
@@ -9,6 +10,9 @@ from app.integrations.converters.libreoffice import convert_office_to_pdf
 from app.integrations.storage import get_storage_adapter
 from app.repositories.job_repository import mark_job_succeeded, update_job_progress
 from app.services.bounded_copy import write_bounded
+
+
+logger = logging.getLogger(__name__)
 
 
 def run_preview_conversion(job_id: str, request: PreviewConvertJobRequest) -> None:
@@ -32,18 +36,27 @@ def run_preview_conversion(job_id: str, request: PreviewConvertJobRequest) -> No
         "previewMimeType": request.target.mimeType or "application/pdf",
     }
     update_job_progress(job_id, 90)
-    post_callback(
-        request.callback.url,
-        request.callback.token,
-        {
-            "jobId": job_id,
-            "status": "succeeded",
-            "previewKey": result["previewKey"],
-            "previewMimeType": result["previewMimeType"],
-            "error": "",
-        },
-    )
+    # Persist the local terminal state before notifying admin-api; a callback
+    # transport failure must not trigger a non-idempotent duplicate delivery.
     mark_job_succeeded(job_id, result)
+    try:
+        post_callback(
+            request.callback.url,
+            request.callback.token,
+            {
+                "jobId": job_id,
+                "status": "succeeded",
+                "previewKey": result["previewKey"],
+                "previewMimeType": result["previewMimeType"],
+                "error": "",
+            },
+        )
+    except Exception:
+        logger.warning(
+            "success callback failed after job succeeded",
+            extra={"jobId": job_id},
+            exc_info=True,
+        )
 
 
 def post_preview_failure_callback(job_id: str, request: PreviewConvertJobRequest, error: str) -> None:

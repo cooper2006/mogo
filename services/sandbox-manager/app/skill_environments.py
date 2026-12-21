@@ -99,7 +99,16 @@ class SkillEnvironments:
             return image
         self.start(digest)
         with self.lock:
-            future = self.pending[image]
+            # Another caller may have finished the build between the image
+            # check above and start(); start() then returns early without
+            # registering a future, so a plain pending[image] would KeyError.
+            future = self.pending.get(image)
+        if future is None:
+            if self.engine.image_id(image):
+                return image
+            raise DependencyPreparationError(
+                "Skill dependency preparation is unavailable; retry shortly"
+            )
         try:
             return future.result(timeout=timeout)
         except TimeoutError as exc:

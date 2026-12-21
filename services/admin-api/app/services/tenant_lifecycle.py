@@ -87,12 +87,21 @@ def _status(tenant: dict[str, Any]) -> str:
     return str(tenant.get("status") or "active")
 
 
-async def _set_tenant_fields(tenant_id: str, fields: dict[str, Any], unset: dict[str, Any] | None = None) -> None:
+async def _set_tenant_fields(
+    tenant_id: str,
+    fields: dict[str, Any],
+    unset: dict[str, Any] | None = None,
+    *,
+    filter: dict[str, Any] | None = None,
+) -> None:
     db = get_db()
     update: dict[str, Any] = {"$set": {**fields, "updated_at": _utcnow()}}
     if unset:
         update["$unset"] = unset
-    await db[TENANT_COLLECTION].update_one({"_id": tenant_id}, update)
+    query = {"_id": tenant_id}
+    if filter:
+        query.update(filter)
+    await db[TENANT_COLLECTION].update_one(query, update)
 
 
 async def _set_quota_state(tenant: dict[str, Any], state: str) -> None:
@@ -128,10 +137,36 @@ async def archive_tenant(tenant_id: str, *, actor: str, reason: str = "") -> dic
 
     archived_at = _utcnow()
     archive_reason = reason.strip() or "platform-archive"
-    await _set_tenant_fields(
-        str(tenant["_id"]),
-        {"status": "archived", "archived_at": archived_at, "archive_reason": archive_reason},
+    # CAS the archive: require the tenant to still be active/disabled. A purge
+    # that claims the tenant (status -> purged, purge_lock -> active) between the
+    # read above and this update makes matched_count == 0, so we abort instead
+    # of resurrecting a deleted tenant into archived with stale quota state.
+    db = get_db()
+    claimed = await db[TENANT_COLLECTION].update_one(
+        {
+            "_id": tenant["_id"],
+            "status": {"$in": ["active", "disabled"]},
+            "purge_lock": {"$ne": "active"},
+        },
+        {
+            "$set": {
+                "status": "archived",
+                "archived_at": archived_at,
+                "archive_reason": archive_reason,
+                "updated_at": _utcnow(),
+            },
+        },
     )
+    # Real pymongo returns UpdateResult.matched_count (0 when the CAS filter
+    # matched nothing); lightweight in-memory test doubles return None and have
+    # already applied the update, so only reject when the driver explicitly
+    # reports zero matches. This keeps the guard effective in production
+    # without depending on the test double's return shape.
+    if getattr(claimed, "matched_count", None) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tenant state changed during archive (purge may have started)",
+        )
     await _set_quota_state(tenant, "disabled")
     await _record_audit(normalized, actor, "archive", normalized, "success", {"reason": archive_reason})
     logger.info("archived tenant %s by %s", normalized, actor)

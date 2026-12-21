@@ -250,6 +250,9 @@ class ModelGatewayService:
         }
         if project_id:
             output_spec["project_id"] = project_id
+        # One gateway call = one llm_request_id; stream_guard's empty-stream retry reuses it
+        # so the token_usage dispatcher settles it once instead of double-charging.
+        output_spec["llm_request_id"] = id(request)
         return await get_llm_client_by_model_id(
             model_instance_id,
             tenant_id=tenant_id,

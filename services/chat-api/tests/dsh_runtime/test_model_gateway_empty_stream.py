@@ -99,3 +99,54 @@ def test_provider_error_after_text_does_not_retry():
     events = asyncio.run(_events(client))
     assert client.calls == 1
     assert [event["type"] for event in events] == ["text-delta", "error"]
+
+
+def test_empty_retry_reuses_single_llm_request_id(monkeypatch) -> None:
+    """Retry of an empty stream must bill under one llm_request_id, not two."""
+    from unittest.mock import patch
+
+    from app.infrastructure import runtime_services
+    from app.llm.instrumented_client import InstrumentedLLMClient
+
+    submitted: list = []
+
+    async def fake_submit(record):
+        submitted.append(record)
+        return True
+
+    monkeypatch.setattr(runtime_services.token_usage_dispatcher, "submit", fake_submit)
+
+    inner = SequenceClient([[], [_chunk("answer")]])
+    inner.consume_invocation_record = lambda: None  # type: ignore[attr-defined]
+
+    async def create_client(_model_instance_id, **kwargs):
+        return InstrumentedLLMClient(
+            inner,
+            model_name="test-model",
+            model_id="model-a",
+            output_spec=kwargs.get("output_spec", {}),
+        )
+
+    request = ModelGatewayRequest(
+        profileVersion="profile-a", modelInstanceId="model-a",
+        provider="askai-model-gateway", model="test-model",
+        messages=[{"role": "user", "content": "test"}],
+    )
+    claims = ModelGatewayClaims(
+        tenant_id="tenant-a", user_id="user-a", profile_version="profile-a",
+        model_instance_id="model-a", issued_at=1, expires_at=2,
+    )
+    with patch(
+        "app.dsh_runtime.model_gateway.service.get_llm_client_by_model_id",
+        side_effect=create_client,
+    ):
+        async def run():
+            stream = await ModelGatewayService().stream(request, claims)
+            return [event async for event in stream]
+
+        events = asyncio.run(run())
+
+    assert events[0]["text"] == "answer"
+    assert inner.calls == 2
+    assert len(submitted) == 2
+    assert submitted[0].request_id == submitted[1].request_id

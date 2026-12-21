@@ -603,6 +603,8 @@ async function reload() {
     overview.value = nextOverview;
     users.value = nextUsers;
     syncForms();
+  } catch (error) {
+    message.error((error as Error)?.message || t('加载额度数据失败，请重试'));
   } finally {
     loading.value = false;
   }

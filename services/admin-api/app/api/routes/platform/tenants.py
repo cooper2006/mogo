@@ -186,7 +186,7 @@ async def reset_tenant_admin_password(
     # 4 类中至少 3 类）。原实现只校验 6 位长度，明显弱于规格基线。
     verdict = validate_password_policy(new_password)
     if verdict.is_rejected:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=verdict.public_message())
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=verdict.public_message)
 
     # 022 FR-13（T021）：管理员代重置口令 → 首次登录强制改密（5h 兜底过期）
     db = get_db()

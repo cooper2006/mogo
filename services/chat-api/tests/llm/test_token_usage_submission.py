@@ -81,3 +81,65 @@ async def test_astream_awaits_usage_submission() -> None:
             pass
 
     assert len(submitted) == 1, "stream usage was never submitted"
+
+
+@pytest.mark.asyncio
+async def test_stream_cancellation_marks_record_cancelled() -> None:
+    """取消是 BaseException：不得被记为 completed。"""
+    submitted: list[TokenUsageRecord] = []
+
+    async def fake_submit(record: TokenUsageRecord) -> bool:
+        submitted.append(record)
+        return True
+
+    class _CancelledInner(_Inner):
+        async def astream(self, messages, **kwargs):
+            if False:
+                yield _response()
+            raise asyncio.CancelledError()
+
+    client = InstrumentedLLMClient(
+        _CancelledInner(), model_name="m", model_id="m1",
+        output_spec={"tenant_id": "t1", "user_id": "u1"},
+    )
+    with patch(
+        "app.infrastructure.runtime_services.token_usage_dispatcher.submit",
+        new=fake_submit,
+    ):
+        with pytest.raises(asyncio.CancelledError):
+            async for _ in client.astream([]):
+                pass
+
+    assert len(submitted) == 1
+    assert submitted[0].status == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_explicit_llm_request_id_is_reused_and_not_forwarded() -> None:
+    """显式 llm_request_id 复用为记录主键，且不下发给 provider。"""
+    submitted: list[TokenUsageRecord] = []
+    seen_kwargs: list[dict] = []
+
+    async def fake_submit(record: TokenUsageRecord) -> bool:
+        submitted.append(record)
+        return True
+
+    class _KwInner(_Inner):
+        async def astream(self, messages, **kwargs):
+            seen_kwargs.append(dict(kwargs))
+            yield _response()
+
+    client = InstrumentedLLMClient(
+        _KwInner(), model_name="m", model_id="m1",
+        output_spec={"tenant_id": "t1", "user_id": "u1"},
+    )
+    with patch(
+        "app.infrastructure.runtime_services.token_usage_dispatcher.submit",
+        new=fake_submit,
+    ):
+        async for _ in client.astream([], llm_request_id="stable-abc"):
+            pass
+
+    assert len(submitted) == 1
+    assert submitted[0].request_id == "llm_stable-abc"
+    assert "llm_request_id" not in seen_kwargs[0]

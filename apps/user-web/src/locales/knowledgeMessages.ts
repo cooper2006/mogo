@@ -97,6 +97,7 @@ export const knowledgeMessages = {
   'knowledge.allow_reshare': { zh: '允许再次分享', en: 'Allow resharing' },
   'knowledge.revoke': { zh: '取消权限', en: 'Revoke access' },
   'knowledge.no_grants': { zh: '尚未分享给其他员工', en: 'Not shared with other employees' },
+  'knowledge.load_grants_failed': { zh: '加载授权列表失败，请稍后重试', en: 'Failed to load the access list. Please try again later.' },
   'knowledge.revoke_single': { zh: '只取消此人的权限', en: 'Revoke this employee only' },
   'knowledge.revoke_cascade': { zh: '同时取消其分享出去的权限', en: 'Also revoke access they reshared' },
   'knowledge.permission_updated': { zh: '分享权限已更新', en: 'Sharing permission updated' },

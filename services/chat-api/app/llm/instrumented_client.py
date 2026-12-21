@@ -48,9 +48,30 @@ class InstrumentedLLMClient(BaseLLMClient):
         self._node_id = str(node_id or "")
         self._output_spec = output_spec if isinstance(output_spec, dict) else {}
 
+    def _request_id_for(self, output_spec: Dict[str, Any], method: str, kwargs: Dict[str, Any]) -> str:
+        explicit = str(
+            kwargs.get("llm_request_id")
+            or kwargs.get("request_id")
+            or output_spec.get("llm_request_id")
+            or output_spec.get("request_id")
+            or ""
+        ).strip()
+        if explicit:
+            return "llm_%s" % explicit
+        return "llm_%s" % uuid.uuid4().hex[:20]
+
+    @staticmethod
+    def _downstream_kwargs(kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        # llm_request_id is instrumentation-only metadata; never forward it to providers.
+        if "llm_request_id" not in kwargs:
+            return kwargs
+        return {k: v for k, v in kwargs.items() if k != "llm_request_id"}
+
     async def ainvoke(self, messages: List[Message], **kwargs) -> LLMResponse:
         started_at = _now_ms()
         call_output_spec = self._resolved_output_spec()
+        request_id = self._request_id_for(call_output_spec, "ainvoke", kwargs)
+        kwargs = self._downstream_kwargs(kwargs)
         status = "completed"
         response: LLMResponse | None = None
         error_text = ""
@@ -61,8 +82,8 @@ class InstrumentedLLMClient(BaseLLMClient):
                     on_retry=self._on_retry,
                 )
             return response
-        except Exception as exc:
-            status = "failed"
+        except BaseException as exc:
+            status = "cancelled" if type(exc).__name__ == "CancelledError" else "failed"
             error_text = str(exc)
             raise
         finally:
@@ -77,11 +98,14 @@ class InstrumentedLLMClient(BaseLLMClient):
                 error_text=error_text,
                 structured_output=None,
                 output_spec=call_output_spec,
+                request_id=request_id,
             )
 
     async def astream(self, messages: List[Message], **kwargs) -> AsyncGenerator[LLMResponse, None]:
         started_at = _now_ms()
         call_output_spec = self._resolved_output_spec()
+        request_id = self._request_id_for(call_output_spec, "astream", kwargs)
+        kwargs = self._downstream_kwargs(kwargs)
         status = "completed"
         final_response: LLMResponse | None = None
         error_text = ""
@@ -91,8 +115,9 @@ class InstrumentedLLMClient(BaseLLMClient):
                     if chunk.usage or chunk.raw_response:
                         final_response = chunk
                     yield chunk
-        except Exception as exc:
-            status = "failed"
+        except BaseException as exc:
+            # CancelledError is a BaseException: it must not be recorded as "completed".
+            status = "cancelled" if type(exc).__name__ == "CancelledError" else "failed"
             error_text = str(exc)
             raise
         finally:
@@ -107,6 +132,7 @@ class InstrumentedLLMClient(BaseLLMClient):
                 error_text=error_text,
                 structured_output=None,
                 output_spec=call_output_spec,
+                request_id=request_id,
             )
 
     async def ainvoke_structured(
@@ -117,6 +143,8 @@ class InstrumentedLLMClient(BaseLLMClient):
     ) -> BaseModel:
         started_at = _now_ms()
         call_output_spec = self._resolved_output_spec()
+        request_id = self._request_id_for(call_output_spec, "ainvoke_structured", kwargs)
+        kwargs = self._downstream_kwargs(kwargs)
         status = "completed"
         data: BaseModel | None = None
         error_text = ""
@@ -143,6 +171,7 @@ class InstrumentedLLMClient(BaseLLMClient):
                 error_text=error_text,
                 structured_output=data.model_dump() if data is not None and hasattr(data, "model_dump") else None,
                 output_spec=call_output_spec,
+                request_id=request_id,
             )
 
     def _on_retry(self, attempt: int, error: BaseException) -> None:
@@ -174,6 +203,7 @@ class InstrumentedLLMClient(BaseLLMClient):
         error_text: str,
         structured_output: Dict[str, Any] | None,
         output_spec: Dict[str, Any],
+        request_id: str | None = None,
     ) -> None:
         try:
             provider_meta = self._inner.consume_invocation_record() or {}
@@ -191,7 +221,9 @@ class InstrumentedLLMClient(BaseLLMClient):
             if status != "completed" and error_text:
                 response_payload = {"error": error_text}
             raw_response = response.raw_response if response is not None else None
-            user_request_id = str(output_spec.get("message_id") or output_spec.get("request_id") or "").strip()
+            # request_id is reserved for the stable LLM-level id (explicit or per attempt);
+            # user_request_id comes from the caller's message/request ids only.
+            user_request_id = str(output_spec.get("message_id") or output_spec.get("user_request_id") or "").strip()
             # 007 T018/T019: estimated cost = token count x unit price (008 MODEL_PRICES, same table).
             from app.llm.resilience.pricing import estimate_cost
 
@@ -209,7 +241,7 @@ class InstrumentedLLMClient(BaseLLMClient):
                 if provider_meta.get(key) is not None
             }
             record = TokenUsageRecord(
-                request_id="llm_%s" % uuid.uuid4().hex[:20],
+                request_id=request_id or ("llm_%s" % uuid.uuid4().hex[:20]),
                 user_request_id=user_request_id,
                 tenant_id=resolve_tenant_id(output_spec.get("tenant_id") or output_spec.get("tenantId")),
                 user_id=coerce_user_id(output_spec.get("user_id")),

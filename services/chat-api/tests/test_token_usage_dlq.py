@@ -298,3 +298,84 @@ async def test_reconcile_replays_reservation_settlement(fake_db) -> None:
     inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
     assert len(inc_calls) == 1
     assert inc_calls[0][1]["$inc"] == {"used_points": -30, "reserved_points": -80}
+
+@pytest.mark.asyncio
+async def test_dlq_append_keeps_full_record_snapshot(fake_db) -> None:
+    """DLQ 必须保存完整 TokenUsageRecord 快照（session/明细字段不丢失）。"""
+    record = TokenUsageRecord(
+        request_id="r-full",
+        tenant_id="t1",
+        user_id="u1",
+        session_id="s-full",
+        trace_id="tr-full",
+        stage="chat",
+        model_name="gpt-5.2",
+        prompt_tokens=11,
+        completion_tokens=22,
+        total_tokens=33,
+        request_payload={"quota_reserved_tokens": 40, "messages": [{"role": "user"}]},
+    )
+    d = TokenUsageDispatcher()
+    await d._try_dlq_append(record, "queue_full")
+    doc = fake_db.token_usage_dlq.docs[0]
+    assert doc["session_id"] == "s-full"
+    assert doc["prompt_tokens"] == 11
+    assert doc["completion_tokens"] == 22
+    assert doc["request_payload"]["messages"] == [{"role": "user"}]
+    assert doc["billing_status"] == "pending"
+
+
+@pytest.mark.asyncio
+async def test_run_settlement_failure_goes_to_dlq(fake_db, monkeypatch) -> None:
+    """结算异常：日志已落库但账未结时写 DLQ 等对账，不因漏账永久丢失。"""
+    async def failing_settle(*args, **kwargs):
+        raise RuntimeError("settlement boom")
+
+    monkeypatch.setattr(dispatcher.TokenUsageDispatcher, "_settle_billing", staticmethod(failing_settle))
+
+    class _NoPush:
+        async def push(self, record):
+            from app.token_usage.models import TokenUsagePushResult
+
+            return TokenUsagePushResult(enabled=False, pushed=False)
+
+    d = TokenUsageDispatcher()
+    d._push_service = _NoPush()
+    d._queue = asyncio.Queue()
+    d._queue.put_nowait(_make_record("r-pay"))
+    d._running = True
+    task = asyncio.create_task(d._run())
+    await asyncio.sleep(0.05)
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+    assert len(fake_db.token_usage_logs.docs) == 1
+    assert len(fake_db.token_usage_dlq.docs) == 1
+    assert fake_db.token_usage_dlq.docs[0]["request_id"] == "r-pay"
+    assert fake_db.token_usage_dlq.docs[0]["billing_status"] == "pending"
+    assert fake_db.token_usage_dlq.docs[0]["reason"].startswith("billing_error")
+
+
+@pytest.mark.asyncio
+async def test_reconcile_settles_pending_billing_once(fake_db) -> None:
+    """billing_status=pending 的记录重放时补结算一次，并置 settled。"""
+    fake_db.token_usage_dlq.docs.append(
+        {
+            "request_id": "r-pending",
+            "tenant_id": "t1",
+            "total_tokens": 50,
+            "quota_reserved_tokens": 80,
+            "processed": False,
+            "billing_status": "pending",
+        }
+    )
+    await _reconcile_token_usage()
+    assert len(fake_db.token_usage_logs.docs) == 1
+    assert fake_db.token_usage_dlq.docs[0]["processed"] is True
+    assert fake_db.token_usage_dlq.docs[0]["billing_status"] == "settled"
+    inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
+    assert len(inc_calls) == 1
+    assert inc_calls[0][1]["$inc"] == {"used_points": -30, "reserved_points": -80}

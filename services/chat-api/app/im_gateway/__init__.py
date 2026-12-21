@@ -21,6 +21,7 @@ from .bindings import BindingError, ImSessionBinding, SessionBindingRegistry
 from .router import ChannelRouter, RoutingError
 from .webhook import (
     REPLAY_WINDOW_SECONDS,
+    SharedNonceCache,
     NonceCache,
     WebhookSignatureError,
     sign_payload,
@@ -41,6 +42,7 @@ __all__ = [
     "verify_signature",
     "WebhookSignatureError",
     "REPLAY_WINDOW_SECONDS",
+    "SharedNonceCache",
     "ChannelRouter",
     "RoutingError",
 ]

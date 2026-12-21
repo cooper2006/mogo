@@ -295,15 +295,11 @@ if not settings.knowledge_oss_access_key_secret:
     settings.knowledge_oss_access_key_secret = os.getenv("OSS_ACCESS_KEY_SECRET", "") or _read_env_file_value("OSS_ACCESS_KEY_SECRET")
 
 # QF-433~441: validate JWT secret at startup — reject empty or short secrets in production.
-import secrets as _secrets_mod
-
+# Production/staging/test must fail fast on a missing or short secret: an
+# auto-generated secret drifts on every restart and breaks admin SSO token
+# verification (chat-api signs with the configured ASKAI_ADMIN_JWT_SECRET).
 if not settings.jwt_secret or len(settings.jwt_secret) < 32:
-    if settings.app_env == "production":
-        # Auto-generate a secure secret if none is configured in production.
-        logger.warning("JWT secret is missing or too short; generating a secure one")
-        settings.jwt_secret = _secrets_mod.token_urlsafe(64)
-        logger.warning("Use a persistent JWT_SECRET in production to avoid invalidating sessions on restart")
-    elif settings.app_env in ("local", "development"):
+    if settings.app_env in ("local", "development"):
         # Single-developer convenience only. A predictable secret is acceptable on
         # a developer's own machine but MUST NOT be used in shared/staging or
         # production, where it would allow forging admin tokens.

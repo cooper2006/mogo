@@ -35,6 +35,11 @@ function resolveAuthRedirect(to: RouteLocationNormalized, authStore: AuthStore):
   if (!authStore.isAuthenticated) return to.meta.platformOnly ? '/platform/login' : '/login';
   // Platform console pages are only reachable with a ``__platform__`` identity.
   if (to.meta.platformOnly && !isPlatformAdmin) return '/dashboard';
+  // System-operator pages (e.g. offline package management) additionally require
+  // the system_admin account group; the backend enforces the same rule per call.
+  if (to.meta.systemOperatorOnly && authStore.profile?.groupCode !== 'system_admin') {
+    return '/dashboard';
+  }
   // The platform admin only gets the platform console: tenant business routes are rejected
   // for the reserved identifier. ``/profile`` stays reachable for account self-service.
   if (isPlatformAdmin && !to.meta.platformOnly && !to.path.startsWith('/profile')) {

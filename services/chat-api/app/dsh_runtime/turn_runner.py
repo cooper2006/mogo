@@ -362,6 +362,18 @@ class DshTurnRunner:
             )
             return durable
 
+    async def _advance_consumed_cursor(
+        self, binding: dict[str, Any], message_id: str, cursor: int
+    ) -> None:
+        """Persist the advanced native cursor when stale events were skipped.
+
+        advance_cursor uses a $max update, so advancing never regresses the
+        durable cursor even if several turns finish out of order.
+        """
+        await self._bindings.advance_cursor(
+            str(binding["binding_id"]), int(cursor)
+        )
+
     async def _publish_kernel(
         self,
         message_id: str,

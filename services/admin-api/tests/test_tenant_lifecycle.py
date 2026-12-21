@@ -7,6 +7,7 @@ implements the handful of operations ``tenant_lifecycle`` performs.
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -23,6 +24,9 @@ def _matches(doc: dict, flt: dict | None) -> bool:
         if isinstance(value, dict) and "$ne" in value:
             # Match pymongo's $ne semantics (used by the purge-lock CAS guard).
             if actual == value["$ne"]:
+                return False
+        elif isinstance(value, dict) and "$in" in value:
+            if actual not in value["$in"]:
                 return False
         elif actual != value:
             return False
@@ -111,6 +115,39 @@ def test_archive_sets_status_and_disables_config(monkeypatch) -> None:
     # decisions 3/13/18: in-tenant config flips to disabled so every check short-circuits
     assert mem["organizations"].docs[0]["status"] == "disabled"
     assert mem["org_quota_policies"].docs[0]["status"] == "disabled"
+
+
+def test_archive_aborts_when_tenant_state_changed_concurrently(monkeypatch) -> None:
+    """CAS: if a purge claims the tenant between the read and the update, archive must abort."""
+    mem = _Mem()
+    _seed(mem)
+    _patch(monkeypatch, mem)
+
+    captured: list[dict] = []
+
+    class _RacingTenantsCol(_MemCol):
+        async def update_one(self, flt, update, upsert=False):
+            if "$in" in flt.get("status", {}):
+                # Simulate a purge that claimed the tenant right after the
+                # initial read; the archive CAS filter must then miss.
+                captured.append(dict(flt))
+                mem["tenants"].docs[0]["status"] = "purged"
+                mem["tenants"].docs[0]["purge_lock"] = "active"
+                return SimpleNamespace(matched_count=0, acknowledged=True)
+            return await super().update_one(flt, update, upsert)
+
+    racing = _RacingTenantsCol()
+    racing.docs = mem["tenants"].docs
+    mem.collections["tenants"] = racing
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(tenant_lifecycle.archive_tenant(mem["tenants"].docs[0]["tenant_id"], actor="platform", reason="churn"))
+
+    assert exc.value.status_code == 409
+    # The racing purge state must not be overwritten.
+    assert mem["tenants"].docs[0]["status"] == "purged"
+    assert mem["tenants"].docs[0]["purge_lock"] == "active"
+    assert captured and captured[0]["status"] == {"$in": ["active", "disabled"]}
 
 
 def test_archive_twice_is_conflict(monkeypatch) -> None:

@@ -155,6 +155,7 @@ class ResilienceMiddleware:
             entered = True
 
         key = ""
+        acquired = False
         try:
             if self.rate_limiter is not None:
                 headers = self._scope_headers(scope)
@@ -170,9 +171,10 @@ class ResilienceMiddleware:
                         scope=scope,
                     )
                     return
+                acquired = True
             await self.app(scope, receive, send)
         finally:
-            if self.rate_limiter is not None and key:
+            if acquired:
                 self.rate_limiter.release(key)
             if entered:
                 self.backpressure.leave()

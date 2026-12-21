@@ -202,6 +202,49 @@ def test_nonce_cache_rejects_empty_nonce() -> None:
         NonceCache().check_and_store("", now=1000)
 
 
+def test_shared_nonce_cache_memory_fallback_rejects_replay() -> None:
+    from app.im_gateway.webhook import SharedNonceCache
+
+    cache = SharedNonceCache()
+    assert cache.backend == "memory"
+    assert cache.check_and_store("n1", now=1000) is True
+    assert cache.check_and_store("n1", now=1000) is False
+    # beyond the window the nonce is forgotten again
+    assert cache.check_and_store("n1", now=1000 + REPLAY_WINDOW_SECONDS + 1) is True
+
+
+def test_shared_nonce_cache_uses_redis_set_nx_ex(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.im_gateway.webhook import SharedNonceCache
+
+    calls: list[tuple] = []
+
+    class _FakeRedis:
+        def ping(self):
+            return True
+
+        def set(self, key, value, nx=False, ex=None):
+            calls.append((key, value, nx, ex))
+            return len(calls) == 1  # first arrival wins, replay loses
+
+    class _FakeRedisModule:
+        class Redis:
+            @staticmethod
+            def from_url(url, **kwargs):
+                return _FakeRedis()
+
+    import sys
+    import types
+
+    monkeypatch.setitem(sys.modules, "redis", types.SimpleNamespace(Redis=_FakeRedisModule.Redis))
+
+    cache = SharedNonceCache(redis_url="redis://example.invalid:6379/0", window_seconds=120)
+    assert cache.check_and_store("n1", now=1000) is True
+    assert cache.check_and_store("n1", now=1000) is False
+    assert cache.backend == "redis"
+    assert calls[0] == ("mogo:im:webhook:nonce:n1", 1000, True, 120)
+    assert calls[1] == ("mogo:im:webhook:nonce:n1", 1000, True, 120)
+
+
 # --- router (T010) -----------------------------------------------------------
 
 def test_router_registers_and_routes_feishu() -> None:

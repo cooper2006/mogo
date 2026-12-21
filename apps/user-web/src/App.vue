@@ -1366,7 +1366,9 @@ async function switchToTenant(tenantId: string): Promise<string | null> {
     billingSummaryLoaded.value = false
     void loadBillingSummary()
     startLocalSession()
-    await loadSessions(true)
+    // 会话列表加载失败不应把已完成的切换回滚成半切换状态，也不应冒出未处理的
+    // promise rejection：保留 token 切换语义，列表留待后续刷新补齐。
+    await loadSessions(true).catch(() => {})
     return result.token
   } finally {
     switchingTenant.value = false

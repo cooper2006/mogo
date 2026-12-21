@@ -26,10 +26,32 @@ document.documentElement.style.colorScheme = startsDark ? 'dark' : 'light'
 const vitalsReportUrl = (import.meta.env.VITE_VITALS_REPORT_URL as string | undefined)?.trim()
 if (vitalsReportUrl) initVitals({ reportUrl: vitalsReportUrl })
 
+// Chunk load failures (stale deploy / cache miss) must not leave a silent white page.
+function mountFallbackOnChunkError(): void {
+    const container = document.getElementById('app')
+    if (!container) return
+    container.innerHTML = ''
+    const box = document.createElement('div')
+    box.setAttribute('role', 'alert')
+    box.style.cssText = 'padding:48px 24px;text-align:center;font-size:15px;line-height:1.6'
+    box.textContent = '页面加载失败，请刷新重试'
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.textContent = '刷新页面'
+    retry.style.cssText = 'margin-left:12px;padding:6px 16px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer'
+    retry.addEventListener('click', () => window.location.reload())
+    box.appendChild(retry)
+    container.appendChild(box)
+}
+
 if (isResearch) {
-    void import('./research/ResearchPage.vue').then((m) => createApp(m.default).mount('#app'))
+    void import('./research/ResearchPage.vue')
+        .then((m) => createApp(m.default).mount('#app'))
+        .catch(() => mountFallbackOnChunkError())
 } else if (isPlaza) {
-    void import('./plaza/PlazaPage.vue').then((m) => createApp(m.default).mount('#app'))
+    void import('./plaza/PlazaPage.vue')
+        .then((m) => createApp(m.default).mount('#app'))
+        .catch(() => mountFallbackOnChunkError())
 } else {
     createApp(App).mount('#app')
 }

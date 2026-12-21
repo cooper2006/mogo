@@ -95,17 +95,27 @@ def run_document_parse(job_id: str, request: ParseDocumentJobRequest) -> None:
         "parseQuality": parse_quality,
     }
     update_job_progress(job_id, 90)
-    post_callback(
-        request.callback.url,
-        request.callback.token,
-        {
-            "jobId": job_id,
-            "status": "succeeded",
-            **result,
-            "error": "",
-        },
-    )
+    # Persist the local terminal state before notifying admin-api. A callback
+    # transport failure must not relabel an already-succeeded job as failed or
+    # trigger a retry that duplicates the (non-idempotent) success callback.
     mark_job_succeeded(job_id, result)
+    try:
+        post_callback(
+            request.callback.url,
+            request.callback.token,
+            {
+                "jobId": job_id,
+                "status": "succeeded",
+                **result,
+                "error": "",
+            },
+        )
+    except Exception:
+        logger.warning(
+            "success callback failed after job succeeded",
+            extra={"jobId": job_id},
+            exc_info=True,
+        )
 
 
 def parse_document(

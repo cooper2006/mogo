@@ -101,7 +101,7 @@ class PasswordChangeRequest(BaseModel):
         """
         verdict = validate_password_policy(password)
         if verdict.is_rejected:
-            return verdict.public_message()
+            return verdict.public_message
         return None
 
 
@@ -229,6 +229,9 @@ def _profile_from_user(user: dict[str, Any], tenant_id: str) -> dict[str, object
         "name": _safe_display_name(user),
         "roleName": user.get("role_name") or "组织管理员",
         "orgName": user.get("org_name") or user.get("group_code") or "组织账户",
+        # Account group (e.g. system_admin): the admin-web router uses it to gate
+        # system-operator-only routes such as offline package management.
+        "groupCode": user.get("group_code") or "",
         "username": user.get("username") or "",
         "email": user.get("email") or "",
         "phone": user.get("phone") or "",
@@ -551,6 +554,10 @@ async def exchange_sso_token(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="该账号不存在或已停用",
         )
+    # A ticket may be exchanged after its tenant was archived or a forced
+    # password reset was issued; enforce the same gates as password login.
+    await _assert_tenant_login_allowed(tenant_id)
+    await _assert_password_change_not_required(account)
 
     # 一次性幂等：先用 $setOnInsert 保证票据对应的 session 文档存在，再用
     # exchanged != True 条件原子领取，消除 check-then-act 并发重放窗口。
@@ -1001,6 +1008,13 @@ async def mfa_verify(payload: MfaVerifyRequest, request: Request) -> dict[str, o
     user_doc = await db["admin_accounts"].find_one({"username": username, "tenant_id": tenant_id})
     if not user_doc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
+    # Re-check account/tenant/password-change state at MFA completion time: the
+    # mfaToken is valid for minutes and the account may have been disabled, the
+    # tenant archived, or a forced password reset issued in between.
+    if str(user_doc.get("status") or "") != "active":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin user is disabled")
+    await _assert_tenant_login_allowed(tenant_id)
+    await _assert_password_change_not_required(user_doc)
 
     secret_hash = str(user_doc.get("mfa_secret_hash") or "")
     if not secret_hash:
@@ -1563,6 +1577,21 @@ async def reset_with_recovery(payload: RecoveryResetRequest, request: Request) -
     token_hash = hash_recovery_token(token)
     db = get_db()
 
+    # QF-361: validate expiry/purpose BEFORE consuming the token, so an
+    # expired or wrong-purpose token is never burned on its first use. The
+    # atomic consume below still guards concurrent redemption via used=False.
+    doc = await db[RECOVERY_TOKEN_COLLECTION].find_one({"token_hash": token_hash})
+    if doc is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期或已被使用")
+    expires_at = int(doc.get("expires_at") or 0)
+    if expires_at and int(time.time()) > expires_at:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期")
+    purpose = str(doc.get("purpose") or "")
+    username = str(doc.get("username") or "")
+    if not username or purpose != "password_reset":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token")
+    tenant_id = str(doc.get("tenant_id") or "")
+
     # Atomically consume the token (QF-360: bound to account and purpose).
     now_ts = int(time.time())
     claimed = await db[RECOVERY_TOKEN_COLLECTION].update_one(
@@ -1576,21 +1605,6 @@ async def reset_with_recovery(payload: RecoveryResetRequest, request: Request) -
         _record_login_failure(rate_limit_key)
         # QF-361: token expired or already used.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期或已被使用")
-    doc = await db[RECOVERY_TOKEN_COLLECTION].find_one({"token_hash": token_hash})
-    if doc is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期或已被使用")
-
-    # QF-361: Check expiration.
-    expires_at = int(doc.get("expires_at") or 0)
-    if expires_at and int(time.time()) > expires_at:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="令牌已过期")
-
-    username = str(doc.get("username") or "")
-    tenant_id = str(doc.get("tenant_id") or "")
-    purpose = str(doc.get("purpose") or "")
-
-    if not username or purpose != "password_reset":
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token")
 
     # Validate new password strength.
     from app.api.routes.auth import PasswordChangeRequest

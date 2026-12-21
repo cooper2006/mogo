@@ -205,38 +205,42 @@ class DefaultOpenAIClient(BaseLLMClient):
         provider_tool_fragment_count = 0
         provider_finish_reason = ""
         
-        async for chunk in stream:
-            provider_chunk_count += 1
-            final_payload = chunk.model_dump()
-            if getattr(chunk, "usage", None):
-                usage = {
-                    "prompt_tokens": int(getattr(chunk.usage, "prompt_tokens", 0) or 0),
-                    "completion_tokens": int(getattr(chunk.usage, "completion_tokens", 0) or 0),
-                    "total_tokens": int(getattr(chunk.usage, "total_tokens", 0) or 0),
-                }
-            if chunk.choices and len(chunk.choices) > 0:
-                provider_finish_reason = str(chunk.choices[0].finish_reason or provider_finish_reason)
-                delta = chunk.choices[0].delta
-                if delta.role:
-                    role = Role(delta.role)
-                if delta.content:
-                    msg = Message(role=role, content=delta.content)
-                    yield LLMResponse(message=msg, raw_response=chunk.model_dump())
-                if getattr(delta, "tool_calls", None):
-                    provider_tool_fragment_count += len(delta.tool_calls)
-                    calls = []
-                    for call in delta.tool_calls:
-                        function = getattr(call, "function", None)
-                        calls.append({
-                            "index": int(getattr(call, "index", 0) or 0),
-                            "id": str(getattr(call, "id", "") or ""),
-                            "name": str(getattr(function, "name", "") or ""),
-                            "arguments_delta": str(getattr(function, "arguments", "") or ""),
-                        })
-                    yield LLMResponse(
-                        message=Message(role=role, content="", tool_calls=calls),
-                        raw_response=chunk.model_dump(),
-                    )
+        try:
+            async for chunk in stream:
+                provider_chunk_count += 1
+                final_payload = chunk.model_dump()
+                if getattr(chunk, "usage", None):
+                    usage = {
+                        "prompt_tokens": int(getattr(chunk.usage, "prompt_tokens", 0) or 0),
+                        "completion_tokens": int(getattr(chunk.usage, "completion_tokens", 0) or 0),
+                        "total_tokens": int(getattr(chunk.usage, "total_tokens", 0) or 0),
+                    }
+                if chunk.choices and len(chunk.choices) > 0:
+                    provider_finish_reason = str(chunk.choices[0].finish_reason or provider_finish_reason)
+                    delta = chunk.choices[0].delta
+                    if delta.role:
+                        role = Role(delta.role)
+                    if delta.content:
+                        msg = Message(role=role, content=delta.content)
+                        yield LLMResponse(message=msg, raw_response=chunk.model_dump())
+                    if getattr(delta, "tool_calls", None):
+                        provider_tool_fragment_count += len(delta.tool_calls)
+                        calls = []
+                        for call in delta.tool_calls:
+                            function = getattr(call, "function", None)
+                            calls.append({
+                                "index": int(getattr(call, "index", 0) or 0),
+                                "id": str(getattr(call, "id", "") or ""),
+                                "name": str(getattr(function, "name", "") or ""),
+                                "arguments_delta": str(getattr(function, "arguments", "") or ""),
+                            })
+                        yield LLMResponse(
+                            message=Message(role=role, content="", tool_calls=calls),
+                            raw_response=chunk.model_dump(),
+                        )
+        except BaseException:
+            self._set_last_invocation_meta(usage=usage, response_payload=final_payload)
+            raise
         LOGGER.info(
             "openai_stream_finished model=%s tool_choice=%s offered_tool_count=%d "
             "provider_chunk_count=%d provider_tool_fragment_count=%d finish_reason=%s",

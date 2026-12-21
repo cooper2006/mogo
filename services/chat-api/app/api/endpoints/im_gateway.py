@@ -17,15 +17,31 @@ from app.core.tenant import add_tenant_scope, resolve_tenant_id
 
 from app.im_gateway.bindings import PersistedSessionBindingRegistry
 from app.im_gateway.router import ChannelRouter
-from app.im_gateway.webhook import NonceCache, verify_signature
+from app.im_gateway.webhook import NonceCache, SharedNonceCache, verify_signature
 from app.api.principal import _identity_tenant
 
 router = APIRouter(prefix="/internal/im", tags=["im-gateway-internal"])
 
-# Module-level router with an in-memory nonce cache.
+# Module-level router. The nonce cache is shared across replicas when
+# DSH_KERNEL_REDIS_URL is configured (Redis SET NX EX); otherwise it degrades
+# to the in-process NonceCache (single-instance semantics).
 _router = ChannelRouter()
-_nonce_cache = NonceCache()
 _bindings = PersistedSessionBindingRegistry()
+
+
+def _build_nonce_cache() -> "NonceCache | SharedNonceCache":
+    from app.core.config import get_settings
+
+    try:
+        redis_url = str(getattr(get_settings(), "DSH_KERNEL_REDIS_URL", "") or "")
+    except Exception:
+        redis_url = ""
+    if redis_url:
+        return SharedNonceCache(redis_url=redis_url)
+    return NonceCache()
+
+
+_nonce_cache = _build_nonce_cache()
 
 
 async def _session_owned_by(tenant_id: str, user_id: str, session_id: str) -> bool:

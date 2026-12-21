@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from typing import Any, AsyncGenerator, Dict, List, Type
@@ -707,7 +708,16 @@ class AzureOpenAIClient(BaseLLMClient):
                 )
             self._set_last_invocation_meta(usage=usage, response_payload=final_payload)
             return
+        except asyncio.CancelledError:
+            # Cancellation is not a provider failure: never fall back, but still publish
+            # the partial invocation metadata for usage accounting.
+            try:
+                self._set_last_invocation_meta(usage=usage, response_payload=final_payload)
+            except Exception:
+                pass
+            raise
         except Exception as exc:
+            self._set_last_invocation_meta(usage=usage, response_payload=final_payload)
             self._log_responses_failure(exc, operation="astream", request_summary=request_summary)
             if not self._should_fallback_to_chat(exc):
                 raise
