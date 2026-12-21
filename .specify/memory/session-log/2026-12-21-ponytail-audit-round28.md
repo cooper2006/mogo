@@ -23,3 +23,10 @@
 - node scripts/check_web_i18n_keys.cjs → 通过；check_design_tokens.mjs --strict → error 0，warn 0。
 - vue-tsc --noEmit 两前端 0 error；eslint 改动文件 0 error（仅既有 warning）。
 - make check-web-dist → error 0，skip 0，ok 2（重建 admin-web dist）。
+
+## 追加：动作供应链 SHA 固定（第28轮收尾）
+- 背景：check_action_pinning.py 的 7 个迁移期豁免（docker/build-push-action@v6、docker/setup-buildx-action@v4、docker/login-action@v4、docker/setup-qemu-action@v4、docker/metadata-action@v5、actions/attest-build-provenance@v4、sigstore/cosign-installer@v3）因"环境无法访问 GitHub API 解析 tag→commit"而豁免。
+- 改动：通过 git ls-remote + GitHub API /git/ref/tags 逐仓核验（annotated tag 取 peeled commit）：build-push-action@v6=10e90e3645eae34f1e60eeb005ba3a3d33f178e8、setup-buildx-action@v4=f87e5991a6d7451dcb8d9637bfbc97413f497069、login-action@v4=8aa5831fb8d48d8f76594c7ddde61ae58019f550、setup-qemu-action@v4=99012661954931238ded8c8b007157a8430204e1、metadata-action@v5=c299e40c65443455700f0fdfc63efafe5b349051、attest-build-provenance@v4=4d101475d8b20a2381f78447822ac1eab6504dd8、cosign-installer@v3=398d4b0eeef1380460a10c8013a76f728fb906ac。
+- .github/workflows/container-release.yml（11 处）与 container-promote.yml（2 处）所有 uses 改为 <owner>/<repo>@<full-sha> # vX 形式。
+- scripts/check_action_pinning.py：清空 PINNING_EXCEPTIONS（已全部清偿）；sigstore/cosign-installer 加入 MUST_PIN。
+- 验证：python3 scripts/check_action_pinning.py → 17 个 SHA 固定，51 个 tag 固定，0 个迁移期豁免，0 个未达标（EXIT 0）；两个 workflow yaml.safe_load 解析通过。

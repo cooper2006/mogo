@@ -48,6 +48,7 @@ MUST_PIN: dict[str, str] = {
     "docker/setup-qemu-action": "提供交叉编译平台，影响多架构产物",
     "docker/metadata-action": "决定镜像 tag / label 归属",
     "actions/attest-build-provenance": "签发供应链证明",
+    "sigstore/cosign-installer": "生成在发行产物中使用的签名凭据",
     "aquasecurity/trivy-action": "安全扫描结论决定放行与否",
 }
 
@@ -80,15 +81,7 @@ SELF_HOSTED = ("docker/", "aquasecurity/", "softprops/", "dawidd6/", "pypa/", "g
 # 当前阻塞：仓库环境无法访问 GitHub API 解析 tag → commit 的映射，
 # 需要在有网络的环境运行 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`
 # 拿到 SHA 后再固定。跟踪项见 docs/security/VULNERABILITY_POLICY.md §5。
-PINNING_EXCEPTIONS: dict[str, str] = {
-    "docker/build-push-action@v6": "待解析 v6 → commit SHA；发布路径产物字节",
-    "docker/setup-buildx-action@v4": "待解析 v4 → commit SHA；构建后端",
-    "docker/login-action@v4": "待解析 v4 → commit SHA；持有 GHCR 凭据",
-    "docker/setup-qemu-action@v4": "待解析 v4 → commit SHA；多架构产物",
-    "docker/metadata-action@v5": "待解析 v5 → commit SHA；tag/label 归属",
-    "actions/attest-build-provenance@v4": "待解析 v4 → commit SHA；证明签发",
-    "sigstore/cosign-installer@v3": "待解析 v3 → commit SHA；keyless 签名工具安装",
-}
+PINNING_EXCEPTIONS: dict[str, str] = {}
 
 
 def extract_uses(path: Path) -> list[tuple[int, str]]:
