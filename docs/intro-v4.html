@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>墨攻 · 企业级智能体平台 — 从能力底座到生产就绪</title>
+<style>
+  :root{
+    --brand:#366aff;
+    --brand-deep:#2b4ed4;
+    --brand-soft:#eaf0ff;
+    --brand-glow:rgba(54,106,255,.18);
+    --ink:#1f2740;
+    --ink-2:#4a5570;
+    --ink-3:#7b86a0;
+    --line:#e4e9f2;
+    --bg:#f5f7fb;
+    --card:#ffffff;
+    --p0:#e8584a;
+    --p0-bg:#fdece9;
+    --p1:#2f7de0;
+    --p1-bg:#e8f2ff;
+    --p2:#1f9d6b;
+    --p2-bg:#e6f6ee;
+    --radius:14px;
+    --shadow:0 6px 24px rgba(31,39,64,.06);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:24px}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+    line-height:1.7;font-size:16px;-webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+
+  /* ---------- Layout ---------- */
+  .wrap{display:flex;min-height:100vh}
+  .toc{
+    width:264px;flex:0 0 264px;position:sticky;top:0;height:100vh;overflow-y:auto;
+    background:var(--card);border-right:1px solid var(--line);padding:24px 16px 40px;
+  }
+  .toc-brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .toc-mark{width:30px;height:30px;border-radius:8px;background:var(--brand);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .toc-mark svg{width:18px;height:18px}
+  .toc-name{font-weight:700;font-size:15px;letter-spacing:.3px}
+  .toc-sub{font-size:11px;color:var(--ink-3);margin-top:1px}
+  .toc-group{font-size:11px;letter-spacing:1.2px;color:var(--ink-3);font-weight:700;padding:16px 8px 6px}
+  .toc a{
+    display:flex;gap:9px;align-items:flex-start;padding:7px 8px;border-radius:8px;
+    font-size:13px;color:var(--ink-2);transition:background .15s,color .15s;
+  }
+  .toc a .n{font-family:var(--mono);font-size:11px;color:var(--ink-3);min-width:20px;padding-top:2px}
+  .toc a:hover{background:var(--brand-soft);color:var(--brand-deep)}
+  .toc a.active{background:var(--brand-soft);color:var(--brand-deep);font-weight:600}
+  .toc a.active .n{color:var(--brand)}
+
+  main{flex:1;min-width:0}
+  .container{max-width:1080px;margin:0 auto;padding:0 40px 80px}
+
+  /* ---------- Cover ---------- */
+  .cover{
+    position:relative;overflow:hidden;color:#fff;
+    background:linear-gradient(160deg,var(--brand) 0%,var(--brand-deep) 100%);
+    padding:96px 40px 88px;
+  }
+  .cover::after{
+    content:"";position:absolute;right:-120px;top:-120px;width:520px;height:520px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,.14),transparent 62%);
+  }
+  .cover-inner{max-width:1080px;margin:0 auto;position:relative;z-index:1}
+  .cover .kicker{font-size:13px;letter-spacing:3px;opacity:.85;font-weight:600}
+  .cover h1{font-size:46px;line-height:1.25;margin:20px 0 12px;font-weight:800;letter-spacing:.5px}
+  .cover h2{font-size:22px;font-weight:500;margin:0 0 26px;opacity:.92}
+  .cover .desc{display:inline-block;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 18px;font-size:14px;opacity:.9}
+  .cover .meta{margin-top:42px;font-family:var(--mono);font-size:13px;opacity:.8}
+  .cover .bar{display:flex;gap:8px;margin-top:18px}
+  .cover .bar span{height:4px;width:46px;border-radius:2px;background:rgba(255,255,255,.35)}
+  .cover .bar span:first-child{background:#fff;width:80px}
+
+  /* ---------- Section ---------- */
+  section{padding:56px 0;border-bottom:1px solid var(--line)}
+  section:last-child{border-bottom:none}
+  .s-head{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+  .s-num{
+    font-family:var(--mono);font-size:13px;font-weight:700;color:#fff;background:var(--brand);
+    border-radius:8px;padding:4px 10px;letter-spacing:.5px;
+  }
+  .s-tag{font-size:12px;letter-spacing:1.5px;color:var(--brand);font-weight:700}
+  h3.s-title{font-size:28px;line-height:1.35;margin:6px 0 8px;font-weight:800;letter-spacing:.3px}
+  .s-lede{color:var(--ink-2);font-size:15px;margin:0 0 28px;max-width:820px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:var(--shadow)}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .card h4{margin:0 0 8px;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .card p{margin:0;color:var(--ink-2);font-size:14px}
+  .card ul{margin:8px 0 0;padding-left:18px;color:var(--ink-2);font-size:14px}
+  .card li{margin:4px 0}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--brand);display:inline-block;flex:0 0 auto}
+
+  .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 12px;line-height:1.6}
+  .pill.p0{color:var(--p0);background:var(--p0-bg)}
+  .pill.p1{color:var(--p1);background:var(--p1-bg)}
+  .pill.p2{color:var(--p2);background:var(--p2-bg)}
+  .pill.gray{color:var(--ink-2);background:var(--bg)}
+
+  .kv{display:flex;gap:10px;align-items:baseline;margin:6px 0;font-size:14px}
+  .kv .k{font-family:var(--mono);color:var(--brand);font-weight:700;font-size:13px;white-space:nowrap}
+  .kv .v{color:var(--ink-2)}
+
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:18px 0}
+  .flow .step{
+    flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:14px 12px;text-align:center;font-weight:700;font-size:15px;position:relative;
+  }
+  .flow .step small{display:block;font-weight:400;font-size:12px;color:var(--ink-3);margin-top:4px}
+  .flow .arrow{align-self:center;color:var(--brand);font-weight:800;font-size:18px}
+
+  .numcard{text-align:center;padding:24px 16px}
+  .numcard .big{font-size:34px;font-weight:800;color:var(--brand);line-height:1.1}
+  .numcard .lab{font-size:13px;color:var(--ink-2);margin-top:8px}
+
+  .quote{
+    border-left:4px solid var(--brand);background:var(--brand-soft);border-radius:0 10px 10px 0;
+    padding:16px 20px;margin:20px 0;color:var(--brand-deep);font-size:15px;font-weight:600;
+  }
+  .note{font-size:13px;color:var(--ink-3);margin-top:16px;line-height:1.7}
+
+  .layer{
+    display:grid;grid-template-columns:150px 1fr;gap:0;border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;margin-bottom:12px;background:var(--card);
+  }
+  .layer .lh{
+    background:linear-gradient(135deg,var(--brand),var(--brand-deep));color:#fff;padding:18px;
+    display:flex;flex-direction:column;justify-content:center;
+  }
+  .layer .lh b{font-size:16px}
+  .layer .lh span{font-size:12px;opacity:.85;margin-top:4px}
+  .layer .lb{padding:16px 20px;color:var(--ink-2);font-size:14px}
+  .layer .lb b{color:var(--ink)}
+
+  .timeline{position:relative;padding-left:26px}
+  .timeline::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .timeline .item{position:relative;margin-bottom:20px}
+  .timeline .item::before{content:"";position:absolute;left:-22px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+  .timeline .item b{font-size:15px}
+  .timeline .item p{margin:4px 0 0;color:var(--ink-2);font-size:14px}
+
+  .check{color:var(--p2);font-weight:700}
+  table.mini{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+  table.mini th,table.mini td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  table.mini th{background:var(--brand-soft);color:var(--brand-deep);font-weight:700;width:130px}
+  table.mini td{color:var(--ink-2)}
+
+  .end{text-align:center;padding:70px 20px}
+  .end .mark{width:56px;height:56px;border-radius:14px;background:var(--brand);margin:0 auto 22px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px var(--brand-glow)}
+  .end .mark svg{width:30px;height:30px}
+  .end h3{font-size:30px;margin:0 0 10px;font-weight:800}
+  .end p{color:var(--ink-2);font-size:15px;margin:0}
+  .end .foot{margin-top:30px;font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+
+  .mobile-toc{display:none}
+
+  @media(max-width:900px){
+    .toc{display:none}
+    .container{padding:0 20px 60px}
+    .cover{padding:64px 20px 56px}
+    .cover h1{font-size:32px}
+    .g2,.g3,.g4{grid-template-columns:1fr}
+    .layer{grid-template-columns:1fr}
+    .layer .lh{flex-direction:row;align-items:center;gap:10px;padding:12px 18px}
+    .mobile-toc{
+      display:flex;gap:8px;overflow-x:auto;position:sticky;top:0;z-index:20;
+      background:rgba(255,255,255,.95);backdrop-filter:blur(8px);padding:10px 16px;border-bottom:1px solid var(--line);
+    }
+    .mobile-toc a{white-space:nowrap;font-size:12px;color:var(--brand-deep);background:var(--brand-soft);border-radius:999px;padding:5px 12px;font-weight:600}
+  }
+  @media print{
+    .toc,.mobile-toc{display:none}
+    body{background:#fff;font-size:12px}
+    .cover{padding:40px;background:var(--brand)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    section{page-break-inside:avoid;padding:24px 0}
+    .card,.layer,.flow .step{box-shadow:none}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ Sidebar TOC ============ -->
+  <aside class="toc">
+    <div class="toc-brand">
+      <div class="toc-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h16M4 12h16M4 17h10"/>
+        </svg>
+      </div>
+      <div>
+        <div class="toc-name">墨攻 · 企业智能体</div>
+        <div class="toc-sub">从能力底座到生产就绪</div>
+      </div>
+    </div>
+    <div class="toc-group">定位与现状</div>
+    <a href="#s1"><span class="n">01</span>定位与主线</a>
+    <a href="#s2"><span class="n">02</span>架构总览</a>
+    <a href="#s3"><span class="n">03</span>已有基线</a>
+    <a href="#s4"><span class="n">04</span>已领先边界</a>
+    <div class="toc-group">差距与规约</div>
+    <a href="#s5"><span class="n">05</span>六大补强</a>
+    <a href="#s6"><span class="n">06</span>Spec 清单</a>
+    <div class="toc-group">补强方案</div>
+    <a href="#s7"><span class="n">07</span>P0 治理与风控</a>
+    <a href="#s8"><span class="n">08</span>P0 可靠与可观测</a>
+    <a href="#s9"><span class="n">09</span>P1 可靠执行与交接</a>
+    <a href="#s10"><span class="n">10</span>P2 自进化与生态</a>
+    <div class="toc-group">落地与验证</div>
+    <a href="#s11"><span class="n">11</span>实施路线图</a>
+    <a href="#s12"><span class="n">12</span>落地进展</a>
+    <a href="#s13"><span class="n">13</span>生产部署扩展</a>
+    <div class="toc-group">标杆场景</div>
+    <a href="#s14"><span class="n">14</span>场景验证</a>
+    <a href="#s15"><span class="n">15</span>场景一 · 客户反馈分诊</a>
+    <a href="#s16"><span class="n">16</span>场景二 · 竞品深度调研</a>
+    <a href="#s17"><span class="n">17</span>选型原则</a>
+  </aside>
+
+  <!-- ============ Main ============ -->
+  <main>
+    <nav class="mobile-toc">
+      <a href="#s1">定位</a><a href="#s2">架构</a><a href="#s3">基线</a><a href="#s4">领先边界</a>
+      <a href="#s5">六大补强</a><a href="#s6">Spec 清单</a><a href="#s7">P0 风控</a><a href="#s8">P0 可靠性</a>
+      <a href="#s9">P1 交接</a><a href="#s10">P2 生态</a><a href="#s11">路线图</a><a href="#s12">进展</a>
+      <a href="#s13">部署扩展</a><a href="#s14">场景验证</a><a href="#s15">场景一</a><a href="#s16">场景二</a>
+    </nav>
+
+    <!-- Cover -->
+    <header class="cover" id="cover">
+      <div class="cover-inner">
+        <div class="kicker">ENTERPRISE AGENT PLATFORM</div>
+        <h1>墨攻基于 DSH 的<br/>企业级智能体平台</h1>
+        <h2>从能力底座到生产就绪</h2>
+        <div class="desc">企业级智能体功能补强 · 按 SDD 全流程落地进展</div>
+        <div class="meta">2026-12-21 · v0.2.13</div>
+        <div class="bar"><span></span><span></span><span></span></div>
+      </div>
+    </header>
+
+    <div class="container">
+
+      <!-- S1 -->
+      <section id="s1">
+        <div class="s-head"><span class="s-num">01</span><span class="s-tag">定位与主线</span></div>
+        <h3 class="s-title">DSH 管运行，墨攻管进企业</h3>
+        <p class="s-lede">在执行底座、文档与内容生成、多形态 Agent、SkillHub、自托管部署上已是较完整起点；本次不推倒重来，只补缺口。</p>
+        <div class="quote">一句话定位：墨攻 = DSH Runtime（执行底座）+ 墨攻企业层（进入生产）</div>
+        <h4 style="margin:24px 0 12px;font-size:16px">本材料按四步回答</h4>
+        <div class="grid g2">
+          <div class="card"><h4><span class="dot"></span>01 已有能力盘点</h4><p>哪些已具备，哪些已领先、不重复投入。</p></div>
+          <div class="card"><h4><span class="dot"></span>02 对标差距</h4><p>与 EntAgent / AgentGit 对比，缺哪六处。</p></div>
+          <div class="card"><h4><span class="dot"></span>03 优先级补强</h4><p>按 P0 / P1 / P2 优先级逐项补强什么。</p></div>
+          <div class="card"><h4><span class="dot"></span>04 落地节奏</h4><p>三阶段多久落地、各交付什么。</p></div>
+        </div>
+      </section>
+
+      <!-- S2 -->
+      <section id="s2">
+        <div class="s-head"><span class="s-num">02</span><span class="s-tag">架构总览</span></div>
+        <h3 class="s-title">DSH 执行底座 + 墨攻企业层，四层分工与关键挂载点</h3>
+        <div class="layer"><div class="lh"><b>接入层</b><span>谁在用</span></div><div class="lb"><b>user-web · admin-web · Desktop · 多 IM / A2A</b></div></div>
+        <div class="layer"><div class="lh"><b>编排层</b><span>chat-api</span></div><div class="lb">FastAPI · 会话 / DAG 编排；Hooks 五事件 · 任务准入；多智能体与子智能体调度；LLM 网关（故障转移 · 降级 · 计量）；<b>挂载：RBAC 码 · 审批 · 配额 · 审计</b></div></div>
+        <div class="layer"><div class="lh"><b>治理层</b><span>admin-api</span></div><div class="lb">Gatekeeper 六层串行门禁：身份 → RBAC → 脱敏 → 审批 → 配额 → 审计（<b>R4 红线不可覆盖</b>）；R0–R4 风险 × L1–L5 自主矩阵；<b>fail-closed 默认拒绝</b></div></div>
+        <div class="layer"><div class="lh"><b>执行底座</b><span>DSH</span></div><div class="lb">dsh-runtime-host（Node）：任务规划 · 工具调用 · Skill · 子智能体 · 受控执行 · MCP 工具桥 · 模型网关；水平扩展：sticky 路由</div></div>
+        <div class="layer"><div class="lh"><b>数据与知识</b><span>底座</span></div><div class="lb">PanWeiDB（027 关系化扁平化 + Mongo 兼容层）· Redis · Weaviate：会话与绑定 · 凭据 · 事件流 · 多租户隔离 · 上下文寻址 · 向量检索与知识图谱</div></div>
+      </section>
+
+      <!-- S3 -->
+      <section id="s3">
+        <div class="s-head"><span class="s-num">03</span><span class="s-tag">现状 · 已有基线</span></div>
+        <h3 class="s-title">墨攻已具备九大能力域，执行与内容生成完整</h3>
+        <div class="grid g3">
+          <div class="card"><h4>Agent Runtime</h4><p>DSH 原生：任务规划、工具调用、Skill、子智能体、受控执行</p></div>
+          <div class="card"><h4>企业知识 / RAG</h4><p>内部+公开检索、多轮研究、保留引用、可分享个人知识库</p></div>
+          <div class="card"><h4>多模态理解</h4><p>PDF/DOCX/XLSX/PPTX/CSV/MD，含文档内图片与图表</p></div>
+          <div class="card"><h4>内容生成</h4><p>报告 / 文章 / PPTX / 表格 / PDF / MD 交付物</p></div>
+          <div class="card"><h4>集成（MCP）</h4><p>工作流型 Skill、HTTP / MCP 连接业务系统</p></div>
+          <div class="card"><h4>自动化与治理</h4><p>定时任务、敏感工具审批、执行追踪、产物留存</p></div>
+          <div class="card"><h4>管理后台</h4><p>组织/用户/角色/模型/知识/Skill/工具/审计、RBAC</p></div>
+          <div class="card"><h4>部署</h4><p>Docker Compose 一键 15 容器（含 dev/sandbox profile）、自托管、模型数据自主</p></div>
+          <div class="card"><h4>桌面扩展</h4><p>墨攻 Desktop 连接浏览器 / Code Agent</p></div>
+        </div>
+      </section>
+
+      <!-- S4 -->
+      <section id="s4">
+        <div class="s-head"><span class="s-num">04</span><span class="s-tag">现状 · 已领先边界</span></div>
+        <h3 class="s-title">五块能力已强于对标，作为“不重复造轮子”的边界</h3>
+        <div class="grid g2">
+          <div class="card"><h4>容器化自托管部署</h4><p>Docker Compose 一键 15 容器（含 dev/sandbox profile）+ CLI 启动器 + 备份/恢复，生产运维底座已就绪</p></div>
+          <div class="card"><h4>Docling 多格式解析</h4><p>PDF/DOCX/XLSX/PPTX/CSV + LibreOffice 预览，文档理解强于对标方案</p></div>
+          <div class="card"><h4>内容与文件生成</h4><p>报告/文章/PPTX/表格/PDF/翻译/表单——对标几乎空白，墨攻差异化强项</p></div>
+          <div class="card"><h4>多形态 Agent</h4><p>浏览器 Agent、代码 Agent、子智能体（桌面端），执行形态丰富</p></div>
+          <div class="card"><h4>SkillHub 生态</h4><p>企业知识研究、引用证据、Skill 市场 + ZIP 安装，知识闭环与分发成型</p></div>
+        </div>
+        <div class="quote">结论：这五块是后续补强的“不重复造轮子”边界，所有新增能力只做加法、不推倒重来。</div>
+      </section>
+
+      <!-- S5 -->
+      <section id="s5">
+        <div class="s-head"><span class="s-num">05</span><span class="s-tag">GAP · 六大补强</span></div>
+        <h3 class="s-title">分级：P0 合规刚需 → P1 可靠协作 → P2 生态自进化</h3>
+        <div class="grid g3">
+          <div class="card">
+            <h4><span class="pill p0">P0</span>企业入场券</h4>
+            <ul>
+              <li>治理与风控层：六层门禁 · 风险分级 · RBAC 码 · 脱敏</li>
+              <li>LLM 网关韧性：故障转移 · 降级链 · 退避重试 · 计量</li>
+              <li>运营驾驶舱：成本 / 使用 / 质量 / 趋势 四维看板</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4><span class="pill p1">P1</span>可靠性与协作</h4>
+            <ul>
+              <li>Hooks 拦截机制：五事件钩子 · 声明式规则 · fail-closed</li>
+              <li>DAG 通用编排：四模式 · 拓扑排序 · 环检测 · 节点重试</li>
+              <li>会话/工作流双版本化：commit / resume / share + GraphSpec 契约</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4><span class="pill p2">P2</span>自进化与生态</h4>
+            <ul>
+              <li>Dream 自进化：会话 → 经验 → Skill 闭环 · 自动淘汰</li>
+              <li>会话级与生态清单：秘密不上链 · A2A · 多 IM · 知识图谱</li>
+              <li>Skill 市场强化：三范围 Memory · 能力资产化 · 厚/薄 Harness</li>
+            </ul>
+          </div>
+        </div>
+        <p class="note">最新进展：67 个特性按 SDD 推进（001–067，五件套 67/67 齐备）；027 数据后端迁移 R1–R3 已落地，R3 新增 375 个扁平列、COLUMN_MAP 87 表 / 827 键；tasks 合计 1981/1993（99.40%），12 项未勾为 017 四项 + 024 七项 + 066 一项真实留白。</p>
+      </section>
+
+      <!-- S6 -->
+      <section id="s6">
+        <div class="s-head"><span class="s-num">06</span><span class="s-tag">Spec 清单</span></div>
+        <h3 class="s-title">67 个特性规约：spec / plan / checklist / tasks / quickstart 五件套齐备</h3>
+        <div class="grid g3" style="margin-bottom:20px">
+          <div class="card numcard"><div class="big">67</div><div class="lab">份 spec.md / plan.md / quickstart.md · 全部完成</div></div>
+          <div class="card numcard"><div class="big">67</div><div class="lab">份 tasks.md + checklists/requirements.md</div></div>
+          <div class="card numcard"><div class="big">1993</div><div class="lab">项任务（已勾 1981 · 余 12）</div></div>
+        </div>
+
+        <div class="grid g2">
+          <div class="card">
+            <h4>既有能力回溯 <span class="pill gray">003–006 · 4 项</span></h4>
+            <ul>
+              <li>003 文档接入与内容交付</li>
+              <li>004 SkillHub 生命周期</li>
+              <li>005 企业知识 RAG 与研究</li>
+              <li>006 组织用户与岗位 RBAC</li>
+            </ul>
+            <p class="note">spec / plan / checklist 原始保留；tasks.md 已于 2026-10-11 补齐（141 项）。</p>
+          </div>
+          <div class="card">
+            <h4><span class="pill p0">P0</span>企业入场券 <span class="pill gray">001 / 007 / 008 / 020</span></h4>
+            <ul>
+              <li>001 治理与风控层</li>
+              <li>007 LLM 网关韧性</li>
+              <li>008 总览数据驾驶舱</li>
+              <li>020 平台化多租户</li>
+            </ul>
+            <p class="note">门禁 · 韧性 · 可观测 · 租户供给 → 合规入场与生产可用性。</p>
+          </div>
+          <div class="card">
+            <h4><span class="pill p1">P1</span>可靠协作 <span class="pill gray">002 / 009 / 010 / 011</span></h4>
+            <ul>
+              <li>002 会话级版本化与交接</li>
+              <li>009 五事件 Hooks 拦截</li>
+              <li>010 DAG 通用编排引擎</li>
+              <li>011 Dream 自进化</li>
+            </ul>
+            <p class="note">多步骤可靠 · 合规扩展 · 可交接 → 越用越聪明。</p>
+          </div>
+          <div class="card">
+            <h4><span class="pill p2">P2</span>生态与自进化 <span class="pill gray">012–019 / 021 · 9 项</span></h4>
+            <ul>
+              <li>012 A2A Agent 互通网关 · 013 多 IM 入口</li>
+              <li>014 业务系统语义索引 · 015 知识图谱层</li>
+              <li>016 Skill 市场强化 · 017 三范围 Memory（020/021 优化）</li>
+              <li>018 能力资产化注册 · 019 厚 / 薄 Harness 弹性</li>
+              <li>021 统一上下文地址空间</li>
+            </ul>
+          </div>
+        </div>
+
+        <h4 style="margin:24px 0 8px;font-size:16px">落地审计 · 质量加固</h4>
+        <p class="note" style="margin-top:0">
+          2026-10-03 重检：landed 0 / partial 10 / hollow 9。<br/>
+          022–026 质量加固 10-11 新增（覆盖 QF 审计 313 项 P0/P1：安全 96 · 可观测 74 · 部署 42 · API 50 · 性能 51）；017/021 于 10-05 完整实现。<br/>
+          027–031 数据后端迁移 · 轨迹 Tab · SSO 接收 · 本体数据权限 · 模型供应商发现（2026-10-13 ~ 10-18）；032–044 AgentOS 批次（10-23）；045 资产中心（10-29）；046–048 口径收敛批次（10-31，项目维度统一/配额可发现性/业务线删除，代码 11-01 落地）；049–053 项目与 StaffDeck 整合、055 菜单管理（11 月）；056–064 审批内核 / pg-compat / 租户 / 配置漂移 / 能力与灰度（11-23~12-07）；065 插件按需装载 · 066 能力偏好 · 067 本轮能力选择器（11-26~12-01）；12-08~12-18 双端界面范式、SSE 死循环根治、三条深链重定向与 DSH 0.3.0-rc.4。
+        </p>
+      </section>
+
+      <!-- S7 -->
+      <section id="s7">
+        <div class="s-head"><span class="s-num">07</span><span class="s-tag">04 · P0 治理与风控层</span></div>
+        <h3 class="s-title">六层串行门禁 + 风险矩阵 + 权限码 + 脱敏</h3>
+        <div class="flow">
+          <div class="step">身份</div><div class="arrow">▸</div>
+          <div class="step">RBAC</div><div class="arrow">▸</div>
+          <div class="step">脱敏</div><div class="arrow">▸</div>
+          <div class="step">审批</div><div class="arrow">▸</div>
+          <div class="step">配额</div><div class="arrow">▸</div>
+          <div class="step">审计</div>
+        </div>
+        <p class="note" style="margin-top:0">Gatekeeper 六层串行门禁（R4 红线不可覆盖）</p>
+        <div class="grid g2" style="margin-top:20px">
+          <div class="card"><h4>风险分级 × 自主矩阵</h4><p>R0–R4 风险分级 × L1–L5 自主矩阵（25 格）。把“敏感工具审批”升级为系统化分级放权：按风险等级决定自主级别。</p></div>
+          <div class="card"><h4>RBAC 权限码</h4><p><code>&lt;resource&gt;:&lt;action&gt;[:&lt;target&gt;]</code> 三级隔离、fail-closed 默认拒绝，替代粗粒度岗位角色；内置 Agent 角色中文名收敛为「全能力 AI 助手」，稳定标识仍为 <code>full_access_admin</code>。</p></div>
+          <div class="card"><h4>PII 脱敏层</h4><p>私钥 / 身份证 / 银行卡 / 手机号 × mask / remove / hash / abstract 策略。</p></div>
+          <div class="card"><h4>会话保存/分享秘密过滤</h4><p>发布时低熵秘密过滤、敏感内容换可逆占位符、clone 默认只读，与运行时拦截形成双保险。</p></div>
+        </div>
+        <div class="quote">挂载点：复用墨攻已有审批/配额/审计作门禁链挂载点，预留四类门禁可插拔接入，不推倒现有实现。</div>
+      </section>
+
+      <!-- S8 -->
+      <section id="s8">
+        <div class="s-head"><span class="s-num">08</span><span class="s-tag">04 · P0 生产可靠与可观测</span></div>
+        <h3 class="s-title">网关韧性避免单点中断，驾驶舱让运营可观测</h3>
+        <div class="grid g2">
+          <div class="card">
+            <h4>LLM 网关韧性</h4>
+            <p>主→备供应商故障转移，避免 LLM 单点中断</p>
+            <ul>
+              <li><b>1</b> 主→备故障转移 failover：供应商自动切换，服务不中断</li>
+              <li><b>2</b> 降级链 degradation_chain：主模型失败逐级降档</li>
+              <li><b>3</b> 指数退避重试：瞬时故障自恢复，避免雪崩</li>
+              <li><b>4</b> 用量 / 成本计量上报：按模型与部门归集，支撑账单与配额</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>总览数据统计驾驶舱</h4>
+            <p>管理后台扩展“运营驾驶舱”，复用已有运行数据</p>
+            <ul>
+              <li><b>1</b> 成本：Token 总量 · 模型占比 · 部门/智能体分摊 · 预测</li>
+              <li><b>2</b> 使用：调用量 · 活跃用户 · Skill/检索频次</li>
+              <li><b>3</b> 质量：成功率 · 响应时长 · 异常率 · 人工介入率</li>
+              <li><b>4</b> 趋势：环比同比 · 瓶颈识别</li>
+            </ul>
+          </div>
+        </div>
+        <div class="quote">影响可控：网关韧性改动集中在 llm/model_router.py 与 providers 模块；驾驶舱复用现有运行数据，直接作用于生产可用性。</div>
+        <p class="note">2026-12-18（v0.2.13）根治 SSE 对话流 100% CPU 死循环：<code>PayloadLimitMiddleware.cached_receive</code> 消费完缓存 body 后透传 <code>receive()</code> 等待真实断连；chat-api / admin-api 同缺陷一并修复并补两条回归测试。</p>
+      </section>
+
+      <!-- S9 -->
+      <section id="s9">
+        <div class="s-head"><span class="s-num">09</span><span class="s-tag">05 · P1 可靠执行与会话交接</span></div>
+        <h3 class="s-title">Hooks 拦截 · DAG 编排 · 会话/工作流双版本化</h3>
+        <div class="grid g3">
+          <div class="card">
+            <h4>① Hooks 拦截机制</h4>
+            <p>低成本高扩展的合规扩展点</p>
+            <ul>
+              <li>五事件：SessionStart / PreToolUse / PostToolUse / SessionEnd / MemoryCommit</li>
+              <li>超时保护 · fail-closed · 声明式规则 deny_tool / require_field / observe</li>
+              <li>切入点：先 PreToolUse 单事件，快速获得合规拦截与字段校验</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>② DAG 通用编排</h4>
+            <p>从“规划/研究”到通用编排</p>
+            <ul>
+              <li>四模式：sequential / supervisor / hybrid / graph</li>
+              <li>DAG 拓扑排序 + 环检测，杜绝依赖回路</li>
+              <li>条件跳过（表达式求值）+ 节点级指数退避重试</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>③ 会话/工作流双版本化</h4>
+            <p>解决“换个人从头来”“工作即沉没”</p>
+            <ul>
+              <li>会话级：commit 存进度 · log 回看 · resume 续写不分支 · share 交接上下文</li>
+              <li>工作流级：GraphSpec 可执行契约，版本发布 / 灰度 / 回滚 / 轨迹回放</li>
+              <li>二者互补：会话管上下文，工作流管流程定义</li>
+            </ul>
+          </div>
+        </div>
+        <div class="quote">会话级是横切：会话级与脱敏（保存时）、Hooks（生命周期事件）、自进化（会话→经验→Skill）交叉，也与现有 Workspace/组织打通多人协同。</div>
+      </section>
+
+      <!-- S10 -->
+      <section id="s10">
+        <div class="s-head"><span class="s-num">10</span><span class="s-tag">06 · P2 自进化与生态</span></div>
+        <h3 class="s-title">把“会话 → 经验 → Skill”串成主线，越用越聪明</h3>
+        <h4 style="margin:0 0 14px;font-size:17px">Dream Cycle 三层自进化</h4>
+        <div class="timeline">
+          <div class="item"><b>1 · 经验沉淀</b><p>friction 触发，记录高价值实践（Agent 越用越聪明）</p></div>
+          <div class="item"><b>2 · 自动发现 → 生成 Skill 草稿 + 自动建 MR</b><p>周期扫描重复模式，产出可复用 Skill</p></div>
+          <div class="item"><b>3 · 低采纳率自动淘汰</b><p>未验证的经验自动下线，保持生态质量</p></div>
+        </div>
+        <h4 style="margin:24px 0 12px;font-size:17px">生态清单（P2 其余项 + 清单外新增）</h4>
+        <div class="grid g3">
+          <div class="card"><p>A2A Agent 互通网关</p></div>
+          <div class="card"><p>多 IM 入口（飞书/钉钉/企微）</p></div>
+          <div class="card"><p>业务系统语义索引</p></div>
+          <div class="card"><p>知识图谱层</p></div>
+          <div class="card"><p>Skill 市场强化（版本/监控）</p></div>
+          <div class="card"><p>三范围 Memory（个人 / 项目 / 部门）</p></div>
+          <div class="card"><p>能力资产化「发现→注册」</p></div>
+          <div class="card"><p>020 平台化多租户（清单外新增）</p></div>
+          <div class="card"><p>021 统一上下文地址（清单外新增）</p></div>
+          <div class="card"><p>厚 / 薄 Harness 弹性配置</p></div>
+        </div>
+        <div class="quote">目标形态：组织级「数字组织」——一个人的会话成为团队与后续自动化的起点——工作量最大，故后置到阶段三。</div>
+      </section>
+
+      <!-- S11 -->
+      <section id="s11">
+        <div class="s-head"><span class="s-num">11</span><span class="s-tag">07 · 实施路线图</span></div>
+        <h3 class="s-title">67 个特性已按 SDD 推进，027 R3 迁移已落地、关键回归已验证</h3>
+        <div class="grid g3">
+          <div class="card">
+            <h4><span class="pill p0">P0</span>生产底座</h4>
+            <ul>
+              <li>风控引擎：Gatekeeper · R0–R4 · RBAC 码 · PII 脱敏</li>
+              <li>LLM 网关韧性：failover · 降级 · 退避</li>
+              <li>运营驾驶舱：成本 / 使用 / 质量 / 趋势</li>
+            </ul>
+            <p class="note"><span class="check">✅ 已落地（库+单测+生产接线）</span>：合规入场券 · 生产可用性 · 可观测</p>
+          </div>
+          <div class="card">
+            <h4><span class="pill p1">P1</span>可靠性与协作</h4>
+            <ul>
+              <li>Hooks 拦截：五事件 + 会话生命周期</li>
+              <li>DAG 编排：四模式 · 拓扑 · 环检测 · 条件跳过</li>
+              <li>双版本化：版本 / 交接 / 多人协同</li>
+            </ul>
+            <p class="note"><span class="check">✅ 已落地（库+单测+生产接线）</span>：多步骤可靠 · 合规扩展 · 工作可交接</p>
+          </div>
+          <div class="card">
+            <h4><span class="pill p2">P2</span>自进化与生态</h4>
+            <ul>
+              <li>Dream 自进化 · 会话→经验→Skill 闭环</li>
+              <li>A2A · 多 IM · 业务索引 · 知识图谱</li>
+              <li>Skill 市场 · 三范围 Memory · 资产化 / Harness</li>
+            </ul>
+            <p class="note"><span class="check">✅ 已落地（库+单测+生产接线）</span>：组织级「数字组织」· 越用越聪明</p>
+          </div>
+        </div>
+        <div class="quote">贯穿原则：复用 DSH Runtime / RBAC / MCP / 自托管与审批·配额·审计挂载点，不重复造底座；守住既有优势边界。</div>
+      </section>
+
+      <!-- S12 -->
+      <section id="s12">
+        <div class="s-head"><span class="s-num">12</span><span class="s-tag">08 · 落地进展与接线闭合</span></div>
+        <h3 class="s-title">67 个特性已按 SDD 推进，027 R3 迁移已落地、关键回归已验证</h3>
+        <div class="timeline">
+          <div class="item"><b>1 · 已完成 · 027 R3 迁移落地 + 67 特性推进</b><p>67 个特性（001–067：质量加固 / 数据后端 / AgentOS / 资产中心 / 项目与 StaffDeck / 审批内核 / 能力偏好与本轮选择器等）已按 SDD 推进，五件套 67/67、tasks 1981/1993；027 R3 新增 375 个扁平列、COLUMN_MAP 87 表 / 827 键，关键回归已验证（角色改名 12 passed、066/067 111 passed、SSE 断连 2 条回归）。</p></div>
+          <div class="item"><b>2 · 已完成 · 2 案例可运行</b><p>客户反馈分诊 + 竞品深度调研，共 40 项离线端到端测试通过，无需外部 LLM / 网络。</p></div>
+          <div class="item"><b>3 · 已闭合 · 生产接线</b><p>007 网关韧性（ResilientLLMClient 已挂生产调用）/ 009 钩子挂载 + 规则页 / 002 会话版本化端点 + UI</p></div>
+          <div class="item"><b>4 · 已闭合 · 审计与门禁</b><p>T999 横切审计已接入 012/014/015/016/017/018 业务模块；001 六层门禁已通过 run_gate_plan 挂入运行时。</p></div>
+          <div class="item"><b>5 · 不变 · 既有优势</b><p>坚持模型与数据自主管控，生产环境自行加固，不可裸用（既有优势边界不变）。</p></div>
+          <div class="item"><b>6 · 已发布 · v0.2.13（2026-12-18）</b><p>SSE 对话流 100% CPU 死循环根治（chat-api / admin-api）、admin-web 三条深链重定向（/skills · /tools · /connectors）、DSH 内核升级至 0.3.0-rc.4。</p></div>
+          <div class="item"><b>7 · 后续修复 · 2026-12-21</b><p>内置 Agent 角色中文名由「全能力管理员」改为「全能力 AI 助手」，稳定标识 <code>full_access_admin</code> 不变；已提交 <code>62b631c2</code> 并重建 admin-api 镜像。</p></div>
+        </div>
+      </section>
+
+      <!-- S13 -->
+      <section id="s13">
+        <div class="s-head"><span class="s-num">13</span><span class="s-tag">09 · 生产部署扩展</span></div>
+        <h3 class="s-title">多实例运行改造：本轮先做 runtime-host 水平扩展</h3>
+        <div class="grid g3">
+          <div class="card">
+            <h4>层 A · 本轮主交付 <span class="pill p0">runtime-host 水平扩展</span></h4>
+            <ul>
+              <li>多 dsh-runtime-host 实例共享命名空间</li>
+              <li>前置 sticky LB，按 kernel_session_id 一致性哈希</li>
+              <li>chat-api 保持单实例，改动面最小</li>
+            </ul>
+            <p class="note">复杂度：低 · 无阻塞依赖</p>
+          </div>
+          <div class="card">
+            <h4>层 B · 后续 P4–P5 <span class="pill p1">chat-api 无状态化</span></h4>
+            <ul>
+              <li>_sessions / _runtimes / 凭据锁外置 Redis</li>
+              <li>按 conversation_id 一致性哈希路由实例</li>
+              <li>Mongo claim_turn 乐观锁已就绪</li>
+            </ul>
+            <p class="note">复杂度：中高 · 触发于需要多实例时</p>
+          </div>
+          <div class="card">
+            <h4>层 C · 后续 P6 <span class="pill p2">Browser Agent WS 集群</span></h4>
+            <ul>
+              <li>agent_registry 跨实例改 Redis pub/sub</li>
+              <li>闭源客户端 WS 重连能力待调研</li>
+              <li>滚动升级容忍 5–30 秒命令闪断</li>
+            </ul>
+            <p class="note">复杂度：高 · 依赖层 B 与调研结论</p>
+          </div>
+        </div>
+        <table class="mini">
+          <tr><th>硬约束</th><td>不做同一会话跨实例并发处理，避免 kernel session 双写与事件顺序错乱；本轮不引入 Celery，路由走同步 HTTP。</td></tr>
+          <tr><th>验收</th><td>200 并发 P99 与单实例偏差 ±20%；滚动升级进行中会话不丢；实例切换后第二实例可 attach 续聊。</td></tr>
+        </table>
+      </section>
+
+      <!-- S14 -->
+      <section id="s14">
+        <div class="s-head"><span class="s-num">14</span><span class="s-tag">10 · 标杆场景验证</span></div>
+        <h3 class="s-title">两个标杆场景，验证从单 Agent 到多 Agent 的完整能力</h3>
+        <div class="grid g2">
+          <div class="card">
+            <h4>案例一 · 单 Skill / 单会话 / 单智能体 <span class="pill gray">客户反馈智能分诊</span></h4>
+            <p>每天 200–500 条反馈一次交互完成分级聚类、P0 识别与审批触发，输出结构化分诊报告。</p>
+            <div class="grid g3" style="margin-top:14px">
+              <div class="card numcard"><div class="big">≤3<span style="font-size:15px">分钟</span></div><div class="lab">500 条端到端</div></div>
+              <div class="card numcard"><div class="big">≥95%</div><div class="lab">P0 识别召回率</div></div>
+              <div class="card numcard"><div class="big">0</div><div class="lab">PII 泄漏率</div></div>
+            </div>
+            <p class="note">验证能力：文档解析 · Spreadsheet · RAG · PII 脱敏 · RBAC 审批 · 审计 · 成本驾驶舱</p>
+          </div>
+          <div class="card">
+            <h4>案例二 · 多 Skill / 多智能体 / DAG graph <span class="pill gray">竞品深度调研</span></h4>
+            <p>输入一个竞品名，4 个分析子 Agent 并行产出市场/产品/财务/舆情四章，再合成可追溯报告。</p>
+            <div class="grid g3" style="margin-top:14px">
+              <div class="card numcard"><div class="big">≤15<span style="font-size:15px">分钟</span></div><div class="lab">标准深度端到端</div></div>
+              <div class="card numcard"><div class="big">4 路</div><div class="lab">分析节点并行</div></div>
+              <div class="card numcard"><div class="big">全追溯</div><div class="lab">evidence.json</div></div>
+            </div>
+            <p class="note">验证能力：DAG 编排(010) · 条件跳过 · 失败传播 · 浏览器 Agent · 研究模式 · 成本分项</p>
+          </div>
+        </div>
+        <div class="quote">选型原则：顺序依赖、共享上下文 → 单 Agent（案例一）；维度可并行、依赖静态 → DAG graph（案例二）；依赖需运行时动态决定 → hybrid。</div>
+      </section>
+
+      <!-- S15 -->
+      <section id="s15">
+        <div class="s-head"><span class="s-num">15</span><span class="s-tag">10 · 标杆场景一 · 单智能体</span></div>
+        <h3 class="s-title">客户反馈分诊：单 Agent 顺序流水线，P0 自动触发审批</h3>
+        <div class="grid g2" style="margin-bottom:18px">
+          <div class="card"><h4>痛点</h4><p>每天 200–500 条反馈来自工单、邮件、社群、应用内；人工分诊 4–6 小时/日，P0 紧急问题容易被埋没。</p></div>
+          <div class="card"><h4>一次交互产出</h4><ul>
+            <li>triage_report.md 分诊报告</li>
+            <li>action_items.csv 跟进清单</li>
+            <li>P0≥3 自动触发 R1 审批</li>
+          </ul><p class="note">P0 关键词：无法登录 / 数据丢失 / 服务不可用 / 支付失败</p></div>
+        </div>
+        <h4 style="margin:0 0 12px;font-size:16px">8 个顺序 Step · 共享同一批反馈上下文</h4>
+        <div class="grid g4">
+          <div class="card"><h4>1</h4><p><b>load_feedback</b><br/>读取 xlsx / csv / pdf / 文本</p></div>
+          <div class="card"><h4>2</h4><p><b>normalize_batch</b><br/>去重、剔除空条目、字段规范化</p></div>
+          <div class="card"><h4>3</h4><p><b>classify_severity</b><br/>逐条打 P0–P3 严重度标签</p></div>
+          <div class="card"><h4>4</h4><p><b>categorize_issue</b><br/>归入登录/数据/计费等 8 大类</p></div>
+          <div class="card"><h4>5</h4><p><b>detect_pii_and_redact</b><br/>手机号/身份证/银行卡脱敏</p></div>
+          <div class="card"><h4>6</h4><p><b>rank_action_items</b><br/>P0+P1 按紧迫度打分排序</p></div>
+          <div class="card"><h4>7</h4><p><b>compose_report</b><br/>生成摘要/P0清单/趋势/建议</p></div>
+          <div class="card"><h4>8</h4><p><b>trigger_approval_if_p0</b><br/>P0≥3 触发 R1 审批，否则跳过</p></div>
+        </div>
+        <div class="quote">为什么不用多智能体：所有 step 共享同一份“批次上下文”，任何并行拆分都会导致上下文重建成本大于并行收益——这是单 Agent 顺序流水线的典型场景。</div>
+      </section>
+
+      <!-- S16 -->
+      <section id="s16">
+        <div class="s-head"><span class="s-num">16</span><span class="s-tag">10 · 标杆场景二 · 多智能体 DAG</span></div>
+        <h3 class="s-title">竞品深度调研：4 路并行分析，合成可追溯报告</h3>
+        <p class="s-lede">supervisor 协调（planner + aggregator）</p>
+        <div class="grid g2">
+          <div class="card"><h4>市场情报员</h4><p>检索 + 时间线新闻、融资、份额</p></div>
+          <div class="card"><h4>产品分析师</h4><p>浏览器抓取官网、功能对比</p></div>
+          <div class="card"><h4>财务分析师</h4><p>定量 + 估值模型；私有公司则条件跳过</p></div>
+          <div class="card"><h4>舆情监测员</h4><p>微博/知乎/Reddit 情感聚类</p></div>
+        </div>
+        <div class="quote">report_synthesis 引用四节点 + 综合判断</div>
+        <table class="mini">
+          <tr><th>失败容错</th><td>节点指数退避重试 2 次（5s→10s），总超时 30 分钟</td></tr>
+          <tr><th>降级策略</th><td>≥3 子节点完成正常合成；&lt;3 则输出数据不足降级报告</td></tr>
+          <tr><th>为什么用 graph</th><td>4 维度静态可并行；sequential 太慢，hybrid 徒增监督开销</td></tr>
+        </table>
+      </section>
+
+      <!-- S17 / End -->
+      <section id="s17">
+        <div class="end">
+          <div class="mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h16M4 12h16M4 17h10"/>
+            </svg>
+          </div>
+          <h3>从能力走进生产</h3>
+          <p>关键回归已验证，生产接线与 UI 触点全部闭合</p>
+          <div class="foot">墨攻 · 企业级智能体平台 &nbsp;·&nbsp; v0.2.13 &nbsp;·&nbsp; 2026-12-21 &nbsp;·&nbsp; 18 / 18</div>
+        </div>
+      </section>
+
+    </div><!-- /container -->
+  </main>
+</div><!-- /wrap -->
+
+<script>
+  // Active TOC highlighting on scroll
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+    var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+    if (!('IntersectionObserver' in window) || !sections.length) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) {
+          links.forEach(function (a) { a.classList.remove('active'); });
+          var active = links.filter(function (a) { return a.getAttribute('href') === '#' + e.target.id; })[0];
+          if (active) active.classList.add('active');
+        }
+      });
+    }, { rootMargin: '-10% 0px -75% 0px', threshold: 0 });
+    sections.forEach(function (s) { io.observe(s); });
+  })();
+</script>
+</body>
+</html>
