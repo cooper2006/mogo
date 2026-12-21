@@ -282,7 +282,7 @@ services:
       source: deployment-secrets
       default: 空
       allowed: 生产必填
-      codeRef: services/chat-api/app/core/config.py:97
+      codeRef: services/chat-api/app/core/config.py:99
     - key: OPENAI_BASE_URL
       env: OPENAI_BASE_URL
       purpose: OpenAI 兼容端点
@@ -290,7 +290,7 @@ services:
       source: 环境变量
       default: https://api.openai.com/v1
       allowed: https URL
-      codeRef: services/chat-api/app/core/config.py:98
+      codeRef: services/chat-api/app/core/config.py:100
     - key: OPENAI_MODEL
       env: OPENAI_MODEL
       purpose: 默认模型
@@ -298,7 +298,7 @@ services:
       source: 环境变量
       default: gpt-3.5-turbo
       allowed: 模型名
-      codeRef: services/chat-api/app/core/config.py:99
+      codeRef: services/chat-api/app/core/config.py:101
     - key: USE_AZURE
       env: USE_AZURE
       purpose: 启用 Azure OpenAI
@@ -306,7 +306,7 @@ services:
       source: 环境变量
       default: 'false'
       allowed: bool
-      codeRef: services/chat-api/app/core/config.py:109
+      codeRef: services/chat-api/app/core/config.py:111
     - key: AZURE_OPENAI_ENDPOINT
       env: AZURE_OPENAI_ENDPOINT
       purpose: Azure OpenAI 端点
@@ -314,7 +314,7 @@ services:
       source: 环境变量
       default: 空
       allowed: USE_AZURE=true 时必填
-      codeRef: services/chat-api/app/core/config.py:110
+      codeRef: services/chat-api/app/core/config.py:112
     - key: AZURE_OPENAI_API_VERSION
       env: AZURE_OPENAI_API_VERSION
       purpose: Azure API 版本
@@ -322,7 +322,7 @@ services:
       source: 环境变量
       default: '2023-05-15'
       allowed: 合法版本号
-      codeRef: services/chat-api/app/core/config.py:111
+      codeRef: services/chat-api/app/core/config.py:113
     - key: AZURE_DEPLOYMENT_NAME
       env: AZURE_DEPLOYMENT_NAME
       purpose: Azure 部署名
@@ -330,7 +330,7 @@ services:
       source: 环境变量
       default: 空
       allowed: USE_AZURE=true 时必填
-      codeRef: services/chat-api/app/core/config.py:112
+      codeRef: services/chat-api/app/core/config.py:114
     - key: USE_QWEN
       env: USE_QWEN
       purpose: 启用通义千问
@@ -338,7 +338,7 @@ services:
       source: 环境变量
       default: 'false'
       allowed: bool
-      codeRef: services/chat-api/app/core/config.py:120
+      codeRef: services/chat-api/app/core/config.py:122
     - key: QWEN_API_KEY
       env: QWEN_API_KEY
       purpose: 通义千问 API 密钥
@@ -346,7 +346,7 @@ services:
       source: deployment-secrets
       default: 空
       allowed: USE_QWEN=true 时必填
-      codeRef: services/chat-api/app/core/config.py:121
+      codeRef: services/chat-api/app/core/config.py:123
     - key: QWEN_BASE_URL
       env: QWEN_BASE_URL
       purpose: 通义千问兼容端点
@@ -354,7 +354,7 @@ services:
       source: 环境变量
       default: https://dashscope.aliyuncs.com/compatible-mode/v1
       allowed: https URL
-      codeRef: services/chat-api/app/core/config.py:122
+      codeRef: services/chat-api/app/core/config.py:124
     - key: USE_MULTIMODAL
       env: USE_MULTIMODAL
       purpose: 启用多模态
@@ -362,7 +362,7 @@ services:
       source: 环境变量
       default: 'true'
       allowed: bool
-      codeRef: services/chat-api/app/core/config.py:126
+      codeRef: services/chat-api/app/core/config.py:128
     - key: MONGODB_URI
       env: MONGODB_URI
       purpose: 业务 MongoDB 连接串
@@ -370,7 +370,7 @@ services:
       source: 环境变量
       default: 空
       allowed: 含认证信息
-      codeRef: services/chat-api/app/core/config.py:172
+      codeRef: services/chat-api/app/core/config.py:174
     - key: MONGODB_DB
       env: MONGODB_DB
       purpose: 业务库名
@@ -378,7 +378,7 @@ services:
       source: 环境变量
       default: mogo_dev
       allowed: 与 admin-api 一致
-      codeRef: services/chat-api/app/core/config.py:173
+      codeRef: services/chat-api/app/core/config.py:175
   document-parser:
     env_prefix: MOGO_DOC_PROCESSING_
     settings:
