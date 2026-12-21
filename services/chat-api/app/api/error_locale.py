@@ -24,6 +24,7 @@ _ENGLISH_DETAILS = {
     "员工未开通或已停用": "The employee is not provisioned or has been disabled",
     "当前岗位不能创建新的工具连接": "The current position role cannot create new tool connections",
     "当前岗位未开通该工具": "The current position role does not have access to this tool",
+    "该知识尚无可用的文档版本，请重新上传文件后再试": "This knowledge item has no available document version. Upload the file again and retry.",
 }
 
 _STATUS_FALLBACKS = {

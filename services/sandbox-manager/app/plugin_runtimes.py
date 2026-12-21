@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import secrets
 import threading
@@ -13,6 +14,8 @@ from .docker_engine import DockerEngine
 from .lease_store import LeaseStore
 from .storage_paths import legacy_runtime_root, manager_state_root, workspace_root
 from app.sandbox_env import sandbox_env
+
+LOG = logging.getLogger(__name__)
 
 
 class PluginRuntimes:
@@ -129,7 +132,7 @@ class PluginRuntimes:
             try:
                 self._cleanup(container_id, network_id, proxy_id if connected_proxy else None, parent_id if connected_parent else None)
             except Exception:
-                pass
+                LOG.warning("cleanup after failed plugin lease creation failed", exc_info=True)
             raise
 
     def dispose(self, lease_id: str) -> None:

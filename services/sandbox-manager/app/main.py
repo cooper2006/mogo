@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import os
 import threading
 from uuid import uuid4
@@ -13,6 +14,8 @@ from pydantic import BaseModel, Field
 
 from .docker_engine import DockerEngine
 from .jobs import ScriptJobs
+
+LOG = logging.getLogger(__name__)
 from .plugin_runtimes import PluginRuntimes
 from .skill_environments import DependencyPreparationError
 from .skill_build_records import MAX_LOG_CHARS, SkillBuildRecords
@@ -221,7 +224,7 @@ def skill_environment_record(digest: str, record_id: str, authorization: str | N
             record["truncated"] = record["truncated"] or len(combined) > MAX_LOG_CHARS
             record["log"] = combined[-MAX_LOG_CHARS:]
         except Exception:
-            pass
+            LOG.debug("live build log unavailable for %s", digest, exc_info=True)
     return record
 
 

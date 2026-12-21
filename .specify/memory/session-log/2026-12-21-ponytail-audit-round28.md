@@ -1,0 +1,25 @@
+# Ponytail Audit Round 28 — 全量测试/静态门禁回归修复
+
+幂等键：ponytail-audit-round28-2026-12-21
+
+## 范围
+- 对第27轮提交后的代码库跑全量后端测试（chat-api / admin-api / document-parser / sandbox-manager）与静态门禁（check_python_static.py、check_api_error_translations.py、check_web_i18n_keys.cjs、check_design_tokens.mjs、vue-tsc、eslint 等），发现 3 类回归：
+  1. services/sandbox-manager/tests/test_offline_package_store.py::test_export_with_skill_packages_requires_script_image 失败：假 _FakeEngine 缺少 close() 方法，offline_package_store.py:131 finally 调用 engine.close() 抛 AttributeError（真实 DockerEngine 有 close()）。
+  2. services/sandbox-manager/app/{deployment_status.py,main.py,plugin_runtimes.py} 共 3 处 silent broad except（except Exception: pass），触发 check_python_static.py --service sandbox-manager 失败（ceiling 0，实际 3）。
+  3. scripts/check_api_error_translations.py 失败 7 处：chat-api personal_knowledge.py:311 '该知识尚无可用的文档版本，请重新上传文件后再试'；admin-api auth.py:510/512/514/516 SSO 凭证类型/签发方/受众无效、approval_todos.py:189 审批票据已过期、external_search.py:208 请先启用该搜索源，再设为默认，均未在 error_locale.py 的 _ENGLISH_DETAILS 中登记英文翻译。
+  4. scripts/check_web_i18n_keys.cjs 报 apps/admin-web/src/views/organizations/TrafficAllocationsPage.vue:607 缺失翻译 '加载额度数据失败，请重试'。
+
+## 改动
+- services/sandbox-manager/tests/test_offline_package_store.py：_FakeEngine 增加 close(self) -> None: return None。
+- services/sandbox-manager/app/deployment_status.py / main.py / plugin_runtimes.py：加 LOG = logging.getLogger(__name__)，3 处 except Exception: pass 改为记录 debug/warning 日志（script image 不可用 debug；live build log 不可用 debug；failed plugin lease cleanup warning），不再静默吞异常。
+- services/chat-api/app/api/error_locale.py：补充上述 1 条中文详情的英文翻译。
+- services/admin-api/app/api/error_locale.py：补充文档元数据过大、SSO 凭证类型/签发方/受众无效、审批票据已过期、请先启用该搜索源等 6 条英文翻译。
+- apps/admin-web/src/locales/messages.ts：补充 '加载额度数据失败，请重试' 中英文条目。
+
+## 验证
+- 全量后端测试：chat-api（EXIT 0，全部通过）、admin-api（EXIT 0，全部通过）、document-parser（EXIT 0，1 处既有 skip）、sandbox-manager（87 passed，由 86 passed/1 failed 修复为全通过）。
+- python3 scripts/check_python_static.py：chat-api / admin-api / document-parser 通过；sandbox-manager 由 3>0 失败变为 0/0 通过。
+- python3 scripts/check_api_error_translations.py → 通过（LINT_EXIT=0）。
+- node scripts/check_web_i18n_keys.cjs → 通过；check_design_tokens.mjs --strict → error 0，warn 0。
+- vue-tsc --noEmit 两前端 0 error；eslint 改动文件 0 error（仅既有 warning）。
+- make check-web-dist → error 0，skip 0，ok 2（重建 admin-web dist）。

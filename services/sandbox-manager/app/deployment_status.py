@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,7 @@ SERVICES = (
     "redis", "weaviate", "sandbox-manager", "sandbox-egress", "deployment-observer",
 )
 SANDBOX_SERVICES = frozenset({"sandbox-manager", "sandbox-egress"})
+LOG = logging.getLogger(__name__)
 
 
 def deployment_record() -> dict:
@@ -118,7 +120,7 @@ def inventory(engine: DockerEngine) -> dict:
             image = engine.request("GET", f"/images/{image_name}/json").json()
             script_image = {"image": image_name, "imageId": str(image.get("Id") or ""), "available": True}
         except Exception:
-            pass
+            LOG.debug("script image %s not available locally", image_name, exc_info=True)
     return {
         "checkedAt": datetime.now(timezone.utc).isoformat(),
         "deployment": record,

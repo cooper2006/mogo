@@ -110,6 +110,9 @@ def test_export_with_skill_packages_requires_script_image(tmp_path: Path, monkey
         def image_id(self, name: str) -> str:
             return ""
 
+        def close(self) -> None:
+            return None
+
     import app.docker_engine as docker_engine
     monkeypatch.setattr(docker_engine, "DockerEngine", _FakeEngine)
 
