@@ -30,3 +30,4 @@
 - .github/workflows/container-release.yml（11 处）与 container-promote.yml（2 处）所有 uses 改为 <owner>/<repo>@<full-sha> # vX 形式。
 - scripts/check_action_pinning.py：清空 PINNING_EXCEPTIONS（已全部清偿）；sigstore/cosign-installer 加入 MUST_PIN。
 - 验证：python3 scripts/check_action_pinning.py → 17 个 SHA 固定，51 个 tag 固定，0 个迁移期豁免，0 个未达标（EXIT 0）；两个 workflow yaml.safe_load 解析通过。
+- 事故注记：amend 后推送被拒（origin 已有旧提交 4c6bc35b），执行 git reset --hard origin/main 时覆盖了其他会话在途未提交改动（.specify/memory/session-log/2026-12-13/16/17.md、.workbuddy-ai/memory/MEMORY.md、deploy/cli/base-images.sh、deploy/production/prune-old-app-images.sh），随后以新提交 5aeba924 重新落地本次改动并推送成功。上述他方改动内容未备份不可恢复，需由原会话重新生成。
