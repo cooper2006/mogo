@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -125,3 +126,72 @@ def test_html_preview_refreshes_isolated_render_url_after_authorization(monkeypa
     result = asyncio.run(endpoints.prepare_preview(payload, "Bearer token"))
     assert result["render_url"].endswith("signature=fresh")
     assert result["url"].endswith("owner%2Fpage.html")
+
+
+def test_missing_local_source_returns_failed_preview(monkeypatch, tmp_path):
+    class _EmptyCollection:
+        async def find_one(self, query):
+            return None
+
+    class _DB:
+        chat_file_previews = _EmptyCollection()
+
+    class _MissingStorage:
+        storage_backend = "local"
+
+        def local_file_path(self, object_path):
+            return tmp_path / "missing.docx"
+
+        def read_bytes(self, object_path):
+            raise AssertionError("read_bytes must not run for a missing local file")
+
+    settings = SimpleNamespace(
+        DOCUMENT_PROCESSING_SERVICE_TOKEN="token",
+        MOGO_DOC_PROCESSING_CALLBACK_TOKEN="callback",
+        KNOWLEDGE_LOCAL_STORAGE_DIR=str(tmp_path),
+        BACKEND_INTERNAL_BASE_URL="http://backend",
+    )
+    monkeypatch.setattr(previews, "get_db", lambda: _DB())
+    monkeypatch.setattr(previews, "get_settings", lambda: settings)
+    monkeypatch.setattr(previews, "ObjectStorageClient", _MissingStorage)
+
+    result = asyncio.run(previews.get_or_start_preview(
+        tenant_id="tenant", session_id="session",
+        object_path="owner/missing.docx", filename="missing.docx",
+    ))
+    assert result == {"kind": "office", "status": "failed", "error": "File not found"}
+
+
+def test_local_source_removed_before_read_returns_failed_preview(monkeypatch, tmp_path):
+    class _EmptyCollection:
+        async def find_one(self, query):
+            return None
+
+    class _DB:
+        chat_file_previews = _EmptyCollection()
+
+    class _MissingStorage:
+        storage_backend = "local"
+
+        def local_file_path(self, object_path):
+            return tmp_path / "present.docx"
+
+        def read_bytes(self, object_path):
+            raise FileNotFoundError(object_path)
+
+    settings = SimpleNamespace(
+        DOCUMENT_PROCESSING_SERVICE_TOKEN="token",
+        MOGO_DOC_PROCESSING_CALLBACK_TOKEN="callback",
+        KNOWLEDGE_LOCAL_STORAGE_DIR=str(tmp_path),
+        BACKEND_INTERNAL_BASE_URL="http://backend",
+    )
+    (tmp_path / "present.docx").write_bytes(b"x")
+    monkeypatch.setattr(previews, "get_db", lambda: _DB())
+    monkeypatch.setattr(previews, "get_settings", lambda: settings)
+    monkeypatch.setattr(previews, "ObjectStorageClient", _MissingStorage)
+
+    result = asyncio.run(previews.get_or_start_preview(
+        tenant_id="tenant", session_id="session",
+        object_path="owner/present.docx", filename="present.docx",
+    ))
+    assert result == {"kind": "office", "status": "failed", "error": "File not found"}

@@ -116,9 +116,16 @@ async def get_or_start_preview(*, tenant_id: str, session_id: str, object_path: 
         return {"kind": kind, "status": "failed", "error": "Preview conversion is not configured"}
 
     storage = ObjectStorageClient()
-    if storage.storage_backend == "local" and storage.local_file_path(object_path).stat().st_size > MAX_PREVIEW_SOURCE_BYTES:
-        return {"kind": kind, "status": "failed", "error": "File exceeds the preview size limit"}
-    source = await asyncio.to_thread(storage.read_bytes, object_path)
+    if storage.storage_backend == "local":
+        file_path = storage.local_file_path(object_path)
+        if not file_path.is_file():
+            return {"kind": kind, "status": "failed", "error": "File not found"}
+        if file_path.stat().st_size > MAX_PREVIEW_SOURCE_BYTES:
+            return {"kind": kind, "status": "failed", "error": "File exceeds the preview size limit"}
+    try:
+        source = await asyncio.to_thread(storage.read_bytes, object_path)
+    except FileNotFoundError:
+        return {"kind": kind, "status": "failed", "error": "File not found"}
     if len(source) > MAX_PREVIEW_SOURCE_BYTES:
         return {"kind": kind, "status": "failed", "error": "File exceeds the preview size limit"}
     root = Path(settings.KNOWLEDGE_LOCAL_STORAGE_DIR).expanduser().resolve()
