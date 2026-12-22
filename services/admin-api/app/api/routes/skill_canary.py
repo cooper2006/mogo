@@ -33,6 +33,7 @@ from app.services.skill_market.canary import (
     fetch_shadow_stats,
     _rollout_to_row,
     _row_to_rollout,
+    _rollout_update_fields,
 )
 
 COLLECTION = "skill_rollouts"
@@ -321,9 +322,9 @@ async def advance_rollout(
         threshold=DEFAULT_CANARY_ROLLBACK_THRESHOLD,
     )
     if decision.advanced:
-        await db[COLLECTION].replace_one(
+        await db[COLLECTION].update_one(
             {"skill_id": skill_id},
-            _rollout_to_row(rollout),
+            {"$set": _rollout_update_fields(rollout)},
         )
     return {
         "code": 0,
@@ -364,9 +365,9 @@ async def toggle_shadow(
     if isinstance(requested, str):
         requested = requested.strip().lower() in {"1", "true", "yes", "on"}
     rollout.shadow_enabled = bool(requested)
-    await db[COLLECTION].replace_one(
+    await db[COLLECTION].update_one(
         {"skill_id": skill_id},
-        _rollout_to_row(rollout),
+        {"$set": _rollout_update_fields(rollout)},
     )
     return {
         "code": 0,
@@ -396,9 +397,9 @@ async def do_rollback(
     decision = evaluate_canary(rollout)
     result = apply_rollback(rollout, decision)
     # Persist the updated state.
-    await db[COLLECTION].replace_one(
+    await db[COLLECTION].update_one(
         {"skill_id": skill_id},
-        _rollout_to_row(rollout),
+        {"$set": _rollout_update_fields(rollout)},
     )
     if not result:
         return {"code": 0, "message": "no_rollback_needed", "data": {

@@ -518,6 +518,22 @@ def _rollout_to_row(rollout: Rollout) -> dict[str, Any]:
     }
 
 
+def _rollout_update_fields(rollout: Rollout) -> dict[str, Any]:
+    """Return the decision-owned fields for a partial $set update.
+
+    A scanner/route decision is computed from a row snapshot that may go stale
+    while live traffic keeps incrementing counters with $inc. Writing the
+    whole document back (replace_one) would overwrite those concurrent
+    increments, so call_count/error_count (and the skill_id filter key) are
+    excluded here and only the fields owned by the decision are persisted.
+    """
+    fields = _rollout_to_row(rollout)
+    fields.pop("skill_id", None)
+    fields.pop("call_count", None)
+    fields.pop("error_count", None)
+    return fields
+
+
 async def scan_and_auto_rollback(
     db,
     *,
@@ -543,8 +559,9 @@ async def scan_and_auto_rollback(
         decision = evaluate_canary(rollout, threshold=threshold, min_samples=min_samples)
         result = apply_rollback(rollout, decision)
         if result:
-            await collection.replace_one(
-                {"skill_id": rollout.skill_id}, _rollout_to_row(rollout)
+            await collection.update_one(
+                {"skill_id": rollout.skill_id},
+                {"$set": _rollout_update_fields(rollout)},
             )
             applied.append(result)
             logger.info(
@@ -581,7 +598,10 @@ async def scan_and_advance_ladder(
         )
         if not decision.advanced:
             continue
-        await collection.replace_one({"skill_id": rollout.skill_id}, _rollout_to_row(rollout))
+        await collection.update_one(
+            {"skill_id": rollout.skill_id},
+            {"$set": _rollout_update_fields(rollout)},
+        )
         record: dict[str, Any] = {
             "action": "ladder_advance" if not decision.promoted else "promote",
             "skillId": rollout.skill_id,

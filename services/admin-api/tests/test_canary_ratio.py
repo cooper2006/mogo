@@ -152,7 +152,7 @@ def test_manual_advance_via_scanner_scan() -> None:
     class _Coll:
         def __init__(self):
             self.rows = [_rollout_to_row(_rollout(traffic_ratio=0.01))]
-            self.replaced = []
+            self.updated = []
 
         def find(self, query):
             class _Cur:
@@ -161,11 +161,11 @@ def test_manual_advance_via_scanner_scan() -> None:
             self_rows = [r for r in self.rows if r.get("state") in query["state"]["$in"]]
             return _Cur()
 
-        async def replace_one(self, query, doc):
+        async def update_one(self, query, update):
             for row in self.rows:
                 if row["skill_id"] == query["skill_id"]:
-                    row.update(doc)
-                    self.replaced.append(dict(doc))
+                    row.update(update.get("$set", {}))
+                    self.updated.append(dict(update.get("$set", {})))
                     return True
             return False
 
@@ -185,6 +185,69 @@ def test_manual_advance_via_scanner_scan() -> None:
     assert coll.rows[0]["traffic_ratio"] == 0.10
     assert coll.rows[0]["current_step"] == 1
     assert coll.rows[0]["state"] == RolloutState.RUNNING.value
+    assert len(coll.updated) == 1
+    assert "call_count" not in coll.updated[0]
+    assert "error_count" not in coll.updated[0]
+
+
+def test_scanners_do_not_overwrite_concurrent_counter_increments() -> None:
+    """快照读出后并发 $inc 到达：扫描器只能用 $set 落决策字段，不得回写计数。"""
+    class _Coll:
+        def __init__(self, rows):
+            self.rows = rows
+            self.updated = []
+
+        def find(self, query):
+            state = query["state"]["$in"]
+            snapshot = [dict(row) for row in self.rows if row["state"] in state]
+            coll = self
+
+            class _Cur:
+                async def to_list(self, length):
+                    # 快照返回后，实时流量又累加了计数。
+                    for row in coll.rows:
+                        row["call_count"] = int(row.get("call_count") or 0) + 7
+                        row["error_count"] = int(row.get("error_count") or 0) + 1
+                    return snapshot[:length]
+
+            return _Cur()
+
+        async def update_one(self, query, update):
+            for row in self.rows:
+                if row["skill_id"] == query["skill_id"]:
+                    row.update(update["$set"])
+                    self.updated.append(dict(update["$set"]))
+                    return True
+            return False
+
+    class _DB:
+        def __init__(self, coll):
+            self._coll = coll
+
+        def __getitem__(self, name):
+            assert name == "skill_rollouts"
+            return self._coll
+
+    rollback_row = _rollout_to_row(_rollout(traffic_ratio=0.5))
+    rollback_row["call_count"] = 100
+    rollback_row["error_count"] = 50
+    rb = _Coll([rollback_row])
+    asyncio.run(scan_and_auto_rollback(_DB(rb)))
+    assert rb.rows[0]["state"] == "rolled_back"
+    assert rb.rows[0]["call_count"] == 107
+    assert rb.rows[0]["error_count"] == 51
+    assert "call_count" not in rb.updated[0]
+
+    advance_row = _rollout_to_row(_rollout(skill_id="sk2", traffic_ratio=0.01))
+    advance_row["call_count"] = 100
+    advance_row["error_count"] = 2
+    adv = _Coll([advance_row])
+    asyncio.run(scan_and_advance_ladder(_DB(adv), min_samples=20, threshold=0.20))
+    assert adv.rows[0]["traffic_ratio"] == 0.10
+    assert adv.rows[0]["call_count"] == 107
+    assert adv.rows[0]["error_count"] == 3
+    assert "call_count" not in adv.updated[0]
+    assert "error_count" not in adv.updated[0]
 
 
 # --- 影子隔离（T018 / SC-003） ----------------------------------------------
@@ -339,10 +402,10 @@ def test_auto_rollback_scan_zeroes_ratio() -> None:
                     return rows[:length]
             return _Cur()
 
-        async def replace_one(self, query, doc):
+        async def update_one(self, query, update):
             for row in self.rows:
                 if row["skill_id"] == query["skill_id"]:
-                    row.update(doc)
+                    row.update(update.get("$set", {}))
                     return True
             return False
 

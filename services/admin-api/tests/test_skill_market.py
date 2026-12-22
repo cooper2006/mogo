@@ -204,7 +204,7 @@ def test_scan_and_auto_rollback_applies_rollback_when_breached() -> None:
     class _Coll:
         def __init__(self):
             self.rows: list[dict] = []
-            self.replaced: list[dict] = []
+            self.updated: list[dict] = []
 
         def find(self, query):
             def _match(row):
@@ -217,11 +217,11 @@ def test_scan_and_auto_rollback_applies_rollback_when_breached() -> None:
                     return rows[:length]
             return _Cur()
 
-        async def replace_one(self, query, doc):
+        async def update_one(self, query, update):
             for row in self.rows:
                 if all(row.get(k) == v for k, v in query.items()):
-                    row.update(doc)
-                    self.replaced.append(dict(doc))
+                    row.update(update.get("$set", {}))
+                    self.updated.append(dict(update.get("$set", {})))
                     return True
             return False
 
@@ -249,7 +249,9 @@ def test_scan_and_auto_rollback_applies_rollback_when_breached() -> None:
     # The bad rollout was persisted as rolled_back; the good one untouched.
     assert coll.rows[0]["state"] == "rolled_back"
     assert coll.rows[1]["state"] == "pending"
-    assert len(coll.replaced) == 1
+    assert len(coll.updated) == 1
+    assert "call_count" not in coll.updated[0]
+    assert "error_count" not in coll.updated[0]
 
 
 def test_scan_and_auto_rollback_respects_min_samples() -> None:
@@ -267,7 +269,7 @@ def test_scan_and_auto_rollback_respects_min_samples() -> None:
                 async def to_list(self, length):
                     return rows[:length]
             return _Cur()
-        async def replace_one(self, query, doc):
+        async def update_one(self, query, update):
             raise AssertionError("no replacement expected")
 
     class _DB:
