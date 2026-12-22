@@ -14,6 +14,7 @@ from typing import Any, Optional
 from app.core.ids import is_valid_backend_id, to_backend_id
 
 from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
+from pymongo.errors import DuplicateKeyError
 from app.security.service_token import ServiceTokenHeader
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -659,7 +660,11 @@ async def register(payload: RegisterRequest, request: Request) -> ApiResponse:
         "created_at": now,
         "updated_at": now,
     }
-    result = await db[USER_COLLECTION].insert_one(user_doc)
+    try:
+        result = await db[USER_COLLECTION].insert_one(user_doc)
+    except DuplicateKeyError:
+        # check-then-act 竞态：并发注册同一邮箱时唯一索引兜底，返回与预检一致的 409。
+        return ApiResponse(code=409, message="该邮箱在此组织下已注册，请直接登录")
     user_doc["_id"] = result.inserted_id
 
     # Resolve and assign the primary department (FR: registrants pick a
