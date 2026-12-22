@@ -21,8 +21,15 @@ from .injection import employee_profile_from_session
 AUDIT_COLLECTION = "gate_events"
 
 
-async def session_employee_profile(db: Any, session_id: str) -> Any | None:
-    """热路径读取会话员工档案快照（无则 None；未知会话也返回 None）。"""
+async def session_employee_profile(
+    db: Any, session_id: str, *, tenant_id: str, user_id: str
+) -> Any | None:
+    """热路径读取会话员工档案快照（无则 None；未知会话也返回 None）。
+
+    会话必须同时属于 ``tenant_id`` 与 ``user_id``，否则视为不可见。
+    调用方来自用户可控的 session_id，必须按可信归属收窄，防止跨租户读取
+    他人档案快照或借他人 employee_id 绕过白名单。
+    """
     if not session_id:
         return None
     try:
@@ -31,7 +38,10 @@ async def session_employee_profile(db: Any, session_id: str) -> Any | None:
         oid = to_backend_id(str(session_id))
     except Exception:
         return None
-    row = await db.chat_sessions.find_one({"_id": oid}, {"employee_profile": 1})
+    row = await db.chat_sessions.find_one(
+        add_tenant_scope({"_id": oid, "user_id": str(user_id)}, tenant_id),
+        {"employee_profile": 1},
+    )
     if not row:
         return None
     return employee_profile_from_session(row)
@@ -47,7 +57,9 @@ async def enforce_employee_skill_boundary(
 ) -> bool:
     """员工边界：白名单外 Skill 拒绝（返回 False 表示被拒）。"""
     db = db if db is not None else db_module.get_db()
-    profile = await session_employee_profile(db, session_id)
+    profile = await session_employee_profile(
+        db, session_id, tenant_id=tenant_id, user_id=user_id
+    )
     if profile is None:
         return True
     if profile.allows_skill(selected_skill_id):
@@ -79,7 +91,9 @@ async def enforce_employee_tool_boundary(
     * 外部工具（``external_tool_id`` 非空）：按工具白名单判定。
     """
     db = db if db is not None else db_module.get_db()
-    profile = await session_employee_profile(db, session_id)
+    profile = await session_employee_profile(
+        db, session_id, tenant_id=tenant_id, user_id=user_id
+    )
     if profile is None:
         return True
     if capability_ref:

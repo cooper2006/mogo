@@ -25,6 +25,7 @@ from app.services.skill_market.canary import (
     DEFAULT_SHADOW_RATIO,
     LadderStep,
     Rollout,
+    RolloutState,
     advance_ladder,
     apply_rollback,
     default_ladder,
@@ -196,6 +197,39 @@ async def create_rollout(
     }
 
 
+async def _record_calls_atomically(db: Any, skill_id: str, *, calls: int, errors: int) -> dict[str, Any]:
+    """Atomically accumulate call/error counters for a canary rollout.
+
+    The legacy find-one -> mutate -> replace-one flow lost updates when
+    concurrent callers recorded against the same stale snapshot; a late
+    writer overwrote earlier increments and the error rate became
+    unreliable.  ``$inc`` makes the counter updates atomic, and the
+    filter guards the 404 path (no matching row).
+    """
+    filter: dict[str, Any] = {"skill_id": skill_id}
+    update: dict[str, Any] = {"$inc": {"call_count": int(calls), "error_count": int(errors)}}
+    if int(calls) or int(errors):
+        # 033 FR-013: recording live traffic moves the rollout into running.
+        update["$set"] = {"state": RolloutState.RUNNING.value}
+
+    coll = db[COLLECTION]
+    result = await coll.update_one(filter, update)
+    if getattr(result, "matched_count", 1) == 0:
+        raise HTTPException(status_code=404, detail="rollout_not_found")
+
+    row = await coll.find_one(filter)
+    if row is None:
+        raise HTTPException(status_code=404, detail="rollout_not_found")
+    rollout = _row_to_rollout(row)
+    return {
+        "skill_id": skill_id,
+        "call_count": rollout.call_count,
+        "error_count": rollout.error_count,
+        "error_rate": round(rollout.error_rate(), 4),
+        "state": rollout.state,
+    }
+
+
 @router.post("/{skill_id}/record")
 async def record_rollout_calls(
     skill_id: str,
@@ -206,28 +240,13 @@ async def record_rollout_calls(
 
     db = get_db()
     await _require_skill_access(db, skill_id, actor)
-    row = await db[COLLECTION].find_one({"skill_id": skill_id})
-    if row is None:
-        raise HTTPException(status_code=404, detail="rollout_not_found")
-
-    rollout = _row_to_rollout(row)
     calls = int(payload.get("calls") or 0)
     errors = int(payload.get("errors") or 0)
-    rollout.record_calls(calls=calls, errors=errors)
-    await db[COLLECTION].replace_one(
-        {"skill_id": skill_id},
-        _rollout_to_row(rollout),
-    )
+    data = await _record_calls_atomically(db, skill_id, calls=calls, errors=errors)
     return {
         "code": 0,
         "message": "recorded",
-        "data": {
-            "skill_id": skill_id,
-            "call_count": rollout.call_count,
-            "error_count": rollout.error_count,
-            "error_rate": round(rollout.error_rate(), 4),
-            "state": rollout.state,
-        },
+        "data": data,
     }
 
 

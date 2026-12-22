@@ -354,10 +354,13 @@ def test_employee_profile_from_session_roundtrip():
 async def test_session_employee_profile_from_store():
     db = FakeDB()
     profile = EmployeeProfile(employee_id="emp-1", skill_access_mode="selected", skill_ids=["skill-a"])
-    db.chat_sessions.docs.append({"_id": "sess-1", "employee_profile": profile.to_document()})
-    got = await session_employee_profile(db, "sess-1")
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER, "employee_profile": profile.to_document()})
+    got = await session_employee_profile(db, "sess-1", tenant_id=TENANT, user_id=MEMBER)
     assert got is not None
     assert got.employee_id == "emp-1"
+    # 跨租户 / 跨用户会话看不到他人档案快照（fail-closed，防白名单绕过）。
+    assert await session_employee_profile(db, "sess-1", tenant_id=OTHER, user_id=MEMBER) is None
+    assert await session_employee_profile(db, "sess-1", tenant_id=TENANT, user_id=OUTSIDER) is None
 
 
 # ---------------------------------------------------------------------------
@@ -368,21 +371,36 @@ async def test_session_employee_profile_from_store():
 async def test_employee_skill_boundary_denies_outside_whitelist():
     db = FakeDB()
     profile = EmployeeProfile(employee_id="emp-1", skill_access_mode="selected", skill_ids=["skill-a"])
-    db.chat_sessions.docs.append({"_id": "sess-1", "employee_profile": profile.to_document()})
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER, "employee_profile": profile.to_document()})
     assert await enforce_employee_skill_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", selected_skill_id="skill-a", db=db)
     assert not await enforce_employee_skill_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", selected_skill_id="skill-b", db=db)
 
 
+async def test_employee_skill_boundary_ignores_foreign_session_profile():
+    """用户可控 session_id 指向他人会话时不得借用其档案（fail-closed）。
+
+    会话归 TENANT/MEMBER，白名单只含 skill-a；OUTSIDER 或跨租户调用者传入
+    同一 session_id 读不到档案，既不拒绝也不得用他人 employee_id 写本租户审计。
+    """
+    db = FakeDB()
+    profile = EmployeeProfile(employee_id="emp-1", skill_access_mode="selected", skill_ids=["skill-a"])
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER, "employee_profile": profile.to_document()})
+    # 跨用户 / 跨租户调用读不到档案 → 不触发员工收窄，也不写审计。
+    assert await enforce_employee_skill_boundary(tenant_id=TENANT, user_id=OUTSIDER, session_id="sess-1", selected_skill_id="skill-b", db=db)
+    assert await enforce_employee_skill_boundary(tenant_id=OTHER, user_id=MEMBER, session_id="sess-1", selected_skill_id="skill-b", db=db)
+    assert db["gate_events"].docs == []
+
+
 async def test_employee_skill_boundary_noop_without_employee():
     db = FakeDB()
-    db.chat_sessions.docs.append({"_id": "sess-1"})
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER})
     assert await enforce_employee_skill_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", selected_skill_id="skill-b", db=db)
 
 
 async def test_employee_tool_boundary_denies_outside_whitelist():
     db = FakeDB()
     profile = EmployeeProfile(employee_id="emp-1", tool_access_mode="selected", tool_ids=["tool-1"])
-    db.chat_sessions.docs.append({"_id": "sess-1", "employee_profile": profile.to_document()})
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER, "employee_profile": profile.to_document()})
     assert await enforce_employee_tool_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", tool_name="askai_http_tool1", external_tool_id="tool-1", db=db)
     assert not await enforce_employee_tool_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", tool_name="askai_http_tool2", external_tool_id="tool-2", db=db)
 
@@ -390,7 +408,7 @@ async def test_employee_tool_boundary_denies_outside_whitelist():
 async def test_employee_capability_boundary():
     db = FakeDB()
     profile = EmployeeProfile(employee_id="emp-1", capabilities={"internal_knowledge": True, "image_generation": False})
-    db.chat_sessions.docs.append({"_id": "sess-1", "employee_profile": profile.to_document()})
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER, "employee_profile": profile.to_document()})
     assert await enforce_employee_tool_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", tool_name="knowledge.search", capability_ref="knowledge.search@v1", db=db)
     assert not await enforce_employee_tool_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", tool_name="image.generate", capability_ref="image.generate@v1", db=db)
 
@@ -398,7 +416,7 @@ async def test_employee_capability_boundary():
 async def test_audit_written_on_denial():
     db = FakeDB()
     profile = EmployeeProfile(employee_id="emp-1", skill_access_mode="selected", skill_ids=["skill-a"])
-    db.chat_sessions.docs.append({"_id": "sess-1", "employee_profile": profile.to_document()})
+    db.chat_sessions.docs.append({"_id": "sess-1", "tenant_id": TENANT, "user_id": MEMBER, "employee_profile": profile.to_document()})
     await enforce_employee_skill_boundary(tenant_id=TENANT, user_id=MEMBER, session_id="sess-1", selected_skill_id="skill-b", db=db)
     assert len(db["gate_events"].docs) == 1
     assert db["gate_events"].docs[0]["decision"] == "deny"

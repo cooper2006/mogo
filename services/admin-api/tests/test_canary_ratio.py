@@ -14,6 +14,7 @@ import asyncio
 
 import pytest
 
+from app.api.routes.skill_canary import _record_calls_atomically
 from app.services.skill_market.canary import (
     DEFAULT_CANARY_ROLLBACK_THRESHOLD,
     DEFAULT_MIN_CANARY_SAMPLES,
@@ -407,3 +408,48 @@ def test_default_ladder_matches_spec() -> None:
     """默认阶梯 = 1%→10%→50%→100%（决策表 #4）。"""
     assert default_ladder() == [LadderStep(r) for r in DEFAULT_TRAFFIC_LADDER]
     assert list(DEFAULT_TRAFFIC_LADDER) == [0.01, 0.10, 0.50, 1.00]
+
+
+def test_record_calls_endpoint_increments_atomically() -> None:
+    """/record 端点改用原子 ``$inc``，并发上报不再互相覆盖（防丢更新）。"""
+    from types import SimpleNamespace
+
+    class _Coll:
+        def __init__(self) -> None:
+            self.rows = [_rollout_to_row(_rollout(traffic_ratio=0.1))]
+            self.updated: list[tuple[dict, dict]] = []
+
+        async def find_one(self, query):
+            for row in self.rows:
+                if row["skill_id"] == query["skill_id"]:
+                    return dict(row)
+            return None
+
+        async def update_one(self, filter_: dict, update: dict) -> SimpleNamespace:
+            for row in self.rows:
+                if row["skill_id"] == filter_["skill_id"]:
+                    for field, delta in (update.get("$inc") or {}).items():
+                        row[field] = int(row.get(field) or 0) + int(delta)
+                    for field, value in (update.get("$set") or {}).items():
+                        row[field] = value
+                    self.updated.append((dict(filter_), dict(update)))
+                    return SimpleNamespace(matched_count=1, modified_count=1)
+            return SimpleNamespace(matched_count=0, modified_count=0)
+
+    class _DB:
+        def __init__(self, coll: _Coll) -> None:
+            self._coll = coll
+
+        def __getitem__(self, name: str) -> _Coll:
+            assert name == "skill_rollouts"
+            return self._coll
+
+    coll = _Coll()
+    db = _DB(coll)
+    first = asyncio.run(_record_calls_atomically(db, "sk", calls=10, errors=1))
+    second = asyncio.run(_record_calls_atomically(db, "sk", calls=4, errors=1))
+    assert first["call_count"] == 10 and first["error_count"] == 1
+    assert second["call_count"] == 14 and second["error_count"] == 2
+    assert all("$inc" in update for _, update in coll.updated)
+    assert len(coll.updated) == 2
+    assert coll.rows[0]["state"] == RolloutState.RUNNING.value
