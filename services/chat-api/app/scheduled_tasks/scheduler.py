@@ -44,6 +44,17 @@ class ScheduledTaskScheduler:
             except BaseException:
                 pass
         self._task = None
+        # Drain manual dispatch tasks (dispatch_now -> _claim_and_execute)
+        # before shutting observers down: a run still inside runner.start()
+        # could otherwise create a fresh observer after shutdown() has already
+        # emptied the registry, leaving an orphan writing to RUNS/JOBS after
+        # graceful shutdown.
+        run_tasks = list(self._run_tasks)
+        for task in run_tasks:
+            task.cancel()
+        if run_tasks:
+            await asyncio.gather(*run_tasks, return_exceptions=True)
+        self._run_tasks.clear()
         await scheduled_dsh_execution.shutdown()
 
     async def dispatch_now(self, job: dict) -> dict | None:
