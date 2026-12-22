@@ -85,6 +85,7 @@ async def _load_doc(addr: ResourceAddress, tenant_id: str) -> tuple[Optional[str
             "tenant_id": resolve_tenant_id(tenant_id),
             "document_id": document_id,
             "chunk_id": chunk_id,
+            "deleted_at": None,
             "$or": [{"chunk_stage": "rag"}, {"chunk_stage": {"$exists": False}}],
         }
     )

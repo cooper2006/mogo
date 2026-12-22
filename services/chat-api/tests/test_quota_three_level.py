@@ -403,3 +403,17 @@ async def test_zero_scoped_policies_keeps_legacy_shape(db):
     assert set(summary) - required_keys <= allowed_extra
     assert summary["remainingPoints"] == 2000
     assert summary["status"] == "active"
+
+
+@async_test
+async def test_zero_org_user_total_with_finite_team_is_limited(db):
+    # An enterprise org with no org/user allocation but an active team layer
+    # must not be treated as unlimited: the finite team cap is the effective
+    # constraint (the unlimited short-circuit must yield to scoped layers).
+    db[quota_policy.ORG_QUOTA_POLICY_COLLECTION].rows[0]["total_tokens"] = 0
+    _add_team(db, tokens=1000, members=[USER_ID], used=100)
+    summary = await quota_policy.get_quota_summary(TENANT, _user())
+    assert summary["unlimited"] is False
+    assert summary["remainingPoints"] == 900
+    assert summary["limitingScope"] == "team"
+    assert summary["teamRemainingPoints"] == 900

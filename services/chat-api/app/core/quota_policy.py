@@ -460,10 +460,15 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
     base_user_total = int(user_policy.get("quota_tokens") or 0)
     extra = await sum_active_overrides(tenant_id, user_id)
     user_total = max(0, base_user_total + extra)
+    threshold_ratio = float(org_policy.get("alert_threshold_ratio") or DEFAULT_ALERT_THRESHOLD_RATIO)
+    scoped_details, scoped_layers = await _scoped_layers(db, tenant_id, user_id, tz_name)
+    # A finite team/project layer is a real allocation even when org/user totals
+    # are unset; it must not be skipped by the unlimited shortcut below.
+    has_finite_scoped = any(int(layer.get("total") or 0) > 0 for layer in scoped_layers)
     # An enterprise org with no provisioned allocation (org total 0 and no per-user
     # override) is treated as unlimited instead of blocking every request with
     # "企业分派额度已用尽". Admins provision real quotas via org/user policies.
-    if org_total <= 0 and user_total <= 0:
+    if org_total <= 0 and user_total <= 0 and not has_finite_scoped:
         return {
             **product_edition_fields(org),
             "tenantId": tenant_id,
@@ -483,8 +488,6 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
         }
     remaining = max(0, min(user_total - user_used, org_total - org_used))
     limiting_scope = "user" if (user_total - user_used) <= (org_total - org_used) else "org"
-    threshold_ratio = float(org_policy.get("alert_threshold_ratio") or DEFAULT_ALERT_THRESHOLD_RATIO)
-    scoped_details, scoped_layers = await _scoped_layers(db, tenant_id, user_id, tz_name)
     org_layer = {
         "scope_type": "org",
         "scope_id": tenant_id,

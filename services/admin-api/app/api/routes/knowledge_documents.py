@@ -1385,6 +1385,15 @@ async def document_parse_callback(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="文档或解析任务不存在")
 
     now = _now()
+    # Atomically claim the callback before touching chunks. A concurrent DELETE
+    # sets deleted_at on the document; the deleted_at:None filter makes this
+    # claim fail so we never rebuild chunks for an already deleted document.
+    claim = await db[COLLECTION].update_one(
+        {"_id": document_id, "parse_job_id": payload.jobId, "deleted_at": None},
+        {"$set": {"parse_status": "running", "parse_updated_at": now}},
+    )
+    if getattr(claim, "matched_count", None) == 0:
+        return {"success": True}
     if payload.status == "failed":
         await db[COLLECTION].update_one(
             {"_id": document_id, "parse_job_id": payload.jobId, "deleted_at": None},
@@ -1467,7 +1476,7 @@ async def document_parse_callback(
     rag_count = sum(1 for row in rows if row.get("chunk_stage") == "rag")
     raw_count = sum(1 for row in rows if row.get("chunk_stage") == "raw")
 
-    await db[COLLECTION].update_one(
+    settled = await db[COLLECTION].update_one(
         {"_id": document_id, "parse_job_id": payload.jobId, "deleted_at": None},
         {
             "$set": {
@@ -1493,6 +1502,14 @@ async def document_parse_callback(
             }
         },
     )
+    if getattr(settled, "matched_count", None) == 0:
+        # The document was deleted mid-callback: remove the freshly inserted
+        # rows so a deleted document cannot be revived, and skip index work.
+        if rows:
+            await db[CHUNK_COLLECTION].delete_many(
+                {"_id": {"$in": [row["_id"] for row in rows]}}
+            )
+        return {"success": True}
     await update_current_resource(
         db, doc, {"status": "parsed", "error": "", "updated_at": now},
     )
