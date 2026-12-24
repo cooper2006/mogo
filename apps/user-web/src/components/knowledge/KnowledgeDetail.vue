@@ -70,17 +70,31 @@ const emit=defineEmits<{ 'update:show':[value:boolean]; changed:[] }>()
 const message=useMessage(),dialog=useDialog(),knowledge=ref<PersonalKnowledge|null>(null),tab=ref('discussion'),grants=ref<KnowledgeGrant[]>([]),grantsLoading=ref(false),shareOpen=ref(false),replacePicker=ref<HTMLInputElement|null>(null),replacing=ref(false),shareSeenReported=ref(false)
 const revokeOptions=computed(()=>[{label:t('knowledge.revoke_single'),key:'single'},{label:t('knowledge.revoke_cascade'),key:'cascade'}])
 const canRetry=computed(()=>Boolean(knowledge.value?.isOwner&&knowledge.value.status==='failed'&&knowledge.value.activeDocumentId))
+let loadSeq=0,grantsSeq=0
 
+async function fetchCurrentKnowledge(item:PersonalKnowledge):Promise<PersonalKnowledge>{
+  try{return await fetchPersonalKnowledgeItem(item.id)}catch(error:any){return error?.response?.status===403?{...item,accessStatus:'revoked'}:item}
+}
 async function load(includeGrants=true){
-  if(!props.item)return
-  try{knowledge.value=await fetchPersonalKnowledgeItem(props.item.id)}catch(error:any){knowledge.value=error?.response?.status===403?{...props.item,accessStatus:'revoked'}:props.item}
-  if(!props.item.seen&&knowledge.value.seen&&!shareSeenReported.value){shareSeenReported.value=true;emit('changed')}
-  if(knowledge.value.accessStatus==='revoked'||knowledge.value.accessStatus==='deleted')return
-  if(includeGrants&&knowledge.value.isOwner)await loadGrants()
+  const item=props.item
+  if(!item)return
+  const seq=++loadSeq
+  const loaded=await fetchCurrentKnowledge(item)
+  if(props.item?.id!==item.id||seq!==loadSeq)return
+  knowledge.value=loaded
+  if(!item.seen&&loaded.seen&&!shareSeenReported.value){shareSeenReported.value=true;emit('changed')}
+  if(loaded.accessStatus==='revoked'||loaded.accessStatus==='deleted')return
+  if(includeGrants&&loaded.isOwner)await loadGrants()
 }
 async function metadataSaved(){await load();emit('changed')}
 function feedbackRead(){if(props.item?.feedback?.unreadCount)emit('changed')}
-async function loadGrants(){if(!knowledge.value)return;grantsLoading.value=true;try{grants.value=(await fetchKnowledgeGrants(knowledge.value.id)).items}catch{message.error(t('knowledge.load_grants_failed'))}finally{grantsLoading.value=false}}
+async function loadGrants(){
+  const id=knowledge.value?.id
+  if(!id||props.item?.id!==id)return
+  const seq=++grantsSeq
+  grantsLoading.value=true
+  try{const items=(await fetchKnowledgeGrants(id)).items;if(props.item?.id===id&&seq===grantsSeq)grants.value=items}catch{message.error(t('knowledge.load_grants_failed'))}finally{if(seq===grantsSeq)grantsLoading.value=false}
+}
 async function shared(){await loadGrants();emit('changed')}
 async function changeReshare(grant:KnowledgeGrant,value:boolean){if(!knowledge.value)return;await updatePersonalKnowledgeGrant(knowledge.value.id,grant.userId,value);grant.canReshare=value;message.success(t('knowledge.permission_updated'))}
 function revoke(grant:KnowledgeGrant,cascade=false){if(!knowledge.value)return;dialog.warning({title:t('knowledge.revoke'),content:t(cascade?'knowledge.revoke_cascade_hint':'knowledge.revoke_single_hint'),positiveText:t('knowledge.revoke'),negativeText:t('knowledge.back'),onPositiveClick:async()=>{await revokePersonalKnowledge(knowledge.value!.id,grant.userId,cascade);message.success(t('knowledge.permission_revoked'));await loadGrants();emit('changed')}})}
@@ -97,7 +111,7 @@ async function submitReplace(event:Event){
 function formatTime(value:string){return formatAppDateTime(value,'--')}
 const isProcessing=computed(()=>Boolean(props.show&&knowledge.value&&isKnowledgeProcessingStatus(knowledge.value.status)))
 useStatusPolling({enabled:isProcessing,refresh:()=>load(false)})
-watch(()=>[props.show,props.item?.id],()=>{if(props.show){tab.value='discussion';shareOpen.value=false;shareSeenReported.value=false;void load()}})
+watch(()=>[props.show,props.item?.id],()=>{if(props.show){loadSeq++;grantsSeq++;knowledge.value=null;grants.value=[];tab.value='discussion';shareOpen.value=false;shareSeenReported.value=false;void load()}})
 </script>
 
 <style scoped>

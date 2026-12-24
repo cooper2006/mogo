@@ -31,6 +31,8 @@ assert.match(executionView, /class="execution-v3-thinking">\{\{ t\('execution\.v
 assert.match(executionView, /animation:thinking-sheen 1\.7s linear infinite/, 'the full thinking label must use the running sheen')
 assert.doesNotMatch(executionView, /execution-v3-placeholder-dot/, 'the thinking state must not render a separate loading icon')
 assert.match(localeMessages, /'execution\.v3\.thinking': \{ zh: '思考中\.\.\.', en: 'Thinking\.\.\.' \}/, 'thinking copy must keep equivalent Chinese and English ellipses')
+const sendFailure = runtime.slice(runtime.indexOf('function pushSendFailure'), runtime.indexOf('async function checkSendQuota'))
+assert.ok(sendFailure.includes('if (pane.operationId !== operationId) return'), 'stale preflight failures must not pollute a newer send operation')
 
 test('stream readiness waits for authoritative response headers', async () => {
   const originalFetch = globalThis.fetch

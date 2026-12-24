@@ -775,7 +775,9 @@ function hasSendIdentity(input: SendInput): input is SendInputReady {
 }
 
 /** 额度或附件链路失败时写入错误消息并复位 running 状态。 */
-function pushSendFailure(pane: ChatRuntimePane, input: SendInput, uploadErr: unknown): void {
+function pushSendFailure(pane: ChatRuntimePane, operationId: number, input: SendInput, uploadErr: unknown): void {
+  // 停止/重新发送后旧预检请求的失败不得污染新轮次（成功路径已有相同校验）。
+  if (pane.operationId !== operationId) return
   pane.messages.push({
     _id: nextMessageId(),
     role: 'assistant',
@@ -788,7 +790,7 @@ function pushSendFailure(pane: ChatRuntimePane, input: SendInput, uploadErr: unk
 /** 校验可用额度；不足时写入提示消息并复位 running，返回是否可继续发送。 */
 async function checkSendQuota(pane: ChatRuntimePane, operationId: number, input: SendInputReady): Promise<boolean> {
   const quota = await fetchOrgBilling(input.authToken).catch((uploadErr) => {
-    pushSendFailure(pane, input, uploadErr)
+    pushSendFailure(pane, operationId, input, uploadErr)
     return null
   })
   if (!quota || pane.operationId !== operationId) return false
@@ -821,7 +823,7 @@ async function prepareSendAttachments(
     const uploadedDocuments = await uploadDocuments(input.userId, input.documents, input.authToken)
     return { images: uploadedImages, documents: uploadedDocuments }
   } catch (uploadErr) {
-    pushSendFailure(pane, input, uploadErr)
+    pushSendFailure(pane, operationId, input, uploadErr)
     return null
   }
 }

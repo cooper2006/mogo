@@ -1806,8 +1806,10 @@ async function removeToolEgressRule(entryId: string) {
   }
 }
 
+let loadToolSeq = 0;
 async function loadTool() {
   const id = String(route.params.id || '');
+  const seq = ++loadToolSeq;
   if (!id) {
     const type = route.query.type === 'mcp' ? 'mcp' : 'http';
     resetForType(type);
@@ -1816,12 +1818,14 @@ async function loadTool() {
   loading.value = true;
   try {
     const tool = await fetchTool(id);
+    if (seq !== loadToolSeq || String(route.params.id || '') !== id) return;
     applyLoadedTool(tool);
     await loadToolEgressRules();
   } catch (error: any) {
+    if (seq !== loadToolSeq) return;
     message.error(error?.response?.data?.detail || t('加载工具配置失败'));
   } finally {
-    loading.value = false;
+    if (seq === loadToolSeq) loading.value = false;
   }
 }
 
