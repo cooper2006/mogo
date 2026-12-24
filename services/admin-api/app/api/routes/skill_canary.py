@@ -105,15 +105,17 @@ def _parse_ladder(raw: Any, default_ratio: float) -> list[LadderStep]:
     for item in raw:
         if not isinstance(item, dict) or "ratio" not in item:
             raise HTTPException(status_code=400, detail="invalid_ladder_step")
-        ratio = float(item["ratio"])
+        try:
+            ratio = float(item["ratio"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="invalid_traffic_ratio")
         if not 0.0 < ratio <= 1.0:
             raise HTTPException(status_code=400, detail="invalid_traffic_ratio")
-        steps.append(
-            LadderStep(
-                ratio=ratio,
-                min_samples=int(item["min_samples"]) if item.get("min_samples") else None,
-            )
-        )
+        try:
+            min_samples = int(item["min_samples"]) if item.get("min_samples") else None
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="invalid_ladder_step")
+        steps.append(LadderStep(ratio=ratio, min_samples=min_samples))
     if not steps:
         return default_ladder()
     if steps[-1].ratio < 1.0:
@@ -149,8 +151,11 @@ async def create_rollout(
     """
 
     skill_id = str(payload.get("skill_id") or "").strip()
-    version = int(payload.get("version") or 0)
-    stable_version = int(payload.get("stable_version") or 0)
+    try:
+        version = int(payload.get("version") or 0)
+        stable_version = int(payload.get("stable_version") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="invalid_version")
     target_tenants = [str(t) for t in payload.get("target_tenants") or []]
 
     if not skill_id or version <= 0:
@@ -159,10 +164,13 @@ async def create_rollout(
     traffic_ratio = _parse_ratio(payload.get("traffic_ratio", 1.0))
     ladder = _parse_ladder(payload.get("ladder"), traffic_ratio)
     shadow_enabled = bool(payload.get("shadow_enabled") or False)
-    current_step = max(
-        0,
-        min(int(payload.get("current_step") or 0), len(ladder) - 1),
-    )
+    try:
+        current_step = max(
+            0,
+            min(int(payload.get("current_step") or 0), len(ladder) - 1),
+        )
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="invalid_current_step")
 
     rollout = Rollout(
         skill_id=skill_id,
@@ -241,8 +249,11 @@ async def record_rollout_calls(
 
     db = get_db()
     await _require_skill_access(db, skill_id, actor)
-    calls = int(payload.get("calls") or 0)
-    errors = int(payload.get("errors") or 0)
+    try:
+        calls = int(payload.get("calls") or 0)
+        errors = int(payload.get("errors") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="invalid_calls_or_errors")
     data = await _record_calls_atomically(db, skill_id, calls=calls, errors=errors)
     return {
         "code": 0,

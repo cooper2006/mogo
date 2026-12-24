@@ -120,6 +120,11 @@ async def skill_usage_monitor(
                 day_rows[day]["calls"] += int(row.get("total_calls") or 0)
                 day_rows[day]["success"] += int(row.get("successful_calls") or 0)
 
+        # Totals must reflect the real day buckets inside the window; the
+        # evenly redistributed slots below are marked approximate.
+        totals["calls"] = sum(b["calls"] for b in day_rows.values())
+        totals["success"] = sum(b["success"] for b in day_rows.values())
+        totals["errors"] = totals["calls"] - totals["success"]
         for day in sorted(day_rows):
             base = day_rows[day]
             per_call = base["calls"] / steps
@@ -156,9 +161,6 @@ async def skill_usage_monitor(
                         "approximate": True,
                     }
                 )
-                totals["calls"] += calls_i
-                totals["success"] += success_i
-                totals["errors"] += errors_i
 
     data_available = bool(rows)
     return {

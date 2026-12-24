@@ -709,10 +709,15 @@ async def select_tenant(payload: SelectTenantRequest, request: Request) -> dict[
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admin user is unavailable")
     await _assert_tenant_login_allowed(str(payload.tenantId))
 
-    await db[LOGIN_CHALLENGE_COLLECTION].update_one(
-        {"_id": challenge["_id"]},
+    claimed = await db[LOGIN_CHALLENGE_COLLECTION].update_one(
+        {"_id": challenge["_id"], "status": "active"},
         {"$set": {"status": "used", "updated_at": now, "used_tenant_id": payload.tenantId}},
     )
+    matched = getattr(claimed, "matched_count", None)
+    if matched is None and isinstance(claimed, dict):
+        matched = claimed.get("matched_count")
+    if matched != 1:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Login challenge already used")
     return await _issue_login_response(user, payload.tenantId, request)
 
 

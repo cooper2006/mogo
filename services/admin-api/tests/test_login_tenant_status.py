@@ -109,3 +109,48 @@ def test_login_rate_limit_key_uses_last_forwarded_hop() -> None:
     assert auth._login_rate_limit_key(request) == "login:10.0.0.1"
     request.headers["x-real-ip"] = "198.51.100.7"
     assert auth._login_rate_limit_key(request) == "login:198.51.100.7"
+
+
+def test_select_tenant_challenge_is_consumed_atomically(monkeypatch) -> None:
+    """A second select-tenant request must not reuse an already consumed challenge."""
+    from types import SimpleNamespace
+
+    from app.api.routes.auth import SelectTenantRequest
+
+    class _ChallengeCollection:
+        def __init__(self) -> None:
+            self.status = "active"
+
+        async def find_one(self, flt, projection=None):
+            assert flt.get("status") == "active"
+            return {
+                "_id": "c1",
+                "challenge_token": "t" * 20,
+                "status": self.status,
+                "candidates": [{"tenantId": "acme"}],
+                "username": "admin",
+            }
+
+        async def update_one(self, flt, update):
+            assert flt.get("status") == "active"
+            if self.status != "active":
+                return SimpleNamespace(matched_count=0, modified_count=0)
+            self.status = "used"
+            return SimpleNamespace(matched_count=1, modified_count=1)
+
+    challenges = _ChallengeCollection()
+
+    class _DB:
+        def __getitem__(self, name):
+            assert name == auth.LOGIN_CHALLENGE_COLLECTION
+            return challenges
+
+    monkeypatch.setattr(auth, "get_db", lambda: _DB())
+    monkeypatch.setattr(auth, "find_account_by_username", AsyncMock(return_value={"status": "active", "tenant_id": "acme"}))
+    monkeypatch.setattr(auth, "_assert_tenant_login_allowed", AsyncMock(return_value=None))
+    monkeypatch.setattr(auth, "_issue_login_response", AsyncMock(return_value={"code": 0}))
+    req = SelectTenantRequest(challengeToken="t" * 20, tenantId="acme")
+    asyncio.run(auth.select_tenant(req, SimpleNamespace()))
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(auth.select_tenant(req, SimpleNamespace()))
+    assert exc.value.status_code == 409

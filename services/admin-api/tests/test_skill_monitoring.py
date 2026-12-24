@@ -199,6 +199,18 @@ def test_monitor_hour_granularity_approximate() -> None:
     assert total_calls == len([p for p in result["series"] if p["time"].startswith(today_iso)])
 
 
+def test_monitor_hour_granularity_totals_use_real_day_buckets() -> None:
+    """Hour window totals must match the real day buckets, not rounded slot sums."""
+    db = _seed_metrics(days=2, calls_per_day=24, success_frac=1.0)
+    result = asyncio.run(
+        skill_monitoring.skill_usage_monitor(db, tenant_id=MAIN, skill_key=SKILL, days=2, granularity="hour")
+    )
+    assert result["data_available"] is True
+    assert result["totals"]["calls"] == 48
+    assert result["totals"]["success"] == 48
+    assert result["totals"]["errors"] == 0
+
+
 def test_monitor_skill_key_filter() -> None:
     db = _seed_metrics(days=2)
     db["skill_quality_metrics"].docs.append(
