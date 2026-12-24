@@ -56,8 +56,9 @@ def _matches(row, query):
 
 
 class Result:
-    def __init__(self, matched_count=1):
+    def __init__(self, matched_count=1, upserted_id=None):
         self.matched_count = matched_count
+        self.upserted_id = upserted_id
 
 
 class Cursor:
@@ -95,12 +96,18 @@ class Collection:
         for row in rows:
             await self.insert_one(row)
 
-    async def update_one(self, query, update):
+    async def update_one(self, query, update, upsert=False):
         for key, row in self.rows.items():
             if _matches(row, query):
                 row.update(update["$set"])
                 self.rows[key] = row
                 return Result(1)
+        if upsert:
+            inserted = dict(query)
+            inserted.update(update.get("$setOnInsert", {}))
+            inserted.update(update.get("$set", {}))
+            self.rows[inserted["_id"]] = inserted
+            return Result(0, inserted["_id"])
         return Result(0)
 
     async def update_many(self, query, update):

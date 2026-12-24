@@ -486,8 +486,14 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
             "orgUsedPoints": org_used,
             "orgRemainingPoints": -1,
         }
-    remaining = max(0, min(user_total - user_used, org_total - org_used))
-    limiting_scope = "user" if (user_total - user_used) <= (org_total - org_used) else "org"
+    # An org total <= 0 means no org-level allocation (unlimited); only cap the
+    # user when the org layer is finite, otherwise user_total - user_used is 0.
+    if org_total > 0:
+        remaining = max(0, min(user_total - user_used, org_total - org_used))
+        limiting_scope = "user" if (user_total - user_used) <= (org_total - org_used) else "org"
+    else:
+        remaining = max(0, user_total - user_used)
+        limiting_scope = "user"
     org_layer = {
         "scope_type": "org",
         "scope_id": tenant_id,

@@ -114,6 +114,58 @@ def test_fork_session_rejects_too_many_messages(monkeypatch) -> None:
     assert exc.value.status_code == 413
 
 
+def test_fork_session_excludes_internal_compaction_messages(monkeypatch) -> None:
+    async def authorized(*_args, **_kwargs):
+        return "user-a", "tenant-a"
+
+    messages = [
+        {"seq": 1, "session_id": "session-1", "user_id": "user-a", "tenant_id": "tenant-a", "role": "user", "content": "hello"},
+        {"seq": 2, "session_id": "session-1", "user_id": "user-a", "tenant_id": "tenant-a", "role": "assistant", "content": "internal summary", "message_type": "context_summary"},
+        {"seq": 3, "session_id": "session-1", "user_id": "user-a", "tenant_id": "tenant-a", "role": "assistant", "content": "compacted text", "compacted": True},
+        {"seq": 4, "session_id": "session-1", "user_id": "user-a", "tenant_id": "tenant-a", "role": "assistant", "content": "world"},
+    ]
+    captured = {}
+
+    def _matches(row, query):
+        for key, expected in query.items():
+            if isinstance(expected, dict) and "$ne" in expected:
+                if row.get(key) == expected["$ne"]:
+                    return False
+            elif row.get(key) != expected:
+                return False
+        return True
+
+    class _FilteredCollection(_Collection):
+        def find(self, query, *_args, **_kwargs):
+            return _Cursor([dict(row) for row in messages if _matches(row, query)])
+
+    async def create_session(*, user_id, tenant_id, title, messages):
+        captured["messages"] = messages
+        return {"_id": "session-2", "user_id": user_id, "tenant_id": tenant_id, "title": title}
+
+    async def _noop(*_args, **_kwargs):
+        return None
+
+    db = _Db({"_id": "session-1", "title": "t"}, [])
+    db.chat_messages = _FilteredCollection([])
+    db.chat_sessions.update_one = _noop
+    monkeypatch.setattr(sessions, "_authorized_scope", authorized)
+    monkeypatch.setattr(sessions, "get_db", lambda: db)
+    monkeypatch.setattr(
+        "app.services.session_persistence_service.session_persistence_service.create_session",
+        create_session,
+    )
+
+    asyncio.run(
+        sessions.fork_session(
+            session_id="session-1",
+            payload=sessions.SessionFork(user_id="user-a", tenant_id="tenant-a"),
+            authorization="Bearer token",
+        )
+    )
+    assert [item["content"] for item in captured["messages"]] == ["hello", "world"]
+
+
 def test_spawn_background_task_tracks_until_done() -> None:
     async def scenario() -> None:
         gate = asyncio.Event()

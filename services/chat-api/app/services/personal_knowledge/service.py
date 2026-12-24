@@ -9,6 +9,7 @@ from typing import Any
 
 from app.api.time_utils import utc_iso
 from app.core.db import get_db
+from app.core.ids import generate_hex32_id
 from app.core.tenant import resolve_tenant_id
 from app.services.skill_sharing.member_directory import SkillShareMemberDirectory
 
@@ -178,7 +179,13 @@ class PersonalKnowledgeService:
                         values["seen_at"] = None
                     await db[GRANT_COLLECTION].update_one({"_id": current["_id"]}, {"$set": values})
             else:
-                await db[GRANT_COLLECTION].insert_one({"_id": uuid.uuid4().hex, **query, **values, "seen_at": None, "created_at": now})
+                # The unique recipient index turns concurrent inserts into an
+                # upsert instead of raising DuplicateKeyError (500).
+                await db[GRANT_COLLECTION].update_one(
+                    query,
+                    {"$set": values, "$setOnInsert": {"_id": generate_hex32_id(), "seen_at": None, "created_at": now}},
+                    upsert=True,
+                )
             output.append({**self.members.member_view(member), "canReshare": values["can_reshare"]})
         return output
 

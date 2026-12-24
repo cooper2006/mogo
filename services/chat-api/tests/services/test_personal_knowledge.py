@@ -33,9 +33,14 @@ class Collection:
         return next((dict(row) for row in self.rows.values() if matches(row, query)), None)
     def find(self, query, projection=None): return Cursor([dict(row) for row in self.rows.values() if matches(row, query)])
     async def insert_one(self, row): self.rows[row["_id"]] = dict(row)
-    async def update_one(self, query, update):
+    async def update_one(self, query, update, upsert=False):
         for key, row in self.rows.items():
-            if matches(row, query): row.update(update["$set"]); self.rows[key] = row; return
+            if matches(row, query): row.update(update.get("$set", {})); self.rows[key] = row; return
+        if upsert:
+            inserted = dict(query)
+            inserted.update(update.get("$setOnInsert", {}))
+            inserted.update(update.get("$set", {}))
+            self.rows[inserted["_id"]] = inserted
     async def update_many(self, query, update):
         for key, row in self.rows.items():
             if matches(row, query): row.update(update["$set"]); self.rows[key] = row
@@ -183,3 +188,26 @@ def test_deleted_knowledge_tombstone_can_be_acknowledged_without_restoring_acces
     asyncio.run(inactive_service.dismiss_deleted(tenant_id="tenant", user_id="B", resource_id="knowledge"))
     assert db.resource_grants.rows["B"]["status"] == "dismissed"
     assert asyncio.run(inactive_service.resolve(tenant_id="tenant", user_id="B", resource_id="knowledge")) is None
+
+
+def test_share_uses_upsert_and_never_inserts_directly(monkeypatch):
+    db = install(monkeypatch)
+    service = PersonalKnowledgeService()
+    service.members = Members()
+
+    async def forbid_insert(_row):
+        raise AssertionError("share must use upsert instead of insert_one")
+
+    db.resource_grants.insert_one = forbid_insert
+    asyncio.run(service.share(
+        tenant_id="tenant", user_id="A", resource_id="knowledge",
+        recipients=[{"userId": "B", "canReshare": True}],
+    ))
+    asyncio.run(service.share(
+        tenant_id="tenant", user_id="A", resource_id="knowledge",
+        recipients=[{"userId": "B", "canReshare": False}],
+    ))
+    rows = [row for row in db.resource_grants.rows.values() if row.get("recipient_user_id") == "B"]
+    assert len(rows) == 1
+    assert rows[0]["seen_at"] is None
+    assert rows[0]["can_reshare"] is False

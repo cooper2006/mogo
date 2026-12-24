@@ -1443,7 +1443,15 @@ async def fork_session(
         raise HTTPException(status_code=404, detail="Session not found")
 
     messages = await db.chat_messages.find(
-        add_tenant_scope({"session_id": oid, "user_id": user_id}, tenant_id)
+        add_tenant_scope(
+            {
+                "session_id": oid,
+                "user_id": user_id,
+                "message_type": {"$ne": "context_summary"},
+                "compacted": {"$ne": True},
+            },
+            tenant_id,
+        )
     ).sort("seq", 1).to_list(length=MAX_FORK_MESSAGES + 1)
     if len(messages) > MAX_FORK_MESSAGES:
         raise HTTPException(

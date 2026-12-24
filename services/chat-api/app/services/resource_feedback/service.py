@@ -6,6 +6,7 @@ from typing import Any
 
 from app.api.time_utils import utc_iso
 from app.core.db import get_db
+from app.core.ids import generate_hex32_id
 from app.core.tenant import resolve_tenant_id
 from app.services.member_identity import public_display_name, public_identity
 
@@ -151,18 +152,23 @@ class ResourceFeedbackService:
         query = {**self._query(tenant_id, subject), "user_id": str(user_id), "reaction": "like"}
         current = await db[REACTION_COLLECTION].find_one(query)
         if current:
-            await db[REACTION_COLLECTION].delete_one({"_id": current["_id"]})
+            await db[REACTION_COLLECTION].delete_one(query)
             liked = False
         else:
-            await db[REACTION_COLLECTION].insert_one({"_id": uuid.uuid4().hex, **query, "created_at": _utcnow()})
-            liked = True
-            recipient = str(subject.activity_recipient_user_id or subject.owner_user_id or "")
-            if subject.resource_type == "personal_knowledge" and recipient and recipient != str(user_id):
-                await db[NOTIFICATION_COLLECTION].insert_one({
-                    "_id": uuid.uuid4().hex, **self._query(tenant_id, subject),
-                    "recipient_user_id": recipient, "actor": await self._author(db, tenant_id, str(user_id)),
-                    "comment_id": "", "kind": "like", "status": "unread", "created_at": _utcnow(),
-                })
+            result = await db[REACTION_COLLECTION].update_one(
+                query,
+                {"$setOnInsert": {"_id": generate_hex32_id(), "created_at": _utcnow()}},
+                upsert=True,
+            )
+            liked = bool(getattr(result, "upserted_id", None))
+            if liked:
+                recipient = str(subject.activity_recipient_user_id or subject.owner_user_id or "")
+                if subject.resource_type == "personal_knowledge" and recipient and recipient != str(user_id):
+                    await db[NOTIFICATION_COLLECTION].insert_one({
+                        "_id": uuid.uuid4().hex, **self._query(tenant_id, subject),
+                        "recipient_user_id": recipient, "actor": await self._author(db, tenant_id, str(user_id)),
+                        "comment_id": "", "kind": "like", "status": "unread", "created_at": _utcnow(),
+                    })
         count = await db[REACTION_COLLECTION].count_documents({**self._query(tenant_id, subject), "reaction": "like"})
         return {"likedByMe": liked, "likes": count}
 
@@ -175,12 +181,16 @@ class ResourceFeedbackService:
         query = {"tenant_id": tenant_id, "comment_id": comment_id, "user_id": str(user_id), "reaction": "like"}
         current = await db[COMMENT_REACTION_COLLECTION].find_one(query)
         if current:
-            await db[COMMENT_REACTION_COLLECTION].delete_one({"_id": current["_id"]})
+            await db[COMMENT_REACTION_COLLECTION].delete_one(query)
             liked = False
         else:
-            await db[COMMENT_REACTION_COLLECTION].insert_one({"_id": uuid.uuid4().hex, **query, "created_at": _utcnow()})
-            liked = True
-            if str(comment.get("resource_type") or "") == "personal_knowledge":
+            result = await db[COMMENT_REACTION_COLLECTION].update_one(
+                query,
+                {"$setOnInsert": {"_id": generate_hex32_id(), "created_at": _utcnow()}},
+                upsert=True,
+            )
+            liked = bool(getattr(result, "upserted_id", None))
+            if liked and str(comment.get("resource_type") or "") == "personal_knowledge":
                 recipient = str(comment.get("user_id") or "")
                 if recipient and recipient != str(user_id):
                     await db[NOTIFICATION_COLLECTION].insert_one({

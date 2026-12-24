@@ -8,6 +8,7 @@ from typing import Any
 
 from app.api.time_utils import utc_iso
 from app.core.db import get_db
+from app.core.ids import generate_hex32_id
 from app.core.tenant import resolve_tenant_id
 
 from .exporter import ShareSnapshot, SkillShareExporter
@@ -137,7 +138,6 @@ class SkillDistributionService:
         }
         if not query["distribution_id"]:
             return
-        current = await db[MEMBER_COLLECTION].find_one(query)
         values = {
             "owner_user_id": str(release.get("owner_user_id") or ""),
             "source_skill_id": str(release.get("source_skill_id") or ""),
@@ -148,10 +148,13 @@ class SkillDistributionService:
             "status": "active",
             "updated_at": _utcnow(),
         }
-        if current:
-            await db[MEMBER_COLLECTION].update_one({"_id": current["_id"]}, {"$set": values})
-        else:
-            await db[MEMBER_COLLECTION].insert_one({"_id": uuid.uuid4().hex, **query, **values, "created_at": _utcnow()})
+        # The unique index on (tenant_id, distribution_id, recipient_user_id)
+        # makes a single upsert safe under concurrent installs.
+        await db[MEMBER_COLLECTION].update_one(
+            query,
+            {"$set": values, "$setOnInsert": {"_id": generate_hex32_id(), "created_at": _utcnow()}},
+            upsert=True,
+        )
 
     async def list_updates(self, *, tenant_id: str, recipient_user_id: str, limit: int = 50) -> dict[str, Any]:
         db = get_db()

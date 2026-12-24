@@ -24,6 +24,10 @@ class Cursor:
     async def to_list(self, length): return [dict(row) for row in self.rows[:length]]
 
 
+class Result:
+    def __init__(self, upserted_id=None): self.upserted_id = upserted_id
+
+
 class Collection:
     def __init__(self): self.rows = {}
     def find(self, query): return Cursor([dict(row) for row in self.rows.values() if matches(row, query)])
@@ -32,9 +36,19 @@ class Collection:
         return rows[0] if rows else None
     async def insert_one(self, row): self.rows[row["_id"]] = dict(row)
     async def count_documents(self, query): return len(await self.find(query).to_list(10000))
-    async def update_one(self, query, update):
+    async def update_one(self, query, update, upsert=False):
         row = await self.find_one(query)
-        if row: row.update(update["$set"]); self.rows[row["_id"]] = row
+        if row:
+            row.update(update.get("$set", {}))
+            self.rows[row["_id"]] = row
+            return Result()
+        if not upsert:
+            return Result()
+        inserted = dict(query)
+        inserted.update(update.get("$setOnInsert", {}))
+        inserted.update(update.get("$set", {}))
+        self.rows[inserted["_id"]] = inserted
+        return Result(inserted["_id"])
     async def update_many(self, query, update):
         for row in await self.find(query).to_list(10000): row.update(update["$set"]); self.rows[row["_id"]] = row
     async def delete_one(self, query):
@@ -218,3 +232,30 @@ def test_comment_release_linking_and_release_scoped_list(monkeypatch):
         resource_id="dist", release_id="rel-7", release_version=3,
     ))
     assert len(wrong["items"]) == 0
+
+
+def test_concurrent_like_upsert_does_not_duplicate_notification(monkeypatch):
+    db = Db()
+    db.end_users.rows["member"] = {"_id": "member", "tenant_id": "tenant", "name": "Member"}
+    monkeypatch.setattr(feedback_module, "get_db", lambda: db)
+    service = ResourceFeedbackService(Access())
+    db.resource_reactions.rows["r1"] = {
+        "_id": "r1", "tenant_id": "tenant", "resource_type": "skill_distribution",
+        "resource_id": "dist", "user_id": "member", "reaction": "like",
+    }
+    original_find_one = db.resource_reactions.find_one
+    calls = {"n": 0}
+
+    async def stale_find_one(query, projection=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return None
+        return await original_find_one(query, projection)
+
+    db.resource_reactions.find_one = stale_find_one
+    result = asyncio.run(service.toggle_like(
+        tenant_id="tenant", user_id="member", resource_type="skill_distribution", resource_id="dist",
+    ))
+    assert result == {"likedByMe": False, "likes": 1}
+    assert len(db.resource_reactions.rows) == 1
+    assert db.resource_feedback_notifications.rows == {}

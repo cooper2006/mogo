@@ -26,8 +26,9 @@ def _matches(row, query):
 
 
 class Result:
-    def __init__(self, matched_count=1):
+    def __init__(self, matched_count=1, upserted_id=None):
         self.matched_count = matched_count
+        self.upserted_id = upserted_id
 
 
 class Collection:
@@ -45,10 +46,16 @@ class Collection:
     async def insert_one(self, row):
         self.rows[row["_id"]] = dict(row)
 
-    async def update_one(self, query, update):
+    async def update_one(self, query, update, upsert=False):
         row = await self.find_one(query)
         if row is None:
-            return Result(0)
+            if not upsert:
+                return Result(0)
+            inserted = dict(query)
+            inserted.update(update.get("$setOnInsert", {}))
+            inserted.update(update.get("$set", {}))
+            self.rows[inserted["_id"]] = inserted
+            return Result(0, inserted["_id"])
         row.update(update["$set"])
         self.rows[row["_id"]] = row
         return Result(1)
@@ -208,3 +215,23 @@ def test_expired_share_and_conflicting_install_fail_closed(monkeypatch):
     with pytest.raises(SkillShareError) as expired:
         asyncio.run(service.preview(tenant_id="tenant", recipient_user_id="another", token=created["token"]))
     assert expired.value.code == "skill_share_expired"
+
+
+def test_record_accept_upserts_without_insert_one(monkeypatch):
+    db = Database()
+    _install_db(monkeypatch, db)
+    release = {
+        "_id": "rel-1", "tenant_id": "tenant", "distribution_id": "dist-1",
+        "owner_user_id": "owner", "source_skill_id": "source", "version": "1", "digest": "abc",
+    }
+
+    async def forbid_insert(_row):
+        raise AssertionError("record_accept must use upsert instead of insert_one")
+
+    db.skill_distribution_members.insert_one = forbid_insert
+    service = distribution_module.SkillDistributionService()
+    asyncio.run(service.record_accept(release=release, recipient_user_id="alice", installed_skill_id="s1"))
+    asyncio.run(service.record_accept(release=release, recipient_user_id="alice", installed_skill_id="s2"))
+    rows = list(db.skill_distribution_members.rows.values())
+    assert len(rows) == 1
+    assert rows[0]["installed_skill_id"] == "s2"
