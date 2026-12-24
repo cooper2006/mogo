@@ -52,6 +52,7 @@ const feedbackRoot = ref<HTMLElement | null>(null), highlightedCommentId = ref('
 const visibleUnreadCount = ref(props.unreadCount)
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 let focusTimer: ReturnType<typeof setTimeout> | null = null
+let loadSeq = 0
 const groups = computed(() => {
   const byId = new Map(thread.items.map(item => [item.id, item]))
   const roots = thread.items.filter(item => !item.rootId || !byId.has(item.rootId))
@@ -78,15 +79,20 @@ function settleLoading(silent: boolean) { if (!silent) loading.value = false; lo
 function reportLoadFailure(silent: boolean) { if (!silent) message.error(t('skills.feedback.load_failed')) }
 async function load(append = false, silent = false) {
   if (!beginLoading(append, silent)) return
+  const resourceType = props.resourceType, resourceId = props.resourceId, seq = ++loadSeq
   try {
-    const data = await fetchFeedback(props.resourceType, props.resourceId, resolveCursor(append))
+    const data = await fetchFeedback(resourceType, resourceId, resolveCursor(append))
+    if (seq !== loadSeq || resourceType !== props.resourceType || resourceId !== props.resourceId) return
     const clearedUnread = clearedUnreadOf(append, data)
     applyLoadedThread(append, data)
     if (shouldFocusNewActivity(append, data)) focusNewActivity(data.focus!)
     visibleUnreadCount.value = 0
     if (clearedUnread) emit('read')
-  } catch { reportLoadFailure(silent) }
-  finally { settleLoading(silent) }
+  } catch {
+    if (seq === loadSeq && resourceType === props.resourceType && resourceId === props.resourceId) reportLoadFailure(silent)
+  } finally {
+    if (seq === loadSeq) settleLoading(silent)
+  }
 }
 function focusNewActivity(focus: NonNullable<FeedbackThread['focus']>) {
   const commentLike = focus.kind === 'like' && Boolean(focus.commentId)
@@ -106,19 +112,46 @@ function focusNewActivity(focus: NonNullable<FeedbackThread['focus']>) {
 async function send() {
   if (!content.value.trim()) return
   sending.value = true
+  const resourceType = props.resourceType, resourceId = props.resourceId
   try {
-    const item = await addFeedbackComment(props.resourceType, props.resourceId, content.value, replying.value?.id || '')
+    const item = await addFeedbackComment(resourceType, resourceId, content.value, replying.value?.id || '')
+    if (resourceType !== props.resourceType || resourceId !== props.resourceId) return
     thread.items.unshift(item); thread.commentCount += 1; content.value = ''; replying.value = null; emit('changed')
   } catch { message.error(t('skills.feedback.send_failed')) }
   finally { sending.value = false }
 }
 function startReply(item: FeedbackComment) { replying.value = item }
-async function likeSkill() { try { Object.assign(thread, await toggleFeedbackLike(props.resourceType, props.resourceId)) } catch { message.error(t('skills.feedback.like_failed')) } }
-async function likeComment(item: FeedbackComment) { try { Object.assign(item, await toggleFeedbackCommentLike(item.id)) } catch { message.error(t('skills.feedback.like_failed')) } }
-async function remove(item: FeedbackComment) { try { await deleteFeedbackComment(item.id); thread.items = thread.items.filter(row => row.id !== item.id); thread.commentCount = Math.max(0, thread.commentCount - 1); emit('changed') } catch { message.error(t('skills.feedback.delete_failed')) } }
+async function likeSkill() {
+  const resourceType = props.resourceType, resourceId = props.resourceId
+  try {
+    const data = await toggleFeedbackLike(resourceType, resourceId)
+    if (resourceType === props.resourceType && resourceId === props.resourceId) Object.assign(thread, data)
+  } catch { message.error(t('skills.feedback.like_failed')) }
+}
+async function likeComment(item: FeedbackComment) {
+  const resourceId = props.resourceId
+  try {
+    const data = await toggleFeedbackCommentLike(item.id)
+    if (resourceId === props.resourceId) Object.assign(item, data)
+  } catch { message.error(t('skills.feedback.like_failed')) }
+}
+async function remove(item: FeedbackComment) {
+  const resourceId = props.resourceId
+  try {
+    await deleteFeedbackComment(item.id)
+    if (resourceId !== props.resourceId) return
+    thread.items = thread.items.filter(row => row.id !== item.id); thread.commentCount = Math.max(0, thread.commentCount - 1); emit('changed')
+  } catch { message.error(t('skills.feedback.delete_failed')) }
+}
 function loadMore() { void load(true) }
 watch(() => props.unreadCount, value => { visibleUnreadCount.value = value })
-watch(() => props.resourceId, () => { replying.value = null; content.value = ''; highlightedCommentId.value = ''; highlightedCommentLikeId.value = ''; highlightLike.value = false; visibleUnreadCount.value = props.unreadCount; void load() })
+watch(() => [props.resourceType, props.resourceId] as const, () => {
+  loadSeq += 1
+  loading.value = false; loadingMore.value = false; sending.value = false
+  thread.items = []; thread.commentCount = props.commentCount; thread.likes = 0; thread.likedByMe = false; thread.hasMore = false; thread.nextCursor = ''
+  replying.value = null; content.value = ''; highlightedCommentId.value = ''; highlightedCommentLikeId.value = ''; highlightLike.value = false; visibleUnreadCount.value = props.unreadCount
+  void load()
+})
 onMounted(() => {
   void load()
   if (props.live) refreshTimer = setInterval(() => void load(false, true), 8000)

@@ -21,16 +21,21 @@ const emit = defineEmits<{ 'update:show': [value: boolean] }>();
 
 const full = ref<MemoryItem | null>(null);
 const loadError = ref('');
+let requestSeq = 0;
 
 watch(() => [props.show, props.record?.memory_id] as const, async ([show, id]) => {
+  const seq = ++requestSeq;
   full.value = null;
   loadError.value = '';
   if (!show || !id) return;
   try {
     // TODO(backend): GET /api/v1/memories/admin/{id} 为 §9.1 治理端点，待后端提供；
     // 未提供（404）时静默回退到列表行字段，不泄露内容。
-    full.value = await fetchAdminMemory(id);
+    const memory = await fetchAdminMemory(id);
+    if (seq !== requestSeq || !props.show || props.record?.memory_id !== id) return;
+    full.value = memory;
   } catch (error: any) {
+    if (seq !== requestSeq || !props.show || props.record?.memory_id !== id) return;
     const e = normalizeMemoryError(error);
     loadError.value = e.notFound ? t('详情暂不可用（内容不存在或无权查看）') : t('详情暂不可用');
   }
