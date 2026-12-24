@@ -140,10 +140,12 @@ class PluginRuntimes:
             lease = self._leases.get(lease_id)
         if lease is None:
             return
-        self._cleanup(lease["container_id"], lease["network_id"], lease["proxy_id"], lease["parent_id"])
-        with self._lock:
-            self._leases.pop(lease_id, None)
-            self._store.save(self._leases)
+        try:
+            self._cleanup(lease["container_id"], lease["network_id"], lease["proxy_id"], lease["parent_id"])
+        finally:
+            with self._lock:
+                self._leases.pop(lease_id, None)
+                self._store.save(self._leases)
 
     def _cleanup(self, container_id: str | None, network_id: str | None,
                  proxy_id: str | None, parent_id: str | None) -> None:

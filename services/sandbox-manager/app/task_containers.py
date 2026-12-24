@@ -72,6 +72,9 @@ class TaskContainers:
             raise RuntimeError("Sandbox execution queue wait timed out")
         try:
             with lease.lock:
+                if self._leases.get(task_id) is not lease:
+                    raise RuntimeError("Sandbox task was disposed")
+                failed = False
                 try:
                     exit_code, stdout, stderr = self.engine.execute(lease.container_id, [
                         "python", "-I", f"/job/work/calls/{call_id}/runner.py",
@@ -79,8 +82,10 @@ class TaskContainers:
                         f"/job/work/calls/{call_id}/stdin.json",
                     ], 70)
                 except Exception:
-                    self.dispose(task_id)
+                    failed = True
                     raise
+            if failed:
+                self.dispose(task_id)
         finally:
             self.slots.release()
         return {
@@ -98,15 +103,21 @@ class TaskContainers:
         if lease is None:
             return
         try:
-            self.engine.remove(lease.container_id)
+            with lease.lock:
+                if self._leases.get(task_id) is not lease:
+                    return
+                try:
+                    self.engine.remove(lease.container_id)
+                finally:
+                    try:
+                        self.engine.disconnect_network(lease.network_id, lease.proxy_id)
+                    finally:
+                        self.engine.remove_network(lease.network_id)
         finally:
-            try:
-                self.engine.disconnect_network(lease.network_id, lease.proxy_id)
-            finally:
-                self.engine.remove_network(lease.network_id)
-        with self._lock:
-            self._leases.pop(task_id, None)
-            self._save()
+            with self._lock:
+                if self._leases.get(task_id) is lease:
+                    self._leases.pop(task_id, None)
+                self._save()
 
     def freeze(self, task_id: str) -> None:
         if not IDENTIFIER.fullmatch(task_id):
@@ -116,6 +127,8 @@ class TaskContainers:
         if lease is None:
             return
         with lease.lock:
+            if self._leases.get(task_id) is not lease:
+                return
             self.engine.kill(lease.container_id)
             lease.frozen = True
             with self._lock:

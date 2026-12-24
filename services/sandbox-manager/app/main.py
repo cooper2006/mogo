@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import httpx
 import logging
 import os
 import threading
@@ -157,7 +158,13 @@ def run_task_call(payload: ExecuteTaskCallRequest, authorization: str | None = H
     except DependencyPreparationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except RuntimeError as exc:
+        if "Sandbox task was disposed" in str(exc):
+            raise HTTPException(status_code=409, detail="Sandbox task was disposed") from exc
         raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            raise HTTPException(status_code=409, detail="Sandbox task was disposed") from exc
+        raise
 
 
 @app.delete("/v1/script-tasks/{task_id}")

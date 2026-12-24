@@ -64,8 +64,8 @@ def create_job(job_id: str, job_type: str, payload: dict[str, Any]) -> dict[str,
 
 def mark_job_running(job_id: str) -> None:
     now = utcnow()
-    _collection().update_one(
-        {"jobId": job_id},
+    result = _collection().update_one(
+        {"jobId": job_id, "status": {"$nin": ["succeeded", "failed"]}},
         {
             "$set": {
                 "status": "running",
@@ -77,6 +77,8 @@ def mark_job_running(job_id: str) -> None:
             "$inc": {"attempts": 1},
         },
     )
+    if result.matched_count == 0:
+        return
 
 
 def update_job_progress(job_id: str, progress: int) -> None:
@@ -89,7 +91,7 @@ def update_job_progress(job_id: str, progress: int) -> None:
 def mark_job_succeeded(job_id: str, result: dict[str, Any] | None = None) -> None:
     now = utcnow()
     _collection().update_one(
-        {"jobId": job_id},
+        {"jobId": job_id, "status": {"$ne": "succeeded"}},
         {
             "$set": {
                 "status": "succeeded",
@@ -106,7 +108,7 @@ def mark_job_succeeded(job_id: str, result: dict[str, Any] | None = None) -> Non
 def mark_job_failed(job_id: str, error: str) -> None:
     now = utcnow()
     _collection().update_one(
-        {"jobId": job_id},
+        {"jobId": job_id, "status": {"$ne": "succeeded"}},
         {
             "$set": {
                 "status": "failed",

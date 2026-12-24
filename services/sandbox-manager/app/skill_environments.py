@@ -274,9 +274,11 @@ class SkillEnvironments:
             raise
         finally:
             if network_id:
-                if proxy_id:
-                    self.engine.disconnect_network(network_id, proxy_id)
-                self.engine.remove_network(network_id)
+                try:
+                    if proxy_id:
+                        self.engine.disconnect_network(network_id, proxy_id)
+                finally:
+                    self.engine.remove_network(network_id)
 
     @staticmethod
     def _step_timeout() -> int:
