@@ -140,7 +140,7 @@ def extract_stages_from_string(pipeline_str: str) -> list[dict]:
         # 只保留已知的阶段名称，跳过其他
         if stage_name in {
             "match", "sort", "limit", "skip", "count", "group", "project",
-            "unwind", "facet", "lookup", "replaceRoot", "skip", "bulkWrite",
+            "unwind", "facet", "lookup", "replaceroot", "skip", "bulkwrite",
         }:
             stages.append({"stage": stage_name})
 
@@ -157,7 +157,7 @@ def extract_stages(bracket_content: str) -> list[dict]:
         stage_name = m.group(1).lower()
         if stage_name in {
             "match", "sort", "limit", "skip", "count", "group", "project",
-            "unwind", "facet", "lookup", "replaceRoot", "skip", "bulkWrite",
+            "unwind", "facet", "lookup", "replaceroot", "skip", "bulkwrite",
         }:
             stages.append({"stage": stage_name})
 

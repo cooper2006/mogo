@@ -161,8 +161,16 @@ def main(argv):
     for env, data in manifests.items():
         for svc, prefix, item in _iter_settings(data):
             checked += 1
+            env_name = str(item.get("env") or "")
+            if item.get("required") and _is_sensitive(env_name):
+                if env_name.upper() not in example_keys:
+                    failures.append(
+                        "[" + env + "] services." + svc + " " + env_name
+                        + ": required 敏感键在 .env.example 无占位")
             code_ref = str(item.get("codeRef") or "").strip()
             if not code_ref or ":" not in code_ref:
+                failures.append("[" + env + "] services." + svc + " " + str(item.get("key"))
+                                + ": codeRef 缺失或格式非法")
                 continue
             rel, _, line_str = code_ref.rpartition(":")
             field_lines = _field_lines(svc)
@@ -174,19 +182,21 @@ def main(argv):
                 continue
             target = REPO / rel
             lines = target.read_text(encoding="utf-8", errors="replace").splitlines() if target.exists() else []
-            actual_lineno = None
-            if 1 <= want <= len(lines):
-                m = re.match(r"^\s{2,}([A-Za-z_][A-Za-z0-9_]*)\s*:", lines[want - 1])
-                if m:
-                    actual_lineno = want
-                    first = field_lines.get(m.group(1).lower())
-                    if first is not None and first != want:
-                        failures.append(
-                            "[" + env + "] services." + svc + " " + str(item.get("key"))
-                            + ": codeRef 行号 " + str(want) + " 非字段首次声明行（首次 " + str(first) + "）")
-            if actual_lineno is None:
+            if not 1 <= want <= len(lines):
+                failures.append("[" + env + "] services." + svc + " " + str(item.get("key"))
+                                + ": codeRef 行号越界 " + line_str)
                 continue
-            env_name = str(item.get("env") or "")
+            m = re.match(r"^\s{2,}([A-Za-z_][A-Za-z0-9_]*)\s*:", lines[want - 1])
+            if not m:
+                failures.append("[" + env + "] services." + svc + " " + str(item.get("key"))
+                                + ": codeRef 行号 " + str(want) + " 非字段声明行")
+                continue
+            actual_lineno = want
+            first = field_lines.get(m.group(1).lower())
+            if first is not None and first != want:
+                failures.append(
+                    "[" + env + "] services." + svc + " " + str(item.get("key"))
+                    + ": codeRef 行号 " + str(want) + " 非字段首次声明行（首次 " + str(first) + "）")
             suffix = env_name[len(prefix):] if prefix and env_name.startswith(prefix) else env_name
             actual_field_line = field_lines.get(suffix.lower())
             if actual_field_line is not None and actual_field_line != actual_lineno:
@@ -194,11 +204,6 @@ def main(argv):
                     "[" + env + "] services." + svc + " " + str(item.get("key"))
                     + ": 字段实际行号 " + str(actual_field_line) + " 与 codeRef "
                     + str(actual_lineno) + " 漂移")
-            if item.get("required") and _is_sensitive(env_name):
-                if env_name.upper() not in example_keys:
-                    failures.append(
-                        "[" + env + "] services." + svc + " " + env_name
-                        + ": required 敏感键在 .env.example 无占位")
 
     covered_envs = len(manifests)
     if args.env == "all" and covered_envs < 3:
@@ -210,6 +215,7 @@ def main(argv):
     if args.json:
         print(json.dumps({"checked": checked, "failures": failures, "warnings": soft,
                           "ok": not failures}, ensure_ascii=False, indent=2))
+        return 1 if failures else 0
     else:
         print("config-drift: 共校验 " + str(checked) + " 条配置条目（" + str(len(manifests)) + " 环境）")
         for s in soft:

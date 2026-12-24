@@ -1459,12 +1459,16 @@ async function loadDepartments() {
   }
 }
 
+let usersLoadSeq = 0;
+
 async function loadUsers() {
-  users.value = await fetchUsers({
+  const seq = ++usersLoadSeq;
+  const next = await fetchUsers({
     departmentId: selectedDeptId.value || undefined,
     statusFilter: statusFilter.value || undefined,
     sourceFilter: sourceFilter.value || undefined,
   });
+  if (seq === usersLoadSeq) users.value = next;
 }
 
 async function loadFieldDefs() {

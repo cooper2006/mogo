@@ -33,6 +33,7 @@
         "test:orchestration-todos": "mkdir -p node_modules/.tmp && esbuild tests/orchestration-todos.test.ts --bundle --platform=node --format=esm --external:axios --outfile=node_modules/.tmp/mogo-orchestration-todos-test.mjs && node node_modules/.tmp/mogo-orchestration-todos-test.mjs",
         "test:prompt-guide-notice": "mkdir -p node_modules/.tmp && esbuild tests/prompt-guide-notice.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/mogo-prompt-guide-notice-test.mjs && node node_modules/.tmp/mogo-prompt-guide-notice-test.mjs",
         "test:scheduled-task-time": "TZ=Asia/Shanghai esbuild tests/scheduled-task-time.test.ts --bundle --platform=node --format=esm --outfile=/tmp/mogo-scheduled-task-time-test.mjs && TZ=Asia/Shanghai node /tmp/mogo-scheduled-task-time-test.mjs",
+        "test:desktop-workspace-summary": "esbuild tests/desktop-workspace-summary-race.test.ts --bundle --platform=node --format=esm --define:import.meta.env.DEV=false --outfile=/tmp/mogo-desktop-workspace-summary-test.mjs && node /tmp/mogo-desktop-workspace-summary-test.mjs",
         "preview": "vite preview"
     },
     "dependencies": {

@@ -55,9 +55,13 @@ def check(baseline: dict, post: dict, tolerance: float) -> dict:
             all_ok = False
             continue
         post_val = post[key]
-        if base_val in (None, 0) or math.isclose(base_val, 0.0):
-            delta = None if post_val is None else (abs(post_val - base_val) if base_val != 0 else abs(post_val))
-            ok = delta is not None and delta <= tolerance / 100.0 if base_val == 0 else delta is not None
+        if base_val is None:
+            results[key] = {"ok": False, "reason": "baseline unavailable"}
+            all_ok = False
+            continue
+        if base_val == 0 or math.isclose(base_val, 0.0):
+            delta = None if post_val is None else abs(post_val)
+            ok = delta is not None and delta <= tolerance / 100.0
             results[key] = {"baseline": base_val, "post": post_val, "delta_pct": None if post_val is None else round(delta * 100, 4), "ok": ok, "reason": "zero-baseline"}
             all_ok = all_ok and ok
             continue
@@ -100,7 +104,7 @@ def main() -> int:
         print(f"回滚后指标基线校验（容差 {args.tolerance}%）")
         for name, m in verdict["metrics"].items():
             mark = "OK  " if m["ok"] else "FAIL"
-            print(f"  {mark} {name}: baseline={m['baseline']} post={m['post']} delta={m['delta_pct']}% {m['reason']}")
+            print(f"  {mark} {name}: baseline={m.get('baseline')} post={m.get('post')} delta={m.get('delta_pct')}% {m['reason']}")
         print("结论: " + ("全部恢复基线，FR-026 通过" if verdict["ok"] else "存在越界指标，回滚未完全恢复"))
 
     return 0 if verdict["ok"] else 1

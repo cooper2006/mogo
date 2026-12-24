@@ -21,14 +21,17 @@ export function useDesktopWorkspaceSummary(options: WorkspaceSummaryOptions) {
     filePath.value = ''
   }
 
+  let workspaceSummaryRequest = 0
   async function refresh(): Promise<void> {
+    const request = ++workspaceSummaryRequest
     const sessionId = options.sessionId()
     if (!sessionId || !options.codeInspector) return
-    try { summary.value = await getDshWorkspaceSummary(sessionId) }
-    catch { /* Retain the last known summary on transient failures. */ }
+    try {
+      const next = await getDshWorkspaceSummary(sessionId)
+      if (request === workspaceSummaryRequest && sessionId === options.sessionId()) summary.value = next
+    } catch { /* Retain the last known summary on transient failures. */ }
   }
 
-  let workspaceSummaryRequest = 0
   watch(options.sessionId, async (sessionId) => {
     const request = ++workspaceSummaryRequest
     clearSelection()
@@ -45,8 +48,11 @@ export function useDesktopWorkspaceSummary(options: WorkspaceSummaryOptions) {
     if (!sessionId || length <= previous) return
     const latest = options.latestEvent()
     if (latest?.item_kind !== 'tool' || !['item.completed', 'item.failed'].includes(latest.type || '')) return
-    try { summary.value = await getDshWorkspaceSummary(sessionId) }
-    catch { /* Retain the last known summary on transient failures. */ }
+    const request = ++workspaceSummaryRequest
+    try {
+      const next = await getDshWorkspaceSummary(sessionId)
+      if (request === workspaceSummaryRequest && sessionId === options.sessionId()) summary.value = next
+    } catch { /* Retain the last known summary on transient failures. */ }
   })
 
   return { reviewPath, reviewChanges, filePath, summary, clearSelection, refresh }
