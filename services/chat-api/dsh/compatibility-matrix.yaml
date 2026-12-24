@@ -1,6 +1,6 @@
 schema_version: mogo.dsh-compatibility-matrix.v1
 active_release:
-  dsh_release_train: 0.3.0-rc.4
+  dsh_release_train: 0.4.0-alpha.1
   node_runtime: "^22.19.0 || >=24.0.0"
   host_protocol: askai.dsh-host.v1
   host_overlay: askai-dsh-host-v1
@@ -27,7 +27,7 @@ active_release:
   # `@deepseek-ai/dsh-agent-preset-registry` 提供。required_presets 保留
   # askai-enterprise + code 两个 ASKAI 直接消费预设；standard/ptc/minimal/cordis
   # 为 registry train 下的上游内置 preset，无需 ASKAI 在 required_presets 中声明。
-  # 0.3.0-rc.4 train 沿用同一 preset 机制，未再变更。
+  # 0.4.0-alpha.1 train 沿用同一 preset 机制，未再变更。
   required_presets: [askai-enterprise, code]
   code_model_tools: [read, write, edit, glob, grep, bash, skill, todo_write, subagent]
   code_capabilities:
@@ -67,19 +67,33 @@ active_release:
     - "@deepseek-ai/dsh-cordis-host-runner"
 
 supported_releases:
-  - dsh_release_train: 0.3.0-rc.4
-    # 当前 active 列车：cordis 对齐到 4.2.1（pnpm-workspace.yaml override
-    # 同步），include/loader/timer 随列车 peer 推进到 1.2.1/1.3.1；dsh
-    # 模块统一对齐 rc.4。
-    source_ref: npm dist-tags.latest / next
+  - dsh_release_train: 0.4.0-alpha.1
+    # 当前 active 列车：cordis 对齐到 4.2.2-alpha.3（pnpm-workspace.yaml override
+    # 同步），include/loader/timer 随列车 peer 推进到 1.2.2-alpha.3/1.3.2-alpha.3；dsh
+    # 模块统一对齐 0.4.0-alpha.1，上游移除 dsh-tool-ralph/workflow/workflow-ptc 并新增
+    # dsh-progress-updates。
+    source_ref: npm dist-tags.alpha
     node_runtime: "^22.19.0 || >=24.0.0"
     host_protocol: askai.dsh-host.v1
     host_overlay: askai-dsh-host-v1
     old_session_resume: verified
-    # 0.3.0-rc.4 通过候选评估、供应链/单一列车门禁、老会话恢复与打包
-    # health smoke 后晋升为 production（active_release）；回滚目标为
-    # 上一 production 列车 0.3.0-rc.3，其 source_ref 为不可变发布 commit。
+    # 0.4.0-alpha.1 完成 train bump、供应链/单一列车门禁、老会话恢复与打包
+    # health smoke；候选评估另暴露 2 项 Host 契约 API 差异与 workflow Code tool
+    # 移除，待 Host 适配收敛后再正式晋升稳定 production。
     status: production
+    rollback: 0.3.0-rc.4
+  - dsh_release_train: 0.3.0-rc.4
+    # 上一 active 列车：cordis 对齐到 4.2.1（pnpm-workspace.yaml override
+    # 同步），include/loader/timer 随列车 peer 推进到 1.2.1/1.3.1；dsh
+    # 模块统一对齐 rc.4。
+    source_ref: 14f2f7d82296e28cadbcb1a4d798c11eae6a0404  # immutable rc.4 upgrade commit
+    node_runtime: "^22.19.0 || >=24.0.0"
+    host_protocol: askai.dsh-host.v1
+    host_overlay: askai-dsh-host-v1
+    old_session_resume: verified
+    # 0.4.0-alpha.1 晋升 active 后，0.3.0-rc.4 降级为 approved_rollback_target，
+    # 作为直接回滚目标。
+    status: rollback
     rollback: 0.3.0-rc.3
   - dsh_release_train: 0.3.0-rc.3
     # 上一 active 列车：cordis 对齐到 4.2.1（pnpm-workspace.yaml override
