@@ -72,7 +72,7 @@ Watch the 4-minute walkthrough to see MOVO in action—from one-sentence complex
   <a href="https://www.himovo.com/videos/movo-v4-cn.mp4"><strong>Direct MP4 Stream</strong></a>
 </p>
 
-This repository contains the self-hosted MOGO Open-Source Edition, currently at release **0.2.13**. The complete change history is in [`CHANGELOG.md`](CHANGELOG.md).
+This repository contains the self-hosted MOGO Open-Source Edition, currently at release **0.3.0**. The complete change history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Relationship to open-source MOGO
 

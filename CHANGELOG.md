@@ -6,6 +6,20 @@ image.
 
 ## Unreleased
 
+## v0.3.0 - 2026-12-25
+
+### Added
+
+- **同步上游 v0.2.10..v0.3.0 增量**：合入知识 WIKI 与知识图谱、知识设置分段保存、问答生成、身份连接器与图表渲染等能力；保留 mogo PanWeiDB/pg_compat 适配、40 轮审计修复与双端设计令牌体系，并继续保持 DSH `0.4.0-alpha.1` 与服务端浏览器引擎。
+- **知识库多引擎能力**：管理端 WIKI/图谱页面与生成任务、抽取模型及关系类型设置，后端补齐 `wiki` / `graph` / `questionGeneration` 设置模型，并统一租户字段为 `tenant_id` 口径。
+
+### Fixed
+
+- **管理端知识 WIKI 白屏**：补齐 `/settings/knowledge` 缺失的设置段，修复 `KnowledgeWikiPage` 访问 `settings.wiki.enabled` 的空指针。
+- **管理端知识设置保存 422**：前端问题生成默认数量由 `0` 调整为后端允许的 `3`，并合并 `wiki` / `graph` 设置到表单。
+- **用户端对话 503**：`docker-compose.yml` 的 `x-dsh-runtime-host-template` 透传 `MOGO_SANDBOX_MANAGER_URL`，启用 `ContainerPluginRuntimePool` 的 deferred 插件执行器。
+- **sandbox-script 离线构建**：`Dockerfile.sandbox-script` 离线自举补装 `playwright==1.56.0`，补齐 Chromium 自动化依赖。
+
 ## v0.2.13 - 2026-12-18
 
 ### Fixed
