@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import httpx
 
@@ -121,19 +122,60 @@ class DockerEngine:
             response.raise_for_status()
             return _read_bounded_log_stream(response)
 
+    def _kill_exec(self, exec_id: str) -> None:
+        try:
+            self.request("POST", f"/exec/{exec_id}/kill")
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in {304, 404, 409}:
+                raise
+
     def execute(self, container_id: str, command: list[str], timeout: float) -> tuple[int, bytes, bytes]:
         created = self.request("POST", f"/containers/{container_id}/exec", json={
             "AttachStdout": True, "AttachStderr": True, "Cmd": command,
             "User": "65534:65534", "WorkingDir": "/job/work",
         }).json()["Id"]
-        with self.client.stream(
-            "POST", f"/exec/{created}/start",
-            json={"Detach": False, "Tty": False}, timeout=timeout,
-        ) as response:
-            response.raise_for_status()
-            raw = _read_bounded_log_stream(response)
+        deadline = time.monotonic() + timeout
+        timed_out = False
+        truncated = False
+        buf = bytearray()
+        try:
+            with self.client.stream(
+                "POST", f"/exec/{created}/start",
+                json={"Detach": False, "Tty": False}, timeout=min(70, timeout),
+            ) as response:
+                response.raise_for_status()
+                for chunk in response.iter_bytes():
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        timed_out = True
+                        break
+                    buf.extend(chunk)
+                    if len(buf) >= MAX_CAPTURED_OUTPUT_BYTES:
+                        truncated = True
+                        break
+        except httpx.ReadTimeout as exc:
+            raise ScriptExecutionTimeout(timeout) from exc
+
+        if timed_out or truncated:
+            self._kill_exec(created)
+        if timed_out:
+            raise ScriptExecutionTimeout(timeout)
+
+        accepted = 0
+        offset = 0
+        while offset + 8 <= len(buf):
+            size = int.from_bytes(buf[offset + 4:offset + 8], "big")
+            frame_end = offset + 8 + size
+            if frame_end > len(buf) or frame_end > MAX_CAPTURED_OUTPUT_BYTES:
+                break
+            accepted = frame_end
+            offset = frame_end
+        raw = bytes(buf[:accepted])
 
         status = self.request("GET", f"/exec/{created}/json").json()
+        if status.get("ExitCode") is None:
+            self._kill_exec(created)
+            raise ScriptExecutionTimeout(timeout)
         stdout, stderr = split_docker_logs(raw)
         return int(status["ExitCode"]), stdout, stderr
 

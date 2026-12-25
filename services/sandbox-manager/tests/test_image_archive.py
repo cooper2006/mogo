@@ -11,7 +11,7 @@ import pytest
 from app.image_archive import export_image, import_image
 
 
-def _docker_tar(name: str) -> bytes:
+def _docker_tar(name: str, env: list | None = None) -> bytes:
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode="w") as archive:
         manifest = json.dumps([{"Config": "config.json", "RepoTags": [name], "Layers": []}]).encode()
@@ -19,7 +19,7 @@ def _docker_tar(name: str) -> bytes:
         info.size = len(manifest)
         archive.addfile(info, io.BytesIO(manifest))
         architecture = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), platform.machine())
-        config = json.dumps({"architecture": architecture, "os": "linux"}).encode()
+        config = json.dumps({"architecture": architecture, "os": "linux", "Env": env or []}).encode()
         info = tarfile.TarInfo("config.json")
         info.size = len(config)
         archive.addfile(info, io.BytesIO(config))
@@ -89,4 +89,33 @@ def test_image_import_rejects_oversized_metadata(monkeypatch, tmp_path: Path) ->
         bundle.writestr("metadata.json", json.dumps({"image": name, "pad": "x" * 100}))
         bundle.writestr("image.tar", b"")
     with pytest.raises(ValueError, match="metadata"):
+        import_image(engine, archive)
+
+
+def _zip_with(name: str, image_id: str, tar: bytes, archive_path: Path) -> None:
+    import zipfile
+
+    metadata = {"version": 1, "image": name, "imageId": image_id, "architecture": platform.machine()}
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as bundle:
+        bundle.writestr("metadata.json", json.dumps(metadata, separators=(",", ":")))
+        bundle.writestr("image.tar", tar)
+
+
+def test_image_import_rejects_credential_env(monkeypatch, tmp_path: Path) -> None:
+    name = "movo-sandbox-script:test"
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", name)
+    engine = Engine(_docker_tar(name))
+    archive = tmp_path / "image.zip"
+    _zip_with(name, "sha256:example", _docker_tar(name, ["PLUGIN_API_KEY=secret"]), archive)
+    with pytest.raises(ValueError, match="credentials"):
+        import_image(engine, archive)
+
+
+def test_image_import_rejects_replacing_existing_image(monkeypatch, tmp_path: Path) -> None:
+    name = "movo-sandbox-script:test"
+    monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", name)
+    engine = Engine(_docker_tar(name))
+    archive = tmp_path / "image.zip"
+    _zip_with(name, "sha256:different", _docker_tar(name), archive)
+    with pytest.raises(ValueError, match="replace"):
         import_image(engine, archive)

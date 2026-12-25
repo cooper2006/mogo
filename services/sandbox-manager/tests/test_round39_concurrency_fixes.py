@@ -169,3 +169,18 @@ def test_failed_skill_build_removes_network_when_disconnect_raises(tmp_path: Pat
     with pytest.raises(RuntimeError, match="docker disconnect 500"):
         environments._build(digest, "mogo-skill-deps:test")
     assert engine.networks_removed == ["network"]
+
+
+def test_slot_timeout_disposes_newly_created_lease(tmp_path: Path, monkeypatch) -> None:
+    _env(tmp_path, monkeypatch)
+    monkeypatch.setenv("MOGO_SANDBOX_MAX_CONCURRENT", "1")
+    task_id, call_id = "c" * 32, "d" * 32
+    _prepare_task(tmp_path, task_id, (call_id,))
+    engine = EngineFake()
+    tasks = TaskContainers(engine)
+    monkeypatch.setattr(tasks.slots, "acquire", lambda timeout=None: False)
+    with pytest.raises(RuntimeError, match="queue wait timed out"):
+        tasks.execute(task_id, call_id)
+    assert tasks._leases == {}
+    assert engine.removed == ["container"]
+    assert engine.networks_removed == ["network"]

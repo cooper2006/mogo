@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from app import docker_engine
 from app.docker_engine import (
     MAX_CAPTURED_OUTPUT_BYTES,
@@ -48,6 +50,7 @@ class _FakeClient:
     def __init__(self, frames: bytes):
         self.frames = frames
         self.stream_calls = []
+        self.killed = []
 
     def close(self):
         return None
@@ -57,6 +60,9 @@ class _FakeClient:
             return _Response([], {"Id": "exec-1"})
         if path.endswith("/json"):
             return _Response([], {"ExitCode": 0})
+        if path.endswith("/kill"):
+            self.killed.append(path)
+            return _Response([], {})
         raise AssertionError("unexpected request: " + path)
 
     def stream(self, method, path, **kwargs):
@@ -96,6 +102,7 @@ def test_execute_caps_output_and_uses_stream(monkeypatch):
     assert len(stdout) == 3 * 1024 * 1024
     assert stderr == b""
     assert fake.stream_calls == [("POST", "/exec/exec-1/start")]
+    assert fake.killed == ["/exec/exec-1/kill"]
 
 
 def test_logs_and_recent_logs_are_bounded(monkeypatch):
@@ -110,3 +117,43 @@ def test_logs_and_recent_logs_are_bounded(monkeypatch):
         "/containers/c1/logs",
         "/containers/c1/logs",
     ]
+
+
+def test_execute_kills_exec_when_exit_code_is_null(monkeypatch):
+    from app.docker_engine import ScriptExecutionTimeout
+
+    frames = _frame(b"partial")
+    fake = _FakeClient(frames)
+    base_request = fake.request
+
+    def request(method, path, **kwargs):
+        if path.endswith("/json"):
+            return _Response([], {"ExitCode": None})
+        return base_request(method, path, **kwargs)
+
+    fake.request = request
+    monkeypatch.setattr(docker_engine.httpx, "Client", lambda *args, **kwargs: fake)
+    engine = docker_engine.DockerEngine()
+    with pytest.raises(ScriptExecutionTimeout):
+        engine.execute("c1", ["python", "x.py"], 70)
+    assert fake.killed == ["/exec/exec-1/kill"]
+
+
+def test_execute_kills_exec_when_read_loop_exceeds_deadline(monkeypatch):
+    from app.docker_engine import ScriptExecutionTimeout
+
+    class _SlowResponse(_Response):
+        def iter_bytes(self):
+            yield _frame(b"hello")
+            raise docker_engine.httpx.ReadTimeout("stalled")
+
+    class _SlowClient(_FakeClient):
+        def stream(self, method, path, **kwargs):
+            self.stream_calls.append((method, path))
+            return _StreamContext(_SlowResponse([], {}))
+
+    fake = _SlowClient(_frame(b""))
+    monkeypatch.setattr(docker_engine.httpx, "Client", lambda *args, **kwargs: fake)
+    engine = docker_engine.DockerEngine()
+    with pytest.raises(ScriptExecutionTimeout):
+        engine.execute("c1", ["python", "x.py"], 70)

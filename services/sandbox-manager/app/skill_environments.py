@@ -90,8 +90,8 @@ class SkillEnvironments:
                 self.pending.pop(old_image, None)
                 if len(self.pending) <= MAX_PENDING_IMAGES:
                     return
-        for old_image in list(self.pending)[:len(self.pending) - MAX_PENDING_IMAGES]:
-            self.pending.pop(old_image, None)
+        # Never evict an in-flight future: a duplicate submit would queue a
+        # second _build for the same image tag. The cap applies to idle entries.
 
     def ready_image(self, digest: str, timeout: float = 5) -> str:
         image = self._image_name(digest)

@@ -69,6 +69,7 @@ class TaskContainers:
             elif lease.frozen:
                 raise RuntimeError("The script task is already finalizing")
         if not self.slots.acquire(timeout=20):
+            self.dispose(task_id)
             raise RuntimeError("Sandbox execution queue wait timed out")
         try:
             with lease.lock:
@@ -144,6 +145,10 @@ class TaskContainers:
             try:
                 self.engine.inspect(lease.container_id)
             except Exception:
+                try:
+                    self.engine.disconnect_network(lease.network_id, lease.proxy_id)
+                finally:
+                    self.engine.remove_network(lease.network_id)
                 continue
             self._leases[task_id] = lease
         self._save()
@@ -192,8 +197,12 @@ class TaskContainers:
             self.engine.start(container_id)
             return TaskLease(container_id, network_id, proxy_id, digest, image)
         except Exception:
-            if container_id:
-                self.engine.remove(container_id)
-            self.engine.disconnect_network(network_id, proxy_id)
-            self.engine.remove_network(network_id)
+            try:
+                if container_id:
+                    self.engine.remove(container_id)
+            finally:
+                try:
+                    self.engine.disconnect_network(network_id, proxy_id)
+                finally:
+                    self.engine.remove_network(network_id)
             raise

@@ -39,17 +39,22 @@ def _skill_metadata(engine: DockerEngine, name: str) -> dict:
     return {"digest": item["digest"], "baseImageId": item["baseImageId"]}
 
 
-def export_image(engine: DockerEngine, name: str, output: Path) -> None:
-    if not _allowed_name(engine, name) or not engine.image_id(name):
-        raise ValueError("Image is unavailable for export")
-    config = engine.request("GET", f"/images/{quote(name, safe='')}/json").json().get("Config") or {}
+def _reject_credential_env(config: dict) -> None:
     for entry in config.get("Env") or []:
+        if not isinstance(entry, str):
+            raise ValueError("Image configuration contains invalid environment entries")
         key, _, value = entry.partition("=")
         name_upper = key.upper()
         if value and (any(fragment in name_upper for fragment in ("TOKEN", "PASSWORD", "SECRET", "API_KEY", "AUTH"))
                       or (key in ("PIP_INDEX_URL", "npm_config_registry", "MOGO_APT_MIRROR")
                           and (urlsplit(value).username or urlsplit(value).query))):
-            raise ValueError("Image configuration contains credentials and cannot be exported")
+            raise ValueError("Image configuration contains credentials and cannot be imported or exported")
+
+
+def export_image(engine: DockerEngine, name: str, output: Path) -> None:
+    if not _allowed_name(engine, name) or not engine.image_id(name):
+        raise ValueError("Image is unavailable for export")
+    _reject_credential_env(engine.request("GET", f"/images/{quote(name, safe='')}/json").json().get("Config") or {})
     metadata = {"version": 1, "image": name, "imageId": engine.image_id(name),
                 "architecture": platform.machine(), **_skill_metadata(engine, name)}
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
@@ -79,6 +84,9 @@ def import_image(engine: DockerEngine, source: Path) -> dict:
             raise ValueError("Image is not an isolated sandbox image")
         if metadata.get("architecture") != platform.machine():
             raise ValueError("Image architecture does not match this host")
+        existing_id = engine.image_id(name)
+        if existing_id and existing_id != metadata.get("imageId"):
+            raise ValueError("Import cannot replace an existing isolated sandbox image")
         if SKILL_TAG.fullmatch(name):
             base_id = engine.image_id(sandbox_env("SANDBOX_SCRIPT_IMAGE", ""))
             digest = str(metadata.get("digest") or "")
@@ -87,6 +95,9 @@ def import_image(engine: DockerEngine, source: Path) -> dict:
             expected = hashlib.sha256(f"{base_id}:{digest}".encode()).hexdigest()[:40]
             if name != f"movo-skill-deps:{expected}":
                 raise ValueError("Skill image does not match its package digest")
+            skill_root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces")) / "skill-cache" / digest
+            if not skill_root.is_dir():
+                raise ValueError("Skill package is unavailable in the local cache")
         if archive.getinfo("image.tar").file_size > MAX_IMAGE_BYTES:
             raise ValueError("Image archive exceeds the size limit")
         with archive.open("image.tar") as image:
@@ -99,7 +110,11 @@ def import_image(engine: DockerEngine, source: Path) -> dict:
                         if manifest_file is None or member.size > 1024 * 1024:
                             raise ValueError("Invalid Docker image manifest")
                         manifest = json.load(manifest_file)
-                        tags = [tag for item in manifest for tag in item.get("RepoTags", [])]
+                        if (not isinstance(manifest, list) or not manifest
+                                or not all(isinstance(item, dict) and isinstance(item.get("RepoTags"), list)
+                                           for item in manifest)):
+                            raise ValueError("Invalid Docker image manifest")
+                        tags = [tag for item in manifest for tag in item["RepoTags"]]
                         if tags != [name]:
                             raise ValueError("Docker image tags do not match the archive")
                         expected_config = str(manifest[0].get("Config") or "")
@@ -113,8 +128,9 @@ def import_image(engine: DockerEngine, source: Path) -> dict:
                 if not expected_config:
                     raise ValueError("Docker image manifest is missing")
                 config = configs.get(expected_config)
-                if not config:
+                if not isinstance(config, dict):
                     raise ValueError("Docker image configuration is missing")
+                _reject_credential_env(config)
                 architecture = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), platform.machine())
                 if config.get("architecture") != architecture or config.get("os") != "linux":
                     raise ValueError("Docker image platform is incompatible with this host")

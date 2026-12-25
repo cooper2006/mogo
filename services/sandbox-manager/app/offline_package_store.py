@@ -173,7 +173,9 @@ class OfflinePackageStore:
                         raise ValueError("Plugin packages require the same runtime image")
                 finally:
                     engine.close()
-            if sum(int(item.get("size", 0)) for item in entries) > MAX_ARCHIVE_BYTES * 2:
+            if any(type(item.get("size", 0)) is not int or item["size"] < 0 for item in entries):
+                raise ValueError("Invalid offline package entry size")
+            if sum(item["size"] for item in entries) > MAX_ARCHIVE_BYTES * 2:
                 raise ValueError("Offline package archive expands beyond the size limit")
             with tempfile.TemporaryDirectory(dir=self.root) as staging:
                 for item in entries:

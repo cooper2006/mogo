@@ -48,15 +48,15 @@ def test_skill_environments_pending_evicts_done_future_first(monkeypatch):
     assert "image-3" in env.pending
 
 
-def test_skill_environments_pending_evicts_oldest_when_none_done(monkeypatch):
+def test_skill_environments_pending_keeps_inflight_futures(monkeypatch):
     monkeypatch.setattr(skill_environments, "MAX_PENDING_IMAGES", 2)
     env = skill_environments.SkillEnvironments.__new__(skill_environments.SkillEnvironments)
     env.pending = {}
     env._remember_pending("image-1", Future())
     env._remember_pending("image-2", Future())
     env._remember_pending("image-3", Future())
-    assert len(env.pending) == 2
-    assert "image-1" not in env.pending
+    assert len(env.pending) == 3
+    assert "image-1" in env.pending
 
 
 def test_offline_collections_skips_oversized_declaration(monkeypatch, tmp_path):
