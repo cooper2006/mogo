@@ -29,6 +29,7 @@ export function useDshToolApprovals(options: ApprovalControlOptions) {
   const busy = ref<Record<string, boolean>>({})
   const errors = ref<Record<string, string>>({})
   let timer: ReturnType<typeof setInterval> | null = null
+let refreshSeq = 0
 
   const eventItems = computed(() => options.messages.value.flatMap((message) => {
     const source = ensureMessageExecutionV3(message).visibleItems as any
@@ -50,6 +51,7 @@ export function useDshToolApprovals(options: ApprovalControlOptions) {
   })
 
   async function refresh() {
+    const seq = ++refreshSeq
     const token = options.authToken()
     const conversationId = options.sessionId()
     if (!token || !conversationId) {
@@ -57,7 +59,10 @@ export function useDshToolApprovals(options: ApprovalControlOptions) {
       return
     }
     try {
-      recovered.value = await listPendingToolApprovals(token, conversationId)
+      const rows = await listPendingToolApprovals(token, conversationId)
+      if (seq === refreshSeq && options.authToken() === token && options.sessionId() === conversationId) {
+        recovered.value = rows
+      }
     } catch {
       // The live V3 event remains usable; the next poll retries durable recovery.
     }
@@ -77,6 +82,7 @@ export function useDshToolApprovals(options: ApprovalControlOptions) {
       await decideToolApproval(id, decision, token, grantScope)
       recovered.value = recovered.value.filter((row) => row.action_id !== id)
       options.onDecided?.()
+      refreshSeq += 1
       await refresh()
     } catch (error: any) {
       errors.value = { ...errors.value, [id]: String(error?.message || 'Approval failed') }

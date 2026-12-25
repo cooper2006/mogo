@@ -28,6 +28,7 @@ export interface NativeSessionPaneState {
   events: DshExecutionEvent[]
   approvals: DshPendingApproval[]
   approvalBusy: Record<string, boolean>
+  approvalRefreshSeq: number
 }
 
 interface ChatRuntimeBoundary {
@@ -47,6 +48,7 @@ function createDraftState(): NativeSessionPaneState {
     events: [],
     approvals: [],
     approvalBusy: {},
+    approvalRefreshSeq: 0,
   })
 }
 
@@ -85,6 +87,7 @@ export function useDshNativeSessionRuntime(
           turns.delete(sessionId)
           entry.busy = false
           entry.stopping = false
+          entry.approvalRefreshSeq += 1
           entry.approvals = []
           turn?.finish()
         }
@@ -125,10 +128,14 @@ export function useDshNativeSessionRuntime(
   async function refreshApprovals(state: NativeSessionPaneState): Promise<void> {
     const id = state.session?.kernel_session_id
     if (!id) return
+    const seq = ++state.approvalRefreshSeq
     try {
-      state.approvals = await nativeDshSession.approvals(id)
+      const approvals = await nativeDshSession.approvals(id)
+      if (seq === state.approvalRefreshSeq && state.session?.kernel_session_id === id) {
+        state.approvals = approvals
+      }
     } catch {
-      state.approvals = []
+      if (seq === state.approvalRefreshSeq) state.approvals = []
     }
   }
 

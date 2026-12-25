@@ -350,6 +350,7 @@ const showScrollButton = ref(false)
 const isProgrammaticScroll = ref(false)
 const activeDocument = ref<DocumentInfo | null>(null)
 const documentEditorOpen = ref(false)
+let documentEditorOpenSeq = 0
 // Presentation editor (Fabric.js)
 const presentationEditorOpen = ref(false)
 const presentationBlueprint = ref<any>(null)
@@ -903,6 +904,7 @@ async function refreshDocumentEditorUrls(content: string): Promise<string> {
 }
 
 async function openDocumentEditor(doc: DocumentInfo, msg: Message, _renderIndex: number) {
+  const seq = ++documentEditorOpenSeq
   if (doc.type === 'presentation_preview_bundle') {
     await openPresentationEditor(doc, msg)
     return
@@ -920,6 +922,7 @@ async function openDocumentEditor(doc: DocumentInfo, msg: Message, _renderIndex:
     : findMarkdownDocument(msg)
   if (mdDoc?.object_path) {
     const markdown = await fetchMarkdownDocumentContent(mdDoc.object_path)
+    if (seq !== documentEditorOpenSeq) return
     if (markdown) documentEditorContent.value = markdown
   }
   if (!documentEditorContent.value) {
@@ -927,12 +930,14 @@ async function openDocumentEditor(doc: DocumentInfo, msg: Message, _renderIndex:
   }
   if (documentEditorContent.value) {
     documentEditorContent.value = await refreshDocumentEditorUrls(documentEditorContent.value)
+    if (seq !== documentEditorOpenSeq) return
   }
   documentEditorMessageIndex.value = msgIndex
   documentEditorOpen.value = true
 }
 
 function closeDocumentEditor() {
+  documentEditorOpenSeq += 1
   documentEditorOpen.value = false
   activeDocument.value = null
   documentEditorMessageIndex.value = null
@@ -1129,6 +1134,7 @@ async function renderMarkdownCopy(doc: DocumentInfo, previousMarkdown: DocumentI
 /** 重新渲染当前文档，并同步回写 markdown 副本。 */
 async function applyRegeneratedDocument(doc: DocumentInfo, content: string): Promise<void> {
   const previousDocument = { ...doc }
+  const editorSeq = documentEditorOpenSeq
   const editorIndex = documentEditorMessageIndex.value
   if (editorIndex === null) return
   const msg = messages.value[editorIndex]
@@ -1144,7 +1150,9 @@ async function applyRegeneratedDocument(doc: DocumentInfo, content: string): Pro
     title: doc.title,
   })
   if (!result) return
+  if (editorSeq !== documentEditorOpenSeq || documentEditorMessageIndex.value !== editorIndex || messages.value[editorIndex]?._id !== msg._id) return
   const nextMarkdown = doc.type === 'md' ? null : await renderMarkdownCopy(doc, previousMarkdown, content)
+  if (editorSeq !== documentEditorOpenSeq || documentEditorMessageIndex.value !== editorIndex || messages.value[editorIndex]?._id !== msg._id) return
   const nextDocument = buildRegeneratedDocument(doc, result)
   upsertDocumentEverywhere(msg, previousDocument, nextDocument)
   activeDocument.value = nextDocument

@@ -824,16 +824,24 @@ async def update_profile(
     login_name = str(current_user.get("login_name") or "").strip()
     user_query: dict[str, Any] = {"mobile": mobile} if mobile else {"login_name": login_name}
     admin_query: dict[str, Any] = {"phone": mobile} if mobile else {"username": login_name}
+    available_tenants = list(resolved["session"].get("available_tenants") or [])
+    tenant_user_ids = {
+        to_backend_id(str(item.get("userId")))
+        for item in available_tenants
+        if is_valid_backend_id(str(item.get("userId") or ""))
+    }
+    tenant_user_ids.add(current_user["_id"])
     await db[USER_COLLECTION].update_many(
-        {**user_query, "status": "active"},
+        {**user_query, "_id": {"$in": list(tenant_user_ids)}, "status": "active"},
         {"$set": {"name": name, "updated_at": now}},
     )
     await db[ADMIN_ACCOUNT_COLLECTION].update_many(
-        {**admin_query, "status": "active"},
+        add_tenant_scope({**admin_query, "status": "active"}, _identity_tenant(resolved)),
         {"$set": {"display_name": name, "updated_at": now}},
     )
     refreshed = await db[USER_COLLECTION].find_one({"_id": current_user["_id"]})
-    available_tenants = await _load_available_tenants(login_name)
+    if not available_tenants:
+        available_tenants = await _load_available_tenants(login_name)
     return ApiResponse(
         code=0,
         message="个人资料已更新",

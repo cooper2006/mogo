@@ -50,6 +50,7 @@ export function useAppSessionController(options: {
       ))
     }
     const pane = await chatRuntime.selectSession(sessionId, userId, options.mainId(), options.authToken() || null)
+    if (!pane) return
     void markSessionRead(sessionId, userId, options.mainId(), options.authToken() || null).catch(() => undefined)
     options.navigateToChat()
     if (options.canUseCode() && pane.codeProject?.workspace_id && !codeRuntime.stateFor(pane.key).session) {

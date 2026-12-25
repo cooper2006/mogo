@@ -556,7 +556,12 @@ class ApprovalKernel:
                     "decision actor does not match approver_id",
                     source_id=str(source_id), actor_id=str(actor_id),
                 )
-        elif str(actor_id or "") and str(actor_id or "") == requester:
+        elif not str(actor_id or ""):
+            raise ApprovalActorMismatchError(
+                "decision actor is required for unassigned ticket",
+                source_id=str(source_id), actor_id=str(actor_id),
+            )
+        elif str(actor_id or "") == requester:
             # 061 落地口径：approver_id="" 的票据签发期审批人未知（由 /decide 端
             # RBAC 决定），跳过 R-5 精确匹配，但申请人自批仍拒（A2 拦截的内核对位）。
             raise ApprovalActorMismatchError(
@@ -686,7 +691,7 @@ class ApprovalKernel:
             raise ApprovalConflictError(
                 "ticket is not in approved state", source_id=str(source_id), state=state,
             )
-        if actor_id and doc.get("actor_id") and str(actor_id) != str(doc.get("actor_id")):
+        if not str(actor_id or "") or (doc.get("actor_id") and str(actor_id) != str(doc.get("actor_id"))):
             raise ApprovalActorMismatchError(
                 "consume actor does not match requester", source_id=str(source_id), actor_id=str(actor_id),
             )

@@ -1407,16 +1407,21 @@ function handleDocumentClick(event: MouseEvent) {
 }
 
 async function loadSkills() {
-  if (!getUserId()) return
+  const uid = getUserId()
+  const tenantId = getTenantId()
+  const requestToken = authToken.value
+  if (!uid) return
   skillsLoading.value = true
   try {
-    const uid = getUserId()
-    if (uid === null) return
-    skills.value = await listSkills(uid, getTenantId())
+    skills.value = await listSkills(uid, tenantId)
+    if (authToken.value !== requestToken || getUserId() !== uid || getTenantId() !== tenantId) return
   } catch {
+    if (authToken.value !== requestToken || getUserId() !== uid || getTenantId() !== tenantId) return
     skills.value = []
   } finally {
-    skillsLoading.value = false
+    if (authToken.value === requestToken && getUserId() === uid && getTenantId() === tenantId) {
+      skillsLoading.value = false
+    }
   }
 }
 
@@ -1740,6 +1745,7 @@ async function refreshUserProfile(token: string, createDefaultSession = false, p
     startLocalSession()
   }
   const result = await fetchUserProfile(token)
+  if (authToken.value !== token) return
   if (result.ok && result.data) {
     prepareProjectBoundary(result.data)
     userProfile.value = result.data
@@ -2298,6 +2304,8 @@ async function confirmDeleteSession() {
 
 async function loadSessions(reset = true) {
   const userId = getUserId()
+  const tenantId = getTenantId()
+  const requestToken = authToken.value
   if (!userId) return
   if (reset) {
     sessionsLoading.value = true
@@ -2309,7 +2317,8 @@ async function loadSessions(reset = true) {
     const page = await listSessionsPaged(userId, getTenantId(), {
       limit: sessionPageSize,
       offset: reset ? 0 : sessions.value.length,
-    }, authToken.value || null)
+    }, requestToken || null)
+    if (authToken.value !== requestToken || getUserId() !== userId || getTenantId() !== tenantId) return
     sessions.value = reset ? page.items : mergeSessionPages(sessions.value, page.items)
     sessionsHasMore.value = page.has_more
     if (canUseCode.value) void refreshWorkspaceTitles()
@@ -2325,6 +2334,8 @@ async function loadSessions(reset = true) {
 // P3 三期-a：加载分享给我（参与）的会话列表；scope=shared 走后端 shared 视图。
 async function loadSharedSessions(reset = true) {
   const userId = getUserId()
+  const tenantId = getTenantId()
+  const requestToken = authToken.value
   if (!userId) return
   if (reset) {
     sharedSessionsLoading.value = true
@@ -2337,7 +2348,8 @@ async function loadSharedSessions(reset = true) {
       limit: sessionPageSize,
       offset: reset ? 0 : sharedSessions.value.length,
       scope: 'shared',
-    }, authToken.value || null)
+    }, requestToken || null)
+    if (authToken.value !== requestToken || getUserId() !== userId || getTenantId() !== tenantId) return
     sharedSessions.value = reset ? page.items : mergeSessionPages(sharedSessions.value, page.items)
     sharedSessionsHasMore.value = page.has_more
   } finally {
@@ -2446,7 +2458,14 @@ async function selectSession(sessionId: string) {
   if (!userId) return
   navigateTo('chat')
   if (currentSessionId.value === sessionId) return
-  const pane = await chatRuntime.selectSession(sessionId, userId, getTenantId(), authToken.value || null)
+  let pane
+  try {
+    pane = await chatRuntime.selectSession(sessionId, userId, getTenantId(), authToken.value || null)
+    if (!pane) return
+  } catch (error) {
+    console.error("[selectSession] failed to load session", error)
+    return
+  }
   void markSessionRead(sessionId, userId, getTenantId(), authToken.value || null).catch(() => undefined)
   if (canUseCode.value) await codeRuntime.attach(pane.key, sessionId)
   closeSessionSearch()

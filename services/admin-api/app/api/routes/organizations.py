@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 
 from app.api.deps import get_current_admin_user
@@ -12,6 +12,7 @@ from app.api.time_utils import utc_iso
 from app.core.db import get_db
 from app.security.response_policy import format_account_by_role
 from app.repositories.org_user_repository import (
+    RESERVED_PLATFORM_ROLE_NAMES,
     count_accounts_by_group_code,
     create_account,
     create_account_group,
@@ -84,6 +85,13 @@ class AccountCreatePayload(BaseModel):
     status: str = Field(default="active", pattern=r"^(active|disabled)$")
     initialPassword: str = Field(min_length=10, max_length=128)
 
+    @field_validator("roleName")
+    @classmethod
+    def _reject_reserved_platform_role(cls, value: str) -> str:
+        if value.strip() in RESERVED_PLATFORM_ROLE_NAMES:
+            raise ValueError("reserved_platform_role_forbidden")
+        return value
+
 
 class AccountUpdatePayload(BaseModel):
     displayName: str = Field(min_length=1, max_length=64)
@@ -92,6 +100,13 @@ class AccountUpdatePayload(BaseModel):
     groupCode: str = Field(min_length=2, max_length=64)
     roleName: str = Field(min_length=1, max_length=64)
     status: str = Field(default="active", pattern=r"^(active|disabled)$")
+
+    @field_validator("roleName")
+    @classmethod
+    def _reject_reserved_platform_role(cls, value: str) -> str:
+        if value.strip() in RESERVED_PLATFORM_ROLE_NAMES:
+            raise ValueError("reserved_platform_role_forbidden")
+        return value
 
 
 @router.get("/account-groups")

@@ -573,17 +573,21 @@ class SessionPersistenceService:
         message_ids = [str(m.get("message_id") or "").strip() for m in messages if str(m.get("message_id") or "").strip()]
         if not message_ids:
             return
+        mid = resolve_tenant_id(tenant_id)
+        # Never rekey rows outside the current tenant: message_id is not globally
+        # unique and a client-supplied id could otherwise hijack another tenant's
+        # execution logs and runs.
         try:
             await get_db().execution_logs.update_many(
-                {"message_id": {"$in": message_ids}, "session_id": {"$ne": str(session_id)}},
-                {"$set": {"session_id": str(session_id), "tenant_id": resolve_tenant_id(tenant_id)}},
+                add_tenant_scope({"message_id": {"$in": message_ids}, "session_id": {"$ne": str(session_id)}}, mid),
+                {"$set": {"session_id": str(session_id)}},
             )
         except Exception as exc:
             log_print(f"[session_persistence] rekey execution_logs failed: {exc}", flush=True)
         try:
             await get_db().execution_runs_v3.update_many(
-                {"message_id": {"$in": message_ids}, "session_id": {"$ne": str(session_id)}},
-                {"$set": {"session_id": str(session_id), "tenant_id": resolve_tenant_id(tenant_id)}},
+                add_tenant_scope({"message_id": {"$in": message_ids}, "session_id": {"$ne": str(session_id)}}, mid),
+                {"$set": {"session_id": str(session_id)}},
             )
         except Exception as exc:
             log_print(f"[session_persistence] rekey execution_runs_v3 failed: {exc}", flush=True)

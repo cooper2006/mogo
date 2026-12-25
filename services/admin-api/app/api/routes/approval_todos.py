@@ -160,7 +160,7 @@ async def decide_admin_approval_todo(
     from app.core.db import get_db
 
     tenant_id = str(current_user.get("tenant_id") or "default")
-    actor_id = str(current_user.get("user_id") or current_user.get("id") or "")
+    actor_id = str(current_user.get("username") or current_user.get("user_id") or current_user.get("id") or "")
     db = get_db()
     doc = await db["approval_tickets"].find_one(
         {"ticket_id": str(ticket_id), "tenant_id": tenant_id}

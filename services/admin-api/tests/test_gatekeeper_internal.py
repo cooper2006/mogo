@@ -255,11 +255,21 @@ def test_decide_endpoint_moves_the_ticket(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         asyncio.run(
             endpoint.decide_gate_approval(
-                endpoint.GateApprovalDecision(actionId="unknown", token="t", approved=True),
+                endpoint.GateApprovalDecision(actionId="unknown", token="t", approved=True, actor="mgr"),
                 service_token="s3cret",
             )
         )
     assert exc.value.status_code == 404
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            endpoint.decide_gate_approval(
+                endpoint.GateApprovalDecision(actionId="known", token="t", approved=True),
+                service_token="s3cret",
+            )
+        )
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "approval_actor_required"
 
 
 def test_decide_rejects_self_approval(monkeypatch):

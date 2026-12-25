@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.ids import is_valid_backend_id
 from app.core.quota_policy import QuotaExceededError, assert_quota_available
-from app.core.tenant import resolve_tenant_id
+from app.core.tenant import add_tenant_scope, resolve_tenant_id
 from app.dsh_runtime.application import dsh_runtime_application
 from app.dsh_runtime.chat_service import ConversationBusyError, STREAM_HEARTBEAT_SECONDS
 from app.dsh_runtime.conversation import ConversationRepository
@@ -319,7 +319,7 @@ async def _start_chat_completions(
             from app.core.ids import to_backend_id
 
             session_row = await get_db().chat_sessions.find_one(
-                {"_id": to_backend_id(conversation_id), "user_id": str(user_id)},
+                add_tenant_scope({"_id": to_backend_id(conversation_id), "user_id": str(user_id)}, tenant_id),
                 {"employee_profile": 1, "project_id": 1, "capability_baseline": 1},
             )
             session_project_id = str((session_row or {}).get("project_id") or "").strip()

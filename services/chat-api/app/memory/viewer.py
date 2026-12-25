@@ -224,12 +224,12 @@ async def load_visible_project_keys(
     if db is None or not tenant_id or not user_id:
         return frozenset()
     try:
-        query = add_tenant_scope({}, tenant_id)
-        query.update(
+        query = add_tenant_scope(
             {
                 "status": {"$ne": "archived"},
                 "$or": [{"user_id": user_id}, {"member_user_ids": user_id}],
-            }
+            },
+            tenant_id,
         )
         rows = await db[PROJECT_COLLECTION].find(
             query, {"_id": 1, "user_id": 1, "is_default": 1}

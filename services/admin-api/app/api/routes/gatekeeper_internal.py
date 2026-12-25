@@ -246,6 +246,9 @@ async def decide_gate_approval(
     actor_id = str(payload.actor or "")
     approved = bool(payload.approved)
 
+    if not actor_id:
+        raise HTTPException(status_code=403, detail="approval_actor_required")
+
     from app.common.approval_mirror import approval_kernel_enabled
 
     kernel_flag = approval_kernel_enabled()  # 061: read the flag once per request
@@ -274,7 +277,7 @@ async def decide_gate_approval(
             "state": {"$in": [ApprovalState.PENDING.value, ApprovalState.REASSIGNED.value]},
         })
         if kernel_ticket is not None:
-            if actor_id and actor_id == str(kernel_ticket.get("actor_id") or ""):
+            if actor_id == str(kernel_ticket.get("actor_id") or ""):
                 raise HTTPException(status_code=403, detail="self_approval_forbidden")
             try:
                 outcome = await ApprovalKernel(db=db, audit_db=db).decide(
@@ -308,7 +311,7 @@ async def decide_gate_approval(
     # 2026-11-16 A2: block the original requestor from approving their own
     # suspended call — the split between ``decide`` (human approver) and
     # ``consume`` (requester) exists precisely to prevent this.
-    if actor_id and ticket_user and actor_id == ticket_user:
+    if ticket_user and actor_id == ticket_user:
         raise HTTPException(
             status_code=403,
             detail="self_approval_forbidden",

@@ -259,6 +259,8 @@ const state = reactive({
 let localSeq = 0
 let messageSeq = 0
 const MAX_CACHED_PANES = 8
+let selectionSeq = 0
+const sessionLoadInflight = new Map<string, Promise<SessionDetail>>()
 
 function nextLocalKey() {
   localSeq += 1
@@ -1466,6 +1468,7 @@ export function useChatRuntimeStore(callbacks: RuntimeCallbacks = {}) {
   }
 
   async function selectSession(sessionId: string, userId: string, tenantId?: string, authToken?: string | null) {
+    const seq = ++selectionSeq
     clearUnread(sessionId)
     const liveAuth = authToken ? { userId, tenantId: tenantId || 'default', authToken } : null
     const existing = findPaneBySessionId(sessionId)
@@ -1476,7 +1479,18 @@ export function useChatRuntimeStore(callbacks: RuntimeCallbacks = {}) {
       syncPaneLiveStream()
       return existing
     }
-    const detail: SessionDetail = await getSession(sessionId, userId, tenantId, authToken)
+    const inflightKey = `${userId}:${tenantId || ''}:${sessionId}`
+    let pending = sessionLoadInflight.get(inflightKey)
+    if (!pending) {
+      pending = getSession(sessionId, userId, tenantId, authToken)
+      sessionLoadInflight.set(inflightKey, pending)
+      void pending.finally(() => {
+        if (sessionLoadInflight.get(inflightKey) === pending) sessionLoadInflight.delete(inflightKey)
+      })
+    }
+    const detail: SessionDetail = await pending
+    if (seq !== selectionSeq) return null
+    if (findPaneBySessionId(sessionId)) return findPaneBySessionId(sessionId)
     const pane = createPane({
       key: `session_${detail.id}`,
       sessionId: detail.id,

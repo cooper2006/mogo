@@ -186,7 +186,23 @@ async def find_account_by_id(account_id: str, tenant_id: str) -> dict | None:
     return await db[ACCOUNT_COLLECTION].find_one(filter_q)
 
 
+
+RESERVED_PLATFORM_ROLE_NAMES = frozenset({
+    "平台管理员",
+    "平台超级管理员",
+    "超级管理员",
+    "platform_admin",
+    "full_access_admin",
+})
+
+
+def assert_tenant_role_name(role_name: str) -> None:
+    if role_name.strip() in RESERVED_PLATFORM_ROLE_NAMES:
+        raise ValueError("reserved_platform_role_forbidden")
+
+
 async def create_account(payload: dict) -> dict:
+    assert_tenant_role_name(str(payload["role_name"]))
     db = get_db()
     now = utcnow()
     password_hash, password_salt = hash_password(payload.get("password") or "")
@@ -213,6 +229,7 @@ async def create_account(payload: dict) -> dict:
 
 
 async def update_account(account_id: str, payload: dict) -> bool:
+    assert_tenant_role_name(str(payload["role_name"]))
     db = get_db()
     result = await db[ACCOUNT_COLLECTION].update_one(
         {"_id": to_backend_id(account_id), "tenant_id": payload["tenant_id"]},

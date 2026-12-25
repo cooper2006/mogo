@@ -152,6 +152,7 @@ async def restore_user_memories(
             "$or": [
                 {"scope": "personal", "owner_id": user_id},
                 {"scope": "project", "project_owner_id": user_id},
+                {"scope": "department", "project_owner_id": user_id},
             ],
         },
         {
