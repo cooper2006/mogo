@@ -1,5 +1,3 @@
-/* Windows-only dark user-web styles. */
-/* Workflow node configuration and its document picker use fixed light colors. */
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.review-config, .material-config, .script-plugin-panel, .node-usage-content, .script-drawer-details, .script-check-result, .result-block, .section-node-card-child) {
   background: var(--mg-win-surface-1d2e45) !important;
   border-color: var(--mg-win-line-405978) !important;
@@ -73,10 +71,6 @@ html.platform-desktop.theme-dark .picker-modal :is(.document-copy strong, .resul
 
 html.platform-desktop.theme-dark .picker-modal :is(.document-copy small, .result-heading span, .empty-state, .footer-selection) {
   color: var(--mg-win-text-b4c7df) !important;
-}
-
-/* The workflow editor hard-codes white on Naive input wrappers and selects.
-   Cover shared controls once, including every node type and optional fields. */
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.n-input, .n-base-selection),
 html.platform-desktop.theme-dark .picker-modal :is(.n-input, .n-base-selection) {
   --n-color: var(--mg-win-surface-17283e) !important;
@@ -87,12 +81,6 @@ html.platform-desktop.theme-dark .picker-modal :is(.n-input, .n-base-selection) 
   --n-border-hover: 1px solid var(--mg-win-line-80acf0) !important;
   --n-border-focus: 1px solid var(--mg-win-line-8eb9ff) !important;
   --n-border-active: 1px solid var(--mg-win-line-8eb9ff) !important;
-  --n-box-shadow-focus: 0 0 0 2px rgba(100, 158, 241, .18) !important;
-  --n-box-shadow-active: 0 0 0 2px rgba(100, 158, 241, .18) !important;
-  background: var(--mg-win-surface-17283e) !important;
-  color: var(--mg-win-text-eaf2ff) !important;
-}
-
 html.platform-desktop.theme-dark .app-shell .skill-config-page :is(.n-input-wrapper, .n-input__textarea, .n-input__textarea-el, .n-input__input-el, .n-base-selection-label),
 html.platform-desktop.theme-dark .picker-modal :is(.n-input-wrapper, .n-input__textarea, .n-input__textarea-el, .n-input__input-el, .n-base-selection-label) {
   background: var(--mg-win-surface-17283e) !important;

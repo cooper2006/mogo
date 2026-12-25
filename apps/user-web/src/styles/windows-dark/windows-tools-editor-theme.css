@@ -1,5 +1,3 @@
-/* Windows-only dark user-web styles. */
-/* The Tool wizard already has dark panels; its fixed light labels do not. */
 html.platform-desktop.theme-dark .app-shell .tools-page :is(.content-title, .section-title, .editor-card-header, .debug-group-title) {
   color: var(--mg-win-text-f0f5ff) !important;
 }

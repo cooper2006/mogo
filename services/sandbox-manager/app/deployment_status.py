@@ -17,7 +17,7 @@ from app.sandbox_env import sandbox_env
 SERVICES = (
     "gateway", "admin-web", "user-web", "admin-api", "chat-api",
     "dsh-runtime-host", "document-api", "document-worker", "mongo",
-    "redis", "weaviate", "sandbox-manager", "sandbox-egress", "deployment-observer",
+    "redis", "weaviate", "neo4j", "sandbox-manager", "sandbox-egress", "deployment-observer",
 )
 SANDBOX_SERVICES = frozenset({"sandbox-manager", "sandbox-egress"})
 LOG = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ def recorded_images() -> dict[str, str]:
     except OSError:
         return {}
     pairs = (line.split(" ", 1) for line in lines if " " in line)
-    return {name: image_id for name, image_id in pairs if name in SERVICES and image_id.startswith("sha256:")}
+    return {name: image_id for name, image_id in pairs if name in (*SERVICES, "analytics-worker") and image_id.startswith("sha256:")}
 
 
 def inventory(engine: DockerEngine) -> dict:
@@ -62,7 +62,10 @@ def inventory(engine: DockerEngine) -> dict:
     optional = {name for name in SERVICES if name not in expected_images}
     services = []
     image_revisions: dict[str, str] = {}
-    for name in SERVICES:
+    names = SERVICES
+    if "analytics-worker" in rows or os.getenv("MOGO_ANALYTICS_EXPECTED") == "1" or "analytics-worker" in expected_images:
+        names += ("analytics-worker",)
+    for name in names:
         row = rows.get(name)
         if row is None:
             if name in SANDBOX_SERVICES and not sandbox_enabled:
@@ -108,6 +111,7 @@ def inventory(engine: DockerEngine) -> dict:
         if service.get("revision") and service["revision"] not in {"unknown", ""}
         and service["name"] not in {"mongo", "redis", "weaviate"}
     })
+
     record["revisions"] = revisions
     # 本地构建镜像往往没有 OCI revision label；此时不要抹掉 deployment.json
     # 里由部署脚本写入的源码 commit，否则「代码版本」永远显示 unknown。

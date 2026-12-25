@@ -1131,7 +1131,7 @@ async function openEditUser(row: DirectoryUserItem) {
     mobile: row.mobile,
     email: row.email,
     status: row.status,
-    source: row.source,
+    source: row.source as 'local' | 'dingtalk' | 'wecom' | 'feishu',
     sourceUserId: row.sourceUserId,
     loginName: row.loginName,
     credentialPassword: '',

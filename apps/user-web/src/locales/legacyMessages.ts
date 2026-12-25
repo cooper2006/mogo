@@ -121,7 +121,7 @@ export const legacyMessages = {
   'artifact.download_to_edit': { zh: '下载后编辑', en: 'Download to edit' },
 
   // ── 无障碍与占位提示（原先硬编码在模板里，未走 i18n）──
-  '墨攻': { zh: '墨攻', en: 'MOGO' },
+  '墨攻': { zh: '墨攻', en: '墨攻' },
   '选择我的 Tool / MCP': { zh: '选择我的 Tool / MCP', en: 'Select my Tool / MCP' },
 
   // 模板硬编码中文（check_web_i18n_keys 加固后暴露的既存项）

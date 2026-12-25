@@ -5,9 +5,24 @@ export interface DepartmentNode {
   name: string;
   code: string;
   status: 'active' | 'disabled';
+  source?: string;
+  sourceDeptId?: string;
+  connectorId?: string;
   parentId: string | null;
   userCount: number;
+  leaderUserIds?: string[];
+  leaderNames?: string[];
   children: DepartmentNode[];
+}
+
+export interface UserIdentityBrief {
+  id: string;
+  provider: string;
+  connectorId: string;
+  connectorName: string;
+  providerUserId: string;
+  externalName: string;
+  bindStatus: string;
 }
 
 export interface DirectoryUserItem {
@@ -15,13 +30,15 @@ export interface DirectoryUserItem {
   name: string;
   mobile: string;
   email: string;
+  employeeNo?: string;
   status: 'active' | 'disabled';
-  source: 'local' | 'dingtalk' | 'wecom' | 'feishu';
+  source: string;
   sourceUserId: string;
   loginName: string;
   primaryDepartmentId: string;
   primaryDepartmentName: string;
   customFields: Record<string, unknown>;
+  identities?: UserIdentityBrief[];
   updatedAt: string;
   positionRoles: Array<{ id: string; name: string; isPrimary: boolean }>;
   pendingPositionRole: boolean;
@@ -43,13 +60,16 @@ export interface UserFieldDef {
 
 export interface UserIdentity {
   id: string;
-  provider: 'dingtalk' | 'wecom' | 'feishu';
+  provider: string;
+  connectorId?: string;
+  connectorName?: string;
   providerUserId: string;
+  externalName?: string;
   unionId: string;
   corpId: string;
   tenantKey: string;
   isPrimary: boolean;
-  bindStatus: 'bound' | 'pending' | 'conflict';
+  bindStatus: 'bound' | 'pending' | 'conflict' | 'inactive';
   lastSyncAt: string;
 }
 
@@ -80,13 +100,20 @@ export async function fetchDepartmentTree() {
   return data;
 }
 
-export async function createDepartment(payload: { name: string; parentId?: string | null; status: 'active' | 'disabled' }) {
+export async function createDepartment(payload: { name: string; parentId?: string | null; status: 'active' | 'disabled'; leaderUserIds?: string[] }) {
   const { data } = await apiClient.post('/api/v1/directory/departments', payload);
   return data;
 }
 
-export async function updateDepartment(id: string, payload: { name: string; status: 'active' | 'disabled' }) {
+export async function updateDepartment(id: string, payload: { name: string; status: 'active' | 'disabled'; leaderUserIds?: string[] }) {
   const { data } = await apiClient.put(`/api/v1/directory/departments/${id}`, payload);
+  return data;
+}
+
+export async function fetchLeaderCandidates(keyword = '') {
+  const { data } = await apiClient.get<Array<{ value: string; label: string }>>('/api/directory/leader-candidates', {
+    params: { keyword },
+  });
   return data;
 }
 
@@ -114,8 +141,9 @@ export async function createUser(payload: {
   name: string;
   mobile: string;
   email: string;
+  employeeNo?: string;
   status: 'active' | 'disabled';
-  source: 'local' | 'dingtalk' | 'wecom' | 'feishu';
+  source: string;
   sourceUserId: string;
   primaryDepartmentId: string;
   departmentIds: string[];
@@ -134,8 +162,9 @@ export async function updateUser(
     name: string;
     mobile: string;
     email: string;
+    employeeNo?: string;
     status: 'active' | 'disabled';
-    source: 'local' | 'dingtalk' | 'wecom' | 'feishu';
+    source: string;
     sourceUserId: string;
     primaryDepartmentId: string;
     departmentIds: string[];
@@ -164,7 +193,7 @@ export async function enableUser(id: string) {
   return data;
 }
 
-export async function createOrgInviteLink(payload: { defaultDepartmentId?: string | null; expiresHours?: number; primaryRoleId: string; roleIds: string[] }) {
+export async function createOrgInviteLink(payload: { defaultDepartmentId?: string | null; expiresHours?: number; primaryRoleId: string; roleIds?: string[]; accessPolicy?: unknown }) {
   const { data } = await apiClient.post<UserInviteLinkResult>('/api/v1/directory/invites', payload || {});
   return data;
 }
@@ -240,8 +269,11 @@ export async function fetchUserIdentities(userId: string) {
 export async function addUserIdentity(
   userId: string,
   payload: {
-    provider: UserIdentity['provider'];
+    provider: string;
+    connectorId?: string;
+    connectorName?: string;
     providerUserId: string;
+    externalName?: string;
     unionId: string;
     corpId: string;
     tenantKey: string;
@@ -406,5 +438,12 @@ export async function fetchInviteMembers(inviteId: string, page = 1, pageSize = 
     `/api/v1/directory/invites/${inviteId}/members`,
     { params: { page, pageSize } },
   );
+  return data;
+}
+
+export async function fetchMemberPage(params: {
+  page: number; pageSize: number; keyword: string; departmentId?: string; statusFilter?: string; sourceFilter?: string;
+}) {
+  const { data } = await apiClient.get<{ items: DirectoryUserItem[]; total: number }>('/api/directory/users', { params });
   return data;
 }

@@ -17,7 +17,9 @@
     "paths": {
       "@/*": ["src/*"],
       "@mogo-product-extension": ["src/product/community.ts"],
+      "@movo-product-extension": ["src/product/community.ts"],
       "@mogo-user-web/*": ["src/*"],
+      "@movo-user-web/*": ["src/*"],
       "@mogo/shared-ui/*": ["../../packages/shared-ui/src/*"],
       "vue": ["node_modules/vue"],
       "naive-ui": ["node_modules/naive-ui"],

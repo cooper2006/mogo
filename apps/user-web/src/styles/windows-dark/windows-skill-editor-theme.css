@@ -1,5 +1,3 @@
-/* Windows-only dark user-web styles. */
-/* Workflow and writing-style editors use fixed light surfaces upstream. */
 html.platform-desktop.theme-dark .app-shell .skill-config-page {
   color: var(--mg-win-text-e9f1fd) !important;
   background: var(--mg-win-surface-111b2b) !important;

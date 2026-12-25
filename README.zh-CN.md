@@ -1,11 +1,13 @@
 <p align="center">
   <img src="apps/user-web/public/mogo-logo.png" alt="墨攻 MOGO" width="180">
+
 </p>
 
 <h1 align="center">墨攻 MOGO</h1>
 
 <p align="center">
   基于 DeepSeek Harness（DSH）的企业级智能体平台，在开源 MOGO 基础上构建。
+
 </p>
 
 <p align="center">
@@ -17,27 +19,57 @@
   <a href="企业级智能体功能补强规划.md"><strong>📐 功能补强规划</strong></a> ·
   <a href="SDD界面呈现对照表.md"><strong>🔍 SDD 界面呈现对照表</strong></a> ·
   <a href="docs/cases/README.md"><strong>🧩 落地案例</strong></a>
+
 </p>
 
-<br>
+<p align="center">
+  <sub>如果 MOVO 对你有帮助，欢迎点击页面右上角的 <strong>Star</strong> 支持项目。</sub>
+</p>
 
 墨攻（MOGO）是在开源 MOGO 平台基础上构建的企业级智能体平台。它保留上游项目已验证的执行底座与产品形态，并沿三条主线推进到企业生产：**引入 spec-kit SDD 开发规范**、**补强企业级功能**、**支持智能体多实例横向扩展**。
 
 > **一句话理解墨攻：** DSH 负责智能体如何运行，墨攻负责智能体如何进入企业生产环境。
+---
+MOVO 帮助企业将 DSH Agent 从开发验证推进到生产使用。它在 DSH Runtime、Skill、工具和 MCP 生态之上，提供可部署的用户工作台、三重企业知识引擎、身份与权限、管理治理和文件交付能力。
+> **一句话理解 MOVO：** DSH 负责智能体如何运行，MOVO 负责智能体如何进入企业生产环境。
 
-<br>
+<p align="center">
+  <img src="assets/dsh-movo-responsibilities-zh-cn.png" alt="DeepSeek Harness 与 MOVO 的职责分工" width="780">
+</p>
+
+本仓库包含可私有化部署的 **MOVO 社区版**。
+
+---
+
+## 产品演示
+
+4 分钟完整演示 MOVO 如何让 DeepSeek Harness 真正落地企业生产环境：
+
+<!-- 如需在 GitHub README 页面内直接内嵌原生播放器，可将 MP4 拖拽到仓库任意 Issue/PR 评论框上传，并把下方封面块替换为生成的 https://github.com/user-attachments/assets/<id> 独立一行链接即可。 -->
+<p align="center">
+  <a href="https://www.himovo.com/#product-video" target="_blank" rel="noopener">
+    <img src="assets/movo-demo-video-poster.png" alt="点击观看 MOVO 4 分钟官方产品演示（1080P 高清）" width="820">
+  </a>
+</p>
 
 <p align="center">
   <img src="docs/assets/dsh-responsibilities-zh-cn.png" alt="DeepSeek Harness 与墨攻的职责分工" width="760">
+
 </p>
 
-<br>
+| 核心看点 | 演示内容 |
+| --- | --- |
+| **01 · 一句话交付整项工作** | 覆盖深度研究、可编辑 PPT / 文档产物生产与定时自动化任务，从对话直达业务交付。 |
+| **02 · 私有模型与企业权限治理** | 支持私有模型接入，并按企业全员或指定部门、岗位角色精细化配置使用范围。 |
+| **03 · 三重企业知识引擎** | 融合 **RAG 原文检索**、**LLM Wiki 主题梳理**与**知识图谱实体关联**，回答有据可循。 |
 
 本仓库包含可私有化部署的墨攻开源版，当前版本 **0.2.13**。完整变更历史见 [`CHANGELOG.md`](CHANGELOG.md)。
+
 
 ## 与开源 MOGO 的关系
 
 墨攻不是从零开始的新平台，而是站在开源 MOGO 这个较完整起点上的企业化演进。已在上游项目验证并**明确不重复投入**的五块能力，作为"不重复造轮子"的边界：
+
 
 | 已领先的能力 | 说明 |
 | --- | --- |
@@ -54,6 +86,7 @@
 墨攻引入 [spec-kit](https://github.com/github/spec-kit) 的规格驱动开发（Spec-Driven Development）流程，把每一项功能补强都固化成可追溯的规格资产，而不是散落在提交记录里。
 
 仓库中的 `.specify/` 与 `specs/` 承载这套规范：
+
 
 ```text
 .specify/                 # spec-kit 工作流、模板与项目宪法
@@ -134,6 +167,13 @@ specs/                    # 67 个特性规格（001–067），每个含完整�
 ## 主线二：企业级功能补强
 
 补强清单来自 [`企业级智能体功能补强规划.md`](企业级智能体功能补强规划.md)，按 P0 → P1 → P2 三档优先级推进。规划中的 15 个清单项（其中治理与风控层含六层门禁、风险矩阵、权限码、脱敏等子能力）**已全部实现并通过测试**（口径：库代码 + 单测，全绿；其中 001 六层门禁（运行时侧）、007 网关韧性、009 Hooks、002 会话版本化已完成生产接线 + UI 落地，详见 [`SDD界面呈现对照表.md`](SDD界面呈现对照表.md) §4 的接线状态说明）。
+<details>
+<summary><strong>国内镜像源（<code>--mirror cn</code>）与版本标签说明</strong></summary>
+`--mirror cn` 会从北京 ACR 公共镜像仓库拉取 MOVO、MongoDB、Redis、Weaviate 和 Alpine 镜像；升级时同样执行 `./movo --lang zh-CN --mirror cn update`。不带 `--mirror cn` 的 `./movo up` 仍使用 GHCR 和 Docker Hub。镜像源由命令明确指定，不根据语言或 IP 自动猜测，也不需要修改 `.env`。国内镜像支持 `linux/amd64` 和 `linux/arm64`，Docker 会按主机架构自动选择镜像。从源码构建仍使用 `./movo up --build`，不要与 `--mirror cn` 合用。
+如果 `.env` 中固定了 `MOGO_VERSION`，所选仓库也必须有相同标签。国内仓库初期提供 `latest` 和不可变的 `candidate-<提交 SHA>` 标签，不保证已有 GHCR 发布版本标签都存在。现有部署切换镜像源前请先备份数据。
+</details>
+> 已经成功运行 MOVO？欢迎点击页面右上角的 **Star**，让更多开发者发现这个项目。
+---
 
 ### P0 —— 企业入场券：合规刚需与生产可用性
 
@@ -269,6 +309,7 @@ Wave 1（治理闭环）= 032 + 033 + 034；Wave 2（运营与产品完备性）
 | 44 | **资源中心** | 插件 / 记忆 / 模型 / 知识文档 / 本体授权 / 钩子规则从六个根级同级入口收拢为一个分组一级入口（资源中心）。与 045 的边界是显式的：054 管平台资源，045 管申领、评级与上架。tasks 17/17 | [054](specs/054-resource-center/) |
 | 45 | **菜单管理** | 侧边栏展示元数据（名称 / 可见性 / 排序 / 图标）在设置 → 菜单管理下可编辑。路由表仍是唯一真源，后端只存差异覆盖层，因此新增路由零配置即可出现在菜单里。只控展示不控权限——隐藏菜单不拦截其 URL，且工作台 / 菜单管理 / 平台控制台为锁定项。tasks 25/25 | [055](specs/055-menu-management/) |
 
+
 ### 设计复审整改：056–059
 
 2026-11-12 通用设计复审暴露的是结构性问题而非功能缺失；这四个规格修复问题并补上机器校验，防止回潮：
@@ -382,7 +423,7 @@ https://localhost/admin/setup
 - 支持自行配置模型服务；
 - 数据和运行服务保留在部署者自己的环境中。
 
-本仓库包括用户工作台、管理后台、对话与 Agent API、DSH Runtime Host、文档解析与检索服务，以及完整的 Docker 部署配置。
+本仓库包括用户工作台、管理后台、桌面客户端（`apps/desktop-electron/`）、对话与 Agent API、DSH Runtime Host、文档解析与检索服务，以及完整的 Docker 部署配置。
 
 双端 Web 共用一套设计系统（[`docs/design-system.md`](docs/design-system.md)）：语义化 `--mg-*` 设计令牌、浅色 / 深色主题、紧凑 / 舒适信息密度切换，品牌图标统一取自 `public/favicon.svg`。管理后台为一条全宽顶栏（品牌区、当前页面标题与页面动作），顶栏环境标签显示的是 API（`/health` → `profile`）回报的**运行时**档位——同一个镜像在开发、测试、生产环境下各自标注正确。
 
@@ -391,6 +432,8 @@ https://localhost/admin/setup
 私有化部署的 Web 工作台支持对话、研究、知识、文件和内容生成。如需使用**浏览器 Agent** 或 **Code Agent**，请下载安装墨攻桌面端，并将它连接到你自行部署的墨攻服务。
 
 桌面端为这些能力提供本地浏览器会话、代码工作区、项目终端和 Git 集成，是独立分发的专有软件，源码不包含在本仓库中。
+私有化部署的 Web 工作台支持对话、研究、知识、文件和内容生成。如需使用**浏览器 Agent** 或 **Code Agent**，请下载安装 [MOVO Desktop](https://www.himovo.com/download.html)（或从本仓库 [`apps/desktop-electron`](apps/desktop-electron) 自行构建），并将它连接到你自行部署的 MOVO 服务。
+MOVO Desktop 为这些能力提供本地浏览器会话、代码工作区、项目终端和 Git 集成。桌面客户端源码已随社区版一并开源在本仓库 [`apps/desktop-electron`](apps/desktop-electron) 目录中，适用相同的 [MOVO Community License](LICENSE)；它不会随服务端 Docker 命令一起构建或安装，可参考 [`apps/desktop-electron/BUILDING.md`](apps/desktop-electron/BUILDING.md) 进行本地开发与打包。
 
 | 能力 | 私有化 Web 端 | 桌面端 |
 | --- | :---: | :---: |
@@ -399,7 +442,7 @@ https://localhost/admin/setup
 | 浏览器 Agent | — | ✓ |
 | Code Agent、本地项目、终端与 Git | — | ✓ |
 | 是否需要私有化部署墨攻服务 | ✓ | ✓，连接该服务 |
-| 源码是否包含在本仓库 | ✓ | —，独立分发 |
+| 源码是否包含在本仓库 | ✓ | ✓（`apps/desktop-electron`） |
 
 ## 系统架构
 
@@ -432,6 +475,9 @@ flowchart LR
 - 至少一个可用模型 API 的凭据，用于完成初始化
 
 上面的快速启动命令适用于 Linux 与 macOS。`./mogo up --build` 会从本 checkout 构建全部应用镜像再启动整套服务，构建是耗时的主要部分（8 核笔记本约 5–6 分钟，之后有缓存）。不带 `--build` 的 `./mogo up` 不再拉取任何镜像：它只使用本地已打 tag 的镜像，缺任何一个就停下并给出提示，因此全新克隆需要先用一次 `--build` 形式，之后裸 `./mogo up` 才可用。
+
+<details>
+<summary><strong>平台说明（Linux / macOS / Windows WSL 2 / Docker Compose / 离线部署）</strong></summary>
 
 Windows 用户请使用 Docker Desktop 配合 WSL 2 与 Ubuntu。可以先用 `wsl -l -v` 确认 Ubuntu 存在，再用 `wsl -d Ubuntu` 显式进入；不要在 `docker-desktop:` 开头的提示符下运行。完整步骤见 [Windows 安装指南](docs/windows-installation.zh-CN.md)。
 
@@ -473,6 +519,9 @@ sudo chown 10001:10001 deploy/tls/privkey.pem && chmod 0600 deploy/tls/privkey.p
 ```
 
 证书目录与网关配置都是参数化的，所以 CA 签发的证书同样可用——请把 `MOGO_TLS_CERTS_DIR` 指向证书的**副本**，而不是 Let's Encrypt 的 `live/` 目录：那里是符号链接，指向 root `0700` 的 `archive/`，容器内 UID 10001 穿不过去。
+如果在离线环境或仅限局域网的环境中部署，请参阅[受限网络部署与初始化排查](deploy/RESTRICTED_NETWORKS.md)。
+</details>
+打开 `http://localhost:3000/admin/setup` 完成首次初始化：创建组织和初始账号、连接默认对话模型，还可以按需配置 Embedding、Rerank、Vision、图片生成和联网搜索服务。供应商凭证会加密后存储。
 
 ```env
 MOGO_TLS_CERTS_DIR=/etc/letsencrypt/live/example.com
@@ -607,6 +656,9 @@ MOGO 将 DeepSeek Harness（DSH）Agent 内核**钉版到确切的 release train
 
 `0.2.2-rc.5` 这次踩到第三个坑：**Runtime Host 的 `/health` 必须同时报告 `version` 和 `lockedVersion`**。chat-api 的插件安装/预检（`installer.py`、`preflight.py`）拿这两个字段比对版本一致性；`src/host-protocol.mjs` 若把版本硬编码成常量、或只回 `version` 不回 `lockedVersion`，安装就会报 `dsh_runtime_version_mismatch: installed …, locked unknown`（400）。正确做法是让两者都从包清单动态解析——`version` 取 `@deepseek-ai/dsh/package.json` 的 `version`，`lockedVersion` 取本目录 `package.json` 的 `dependencies['@deepseek-ai/dsh']`，并用 `ok: installed === locked` 表达一致性；`official-host/installation.mjs` 同时导出 `assertLockedDshVersion` 供 `tests/dsh-version-lock.test.mjs` 校验。**升级 train 后务必跑 `node --test tests/dsh-version-lock.test.mjs`**：该测试会同时断言版本一致性与两个字段的存在，能挡住"只改调用方、漏改 health 契约"的移植回归。
 
+<details>
+<summary><strong>自定义配置（<code>.env</code>）与从源码构建</strong></summary>
+
 ### 配置
 
 默认本地部署不需要 `.env` 文件。如需修改对外端口、规范地址、镜像版本或卷前缀：
@@ -627,7 +679,8 @@ PUBLIC_BASE_URL=https://mogo.example.com
 
 Compose profile 只从 `MOGO_PROFILE` 合并：`./mogo up` 默认并入 `dev`（栈内 MongoDB），并忽略写在 `.env` 里的 `COMPOSE_PROFILES=` 行。其他 profile 下的服务——`sandbox`（`sandbox-manager` / `sandbox-egress` / `sandbox-script`）与 `pool`（多副本 Runtime Host）——只有显式传入 profile 才会启动，例如 `COMPOSE_PROFILES=dev,sandbox ./mogo up`。
 
-## 从源码构建
+
+### 从源码构建
 
 本地构建面向贡献者与开发者：
 
@@ -649,6 +702,8 @@ DSH Runtime Host 属于默认拓扑：它的 Compose 服务不带 profile，所�
 
 详见 [docs/docker-deployment.md](docs/docker-deployment.md)。
 
+</details>
+
 ## 仓库结构
 
 | 路径 | 组件 |
@@ -658,6 +713,7 @@ DSH Runtime Host 属于默认拓扑：它的 Compose 服务不带 profile，所�
 | `.specify/` | spec-kit 工作流、模板与项目宪法 |
 | `apps/user-web/` | Vue 3 用户工作台 |
 | `apps/admin-web/` | Vue 3 初始化与管理后台 |
+| `apps/desktop-electron/` | Electron 桌面客户端（浏览器 Agent 与 Code Agent） |
 | `services/chat-api/` | FastAPI 对话、任务、Agent、Skill 与 DSH 网关 |
 | `services/chat-api/dsh/runtime-host/` | Node.js DSH Runtime Host |
 | `services/admin-api/` | FastAPI 组织、用户、模型与平台管理 API |
@@ -709,7 +765,7 @@ Docker 构建镜像默认使用国内镜像源，以便在中国大陆保持较�
 
 此外还有三处镜像接入：Python 基础镜像经 `ARG BASE_IMAGE` 取自 `docker.m.daocloud.io`；chat-api 从 `cdn.npmmirror.com` 下载 Playwright 浏览器；chat-api、document-parser 与 Runtime Host 通过 `ARG MOGO_APT_MIRROR` 把 `deb.debian.org` 改写为 `mirrors.tuna.tsinghua.edu.cn/debian`。
 
-movo→mogo 品牌迁移已完成：构建参数只接受 `MOGO_` 前缀，`MOGO_` 是唯一权威拼写。过渡回退机制（`movo_` 键回退、secrets 双写、`movo` 卷名前缀默认值、CLI 内部 `movo_*` 辅助函数命名）已彻底下线；`.env` / CI 中若仍残留 `MOVO_*` 键，需改名为 `MOGO_*`。
+movo→mogo 品牌迁移已完成：构建参数只接受 `MOGO_` 前缀，`MOGO_` 是唯一权威拼写。过渡回退机制（`movo_` 键回退、secrets 双写、`movo` 卷名前缀默认值、CLI 内部 `movo_*` 辅助函数命名）已彻底下线；`.env` / CI 中若仍残留 `MOGO_*` 键，需改名为 `MOGO_*`。
 
 如需改用官方源，覆盖构建参数即可：
 
@@ -728,3 +784,7 @@ docker build --build-arg MOGO_APT_MIRROR=http://deb.debian.org/debian -t image-n
 ```
 
 注意 chat-api 与 admin-api 的 `PIP_INDEX_URL` 是 `ENV` 而非 `ARG`，这两个服务要切官方源需直接改 Dockerfile。上述镜像源均无需认证凭据，都是公开只读代理。
+MOVO 依据 [MOVO Community License v1.0](LICENSE) 提供源码。该许可证以 Apache License 2.0 为基础并附加了额外条件：未经书面授权，不允许运营托管式多租户 SaaS 或面向多客户的商业代托管云服务，不允许移除、替换或修改前端、桌面客户端中的 MOVO Logo、应用图标、版权声明以及智能体中的 MOVO 名称与身份标识，也不得将 MOVO 或其衍生版本作为主要产品，以 OEM、White-label（白标）或重新品牌的企业 Agent 平台向第三方商业销售。
+由于存在这些附加限制，MOVO Community License 并非未经修改的 Apache License 2.0，也不应被描述为 OSI 认可的开源许可证。如需商业授权、多租户 SaaS 授权、OEM/白标分发或替换品牌，请联系 `support@himovo.com`。
+## 可选桌面客户端
+桌面客户端源码位于 [`apps/desktop-electron`](apps/desktop-electron)，不会随服务端 Docker 或部署命令一起构建和安装。如需本地开发或打包分发，请进入该目录并参考 [`BUILDING.md`](apps/desktop-electron/BUILDING.md)。自定义构建需自行配置代码签名、公证与分发渠道，MOVO 不为用户自构建提供官方签名或凭证；包括桌面安装包在内，MOVO 的 Logo、应用图标、版权声明及智能体中的 MOVO 名称仍受本仓库许可证保护。

@@ -19,6 +19,7 @@ export interface KnowledgeDocumentItem {
   storageKey: string;
   checksum: string;
   status: KnowledgeDocumentStatus;
+  upgradeStatus: 'not_ready' | 'ready_legacy' | 'rebuilding' | 'rebuild_failed' | 'ready_new';
   parseStatus: KnowledgeProcessStatus;
   parseJobId: string;
   parseError: string;
@@ -49,6 +50,7 @@ export interface KnowledgeDocumentItem {
   updatedAt: string;
   deletedAt: string;
   metadata: Record<string, any>;
+  publication?: Record<string, any>;
   downloadUrl: string;
   previewUrl: string;
 }
@@ -140,13 +142,14 @@ export async function fetchKnowledgeDocuments(query: KnowledgeDocumentQuery) {
 }
 
 export async function fetchKnowledgeDocument(id: string) {
-  const { data } = await apiClient.get<KnowledgeDocumentItem>(`/api/v1/knowledge/documents/${id}`);
+  const { data } = await apiClient.get<KnowledgeDocumentItem>(`/api/v1/knowledge/documents/${id}`, { timeout: 60000 });
   return data;
 }
 
 export async function fetchKnowledgeDocumentChunks(id: string, query: KnowledgeDocumentChunkQuery) {
   const { data } = await apiClient.get<KnowledgeDocumentChunkListResponse>(`/api/v1/knowledge/documents/${id}/chunks`, {
     params: query,
+    timeout: 60000,
   });
   return data;
 }
@@ -154,7 +157,6 @@ export async function fetchKnowledgeDocumentChunks(id: string, query: KnowledgeD
 export async function fetchKnowledgeDocumentChunk(id: string, chunkId: string, chunkStage: 'raw' | 'rag' | 'all' = 'rag') {
   const { data } = await apiClient.get<KnowledgeDocumentChunkItem>(
     `/api/v1/knowledge/documents/${id}/chunks/${encodeURIComponent(chunkId)}`,
-    { params: { chunkStage } },
   );
   return data;
 }

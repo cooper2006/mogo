@@ -3,6 +3,7 @@ import { request as httpRequest } from 'node:http'
 import { allowedPluginUiRequest, safePluginRoutes } from './plugin-ui-route-policy.mjs'
 import { clientShellSource, injectPluginClientShell, isClientShellRequest } from './plugin-client-boot.mjs'
 import { proxyPluginUiSocket, rejectUpgrade } from './plugin-ui-websocket.mjs'
+import { respondPluginSettings } from './plugin-ui-settings.mjs'
 
 const REQUEST_HEADERS = new Set([
   'accept', 'accept-language', 'content-type', 'content-length', 'range',
@@ -17,8 +18,13 @@ function requestLocal(port, path, headers = {}, method = 'GET') {
   return httpRequest({ hostname: '127.0.0.1', port, path, method, headers })
 }
 
-async function browserCookie(connection, port) {
-  const launch = new URL(connection.authenticatedUrl(`http://127.0.0.1:${port}/`))
+async function browserCookie(ctx, connection, port) {
+  const base = `http://127.0.0.1:${port}/`
+  const entries = []
+  ctx.emit?.('webserver/entry-url', base, entries)
+  const url = entries.find(entry => entry.label === 'dsh web')?.url ?? connection.authenticatedUrl?.(base)
+  if (!url || new URL(url).origin !== new URL(base).origin) throw new Error('Missing local DSH browser entry')
+  const launch = new URL(url)
   return await new Promise((resolve, reject) => {
     const request = requestLocal(port, `${launch.pathname}${launch.search}`)
     request.on('response', response => {
@@ -49,7 +55,7 @@ export class NativePluginWeb {
       rejectUpgrade(socket)
       return
     }
-    this.#cookie ??= await browserCookie(connection, webServer.port)
+    this.#cookie ??= await browserCookie(this.ctx, connection, webServer.port)
     proxyPluginUiSocket(request, socket, head, {
       url: `ws://127.0.0.1:${webServer.port}/api/remote.mux`,
       headers: { cookie: this.#cookie },
@@ -58,10 +64,21 @@ export class NativePluginWeb {
 
   async proxy(pluginId, path, request, response) {
     const plugin = this.plugins.find(item => item.installation_id === pluginId)
-    const routes = safePluginRoutes(plugin?.web_routes)
     const webServer = this.ctx.get('webServer')
+    // Each UI runtime contains the selected plugin. Consult DSH's live registry:
+    // plugins may register routes after installation-time capability discovery.
+    const routes = safePluginRoutes([
+      ...[...(webServer?.exact?.keys() ?? [])].map(path => ({ kind: 'exact', path })),
+      ...[...(webServer?.prefixes?.keys() ?? [])].map(path => ({ kind: 'prefix', path })),
+      ...(plugin?.web_routes ?? []),
+    ])
     const connection = this.ctx.get('connection')
     const pathname = new URL(path, 'http://plugin-ui.invalid').pathname
+    if (plugin?.client_modules?.length && webServer?.port && connection &&
+        request.method === 'POST' && pathname === '/api/settings/describe') {
+      await respondPluginSettings(this.ctx, plugin, request, response)
+      return
+    }
     if (!plugin || !plugin.client_modules?.length || !webServer?.port || !connection ||
         !isClientShellRequest(pathname, request.method) &&
         !allowedPluginUiRequest({ method: request.method, path: pathname, routes,
@@ -76,7 +93,7 @@ export class NativePluginWeb {
       response.end(clientShellSource)
       return
     }
-    this.#cookie ??= await browserCookie(connection, webServer.port)
+    this.#cookie ??= await browserCookie(this.ctx, connection, webServer.port)
     const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
       REQUEST_HEADERS.has(name) || (name.startsWith('x-') && !name.startsWith('x-forwarded-') && name !== 'x-real-ip')))
     headers.cookie = this.#cookie

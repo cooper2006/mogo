@@ -15,7 +15,10 @@ import { SystemAuditIcon } from '@/icons/SystemAuditIcon';
 import { HookRulesIcon } from '@/icons/HookRulesIcon';
 import { OntologyIcon } from '@/icons/OntologyIcon';
 import { ResourceCenterIcon } from '@/icons/ResourceCenterIcon';
-import { ArchiveOutline, PulseOutline } from '@vicons/ionicons5';
+import { ArchiveOutline, BookOutline, GitNetworkOutline, LinkOutline, PulseOutline } from '@vicons/ionicons5';
+import adminProductUiExtension from '@mogo-admin-product-extension';
+
+const productRoutes = adminProductUiExtension.routes ?? [];
 
 export const appRoutes: RouteRecordRaw[] = [
   {
@@ -192,6 +195,18 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { hideInMenu: true },
       },
       {
+        path: '/knowledge/wiki',
+        name: 'KnowledgeWiki',
+        component: () => import('@/views/knowledge/KnowledgeWikiPage.vue'),
+        meta: { title: 'wiki.title', icon: BookOutline, menuGroup: 'knowledge' },
+      },
+      {
+        path: '/knowledge/graph',
+        name: 'KnowledgeGraph',
+        component: () => import('@/views/knowledge/KnowledgeGraphPage.vue'),
+        meta: { title: 'graph.title', icon: GitNetworkOutline, menuGroup: 'knowledge' },
+      },
+      {
         path: '/knowledge/documents/:id',
         redirect: '/resources/knowledge/documents/:id',
         meta: { hideInMenu: true },
@@ -250,6 +265,17 @@ export const appRoutes: RouteRecordRaw[] = [
         path: '/organizations',
         redirect: '/organizations/accounts',
         meta: { hideInMenu: true },
+      },
+      {
+        path: '/organizations/connectors',
+        redirect: '/governance/connectors',
+        meta: { title: '渠道连接器', hideInMenu: true, menuIgnore: true },
+      },
+      {
+        path: '/governance/connectors',
+        name: 'OrganizationConnectors',
+        component: () => import('@/views/organizations/connectors/OrganizationConnectorsPage.vue'),
+        meta: { title: 'connectors.menuTitle', icon: LinkOutline, menuGroup: 'governance' },
       },
       {
         path: '/ontologies',
@@ -520,4 +546,5 @@ export const appRoutes: RouteRecordRaw[] = [
       },
     ],
   },
+  ...productRoutes,
 ];

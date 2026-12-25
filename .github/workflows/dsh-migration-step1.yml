@@ -45,7 +45,7 @@ jobs:
           version: "10.14.0"
       - uses: actions/setup-node@v4
         with:
-          node-version: "24.19.0"
+          node-version: "24.22.3"
           cache: pnpm
           cache-dependency-path: services/chat-api/dsh/runtime-host/pnpm-lock.yaml
       - name: Install boundary test dependencies
@@ -105,7 +105,7 @@ jobs:
           version: "10.14.0"
       - uses: actions/setup-node@v4
         with:
-          node-version: "24.19.0"
+          node-version: "24.22.3"
           cache: pnpm
           cache-dependency-path: services/chat-api/dsh/runtime-host/pnpm-lock.yaml
       - name: Install pinned DSH Runtime Host
@@ -127,7 +127,7 @@ jobs:
           version: "10.14.0"
       - uses: actions/setup-node@v4
         with:
-          node-version: "24.19.0"
+          node-version: "24.22.3"
           cache: pnpm
           cache-dependency-path: apps/user-web/pnpm-lock.yaml
       - name: Install and test Web capability boundary

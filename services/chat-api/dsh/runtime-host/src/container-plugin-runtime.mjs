@@ -1,19 +1,20 @@
-import { request as httpRequest } from 'node:http'
 import { randomUUID } from 'node:crypto'
+import { request as httpRequest } from 'node:http'
 
 import { validBearerToken } from './host-auth.mjs'
 import { readJson, sendJson } from './http-utils.mjs'
 import { RuntimeIdleReaper } from './runtime-idle-reaper.mjs'
 import { preparePluginCredentialRefresh, rewritePluginProfile } from './plugin-credential-relay.mjs'
+import { personalSpaceKey } from './personal-space.mjs'
 
 export { rewritePluginProfile } from './plugin-credential-relay.mjs'
 
-async function managerRequest(baseUrl, token, method, path, body) {
+async function managerRequest(baseUrl, token, method, path, body, timeoutMs = 45_000) {
   const response = await fetch(`${baseUrl.replace(/\/$/, '')}${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   const value = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(value.detail || `Sandbox manager returned HTTP ${response.status}`)
@@ -22,7 +23,6 @@ async function managerRequest(baseUrl, token, method, path, body) {
 
 function requestJson(entry, method, path, body, signal) {
   return new Promise((resolveRequest, rejectRequest) => {
-    if (signal?.aborted) { rejectRequest(signal.reason ?? new Error('Aborted')); return }
     const request = httpRequest({
       hostname: entry.host, port: entry.port, path, method,
       headers: { authorization: `Bearer ${entry.token}`, 'content-type': 'application/json' },
@@ -39,7 +39,7 @@ function requestJson(entry, method, path, body, signal) {
       })
     })
     request.once('timeout', () => request.destroy(new Error('Plugin Runtime request timed out')))
-    request.once('error', rejectRequest)
+    request.once('error', error => { entry.unavailable?.(error); rejectRequest(error) })
     request.end(body === undefined ? undefined : JSON.stringify(body))
   })
 }
@@ -82,6 +82,12 @@ export class ContainerPluginRuntimePool {
     const idleSeconds = Number(process.env.MOGO_SANDBOX_PLUGIN_IDLE_SECONDS ?? 900)
     this.#reaper = new RuntimeIdleReaper({
       idleMs: idleSeconds * 1000,
+      readIdleMs: async () => {
+        const policy = await managerRequest(this.managerUrl, this.managerToken, 'GET', '/v1/settings', undefined, 2000)
+        return policy.plugin_idle_seconds * 1000
+      },
+      canRetire: async entry => (await requestJson(entry, 'GET',
+        `/v1/runtimes/${entry.runtime.runtimeId}/idle`, undefined, AbortSignal.timeout(2500))).idle === true,
       onIdle: entry => this.dispose(entry.runtime.runtimeId),
     })
   }
@@ -97,10 +103,34 @@ export class ContainerPluginRuntimePool {
 
   async #createFresh(body) {
     if (this.#byIsolation.has(body.isolationKey)) throw new Error('isolation key already has a Runtime')
-    const lease = await managerRequest(this.managerUrl, this.managerToken, 'POST', '/v1/plugin-runtimes', {
+    const createLease = () => managerRequest(this.managerUrl, this.managerToken, 'POST', '/v1/plugin-runtimes', {
       isolation_key: body.isolationKey,
+      personal_space_key: personalSpaceKey(body.tenantId, body.modelProfile?.subjectUserId),
+      startup_guard: true,
     })
-    const entry = { ...lease, profile: body.modelProfile, runtime: undefined }
+    let lease
+    try { lease = await createLease() }
+    catch (error) {
+      if (!/resident capacity/i.test(String(error.message)) || !await this.#reaper.reclaimOne()) throw error
+      lease = await createLease()
+    }
+    const entry = { ...lease, profile: body.modelProfile, runtime: undefined, inFlight: 0, retiring: false }
+    const startupHeartbeat = lease.startup_token ? setInterval(() => {
+      managerRequest(this.managerUrl, this.managerToken, 'POST', '/v1/execution-permits/heartbeat', {
+        owner: lease.lease_id, token: lease.startup_token,
+      }).catch(() => {})
+    }, 10_000) : undefined
+    startupHeartbeat?.unref?.()
+    entry.unavailable = error => {
+      if (!['ECONNREFUSED', 'ENOTFOUND'].includes(error?.code)) return
+      // Health probes may fail before the child begins listening. The caller
+      // retries startup and owns cleanup until a runtime is fully registered.
+      if (!entry.runtime) return
+      this.#byRuntime.delete(entry.runtime.runtimeId)
+      this.#byIsolation.delete(entry.runtime.isolationKey)
+      this.#byLease.delete(entry.lease_id)
+      this.#reaper.delete(entry)
+    }
     this.#byLease.set(lease.lease_id, entry)
     try {
       await waitForReady(entry)
@@ -116,32 +146,32 @@ export class ContainerPluginRuntimePool {
       this.#byLease.delete(lease.lease_id)
       await managerRequest(this.managerUrl, this.managerToken, 'DELETE', `/v1/plugin-runtimes/${lease.lease_id}`).catch(() => {})
       throw error
+    } finally {
+      clearInterval(startupHeartbeat)
+      if (lease.startup_token) await managerRequest(this.managerUrl, this.managerToken,
+        'POST', '/v1/execution-permits/release', { owner: lease.lease_id, token: lease.startup_token }).catch(() => {})
     }
   }
 
+  get idleMs() { return this.#reaper.idleMs }
+
   get(runtimeId) {
-    const entry = this.#byRuntime.get(runtimeId)
-    if (entry) this.#reaper.touch(entry)
-    return entry
+    return this.#byRuntime.get(runtimeId)
   }
-  // 插件面板的 WebSocket 直连容器内的运行时宿主，由它执行端点白名单。
   upgradeTarget(entry, path) {
-    return {
-      url: `ws://${entry.host}:${entry.port}${path}`,
-      headers: { authorization: `Bearer ${entry.token}` },
-    }
+    return { url: `ws://${entry.host}:${entry.port}${path}`,
+      headers: { authorization: `Bearer ${entry.token}` } }
   }
   findByIsolation(isolationKey) {
     const entry = this.#byIsolation.get(isolationKey)
-    if (entry) this.#reaper.touch(entry)
     return entry?.runtime
   }
   inventory() { return [...this.#byRuntime.values()].map(entry => entry.runtime) }
 
-  async exportCompletedSeed(runtimeId, sessionId) {
+  async exportCompletedSeed(runtimeId, sessionId, side) {
     const entry = this.get(runtimeId)
     if (!entry) throw new Error(`runtime not found: ${runtimeId}`)
-    const result = await this.#reaper.use(entry, () => requestJson(entry, 'POST', `/v1/runtimes/${runtimeId}/seed-export`, { sessionId }))
+    const result = await this.#reaper.use(entry, () => requestJson(entry, 'POST', `/v1/runtimes/${runtimeId}/seed-export`, { sessionId, side }))
     return result.seed
   }
 
@@ -149,12 +179,6 @@ export class ContainerPluginRuntimePool {
     return await this.#reaper.use(entry, () => requestJson(entry, 'POST', `/v1/runtimes/${entry.runtime.runtimeId}/trusted-session`, body))
   }
 
-  /** Run one deferred tool call in a disposable trusted Session.
-   *
-   * The Session is deleted in `finally` even on abort so a deferred call never
-   * leaves a reusable execution context behind. Runtime reuse is handled by
-   * `findByIsolation` on the (session, installation) isolation key.
-   */
   async callDeferredTool(runtimeId, body, signal) {
     const entry = this.get(runtimeId)
     if (!entry) throw new Error('Deferred plugin Runtime is unavailable')
@@ -165,9 +189,7 @@ export class ContainerPluginRuntimePool {
         sessionId, ...body.context,
       })
       try {
-        const result = await requestJson(
-          entry, 'POST', `${root}/sessions/${sessionId}/deferred-tool`, body, signal,
-        )
+        const result = await requestJson(entry, 'POST', `${root}/sessions/${sessionId}/deferred-tool`, body, signal)
         return result.value
       } finally {
         await requestJson(entry, 'DELETE', `${root}/sessions/${sessionId}`).catch(() => {})
@@ -188,7 +210,7 @@ export class ContainerPluginRuntimePool {
       sendJson(response, 200, result)
       return
     }
-    await this.#reaper.use(entry, () => new Promise((resolveForward, rejectForward) => {
+    await this.#reaper.forward(entry, request, () => new Promise((resolveForward, rejectForward) => {
       const upstream = httpRequest({
         hostname: entry.host, port: entry.port, path: request.url, method: request.method,
         headers: { ...request.headers, host: `${entry.host}:${entry.port}`, authorization: `Bearer ${entry.token}` },
@@ -198,8 +220,8 @@ export class ContainerPluginRuntimePool {
         result.once('end', resolveForward)
         result.once('error', rejectForward)
       })
-      upstream.once('error', rejectForward)
-      response.once('close', () => upstream.destroy())
+      upstream.once('error', error => { entry.unavailable?.(error); rejectForward(error) })
+      response.once('close', () => { upstream.destroy(); resolveForward() })
       request.pipe(upstream)
     }))
   }
@@ -215,6 +237,17 @@ export class ContainerPluginRuntimePool {
     }
     const kind = parts[3]
     this.#reaper.touch(entry)
+    if (kind === 'admission') {
+      const operation = parts[4]
+      if (request.method !== 'POST' || !['acquire', 'heartbeat', 'release', 'cancel'].includes(operation) || parts.length !== 5) {
+        sendJson(response, 404, { error: { code: 'not_found' } }); return
+      }
+      const payload = await readJson(request)
+      const result = await this.#reaper.use(entry, () => managerRequest(this.managerUrl, this.managerToken,
+        'POST', `/v1/execution-permits/${operation}`, { ...payload, owner: entry.lease_id }))
+      sendJson(response, 200, result)
+      return
+    }
     const method = request.method?.toUpperCase()
     if ((kind === 'model' && method !== 'POST') ||
         (kind === 'tools' && method !== 'POST') ||
@@ -252,7 +285,7 @@ export class ContainerPluginRuntimePool {
         result.once('error', rejectRelay)
       })
       upstream.once('error', rejectRelay)
-      response.once('close', () => upstream.destroy())
+      response.once('close', () => { upstream.destroy(); resolveRelay() })
       request.pipe(upstream)
     }))
   }

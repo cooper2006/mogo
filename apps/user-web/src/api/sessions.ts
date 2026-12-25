@@ -442,3 +442,14 @@ export async function appendMessages(sessionId: string, userId: string, tenantId
   }, { headers: authHeaders(authToken) })
   return response.data?.data
 }
+
+export type SideConversation = { id: string; title: string }
+
+export async function sideConversations(id: string, authToken: string, create: boolean): Promise<SideConversation[]> {
+  const result = await client.request({
+    method: create ? 'POST' : 'GET',
+    url: `/askai-api/api/dsh/conversations/${encodeURIComponent(id)}/sides`,
+    headers: authHeaders(authToken),
+  })
+  return create ? [result.data.data] : result.data.data
+}

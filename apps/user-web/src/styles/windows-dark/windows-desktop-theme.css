@@ -1,4 +1,4 @@
-/* Windows-only dark user-web styles. */
+/* Shared desktop and non-Windows web dark styles. */
 /* Shared by Windows browser and Electron. macOS never receives the platform class. */
 
 /* The desktop chat has a hard-coded white workspace while the shared dark
@@ -51,8 +51,8 @@ html.platform-desktop.theme-dark .prompt-guide-notice {
   color: var(--mg-win-text-e2e8f0) !important;
 }
 
-html.platform-desktop.theme-dark .code-draft-context .composer-context,
-html.platform-desktop.theme-dark .code-draft-context .context-segment {
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .code-draft-context .composer-context,
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .code-draft-context .context-segment {
   background: transparent !important;
   color: var(--mg-win-text-cbd5e1) !important;
 }
@@ -89,7 +89,7 @@ html.platform-desktop.theme-dark .prompt-guide-lock {
   color: var(--mg-win-text-a8b7ca) !important;
 }
 
-html.platform-desktop.theme-dark .prompt-guide-arc::before {
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .prompt-guide-arc::before {
   opacity: 0.12 !important;
 }
 
@@ -148,8 +148,8 @@ html.platform-desktop.theme-dark .knowledge-page .knowledge-main {
   border-color: var(--mg-win-line-334155) !important;
 }
 
-html.platform-desktop.theme-dark .knowledge-page .directory-row,
-html.platform-desktop.theme-dark .knowledge-page .toggle {
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .knowledge-page .directory-row,
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .knowledge-page .toggle {
   background: transparent !important;
   color: var(--mg-win-text-cbd5e1) !important;
 }
@@ -203,12 +203,12 @@ html.platform-desktop.theme-dark .knowledge-page .pagination {
 }
 
 @media (max-width: 1599px) {
-  html.platform-desktop.theme-dark .knowledge-page .knowledge-list {
+  html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .knowledge-page .knowledge-list {
     width: 100% !important;
   }
 
-  html.platform-desktop.theme-dark .knowledge-page .list-head,
-html.platform-desktop.theme-dark .knowledge-page .knowledge-row {
+  html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .knowledge-page .list-head,
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .knowledge-page .knowledge-row {
     grid-template-columns: minmax(280px, 2fr) minmax(110px, 1fr) minmax(120px, 1fr) minmax(130px, 1fr) minmax(150px, 1fr) !important;
     gap: 8px !important;
   }

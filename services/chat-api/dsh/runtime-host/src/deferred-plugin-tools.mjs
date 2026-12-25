@@ -5,14 +5,7 @@ import { deferredToolOwners } from './deferred-plugin-registry.mjs'
 import { visibleToolSchemas } from './official-host/tool-contract-inventory.mjs'
 
 export const DEFERRED_PLUGIN_PREFIX = 'deferred-plugin:'
-const REGISTER_TIMEOUT_MS = 180_000
 
-/** Register declared plugin tool contracts on the primary Runtime.
- *
- * Only unique, non-reserved contracts are admitted; every invocation is
- * schema-validated before a plugin Runtime is ever created, and delegated to
- * `invoke(plugin, name, args, exec)` which creates/reuses an isolated Runtime.
- */
 export function registerDeferredTools(ctx, plugins, invoke) {
   if (!plugins?.length) return () => {}
   if (!invoke) throw new Error('Deferred plugin executor is unavailable')
@@ -21,11 +14,8 @@ export function registerDeferredTools(ctx, plugins, invoke) {
       name: tool.name,
       description: tool.description,
       parameters: tool.schema,
-      output: {
-        schema: {},
-        render: (_args, value) => value?.content ?? value,
-      },
-      timeoutMs: REGISTER_TIMEOUT_MS,
+      output: { schema: {}, render: (_args, value) => value.content },
+      timeoutMs: 180_000,
       execute: async (args, exec) => {
         if (validateJsonSchemaValue(tool.schema, args, 'arguments').length) {
           throw new Error('Invalid deferred plugin tool arguments')
@@ -39,32 +29,23 @@ export function registerDeferredTools(ctx, plugins, invoke) {
   return () => unregister.reverse().forEach(dispose => dispose())
 }
 
-/** Find or create the isolated Runtime for one (session, installation) pair. */
 export async function invokeDeferredTool(pool, prepareProfile, body, plugin, name, args, execution) {
-  const { signal, context, operation } = execution
+  const { signal, context, operation, governancePermitId } = execution
   signal?.throwIfAborted()
   const { runtimePlacement, deferredPlugins, ...profile } = body.modelProfile
   const { deferred_tool_contracts, ...declaration } = plugin
-  const key = createHash('sha256')
-    .update(JSON.stringify([body.isolationKey, plugin.installation_id]))
-    .digest('hex')
+  const key = createHash('sha256').update(JSON.stringify([body.isolationKey, plugin.installation_id])).digest('hex')
   const isolationKey = DEFERRED_PLUGIN_PREFIX + key
   const modelProfile = await prepareProfile({ ...profile, plugins: [declaration] })
-  const runtime = pool.findByIsolation(isolationKey) ?? await pool.create({
-    ...body, isolationKey, modelProfile,
-  })
+  const runtime = pool.findByIsolation(isolationKey) ?? await pool.create({ ...body, isolationKey, modelProfile })
   pool.get(runtime.runtimeId).profile = modelProfile
   signal?.throwIfAborted()
-  return await pool.callDeferredTool(
-    runtime.runtimeId, { name, args, context, operation }, signal,
-  )
+  return await pool.callDeferredTool(runtime.runtimeId, { name, args, context, operation,
+    ...(governancePermitId?{governancePermitId}:{}) }, signal)
 }
 
-/** Execute an already-registered tool inside the isolated plugin Runtime. */
 export async function executeDeferredTool(ctx, agent, name, args, signal) {
-  if (!ctx.tools.executable(name, scopeOf(agent.ctx))) {
-    throw new Error('Deferred plugin tool is unavailable')
-  }
+  if (!ctx.tools.get(name, scopeOf(agent.ctx))) throw new Error('Deferred plugin tool is unavailable')
   const batch = await ctx.tools.execute({
     agent,
     signal,

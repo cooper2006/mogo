@@ -1,8 +1,13 @@
+import { usesEnterpriseHost } from './runtime-placement.mjs'
+
 const ALLOWED_FIELDS = new Set([
   'profileVersion',
+  'subjectUserId',
+  'runtimePlacement',
   'modelInstanceId',
   'modelName',
   'displayName',
+  'agentName',
   'visionEnabled',
   'contextWindow',
   'maxOutputTokens',
@@ -14,8 +19,9 @@ const ALLOWED_FIELDS = new Set([
   'pluginGatewayUrl',
   'plugins',
   'deferredPlugins',
-  'runtimePlacement',
 ])
+
+const PLACEMENT_MODES = ['legacy', 'deferred']
 
 function nonEmptyString(value) {
   return typeof value === 'string' && value.length > 0
@@ -64,7 +70,13 @@ function validatePluginDeclarations(plugins, field, profile) {
         (plugin.archive_id !== undefined && (!/^[0-9a-f]{32}$/.test(plugin.archive_id) ||
           !/^[0-9a-f]{64}$/.test(plugin.archive_digest ?? '') || !nonEmptyString(profile.pluginGatewayUrl))) ||
         (plugin.tool_names !== undefined && (!Array.isArray(plugin.tool_names) ||
-          plugin.tool_names.some(name => !nonEmptyString(name))))) {
+          plugin.tool_names.some(name => !nonEmptyString(name)))) ||
+        (plugin.tool_requirements !== undefined && (
+          plugin.tool_requirements === null || typeof plugin.tool_requirements !== 'object' ||
+          Array.isArray(plugin.tool_requirements) ||
+          Object.entries(plugin.tool_requirements).some(([toolName, requirements]) =>
+            !plugin.tool_names?.includes(toolName) || !Array.isArray(requirements) ||
+            requirements.some(requirement => requirement !== 'workspace'))))) {
       throw new Error(`${field} contains an invalid DSH plugin declaration`)
     }
     names.add(plugin.name)
@@ -75,7 +87,8 @@ function validatePluginDeclarations(plugins, field, profile) {
       for (const tool of plugin.deferred_tool_contracts) {
         if (!tool || typeof tool !== 'object' || Array.isArray(tool) ||
             !nonEmptyString(tool.name) || !nonEmptyString(tool.description) ||
-            tool.schema === null || typeof tool.schema !== 'object' || Array.isArray(tool.schema)) {
+            tool.schema === null || typeof tool.schema !== 'object' || Array.isArray(tool.schema) ||
+            !Array.isArray(plugin.tool_names) || !plugin.tool_names.includes(tool.name)) {
           throw new Error(`${field} contains an invalid deferred tool contract`)
         }
       }
@@ -96,6 +109,17 @@ export function normalizeModelProfile(modelProfile, profileVersion) {
     }
   }
   if (modelProfile.profileVersion !== profileVersion) throw new Error('modelProfile version mismatch')
+  if (modelProfile.subjectUserId !== undefined && typeof modelProfile.subjectUserId !== 'string') {
+    throw new Error('subjectUserId must be a string')
+  }
+  if (modelProfile.runtimePlacement !== undefined && !PLACEMENT_MODES.includes(modelProfile.runtimePlacement) &&
+      !usesEnterpriseHost(modelProfile)) {
+    throw new Error('runtimePlacement is invalid')
+  }
+  if (modelProfile.agentName !== undefined &&
+      (typeof modelProfile.agentName !== 'string' || !modelProfile.agentName.trim() || modelProfile.agentName.length > 80)) {
+    throw new Error('agentName must contain 1 to 80 characters')
+  }
   if (modelProfile.toolProfile !== undefined) {
     const toolProfile = modelProfile.toolProfile
     if (toolProfile === null || typeof toolProfile !== 'object' || Array.isArray(toolProfile)) {
@@ -115,9 +139,9 @@ export function normalizeModelProfile(modelProfile, profileVersion) {
   }
   validatePluginDeclarations(modelProfile.plugins, 'plugins', modelProfile)
   validatePluginDeclarations(modelProfile.deferredPlugins, 'deferredPlugins', modelProfile)
-  if (modelProfile.runtimePlacement !== undefined &&
-      !['legacy', 'deferred'].includes(modelProfile.runtimePlacement)) {
-    throw new Error('runtimePlacement is invalid')
+  if (modelProfile.deferredPlugins !== undefined && !PLACEMENT_MODES.includes(modelProfile.runtimePlacement) &&
+      !usesEnterpriseHost(modelProfile)) {
+    throw new Error('invalid deferred plugin profile')
   }
   return Object.freeze(structuredClone(modelProfile))
 }

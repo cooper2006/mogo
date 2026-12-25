@@ -1,7 +1,9 @@
 <template>
   <div ref="pageRef" class="mg-page mg-page--wide token-stats-page">
 
-    <div ref="metricsRef" class="metrics-row">
+    <ReportSkeleton v-if="!ready && !failed" :label="t('additional.loading')" metrics />
+    <button v-if="failed" type="button" @click="loadData">{{ t('legacy.failed_to_load_token_stats_please_try_again_later') }} · {{ t('legacy.refresh') }}</button>
+    <div v-show="ready && !failed" ref="metricsRef" class="metrics-row">
       <n-card class="metric-card metric-card-orange" :bordered="false">
         <div class="metric-label">{{ t('成本统计') }}</div>
         <div class="metric-value">¥ {{ formatCost(summary.totalCost) }}</div>
@@ -65,7 +67,7 @@
       </n-card>
     </div>
 
-    <n-card ref="tableCardRef" class="list-card shell-card" :bordered="false" size="large">
+    <n-card v-show="ready && !failed" ref="tableCardRef" class="list-card shell-card" :bordered="false" size="large">
       <div class="list-filter-row">
         <div class="filter-toolbar">
           <n-space align="center" :size="10" class="filter-left">
@@ -249,6 +251,7 @@
 
 <script setup lang="ts">
 import DOMPurify from 'dompurify';
+import ReportSkeleton from '../../components/ReportSkeleton.vue';
 import type { DataTableColumns } from 'naive-ui';
 import { NButton, NTag, NTimeline, NTimelineItem, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
@@ -259,6 +262,7 @@ import { formatAdminDateTime, formatAdminTime } from '@/composables/adminTimezon
 import { fetchTokenStats, fetchTokenStatsDetail, fetchSessionChatHistory, type TokenStatsItem, type TokenStatsOption, type TokenStatsSummary, type TokenStatsDetail, type ChatMessageItem, type SessionChatHistory } from '@/api/token-stats';
 
 const message = useMessage();
+const ready = ref(false);
 const loading = ref(false);
 
 const summary = ref<TokenStatsSummary>({
@@ -712,7 +716,10 @@ function formatTime(value: string | null) {
   return formatAdminDateTime(value, '—');
 }
 
+const failed = ref(false);
+let sequence = 0;
 async function loadData() {
+  const seq = ++sequence;
   loading.value = true;
   try {
     const data = await fetchTokenStats({
@@ -724,6 +731,9 @@ async function loadData() {
       limit: pageSize.value,
       groupBy: filters.groupBy,
     });
+    if (seq !== sequence) return;
+    failed.value = false;
+    ready.value = true;
     summary.value = data.summary;
     items.value = data.items;
     total.value = data.total;
@@ -732,9 +742,11 @@ async function loadData() {
     statusOptions.value = data.filterOptions.statuses || [];
   } catch (error) {
     console.error(error);
+    if (seq !== sequence) return;
+    failed.value = true;
     message.error(t('Token 统计加载失败，请稍后重试'));
   } finally {
-    loading.value = false;
+    if (seq === sequence) loading.value = false;
     await nextTick();
     recalcTableHeight();
   }

@@ -978,6 +978,8 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
       recreateIndexAllowed: false,
     },
     retrieval: {
+      wikiEnabled: false,
+      graphEnabled: false,
       mode: 'vector',
       topN: 10,
       candidateTopK: 50,
@@ -990,6 +992,7 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
         rrfK: 60,
         keywordAnalyzer: 'standard',
         keywordTopK: 50,
+        questionWeight: 0,
       },
       rerank: {
         enabled: false,
@@ -1003,7 +1006,13 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
         fallbackPolicy: 'return_vector_results',
       },
     },
+    questionGeneration: {
+      enabled: false,
+      modelInstanceId: '',
+      questionCount: 0,
+    },
     context: {
+      expandParentChunks: false,
       includeTitlePath: true,
       includePageNo: true,
       includeDocumentMeta: true,
@@ -1024,6 +1033,19 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
       retryTimes: 3,
       retryIntervalSeconds: 30,
       versioningEnabled: true,
+    },
+    wiki: {
+      enabled: false,
+      autoGenerate: false,
+      modelInstanceId: '',
+      granularity: 'standard',
+      language: 'auto',
+    },
+    graph: {
+      enabled: false,
+      autoGenerate: false,
+      modelInstanceId: '',
+      relationTypes: [],
     },
     updatedAt: '',
   };

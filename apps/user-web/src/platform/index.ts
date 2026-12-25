@@ -43,6 +43,8 @@ export const installDesktopUpdate: () => Promise<{ installing: boolean }> = impl
 export const onDesktopUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void = impl.onDesktopUpdateState
 export const listDshWorkspaces: (modelId?: string) => Promise<DshWorkspace[]> = impl.listDshWorkspaces
 export const selectDshWorkspace: (modelId?: string) => Promise<DshWorkspace | null> = impl.selectDshWorkspace
+export const desktopProjectSnapshot: (identity: string, token: string) => Promise<{ bindings: import('../api/sessions').DesktopProject[]; workspaces: DshWorkspace[] }> | undefined = impl.desktopProjectSnapshot
+export const relocateProject: (id: string) => Promise<DshWorkspace | null> = impl.relocateProject
 export const isFileSystemAccessSupported: () => boolean = impl.isFileSystemAccessSupported
 export const renameDshWorkspace: (workspaceId: string, title: string, modelId?: string) => Promise<DshWorkspace> = impl.renameDshWorkspace
 export const deleteDshWorkspace: (workspaceId: string, modelId?: string) => Promise<boolean> = impl.deleteDshWorkspace
@@ -102,5 +104,8 @@ export const onEmbeddedBrowserState: (listener: (state: EmbeddedBrowserState) =>
 export const onEmbeddedBrowserLayoutRequest: (listener: () => void) => () => void = impl.onEmbeddedBrowserLayoutRequest
 export const openResource: (url: string, purpose?: BrowserPurpose | 'external') => Promise<void> = impl.openResource
 export const saveBytes: (filename: string, bytes: Uint8Array) => Promise<SaveResult> = impl.saveBytes
+export const prewarmDshWorkspace: (workspaceId: string, modelId: string) => Promise<void> = async () => {}
 
+export * from './nativeAutomationBridge'
+export * from './nativeAutomationTypes'
 export type { AgentStatus, BrowserBounds, BrowserOwner, BrowserPreviewFrame, BrowserPurpose, DesktopCompatibilityState, DesktopUpdatePhase, DesktopUpdateState, DshCodeSession, DshDirectoryEntry, DshExecutionEvent, DshFileDiff, DshFilePreview, DshGitBranchRef, DshGitBranchSnapshot, DshGitCommitResult, DshGitPushResult, DshPendingApproval, DshTaskChangeSet, DshTaskFileDiff, DshTerminalEvent, DshTurnCancelResult, DshWorkspace, DshWorkspaceInspection, DshWorkspaceSummary, EmbeddedBrowserState, EnterpriseConnectionResult, PlatformCapabilities, SaveResult, Settings } from './types'

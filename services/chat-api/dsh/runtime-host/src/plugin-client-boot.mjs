@@ -25,6 +25,7 @@ const MAIN_PAGE_EXCLUDED = new Set([
 const shellParts = await Promise.all([
   './plugin-client-shell/locales.js',
   './plugin-client-shell/conversation.js',
+  './plugin-client-shell/page-status.js',
   './plugin-client-shell/client.js',
 ].map(path => readFile(new URL(path, import.meta.url))))
 export const clientShellSource = Buffer.concat(shellParts.flatMap(part => [part, Buffer.from('\n')]))
@@ -74,7 +75,9 @@ export function injectPluginClientShell(html, plugin, { conversation = false } =
       })
       boot.batches.push({ phase: 'application', url: shellUrl, rev: shellRevision, entries: [SHELL_ID] })
     }
-    return `${start}${JSON.stringify(boot).replaceAll('<', '\\u003c')}${end}`
+    const pluginModule = (plugin.client_modules ?? []).find(module =>
+      typeof module.id === 'string' && module.id)?.id ?? ''
+    return `${start}${JSON.stringify(boot).replaceAll('<', '\\u003c')}${end}<script>globalThis.__MOGO_PLUGIN_MODULE__ = ${JSON.stringify(pluginModule).replaceAll('<', '\\u003c')}</script>`
   })
 }
 

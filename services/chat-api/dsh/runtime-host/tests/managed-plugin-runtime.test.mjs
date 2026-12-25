@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
@@ -25,6 +25,10 @@ async function request(base, path, method = 'GET', body) {
 
 test('managed plugin activates only for its Runtime and preserves Session handoff', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mogo-managed-plugin-'))
+  // DSH keeps one persistent plugin profile per isolation key under
+  // host-profile-home; scope this temp runtime so stale test caches cannot
+  // shadow the fixture under test.
+  const managedUser = `managed-user-${basename(root)}`
   const source = join(root, 'package')
   const archive = join(root, 'mogo-dsh-test-bundle-1.0.0.tgz')
   await mkdir(source)
@@ -59,7 +63,7 @@ test('managed plugin activates only for its Runtime and preserves Session handof
       isolationKey: 'plain-user', profileVersion: 'test',
     })
     const managed = await request(base, '/v1/runtimes', 'POST', {
-      isolationKey: 'managed-user', profileVersion: 'test',
+      isolationKey: managedUser, profileVersion: 'test',
       modelProfile: {
         profileVersion: 'test', modelInstanceId: 'test', modelName: 'test',
         gatewayUrl: 'http://127.0.0.1/validation-only', accessToken: 'test',
@@ -73,11 +77,12 @@ test('managed plugin activates only for its Runtime and preserves Session handof
     })
     const managedPath = `/v1/runtimes/${managed.runtimeId}`
     const plainPath = `/v1/runtimes/${plain.runtimeId}`
-    const discovered = await request(base, '/v1/runtimes?isolationKey=managed-user')
+    const discovered = await request(base, `/v1/runtimes?isolationKey=${encodeURIComponent(managedUser)}`)
     assert.equal(discovered.runtime.modelInstanceId, 'test')
     const active = await request(base, `${managedPath}/managed-plugins`)
     assert.ok(active.bundles.some(bundle => bundle.name === 'mogo-dsh-test-bundle' && bundle.enabled))
     assert.ok(active.globalTools.includes('mogo_plugin_smoke'))
+
     const other = await request(base, `${plainPath}/managed-plugins`)
     assert.ok(other.bundles.every(bundle => bundle.name !== 'mogo-dsh-test-bundle'))
 

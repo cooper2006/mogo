@@ -5,7 +5,7 @@ from typing import Literal
 from urllib.parse import unquote, urlsplit
 
 from fastapi import HTTPException, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 
 JobStatus = Literal["queued", "running", "succeeded", "failed"]
@@ -101,7 +101,8 @@ class ArtifactTarget(BaseModel):
 
 class ParseDocumentJobRequest(BaseModel):
     documentId: str = Field(min_length=1)
-    tenantId: str = "default"
+    tenantId: str = Field(default="default", validation_alias=AliasChoices("tenantId", "mainId"))
+    generationId: str = ""
     source: StorageRef
     artifacts: ArtifactTarget
     callback: CallbackRef
@@ -129,7 +130,8 @@ class ParseMarkdownResponse(BaseModel):
 
 class IndexDocumentJobRequest(BaseModel):
     documentId: str = Field(min_length=1)
-    tenantId: str = "default"
+    tenantId: str = Field(default="default", validation_alias=AliasChoices("tenantId", "mainId"))
+    generationId: str = ""
     knowledgeBaseId: str = ""
     chunkStage: Literal["rag", "raw"] = "rag"
     config: dict = Field(default_factory=dict)
@@ -142,9 +144,23 @@ class DeleteDocumentVectorsRequest(BaseModel):
     config: dict = Field(default_factory=dict)
 
 
+class DeleteChunkVectorsRequest(BaseModel):
+    documentId: str = Field(min_length=1)
+    tenantId: str = Field(default="default", validation_alias=AliasChoices("tenantId", "mainId"))
+    chunkIds: list[str] = Field(default_factory=list, max_length=10000)
+    config: dict = Field(default_factory=dict)
+
+
+class CleanupDocumentVectorsRequest(BaseModel):
+    documentId: str = Field(min_length=1)
+    tenantId: str = Field(default="default", validation_alias=AliasChoices("tenantId", "mainId"))
+    activeGenerationId: str = Field(min_length=1)
+    config: dict = Field(default_factory=dict)
+
+
 class RetrievalSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
-    tenantId: str = "default"
+    tenantId: str = Field(default="default", validation_alias=AliasChoices("tenantId", "mainId"))
     userId: str = ""
     knowledgeBaseId: str = ""
     topN: int | None = Field(default=None, ge=1, le=100)

@@ -1,0 +1,9 @@
+# Optional override: expose the embedded neo4j service on localhost.
+# Main docker-compose.yml already defines neo4j, its secret-backed auth file,
+# healthcheck, and service dependencies for admin-api / document-api / document-worker.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.graph.yml up -d
+services:
+  neo4j:
+    ports:
+      - "127.0.0.1:${MOGO_NEO4J_BOLT_PORT:-7687}:7687"
+      - "127.0.0.1:${MOGO_NEO4J_BROWSER_PORT:-7474}:7474"

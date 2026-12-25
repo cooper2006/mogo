@@ -9,6 +9,7 @@ const REQUIRED_AGENT_PLANE_ROWS = Object.freeze([
 ])
 
 function containsPresetRoster(patch) {
+  if (patch?.id === 'agent-preset-registry' && patch.disabled === false) return true
   return Array.isArray(patch?.insert)
     && patch.insert.some(row => row?.id === 'agent-presets' || row?.id === 'agent-preset-registry')
 }
@@ -21,9 +22,7 @@ function containsPresetRoster(patch) {
 export function extractOfficialPresetIsolation(webAppPatches) {
   const rosterIndex = webAppPatches.findIndex(containsPresetRoster)
   if (rosterIndex < 0) {
-    // 0.1.7-rc.2 起 agent 平面隔离改由 dsh-web-app 的 agent-preset-registry roster +
-    // presets/*.patch.yml 承载，旧的 agent-presets roster 行已被移除，
-    // 官方 preset-isolation 块不再适用；返回空块，preset roots 由 overlay 直接生效。
+    // 官方 patch 不再声明 roster 时，preset roots 由 overlay 直接生效。
     return Object.freeze({
       patches: Object.freeze([]),
       disabledIds: Object.freeze([]),
@@ -44,9 +43,10 @@ export function extractOfficialPresetIsolation(webAppPatches) {
       `DSH Web preset-isolation contract changed; missing rows: ${missing.join(', ') || '(block empty)'}`,
     )
   }
-  const declarative = webAppPatches[rosterIndex].insert.some(row => row?.id === 'agent-preset-registry')
+  const declarative = webAppPatches[rosterIndex].id === 'agent-preset-registry'
+    || webAppPatches[rosterIndex].insert.some(row => row?.id === 'agent-preset-registry')
   const declarations = declarative
-    ? webAppPatches.slice(rosterIndex).filter(patch => Array.isArray(patch?.insert)
+    ? webAppPatches.slice(rosterIndex).filter(patch => containsPresetRoster(patch) || Array.isArray(patch?.insert)
       && patch.insert.some(row => row?.id === 'agent-preset-registry'
         || (typeof row?.id === 'string' && row.id.startsWith('preset-'))))
     : []

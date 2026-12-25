@@ -13,12 +13,14 @@ import {
   shouldForward,
 } from './replica-forward.mjs'
 import { RuntimeManager } from './runtime-manager.mjs'
-import { normalizeModelProfile } from './model-profile.mjs'
+import { readCompletedHistory } from './mogo-session-handoff.mjs'
+import { requiresIsolatedRuntime, usesEnterpriseHost } from './runtime-placement.mjs'
 import { invokeDeferredTool, DEFERRED_PLUGIN_PREFIX } from './deferred-plugin-tools.mjs'
-import { resolveSessionSeed, sealSeed } from './session-seed.mjs'
+import { sealSeed } from './session-seed.mjs'
 import { IsolatedPluginRuntimePool } from './isolated-plugin-runtime.mjs'
 import { ContainerPluginRuntimePool } from './container-plugin-runtime.mjs'
 import { admitSessionBody } from './session-admission.mjs'
+import { handleCuaRuntimeRoute } from './desktop-native/cua-http-routes.mjs'
 import { PluginArchiveMaterializer } from './plugin-archive-materializer.mjs'
 import { PluginHistoryMaterializer } from './plugin-history-materializer.mjs'
 import { proxyPluginUiSocket, rejectUpgrade } from './plugin-ui-websocket.mjs'
@@ -51,27 +53,17 @@ export class RuntimeHttpServer {
     // when the sticky LB hands us a request we cannot serve.
     this.#selfUrl = selfUrl || process.env.DSH_RUNTIME_SELF_URL || ''
     this.#peers = parsePeers(peers || process.env.DSH_RUNTIME_PEERS || '', this.#selfUrl)
-    this.#manager = new RuntimeManager({
-      storageRoot,
-      // Only the primary host can create isolated plugin Runtimes; a child
-      // Runtime (MOGO_DSH_PLUGIN_CHILD=1) registers no deferred tools.
-      deferredExecutorFactory: process.env.MOGO_DSH_PLUGIN_CHILD === '1'
-        ? undefined
-        : ({ isolationKey, profileVersion, modelProfile }) => {
-          const body = { isolationKey, profileVersion, modelProfile }
-          return (plugin, name, args, exec) => invokeDeferredTool(
-            this.#isolated,
-            prepared => normalizeModelProfile(prepared, profileVersion),
-            body, plugin, name, args, exec,
-          )
-        },
-    })
     this.#isolated = process.env.MOGO_SANDBOX_MANAGER_URL
       ? new ContainerPluginRuntimePool({
           managerUrl: process.env.MOGO_SANDBOX_MANAGER_URL,
           managerToken: process.env.MOGO_SANDBOX_MANAGER_TOKEN,
         })
       : new IsolatedPluginRuntimePool(storageRoot)
+    this.#manager = new RuntimeManager({
+      storageRoot,
+      idleMs: this.#isolated.idleMs,
+      readIdleMs: this.#isolated instanceof ContainerPluginRuntimePool ? () => this.#isolated.idleMs : undefined,
+    })
     this.#pluginArchives = new PluginArchiveMaterializer(storageRoot)
     this.#pluginHistory = new PluginHistoryMaterializer(storageRoot)
     this.#server = createServer((request, response) => {
@@ -370,9 +362,17 @@ export class RuntimeHttpServer {
     if (request.method === 'POST' && parts.join('/') === 'v1/runtimes') {
       const body = await readJson(request)
       body.modelProfile = await this.#pluginArchives.prepareProfile(body.modelProfile)
-      const runtime = body.modelProfile?.plugins?.length && process.env.MOGO_DSH_PLUGIN_CHILD !== '1'
+      const needsPersonalRuntime = requiresIsolatedRuntime(body.modelProfile)
+      const runtime = needsPersonalRuntime && process.env.MOGO_DSH_PLUGIN_CHILD !== '1'
         ? await this.#isolated.create(body)
-        : await this.#manager.create(body)
+        : await this.#manager.create(body, {
+          invokeDeferredTool: this.#isolated instanceof ContainerPluginRuntimePool
+            ? (plugin, name, args, execution) => invokeDeferredTool(
+              this.#isolated, profile => this.#pluginArchives.prepareProfile(profile),
+              { ...body, modelProfile: execution.modelProfile }, plugin, name, args, execution,
+            )
+            : undefined,
+        })
       const health = runtimeHealth([], this.instanceId, this.#state)
       return sendJson(response, 201, {
         runtimeId: runtime.runtimeId,
@@ -396,6 +396,9 @@ export class RuntimeHttpServer {
     const runtimeId = parts[2]
     const isolated = this.#isolated.get(runtimeId)
     if (isolated !== undefined) {
+      if (['trusted-session', 'seed-export'].includes(parts[3])) {
+        return sendJson(response, 404, { error: { code: 'not_found' } })
+      }
       if (request.method === 'DELETE' && parts.length === 3) {
         await this.#isolated.dispose(runtimeId, { purge: query.get('purge') === '1' })
         return sendJson(response, 200, { disposed: true })
@@ -471,11 +474,20 @@ export class RuntimeHttpServer {
       // is impossible, so both paths share one buffer.
       const buffered = await readBody(request)
       const handoff = await this.#handOff({ request, response, runtimeId, parts, query, body: buffered })
-      if (handoff) return handoff
+      if (handoff !== null) return handoff
       request._bufferedBody = buffered
       runtime = this.#manager.get(runtimeId)
     }
     if (request.method === 'GET' && parts.length === 3) return sendJson(response, 200, this.#manager.describe(runtime))
+    return this.#manager.handle(runtimeId, request,
+      () => this.#dispatchRuntime(runtime, request, response, parts, query))
+  }
+
+  async #dispatchRuntime(runtime, request, response, parts, query) {
+    const { runtimeId } = runtime
+    if (request.method === 'GET' && parts.length === 4 && parts[3] === 'idle') {
+      return sendJson(response, 200, { idle: await runtime.canRetire() })
+    }
     // 插件前端面板：路径形如 /v1/runtimes/{runtimeId}/plugin-ui/{pluginId}/{path}，
     // 转发给该运行时内的插件 web 平面服务（路由白名单按插件声明校验）。
     if (parts[3] === 'plugin-ui' && parts[4] !== undefined) {
@@ -507,13 +519,16 @@ export class RuntimeHttpServer {
     }
     if (process.env.MOGO_DSH_PLUGIN_CHILD === '1' && request.method === 'POST' &&
         parts[3] === 'seed-export' && parts.length === 4) {
-      const { sessionId } = await readJson(request)
-      return sendJson(response, 200, { seed: await runtime.exportCompletedSeed(sessionId) })
+      const { sessionId, side } = await readJson(request)
+      return sendJson(response, 200, { seed: await runtime.exportCompletedSeed(sessionId, side) })
     }
     if (process.env.MOGO_DSH_PLUGIN_CHILD === '1' && request.method === 'POST' &&
         parts[3] === 'trusted-session' && parts.length === 4) {
-      const body = await admitSessionBody(await readJson(request), this.#manager, { trusted: true })
+      const body = await admitSessionBody(await readJson(request), this.#seedSource(), { trusted: true })
       return sendJson(response, 201, await runtime.createSession(body))
+    }
+    if (parts[3] === 'cua') {
+      return await handleCuaRuntimeRoute(request, response, runtime, parts.slice(4))
     }
     if (parts[3] === 'workspaces') {
       if (request.method === 'GET' && parts.length === 4) {
@@ -536,27 +551,22 @@ export class RuntimeHttpServer {
       return sendJson(response, 200, runtime.refreshToolCredential(await readJson(request)))
     }
     if (request.method === 'POST' && parts[3] === 'sessions' && parts.length === 4) {
-      let body = await readJson(request)
-      if (Object.hasOwn(body, 'cwd')) throw new Error('raw cwd is forbidden over the Runtime Host API; use workspaceId')
-      body = await resolveSessionSeed(this.#manager, body, { authToken: this.authToken })
-      if (body.presetId === 'code') {
-        if (body.workspaceId === undefined) throw new Error('Code Session requires a DSH workspaceId')
-        if (body.permissionPreset !== undefined && body.permissionPreset !== 'workspace-write') {
-          throw new Error('desktop Code Session permissionPreset exceeds MOGO policy')
-        }
-        body.permissionPreset = 'workspace-write'
-      }
+      const raw = await readJson(request)
+      // code / desktop-native 的权限策略统一由 session-admission 的
+      // codePermissionPolicy 校验（6e62f33c 引入）；此前遗留的“强制 workspace-write”块
+      // 会拒绝合法的 danger-full-access+never 与 workspace-write+auto_review 组合。
+      const body = await admitSessionBody(raw, this.#seedSource())
       return sendJson(response, 201, await runtime.createSession(body))
     }
     if (parts[3] === 'sessions' && parts[4] !== undefined) {
       const sessionId = decodeURIComponent(parts[4])
-      if (request.method === 'GET' && parts.length === 5) return sendJson(response, 200, await runtime.describeLiveSession(sessionId))
-      // chat-api 插件安装器在安装前后各取一次 session 能力快照做差分；
-      // 上游 runtime-http-server 有该路由，本地重构漏接导致安装报
-      // "route not found"。能力快照由 kernel-runtime 的
-      // managedSessionCapabilities 提供（sessionPluginCapabilities）。
-      if (request.method === 'GET' && parts[5] === 'plugin-capabilities' && parts.length === 6) {
-        return sendJson(response, 200, await runtime.managedSessionCapabilities(sessionId))
+      if (request.method === 'POST' && parts[5] === 'governed-tool' && parts.length === 6) {
+        const { name, args, permitId } = await readJson(request)
+        if (typeof permitId !== 'string' || !/^[a-f0-9]{64}$/.test(permitId)) throw new Error('Invalid governance permit')
+        const controller = new AbortController()
+        response.once('close', () => controller.abort())
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)])
+        return sendJson(response, 200, { value: await runtime.executeGovernedTool(sessionId, name, args, signal, permitId) })
       }
       // Deferred tool execution is admitted only in a plugin child Runtime,
       // for a Runtime whose isolation key is the derived deferred identity.
@@ -565,13 +575,40 @@ export class RuntimeHttpServer {
           runtime.isolationKey?.startsWith(DEFERRED_PLUGIN_PREFIX)) {
         const controller = new AbortController()
         response.once('close', () => controller.abort())
-        const { name, args } = await readJson(request)
+        const { name, args, operation, governancePermitId = '' } = await readJson(request)
+        if (governancePermitId && !/^[a-f0-9]{64}$/.test(governancePermitId)) throw new Error('Invalid governance permit')
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)])
         return sendJson(response, 200, {
-          value: await runtime.callDeferredTool(sessionId, name, args, signal),
+          value: await runtime.callDeferredTool(sessionId, name, args, signal, operation, governancePermitId),
         })
       }
-      if (request.method === 'POST' && parts[5] === 'resume') return sendJson(response, 200, await runtime.resumeSession(sessionId))
+      if (request.method === 'GET' && parts.length === 5) return sendJson(response, 200, await runtime.describeLiveSession(sessionId))
+      if (request.method === 'GET' && parts[5] === 'context' && parts.length === 6) {
+        return sendJson(response, 200, await runtime.contextUsage(sessionId))
+      }
+      // chat-api 插件安装器在安装前后各取一次 session 能力快照做差分；
+      // 上游 runtime-http-server 有该路由，本地重构漏接导致安装报
+      // "route not found"。能力快照由 kernel-runtime 的
+      // managedSessionCapabilities 提供（sessionPluginCapabilities）。
+      if (request.method === 'GET' && parts[5] === 'plugin-capabilities' && parts.length === 6) {
+        return sendJson(response, 200, await runtime.managedSessionCapabilities(sessionId))
+      }
+      if (request.method === 'GET' && parts[5] === 'plugin-tool-contracts' && parts.length === 6 &&
+          runtime.isolationKey?.startsWith('plugin-install-validation:')) {
+        const { modelTools } = await runtime.upgradeContractInventory(sessionId)
+        return sendJson(response, 200, { tools: modelTools })
+      }
+      if (request.method === 'POST' && parts[5] === 'resume') {
+        const body = await readJson(request)
+        return sendJson(response, 200, await runtime.resumeSession(sessionId, body.cursorFloor ?? 0, body.executionHost))
+      }
+      if (request.method === 'POST' && parts[5] === 'compact' && parts.length === 6) {
+        return sendJson(response, 202, await runtime.compact(sessionId))
+      }
+      if (request.method === 'POST' && parts[5] === 'plugin-command' && parts.length === 6) {
+        const body = await readJson(request)
+        return sendJson(response, 200, await runtime.executePluginCommand(sessionId, body.selectedId, body.line))
+      }
       if (request.method === 'POST' && parts[5] === 'send') {
         return sendJson(response, 202, await runtime.send({ sessionId, ...await readJson(request) }))
       }
@@ -618,7 +655,14 @@ export class RuntimeHttpServer {
           'x-accel-buffering': 'no',
         })
         for (const event of subscription.replay) writeEvent(event)
-        const heartbeat = setInterval(() => response.write('\n'), 2_000)
+        const heartbeat = setInterval(() => {
+          if (this.#manager.findByIsolation(runtime.isolationKey) !== runtime) {
+            clearInterval(heartbeat)
+            response.end()
+            return
+          }
+          response.write('\n')
+        }, 2_000)
         const cleanup = () => {
           clearInterval(heartbeat)
           subscription.unsubscribe()
@@ -630,6 +674,10 @@ export class RuntimeHttpServer {
       if (request.method === 'DELETE' && parts.length === 5) {
         return sendJson(response, 200, await runtime.disposeSession(sessionId))
       }
+    }
+    if (usesEnterpriseHost(runtime.modelProfile) &&
+        ['plugins', 'managed-plugins'].includes(parts[3]) && request.method !== 'GET') {
+      return sendJson(response, 403, { error: { code: 'forbidden', message: 'plugin operations require an isolated Runtime' } })
     }
     if (parts[3] === 'plugins') {
       const body = request.method === 'GET' ? {} : await readJson(request)
@@ -666,9 +714,12 @@ export class RuntimeHttpServer {
 
   #seedSource() {
     return {
-      exportCompletedSeed: async (runtimeId, sessionId) => this.#isolated.get(runtimeId)
-        ? await this.#isolated.exportCompletedSeed(runtimeId, sessionId)
-        : await this.#manager.exportCompletedSeed(runtimeId, sessionId),
+      storageRoot: this.#manager.storageRoot,
+      authToken: this.authToken,
+      readCompletedHistory: (key, id, preset) => readCompletedHistory(this.#manager.storageRoot, key, id, preset),
+      exportCompletedSeed: async (runtimeId, sessionId, side) => this.#isolated.get(runtimeId)
+        ? await this.#isolated.exportCompletedSeed(runtimeId, sessionId, side)
+        : await this.#manager.exportCompletedSeed(runtimeId, sessionId, side),
     }
   }
 }

@@ -68,4 +68,13 @@ RUN --mount=type=bind,from=offline-bundles,source=/out/pip,target=/tmp/pip-wheel
     rm -f /tmp/combined-ca.crt
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
+# Task containers use a read-only root and a different HOME for each workspace.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN python -m playwright install-deps chromium \
+    && apt-get install -y --no-install-recommends fonts-wqy-zenhei \
+    && fc-cache -f \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m playwright install chromium \
+    && chmod -R a+rX /ms-playwright
+
 COPY sandbox_script /opt/mogo-sandbox

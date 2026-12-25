@@ -1,3 +1,5 @@
+import { toolParameterSchema } from './tool-parameter-schema.mjs'
+import { currentExecutionPermit } from './isolated-execution-admission.mjs'
 import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import { postGatewayJson } from './gateway-http-client.mjs'
 import { assertNoDshCodeToolCollisions } from './official-host/tool-name-policy.mjs'
@@ -24,6 +26,7 @@ export class AskaiToolBridge {
   #config
   #disposers = []
   #approvalArguments = new Map()
+  #approvedScripts = new Map()
   #requestJson
 
   constructor(ctx, config, { requestJson = postGatewayJson, skillInvocations } = {}) {
@@ -31,12 +34,19 @@ export class AskaiToolBridge {
     this.#requestJson = requestJson
     assertNoDshCodeToolCollisions(this.#config.tools)
     const nativeReplacements = new Set(this.#config.nativeReplacements ?? [])
+    const bindScript = (descriptor, args, id) => {
+      if (descriptor.name !== 'run_script' || !descriptor.input_schema?.properties?.environment
+          || descriptor.input_schema.required?.includes('environment')) return args
+      const current = skillInvocations?.current(id)
+      const environment = args.environment ?? (current ? 'skill:' + current : undefined)
+      return environment ? { ...args, environment } : args
+    }
     for (const descriptor of this.#config.tools) {
       if (nativeReplacements.has(descriptor.name)) continue
       this.#disposers.push(ctx.tools.register({
         name: descriptor.name,
         description: descriptor.description,
-        parameters: descriptor.input_schema,
+        parameters: toolParameterSchema(descriptor.input_schema),
         output: {
           schema: descriptor.output_validation === 'none' ? {} : (descriptor.output_schema ?? {}),
           render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
@@ -52,17 +62,19 @@ export class AskaiToolBridge {
           const key = `${exec.agent?.id ?? ''}:${String(exec.callId)}`
           try {
             const payload = await this.#post('/execute', {
+              executionPermit: currentExecutionPermit(),
               profileVersion: this.#config.profileVersion,
               sessionId: exec.agent?.id,
               toolName: descriptor.name,
               actionId: String(exec.callId),
               idempotencyKey: `${exec.agent?.id ?? 'no-session'}:${String(exec.callId)}`,
-              currentSkillName: descriptor.name === 'run_script'
+              currentSkillName: descriptor.name === 'run_script' && !descriptor.input_schema?.required?.includes('environment') && !this.#approvedScripts.has(key)
                 ? skillInvocations?.current(exec.agent?.id) ?? '' : '',
-              arguments: args,
+              arguments: this.#approvedScripts.get(key) ?? bindScript(descriptor, args, exec.agent?.id),
             }, exec.signal)
             return payload.result
           } finally {
+            this.#approvedScripts.delete(key)
             this.#approvalArguments.delete(key)
           }
         },
@@ -82,7 +94,7 @@ export class AskaiToolBridge {
         && Array.isArray(descriptor.approval_values)
         && descriptor.approval_values.includes(String(exec.arguments?.[descriptor.approval_argument] ?? ''))
       if (descriptor.approval_required || dynamicApproval) {
-        this.#approvalArguments.set(`${exec.agent?.id ?? ''}:${String(exec.callId)}`, structuredClone(exec.arguments ?? {}))
+        this.#approvalArguments.set(`${exec.agent?.id ?? ''}:${String(exec.callId)}`, structuredClone(bindScript(descriptor, exec.arguments ?? {}, exec.agent?.id)))
         return { kind: 'ask', reason: `MOGO policy requires approval for ${descriptor.risk_level} tool ${descriptor.name}` }
       }
       return { kind: 'allow' }
@@ -105,10 +117,13 @@ export class AskaiToolBridge {
           // Resolve before DSH's native approval answerer reaches its own deadline.
           timeoutSeconds: APPROVAL_WAIT_SECONDS,
         }, signal)
+        if (request.toolName === 'run_script' && payload.outcome?.startsWith('allowed') && this.#approvalArguments.has(key)) {
+          this.#approvedScripts.set(key, this.#approvalArguments.get(key))
+        }
         return payload.outcome
       } catch (error) {
         if (request.signal?.aborted) return 'cancelled'
-        console.warn('MOVO Tool Gateway approval unavailable:', descriptor.name, error)
+        console.warn('MOGO Tool Gateway approval unavailable:', descriptor.name, error)
         return 'unavailable'
       } finally {
         this.#approvalArguments.delete(key)
@@ -122,6 +137,7 @@ export class AskaiToolBridge {
   }
 
   dispose() {
+    this.#approvedScripts.clear()
     this.#approvalArguments.clear()
     for (const dispose of this.#disposers.splice(0).reverse()) dispose()
   }

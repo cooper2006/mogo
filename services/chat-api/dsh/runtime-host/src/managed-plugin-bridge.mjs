@@ -16,10 +16,6 @@ export class ManagedPluginBridge {
     return { bundles: await this.manager.listBundles() }
   }
 
-  // 安装器在装完 bundle 后取该插件的 manifest 做版本一致性校验
-  // （engines.dsh / dsh.compatibility 与当前内核版本比对）。上游
-  // ManagedPluginBridge 有此方法，本地重构时漏接，导致
-  // POST .../managed-plugins/manifest 返回 route not found。
   async manifest(name) {
     const inventory = await this.manager.listBundles()
     if (!inventory.some(item => item.name === name && item.installed)) throw new Error('plugin_not_installed')

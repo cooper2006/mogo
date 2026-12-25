@@ -6,6 +6,8 @@ import { createModelInstance, deleteModelInstance, discoverProviderModels, updat
 import adminProductUiExtension from '@mogo-admin-product-extension';
 import ImageModelRuntimeFields from './ImageModelRuntimeFields.vue';
 import ModelPricingFields from './ModelPricingFields.vue';
+import ModelReasoningField from './ModelReasoningField.vue';
+import ModelContextCapacityField from './ModelContextCapacityField.vue';
 import ModelAccessExtensionPanel from './ModelAccessExtensionPanel.vue';
 import { capabilityLabel } from './capabilityLabels';
 import { modelApiErrorText } from './modelApiError';
@@ -19,6 +21,9 @@ import TrashOutline from '@vicons/ionicons5/es/TrashOutline';
 const props = defineProps<{ group: ModelGroupItem; provider?: ModelProviderItem; model?: ModelInstanceItem; expanded?: boolean }>();
 const emit = defineEmits<{ (event: 'saved', model: ModelInstanceItem): void; (event: 'deleted', id: string): void; (event: 'cancel'): void; (event: 'select', id: string): void }>();
 const message = useMessage();
+const reasoning = ref<ModelInstancePayload['reasoning']>(null);
+const canReason = computed(() => props.provider?.providerType !== 'azure_openai' && form.value.capabilities.some(c => c === 'chat' || c === 'text'));
+const contextCapacity = ref(0);
 const extension = adminProductUiExtension.modelAccess;
 const open = ref(Boolean(props.expanded || !props.model));
 const saving = ref(false);
@@ -37,6 +42,8 @@ const runtimeDefault = computed<ImageRuntimeKind>(() => props.provider?.provider
 
 watch(() => props.model?.id, async () => {
   const model = props.model;
+  reasoning.value = model?.reasoning || null;
+  contextCapacity.value = model?.maxContextTokens || 0;
   form.value = model
     ? { displayName: model.displayName, modelName: model.modelName, capabilities: [...model.capabilities], status: model.status, runtimeKind: model.runtimeKind || runtimeDefault.value, imageSettings: { ...model.imageSettings }, pricing: model.pricing ? { ...model.pricing } : null }
     : { displayName: '', modelName: '', capabilities: ['chat'], status: 'active', runtimeKind: runtimeDefault.value, imageSettings: {}, pricing: null };
@@ -91,6 +98,7 @@ async function save() {
   saving.value = true;
   try {
     const payload = buildPayload();
+
     const saved = props.model ? await updateModelInstance(props.model.id, payload) : await createModelInstance(payload);
     const accessSaved = await saveAccess(saved);
     emit('saved', saved);
@@ -217,6 +225,8 @@ async function confirmPickModels() {
           <n-form-item :label="t('legacy.capabilities')"><n-select v-model:value="form.capabilities" multiple :options="capabilityOptions" /></n-form-item>
           <n-form-item :label="t('legacy.status')"><n-select v-model:value="form.status" :options="[{ label: t('modelGroup.active'), value: 'active' }, { label: t('modelGroup.disabled'), value: 'disabled' }]" /></n-form-item>
         </div>
+        <ModelContextCapacityField v-model="contextCapacity" />
+        <ModelReasoningField v-if="canReason" :key="model?.id" :recommend="!model" v-model="reasoning" :model-name="form.modelName" />
         <ModelPricingFields v-model="form.pricing" />
         <n-collapse v-if="imageModel"><n-collapse-item :title="t('modelGroup.imageSettings')" name="image"><ImageModelRuntimeFields v-model:runtimeKind="form.runtimeKind" v-model:imageSettings="form.imageSettings" :provider-type="provider?.providerType || ''" /></n-collapse-item></n-collapse>
         <n-collapse v-if="extension && selectable"><n-collapse-item :title="t('modelGroup.memberAccess')" name="access"><ModelAccessExtensionPanel v-model="access" :loading="accessLoading" grouped /></n-collapse-item></n-collapse>

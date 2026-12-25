@@ -24,13 +24,17 @@ class KnowledgeRetrievalAccessPolicy(Protocol):
         self,
         items: list[dict[str, Any]],
         *,
-        tenant_id: str,
+        tenant_id: str = "",
+        main_id: str = "",
         user_id: str,
     ) -> list[dict[str, Any]]: ...
 
 
 class OpenSourceKnowledgeRetrievalAccessPolicy:
     """Allow existing shared admin knowledge plus owned/shared personal knowledge."""
+
+    def __init__(self, document_projector=None):
+        self.document_projector = document_projector
 
     def filter_candidates(
         self,
@@ -57,8 +61,11 @@ class OpenSourceKnowledgeRetrievalAccessPolicy:
                 "resource_id": 1,
                 "name": 1,
                 "original_filename": 1,
+                "active_generation_id": 1,
             },
         ))
+        if self.document_projector is not None:
+            documents = self.document_projector(db, tenant_id, documents)
         documents_by_id = {
             str(document.get("_id") or ""): document
             for document in documents
@@ -127,6 +134,13 @@ def _keep_documents(
         if document_id not in allowed_document_ids:
             continue
         document = documents_by_id.get(document_id) or {}
+        active_generation = str(document.get("active_generation_id") or "")
+        chunk_id = str(item.get("chunkId") or "")
+        if active_generation:
+            if not chunk_id.startswith(f"g_{active_generation}_"):
+                continue
+        elif chunk_id.startswith("g_"):
+            continue
         scope = str(document.get("scope") or "organization")
         metadata = {
             **dict(item.get("metadata") or {}),

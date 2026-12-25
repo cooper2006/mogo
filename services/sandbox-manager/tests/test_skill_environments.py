@@ -316,3 +316,4 @@ def test_offline_collection_skipped_when_no_volume(tmp_path: Path, monkeypatch):
     mounts = engine.created["HostConfig"]["Mounts"]
     assert len(mounts) == 1
     assert not list((tmp_path / "offline-packages" / "collections").glob("*.json"))
+

@@ -1,9 +1,10 @@
 import { ref, type Ref } from 'vue'
 import type { DesktopProject, SessionSummary } from '../../api/sessions'
 import { listDesktopProjects, updateDesktopProjectStatus } from '../../api/sessions'
-import { listDshWorkspaces } from '../../platform'
+import { desktopProjectSnapshot, listDshWorkspaces } from '../../platform'
 import type { DshWorkspace } from '../../platform/types'
 import { reconcileUserBoundProjects } from './projectAuthorization'
+
 
 interface UserBoundProjectOptions {
   authToken: Ref<string>
@@ -103,8 +104,18 @@ export function useUserBoundProjects(options: UserBoundProjectOptions) {
       || token !== options.authToken.value
     loading.value = true
     try {
-      const nextBindings = await listDesktopProjects(token)
-      const localWorkspaces = await loadLocalWorkspaces()
+      let nextBindings: DesktopProject[]
+      let localWorkspaces: DshWorkspace[]
+      let snapshot: Awaited<ReturnType<typeof desktopProjectSnapshot>>
+      try { snapshot = await desktopProjectSnapshot(identity, token) }
+      catch (error) { console.warn('[desktop] project snapshot failed; falling back to lists', error) }
+      if (snapshot) {
+        nextBindings = snapshot.bindings
+        localWorkspaces = snapshot.workspaces
+      } else {
+        nextBindings = await listDesktopProjects(token)
+        localWorkspaces = await loadLocalWorkspaces()
+      }
       if (isStale()) return
       const nextWorkspaces = reconcileUserBoundProjects(
         nextBindings, localWorkspaces, options.sessions.value, options.fallbackTitle, options.localDshRuntime,
@@ -124,4 +135,5 @@ export function useUserBoundProjects(options: UserBoundProjectOptions) {
   }
 
   return { bindings, workspaces, titles, loading, identity: options.identity, clear, add, remove, rename, setMembers, refresh }
+
 }

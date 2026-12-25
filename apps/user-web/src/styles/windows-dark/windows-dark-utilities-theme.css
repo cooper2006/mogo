@@ -1,14 +1,14 @@
-/* Windows-only dark user-web styles. */
+/* Shared desktop and non-Windows web dark styles. */
 /* Gaps in user-web's dark utility map, limited to Windows clients. */
 html.platform-desktop.theme-dark .text-slate-950,
 html.platform-desktop.theme-dark .text-gray-950 {
   color: var(--mg-win-text-edf4ff) !important;
 }
 
-html.platform-desktop.theme-dark .bg-gray-50\/50,
-html.platform-desktop.theme-dark .bg-gray-50\/60,
-html.platform-desktop.theme-dark .bg-slate-50\/80,
-html.platform-desktop.theme-dark .bg-slate-50\/95 {
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .bg-gray-50\/50,
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .bg-gray-50\/60,
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .bg-slate-50\/80,
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .bg-slate-50\/95 {
   background-color: rgba(27, 42, 63, .95) !important;
 }
 

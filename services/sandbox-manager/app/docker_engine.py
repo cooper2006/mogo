@@ -62,6 +62,14 @@ def merged_docker_logs(raw: bytes) -> bytes:
     return bytes(output)
 
 
+class ScriptExecutionTimeout(TimeoutError):
+    """Docker stopped responding while the script was running."""
+
+    def __init__(self, seconds: float):
+        super().__init__(f"Script execution timed out after {seconds:g} seconds")
+        self.seconds = seconds
+
+
 class DockerEngine:
     def __init__(self, socket_path: str = "/var/run/docker.sock") -> None:
         self.client = httpx.Client(
@@ -124,6 +132,7 @@ class DockerEngine:
         ) as response:
             response.raise_for_status()
             raw = _read_bounded_log_stream(response)
+
         status = self.request("GET", f"/exec/{created}/json").json()
         stdout, stderr = split_docker_logs(raw)
         return int(status["ExitCode"]), stdout, stderr

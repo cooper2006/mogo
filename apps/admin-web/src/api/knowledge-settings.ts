@@ -34,6 +34,8 @@ export interface KnowledgeSettings {
     recreateIndexAllowed: boolean;
   };
   retrieval: {
+    wikiEnabled: boolean;
+    graphEnabled: boolean;
     mode: 'vector' | 'hybrid';
     topN: number;
     candidateTopK: number;
@@ -46,6 +48,7 @@ export interface KnowledgeSettings {
       rrfK: number;
       keywordAnalyzer: 'standard' | 'cjk' | 'ik';
       keywordTopK: number;
+      questionWeight: number;
     };
     rerank: {
       enabled: boolean;
@@ -59,7 +62,13 @@ export interface KnowledgeSettings {
       fallbackPolicy: 'return_vector_results' | 'return_empty' | 'fail';
     };
   };
+  questionGeneration: {
+    enabled: boolean;
+    modelInstanceId: string;
+    questionCount: number;
+  };
   context: {
+    expandParentChunks: boolean;
     includeTitlePath: boolean;
     includePageNo: boolean;
     includeDocumentMeta: boolean;
@@ -81,6 +90,20 @@ export interface KnowledgeSettings {
     retryIntervalSeconds: number;
     versioningEnabled: boolean;
   };
+  wiki: {
+    enabled: boolean;
+    autoGenerate: boolean;
+    modelInstanceId: string;
+    granularity: 'focused' | 'standard' | 'exhaustive';
+    language: 'auto' | 'zh' | 'en';
+  };
+  graph: {
+    enabled: boolean;
+    autoGenerate: boolean;
+    modelInstanceId: string;
+    relationTypes: string[];
+    relationCatalogVersion?: number;
+  };
   updatedAt: string;
 }
 
@@ -99,9 +122,10 @@ export async function fetchKnowledgeSettings() {
   return data;
 }
 
-export async function saveKnowledgeSettings(payload: KnowledgeSettings) {
-  const { updatedAt, ...body } = payload;
+export async function saveKnowledgeSettings(payload: KnowledgeSettings, section: 'general' | 'wiki' | 'graph' = 'general') {
+  const { updatedAt, wiki, graph, ...general } = payload;
   void updatedAt;
+  const body = section === 'wiki' ? { wiki } : section === 'graph' ? { graph } : general;
   const { data } = await apiClient.put<KnowledgeSettings>('/api/v1/settings/knowledge', body);
   return data;
 }

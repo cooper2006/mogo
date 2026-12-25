@@ -13,7 +13,10 @@ stays below 0.4 for 7 consecutive days (clarify OQ-4); the marker shares the
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 # Effect-score weights (clarify OQ-1).
 EFFECT_WEIGHTS: dict[str, float] = {
@@ -140,9 +143,8 @@ def _audit_skill_quality_marked(skill_id: str, score: float, sustained_days: int
     except ImportError:
         # admin-api 不依赖 chat-api 的 T999 bridge；审计静默跳过。
         pass
-    except Exception:
-        # 审计失败绝不影响主流程。
-        pass
+    except Exception as exc:
+        logger.warning("skill.quality.marked audit failed for %s: %s", skill_id, exc, exc_info=True)
 
 
 def restore_skill_quality(
@@ -180,8 +182,8 @@ def _audit_skill_quality_restored(skill_id: str, actor: str) -> None:
         )
     except ImportError:
         pass
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("skill.quality.restored audit failed for %s: %s", skill_id, exc, exc_info=True)
 
 
 def inspect_skill_quality(

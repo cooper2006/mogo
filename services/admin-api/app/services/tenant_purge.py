@@ -232,6 +232,16 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     # test_tenant_purge whole-tree scan.
     "employee_releases",
     "orchestration_runs",
+    # Upstream 0.3.0 connector / knowledge-wiki collections (tenant-scoped).
+    "connector_bot_conversations",
+    "connector_bot_leases",
+    "connector_event_dedup",
+    "connector_oauth_states",
+    "connector_sync_runs",
+    "employee_position_roles",
+    "identity_connector_policies",
+    "identity_connectors",
+    "knowledge_usage_events",
 ]
 
 # Governance-layer collections partitioned by ``tenant_id`` (= tenant_id).

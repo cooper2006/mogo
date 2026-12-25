@@ -8,8 +8,8 @@ interface TokenStorage {
 interface DesktopAuthBridge {
   getSettings(): Promise<Settings>
   updateSettings(settings: Settings): Promise<Settings>
-  getAgentStatus(): Promise<AgentStatus>
-  stopAgent(): Promise<AgentStatus>
+  getAgentStatus?(): Promise<AgentStatus>
+  stopAgent?(): Promise<AgentStatus>
 }
 
 export function restoreDesktopAuthToken(
@@ -26,8 +26,8 @@ export function restoreDesktopAuthToken(
 }
 
 export async function clearDesktopAuthSession(bridge: DesktopAuthBridge): Promise<void> {
-  const status = await bridge.getAgentStatus()
-  if (status.running) await bridge.stopAgent()
+  const status = await bridge.getAgentStatus?.()
+  if (status?.running) await bridge.stopAgent?.()
 
   const settings = await bridge.getSettings()
   if (!settings.auth_token && !settings.user_id) return

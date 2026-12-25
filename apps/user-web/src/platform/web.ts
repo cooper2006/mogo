@@ -126,6 +126,8 @@ export async function selectDshWorkspace(_modelId?: string): Promise<DshWorkspac
 }
 export async function renameDshWorkspace(_workspaceId: string, _title: string, _modelId?: string): Promise<DshWorkspace> { throw new Error('local Workspaces are only available in the desktop app') }
 export async function deleteDshWorkspace(_workspaceId: string, _modelId?: string): Promise<boolean> { throw new Error('local Workspaces are only available in the desktop app') }
+export function desktopProjectSnapshot(_identity: string, _token: string): Promise<{ bindings: import('../api/sessions').DesktopProject[]; workspaces: DshWorkspace[] }> | undefined { return undefined }
+export async function relocateProject(_id: string): Promise<DshWorkspace | null> { return null }
 export async function listDshWorkspaceBranches(_workspaceId: string, _modelId?: string): Promise<import('./types').DshGitBranchSnapshot> { throw new Error('local Git branches are only available in the desktop app') }
 export async function switchDshWorkspaceBranch(_workspaceId: string, _fullRef: string, _modelId?: string): Promise<import('./types').DshGitBranchSnapshot> { throw new Error('local Git branches are only available in the desktop app') }
 export async function createDshWorkspaceBranch(_workspaceId: string, _name: string, _sourceRef = 'HEAD', _modelId?: string): Promise<import('./types').DshGitBranchSnapshot> { throw new Error('local Git branches are only available in the desktop app') }

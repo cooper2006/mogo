@@ -1,4 +1,4 @@
-/* Windows-only dark user-web styles. */
+/* Shared desktop and non-Windows web activity surfaces. */
 /* Scheduled tasks and usage retain light-only scoped colors upstream. */
 html.platform-desktop.theme-dark .app-shell :is(.tasks-page, .usage-page) {
   background: var(--mg-win-surface-111b2b) !important;

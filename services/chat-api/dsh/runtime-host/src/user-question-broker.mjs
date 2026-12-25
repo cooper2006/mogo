@@ -13,6 +13,7 @@ export class UserQuestionBroker {
       const questionId = String(request.wait?.callId ?? randomUUID())
       const key = JSON.stringify([sessionId, questionId])
       if (this.#pending.has(key)) throw new Error('duplicate user question call')
+      console.info('MOGO user question registered', { sessionId, questionId })
       return new Promise((resolve, reject) => {
         const abort = () => {
           request.signal?.removeEventListener('abort', abort)
@@ -35,7 +36,7 @@ export class UserQuestionBroker {
         request.signal?.addEventListener('abort', abort, { once: true })
         if (request.signal?.aborted) abort()
       })
-    }, { global: true })
+    }, { global: true, prepend: true })
   }
 
   list(sessionId) {

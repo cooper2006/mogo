@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const communityProductExtension = fileURLToPath(new URL('./src/product/community.ts', import.meta.url))
 const configuredProductExtension = process.env.MOGO_PRODUCT_UI_EXTENSION?.trim()
+const developmentService = process.env.MOGO_DEV_SERVICE_URL?.trim().replace(/\/+$/, '')
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -13,7 +14,9 @@ export default defineConfig({
             // 与 admin-web 对齐：`@/xxx` 指向 src，供组件内绝对路径引用（045 资产中心门户页使用）。
             '@': fileURLToPath(new URL('./src', import.meta.url)),
             '@mogo-product-extension': configuredProductExtension || communityProductExtension,
+            '@movo-product-extension': configuredProductExtension || communityProductExtension,
             '@mogo-user-web': fileURLToPath(new URL('./src', import.meta.url)),
+            '@movo-user-web': fileURLToPath(new URL('./src', import.meta.url)),
             // 双端共享源码：packages/shared-ui 为唯一数据源，改这里两端同时生效。
             '@mogo/shared-ui': fileURLToPath(new URL('../../packages/shared-ui/src', import.meta.url)),
             'vue': fileURLToPath(new URL('./node_modules/vue', import.meta.url)),
@@ -74,7 +77,15 @@ export default defineConfig({
     server: {
         host: '0.0.0.0',
         port: 3000,
-        proxy: {
+        proxy: developmentService ? Object.fromEntries(
+            ['/api', '/portal-api', '/knowledge-api', '/sso', '/aigc', '/askai-api', '/admin-api']
+                .map((prefix) => [prefix, {
+                    target: developmentService,
+                    changeOrigin: true,
+                    ws: prefix === '/askai-api',
+                    ...(prefix === '/askai-api' ? { headers: { 'X-Forwarded-Prefix': '/askai-api' } } : {}),
+                }]),
+        ) : {
             '/api': {
                 target: process.env.VITE_LEGACY_API_TARGET || 'http://127.0.0.1:8000',
                 changeOrigin: true,
@@ -101,7 +112,7 @@ export default defineConfig({
                 rewrite: (path) => path.replace(/^\/aigc/, ''),
             },
             '/askai-api': {
-                target: 'http://localhost:8000',
+                target: process.env.VITE_CHAT_API_TARGET || 'http://localhost:8000',
                 changeOrigin: true,
                 rewrite: (path) => path.replace(/^\/askai-api/, ''),
                 // 与 deploy/nginx/nginx.conf 对齐：chat-api 的旧 /api/* → /api/v1/*

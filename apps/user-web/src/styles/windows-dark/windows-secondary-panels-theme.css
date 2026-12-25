@@ -1,4 +1,4 @@
-/* Windows-only dark user-web styles. */
+/* Shared desktop and non-Windows web dark styles. */
 /* Windows-only dark treatment for settings, knowledge dialogs, shares and tool tabs. */
 html.platform-desktop.theme-dark .shortcut-panel .panel-head h3,
 html.platform-desktop.theme-dark .group-card .entry-name strong,

@@ -1,3 +1,7 @@
+import {previewMessages} from './modules/preview';
+import { presentationAvailabilityMessages } from './modules/presentationAvailability';
+import { auditExportMessages } from './modules/auditExport';
+import { additionalMessages } from './additionalMessages';
 import { uncoveredMessages } from './uncoveredMessages';
 import { dshPluginMessages } from './modules/dshPlugins';
 import { skillDependencyMessages } from './modules/skillDependencies';
@@ -10,8 +14,6 @@ import { uiMissingMessages } from './modules/uiMissingMessages';
 // A1 合并回退修复：以下 locale 模块此前从未接入聚合入口，
 // 导致 t('deployment.refresh') 等直接回显原始 key。放在 spread 最前，
 // 让本文件内联条目与我方补充模块保持优先，不改变任何现有译文。
-import { additionalMessages } from './additionalMessages';
-import { auditExportMessages } from './modules/auditExport';
 import { deepseekSearchMessages } from './modules/deepseekSearch';
 import { departmentImportMessages } from './modules/departmentImport';
 import { deploymentStatusMessages } from './modules/deploymentStatus';
@@ -21,7 +23,6 @@ import { modelMessages } from './modules/models';
 import { offlinePackageMessages } from './modules/offlinePackages';
 import { ontologyMessages } from './modules/ontology';
 import { organizationMessages } from './modules/organization';
-import { presentationAvailabilityMessages } from './modules/presentationAvailability';
 import { resourceAccessMessages } from './modules/resourceAccess';
 import { reviewWorkflowMessages } from './modules/reviewWorkflow';
 import { runtimeMessages } from './modules/runtime';
@@ -38,12 +39,26 @@ import { egressLabelMessages } from './modules/egressLabels';
 import { templateLabelMessages } from './modules/templateLabels';
 import { menuManageMessages } from './modules/menuManage';
 import { enumLabelMessages } from './modules/enumLabels';
+import { wikiMessages } from './modules/wiki';
+import { connectorMessages } from './modules/connectors';
 
 export type Locale = 'zh-CN' | 'en-US';
 export type MessageKey = keyof typeof messages;
 export type LabelMap = Record<Locale, string>;
 
 export const messages = {
+  'enterprise.versions': { 'zh-CN': '版本历史', 'en-US': 'Version history' },
+  'automation.requestSubmitted': { 'zh-CN': '申请已提交', 'en-US': 'Request submitted' },
+  ...previewMessages,
+  ...wikiMessages,
+  ...connectorMessages,
+  ...departmentImportMessages,
+  ...presentationAvailabilityMessages,
+  ...auditExportMessages,
+  'provider.openai': { 'zh-CN': 'OpenAI', 'en-US': 'OpenAI' },
+  'provider.azureOpenAI': { 'zh-CN': 'Azure OpenAI', 'en-US': 'Azure OpenAI' },
+  'provider.deepseek': { 'zh-CN': 'DeepSeek', 'en-US': 'DeepSeek' },
+  ...uncoveredMessages,
   ...additionalMessages,
   ...auditExportMessages,
   ...deepseekSearchMessages,
@@ -1942,4 +1957,30 @@ export const messages = {
   '当前没有未保存的变更': { 'zh-CN': '当前没有未保存的变更', 'en-US': 'No unsaved changes' },
   '已归档 / 已删除': { 'zh-CN': '已归档 / 已删除', 'en-US': 'Archived / Deleted' },
   '确认删除该钩子规则？删除后立即生效且不可恢复。': { 'zh-CN': '确认删除该钩子规则？删除后立即生效且不可恢复。', 'en-US': 'Delete this hook rule? It takes effect immediately and cannot be undone.' },
+  'legacy.skill_disabled': { 'zh-CN': 'Skill 已禁用', 'en-US': 'Skill disabled' },
+  'legacy.enterprise_quota_alert': { 'zh-CN': '企业额度警示', 'en-US': 'Enterprise Quota Alert' },
+  'legacy.current_enterprise_total_tokens_limit_is_0_all_models': { 'zh-CN': '当前企业本周期总额度为 0，所有模型将无法被调用。请先前往', 'en-US': 'Current enterprise total tokens limit is 0. All models are disabled. Please go to' },
+  'legacy.to_configure_enterprise_and_member_quotas': { 'zh-CN': '配置企业总额度与成员额度。', 'en-US': 'to configure enterprise and member quotas.' },
+  'legacy.how_to_get_an_api_key': { 'zh-CN': '如何获取 API Key', 'en-US': 'How to Get an API Key' },
+  'legacy.configure_any_one_search_provider': { 'zh-CN': '仅需配置任意一个搜索服务', 'en-US': 'Configure any one search provider' },
+  'legacy.open_official_signup_page': { 'zh-CN': '打开官方申请页面', 'en-US': 'Open Official Signup Page' },
+  'legacy.sign_up_for_or_sign_in_to_tavily': { 'zh-CN': '注册或登录 Tavily', 'en-US': 'Sign up for or sign in to Tavily' },
+  'legacy.create_an_api_key_in_the_dashboard': { 'zh-CN': '在控制台创建 API Key', 'en-US': 'Create an API Key in the dashboard' },
+  'legacy.copy_the_key_to_movo_and_test_the_connection': { 'zh-CN': '复制 Key 到 MOVO 并测试连接', 'en-US': 'Copy the key to MOVO and test the connection' },
+  'legacy.sign_up_for_or_sign_in_to_serper': { 'zh-CN': '注册或登录 Serper', 'en-US': 'Sign up for or sign in to Serper' },
+  'legacy.get_the_api_key_from_the_dashboard': { 'zh-CN': '进入 Dashboard 获取 API Key', 'en-US': 'Get the API Key from the dashboard' },
+  'legacy.sign_up_for_or_sign_in_to_serpapi': { 'zh-CN': '注册或登录 SerpAPI', 'en-US': 'Sign up for or sign in to SerpAPI' },
+  'legacy.open_the_api_key_page_in_the_dashboard': { 'zh-CN': '进入 Dashboard 的 API Key 页面', 'en-US': 'Open the API Key page in the dashboard' },
+  'legacy.copy_the_private_api_key_to_movo_and_test': { 'zh-CN': '复制 Private API Key 到 MOVO 并测试连接', 'en-US': 'Copy the private API key to MOVO and test the connection' },
+  'legacy.sign_in_to_the_baidu_qianfan_console': { 'zh-CN': '登录百度智能云千帆控制台', 'en-US': 'Sign in to the Baidu Qianfan console' },
+  'legacy.create_an_api_key_under_security_authentication': { 'zh-CN': '在安全认证中创建 API Key', 'en-US': 'Create an API Key under Security Authentication' },
+  'legacy.enable_baidu_search_for_the_key_then_copy_it': { 'zh-CN': '为 Key 开通百度搜索能力后复制到 MOVO', 'en-US': 'Enable Baidu Search for the key, then copy it to MOVO' },
+  'legacy.baidu_search_may_require_billing_the_default_endpoint_normally': { 'zh-CN': '百度搜索能力可能需要开通计费；Endpoint 通常保持默认值。', 'en-US': 'Baidu Search may require billing. The default endpoint normally needs no change.' },
+  'legacy.sign_in_to_volcengine_ark_and_create_an_api': { 'zh-CN': '登录火山方舟并创建 API Key', 'en-US': 'Sign in to Volcengine Ark and create an API Key' },
+  'legacy.create_an_application_bot_with_web_access_enabled': { 'zh-CN': '创建启用了联网能力的应用 Bot', 'en-US': 'Create an application Bot with web access enabled' },
+  'legacy.enter_the_api_key_and_the_bot_application_id': { 'zh-CN': '将 API Key 与 bot- 开头的应用 ID 填入 MOVO', 'en-US': 'Enter the API Key and the bot- application ID in MOVO' },
+  'legacy.an_api_key_alone_is_not_enough_enter_a': { 'zh-CN': '仅有 API Key 不够，还需要填写已启用联网能力的 Bot Model。', 'en-US': 'An API Key alone is not enough; enter a web-enabled Bot Model as well.' },
+  'knowledge.learningStatus': { 'zh-CN': '学习状态', 'en-US': 'Learning Status' },
+  'directory.departmentLeaders': { 'zh-CN': '部门负责人', 'en-US': 'Department Leaders' },
+  'directory.selectDepartmentLeaders': { 'zh-CN': '搜索并选择部门负责人（可多选）', 'en-US': 'Search and select department leaders' },
 } as const;

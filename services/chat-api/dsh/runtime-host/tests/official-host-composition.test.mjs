@@ -205,7 +205,7 @@ function enterpriseCodeKernel(root) {
         gatewayUrl: 'http://127.0.0.1:9/tools',
         accessToken: 'EPHEMERAL_TOOL_TOKEN_MUST_NOT_PERSIST',
         tools: [descriptor],
-        nativeReplacements: [],
+        nativeReplacements: ['external_search'],
       },
     },
   })
@@ -269,6 +269,19 @@ test('official Host boots the pinned Base, Workspace, inventory, and shipped pre
   })
 })
 
+test('enterprise search retains the native fetch provider on a real host', async () => {
+  await withTempRoot(async root => {
+    const host = new OfficialDshHostComposition({ storageRoot: root, webSearchProvider: 'askai-enterprise' })
+    try {
+      const ctx = await host.start()
+      assert.equal(ctx.web.config.searchProvider.get(), 'askai-enterprise')
+      assert.equal(ctx.web.selectFetchProvider().id, 'http')
+    } finally {
+      await host.dispose()
+    }
+  })
+})
+
 test('ordinary and code sessions use isolated official preset capability surfaces', async () => {
   await withTempRoot(async root => {
     const runtime = kernel(root)
@@ -302,18 +315,22 @@ test('ordinary and code sessions use isolated official preset capability surface
         PLATFORM_SHELL_MODULE,
         '@deepseek-ai/dsh-tool-jobs',
         '@deepseek-ai/dsh-skill-filesystem',
+        '@deepseek-ai/dsh-tool-present',
+        '@deepseek-ai/dsh-tool-registry-native',
       ]) assert.ok(mountedModules.has(moduleName), moduleName)
 
       // 工具呈现/执行层的模块名随上游列车变化：0.2.1-rc.5 及更早由
       // `@deepseek-ai/dsh-agent-tool-presentation` 单独挂载；0.2.2-rc.1 起
       // 拆成 native + ptc 两个 executor；0.2.3-alpha.2 起执行器改为「工具根注册表」，
-      // executor 改名为 `dsh-tool-registry-native` / `dsh-tool-registry-ptc`。
+      // executor 改名为 `dsh-tool-registry-native` / `dsh-tool-registry-ptc`；
+      // 0.4 起 PTC registry 拆成独立的 `ptc` preset，`code`（回退到 `standard`）
+      // 只挂 native registry，`run_code` 也不进入 code 的能力面（L304/L307 断言）。
       // 契约意图是「Code preset 必须有工具呈现/执行层」，按实际列车形态取一组校验，
       // 而不是放行「两层都缺失」。
       const presentationLayer = mountedModules.has('@deepseek-ai/dsh-agent-tool-presentation')
         ? ['@deepseek-ai/dsh-agent-tool-presentation']
         : mountedModules.has('@deepseek-ai/dsh-tool-registry-native')
-          ? ['@deepseek-ai/dsh-tool-registry-native', '@deepseek-ai/dsh-tool-registry-ptc']
+          ? ['@deepseek-ai/dsh-tool-registry-native']
           : ['@deepseek-ai/dsh-tool-executor-native', '@deepseek-ai/dsh-tool-executor-ptc']
       for (const moduleName of presentationLayer) assert.ok(mountedModules.has(moduleName), moduleName)
 
@@ -360,13 +377,13 @@ test('official Code composition coexists with managed model and enterprise tools
       assert.ok(code.modelTools.includes(PLATFORM_SHELL_TOOL))
       assert.equal(code.modelTools.includes('run_code'), false)
       const capabilities = new Set(code.capabilityTools)
-      // 0.2.3-alpha.4 起 `web_search` 由 `dsh-tool-web` 按「搜索供应商对该 Agent 的模型路由
-      // 是否就绪」（`ctx.web.searchReady()`）动态注册：本用例没有配置外部搜索，
-      // 上游内置的搜索供应商未就绪，因此不再出现在能力面里（旧 train 是常驻注册）。
+      // enterprise tool profile 的 nativeReplacements 声明了 external_search，
+      // ASKAI 随之注册 `askai-enterprise` 搜索供应商，因此 web_search 进入能力面；
+      // 未配置外部搜索时该工具不出现（由同文件末尾的 external-search 用例覆盖）。
       for (const name of ['askai_mcp_lookup', 'read', 'write', PLATFORM_SHELL_TOOL]) {
         assert.ok(capabilities.has(name), name)
       }
-      assert.equal(capabilities.has('web_search'), false)
+      assert.ok(capabilities.has('web_search'))
       assert.equal(capabilities.has('code_task'), false)
     } finally {
       await runtime.dispose()

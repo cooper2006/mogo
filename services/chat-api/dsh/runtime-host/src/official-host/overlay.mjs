@@ -1,22 +1,36 @@
-import { resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { load as loadYaml } from 'js-yaml'
 
+import { buildDesktopNativeHostRows } from '../desktop-native/cua-platform-overlay.mjs'
+import { buildDesktopNativePresetRow } from '../desktop-native/desktop-native-preset.mjs'
+import { executionHostRows } from '../desktop-native/execution-host.mjs'
+import { NATIVE_COMPACTION_CONFIG } from './compaction-config.mjs'
 import { planOverlayRows } from './overlay-planner.mjs'
 
-export const ASKAI_DSH_HOST_OVERLAY_VERSION = 'askai-dsh-host-v1'
+export const ASKAI_DSH_HOST_OVERLAY_VERSION = 'askai-dsh-host-v2'
 export const ASKAI_ENTERPRISE_PRESET_ID = 'askai-enterprise'
 
-// 0.1.7-rc.2 train：web-app preset patch 里的 preset 条目行（`@deepseek-ai/dsh-agent-preset`
-// 挂载，config.plugins 完整）须随 composition boot 传入 overlay，registry 从中
-// register preset 定义（standard/ptc/minimal/code/cordis + ASKAI code）。ASKAI 的
-// `askai-enterprise` preset 由 ASKAI preset root（config/agent-presets/askai-enterprise/*.yml）
-// 通过 `agent-preset` 挂载行注册（下方 hostRows 里动态解析 preset.yml + agent.cordis.yml）。
-// 0.1.7 的 web-app preset 目录不再直接捆绑 `code` preset（0.1.6 起 ASKAI 的 code preset
-// 由 `api-compat.mjs` 的 resolveNativePreset fallback 承担：requested=code 未注册时
-// 回退 standard）。因此此处只透传 web-app 已有的条目，不再伪造 code 条目。
+// 0.4 起官方 web-app 以声明式 preset 行（`@deepseek-ai/dsh-agent-preset` insert）
+// 提供 standard/chat/ptc/minimal/cordis，并自带 registry 行（default: standard）。
 // 旧 train（0.1.2–0.1.6）的 preset 由 roster 行（`dsh-agent-presets`）通过 roots 加载，
 // 不需要这里。
-async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot, hostFeatures, isPresetRegistryTrain, webAppPatches, hostRoot, browserSurface }) {
-  const rosterRows = isPresetRegistryTrain ? [] : [{
+function hostRows({
+  askaiPresetRoot,
+  shippedPresetRoot,
+  storageDomainRoot,
+  hostFeatures,
+  declarativePresets,
+  isPresetRegistryTrain,
+  webAppPatches,
+  hostRoot,
+  browserSurface,
+  desktopNative,
+  desktopCode,
+  sshTarget,
+}) {
+  const nativeRows = buildDesktopNativeHostRows(desktopNative, { browserSurface })
+  const rosterRows = (!isPresetRegistryTrain && !declarativePresets) ? [{
     id: 'agent-presets',
     name: '@deepseek-ai/dsh-agent-presets',
     config: {
@@ -28,11 +42,13 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
       ],
       includeUserRoot: false,
     },
-  }]
-  // 0.1.7 train：registry 行提供 `agentPresets` service，config.default 由 ASKAI
+  }] : []
+  // 0.1.7 train（非声明式）：registry 行提供 `agentPresets` service，config.default 由 ASKAI
   // 指定为 `askai-enterprise`（ASKAI 自有 preset）。web-app patch 的 registry 行
   // （default: standard）不重复注入。
-  const registryRow = isPresetRegistryTrain
+  // 声明式 train（0.4+）：registry 行由官方 web-app patch 提供（disabled: false），
+  // 这里不再 insert 同名行，改在 buildAskaiHostOverlay 顶层用 config 补丁改写 default。
+  const registryRow = (isPresetRegistryTrain && !declarativePresets)
     ? [{
         id: 'agent-preset-registry',
         name: '@deepseek-ai/dsh-agent-preset-registry',
@@ -41,13 +57,47 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
     : []
   // web-app patch 的 preset 条目行（standard/ptc/minimal/code/cordis）+ ASKAI 本地
   // yml 解析出的 `agent-preset` 行。registry 从这些行 register definitions。
-  const presetEntryRows = isPresetRegistryTrain
-    ? await extractPresetEntryRows(webAppPatches ?? [], askaiPresetRoot, hostRoot)
+  // 声明式 train 下官方 preset 条目已随 presetIsolation.patches 下发，这里只补
+  // ASKAI 自有 preset（askai-enterprise + askai-desktop-native）。
+  const presetEntryRows = (isPresetRegistryTrain && !declarativePresets)
+    ? extractPresetEntryRows(webAppPatches ?? [], askaiPresetRoot, hostRoot)
     : []
+  const declarativePresetRows = declarativePresets ? [{
+    id: 'preset-askai-enterprise',
+    name: '@deepseek-ai/dsh-agent-preset',
+    config: {
+      id: ASKAI_ENTERPRISE_PRESET_ID,
+      name: 'MOGO 企业助手',
+      description: '使用 MOGO 企业工具的普通会话',
+      order: 0,
+      plugins: [
+        {
+          id: 'compaction', name: 'cordis:group', group: true,
+          isolate: { compaction: true },
+          config: [
+            {
+              id: 'compaction-basic', name: '@deepseek-ai/dsh-compaction-basic',
+              config: { ...NATIVE_COMPACTION_CONFIG },
+            },
+            { id: 'command-compact', name: '@deepseek-ai/dsh-command-compact' },
+          ],
+        },
+        { id: 'askai-enterprise-persona', name: resolve(askaiPresetRoot, '..', '..', 'src', 'official-host', 'enterprise-preset-plugin.mjs') },
+        { id: 'tool-web', name: '@deepseek-ai/dsh-tool-web', config: { fetch: false, searchMaxResults: 8, searchTimeoutMs: 60000 } },
+        { id: 'tool-skill', name: '@deepseek-ai/dsh-tool-skill' },
+        { id: 'tool-ask-user', name: '@deepseek-ai/dsh-tool-ask-user' },
+        { id: 'tool-present', name: '@deepseek-ai/dsh-tool-present', config: { maxFiles: 8 } },
+      ],
+    },
+  }, buildDesktopNativePresetRow({
+    askaiPresetRoot,
+    windowsCua: nativeRows.some(row => row.id === 'cua-win32'),
+  })] : []
   return [
     ...rosterRows,
     ...registryRow,
     ...presetEntryRows,
+    ...declarativePresetRows,
     ...(hostFeatures.subagentModelSelection
       ? [{
           id: 'subagent-model-selection-settings',
@@ -66,6 +116,15 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
       config: { backend: 'json' },
     },
     { id: 'workspace', name: '@deepseek-ai/dsh-workspace' },
+    ...executionHostRows(sshTarget),
+    ...((desktopNative?.enabled || desktopCode) ? [
+      {
+        id: 'office-kit', name: '@deepseek-ai/dsh-office-kit',
+        config: { outputDirectory: resolve(storageDomainRoot, 'office-kit', 'outputs') },
+      },
+      { id: 'skill-office', name: '@deepseek-ai/dsh-skill-office', config: { pythonEnvironment: 'user' } },
+    ] : []),
+    ...nativeRows,
     // 插件运行时由 composition 追加官方 dsh-web-app 层，webserver /
     // client-modules / connection / web-runtime 都由该 bundle 提供；这里只收紧
     // web-runtime 的副作用：不打开浏览器、不打印带 token 的 URL、不向 agent
@@ -88,13 +147,9 @@ async function hostRows({ askaiPresetRoot, shippedPresetRoot, storageDomainRoot,
   ]
 }
 
-// 从 web-app patch 和 ASKAI 本地 yml 收集 preset 条目，展开为
 // `@deepseek-ai/dsh-agent-preset` 挂载行。registry（`agent-preset-registry`
 // 行）依赖这些条目填充 definitions。
-async function extractPresetEntryRows(webAppPatches, askaiPresetRoot, hostRoot) {
-  const { readdirSync, readFileSync, existsSync, statSync } = await import('node:fs')
-  const { join } = await import('node:path')
-  const { load: loadYaml } = await import('js-yaml')
+function extractPresetEntryRows(webAppPatches, askaiPresetRoot, hostRoot) {
   const rows = []
   // web-app patch 的 preset 条目行（`agent-preset` insert 行，config.plugins 完整）
   for (const patch of webAppPatches) {
@@ -116,13 +171,12 @@ async function extractPresetEntryRows(webAppPatches, askaiPresetRoot, hostRoot) 
   if (existsSync(askaiPresetRoot)) {
     for (const dir of readdirSync(askaiPresetRoot)) {
       const presetDir = join(askaiPresetRoot, dir)
-      try {
-        if (!statSync(presetDir).isDirectory()) continue
-      } catch { continue }
-      const presetYml = join(presetDir, 'preset.yml')
+      let stat
+      try { stat = statSync(presetDir) } catch { continue }
+      if (!stat.isDirectory()) continue
+      const metaPath = join(presetDir, 'preset.yml')
       const agentYml = join(presetDir, 'agent.cordis.yml')
-      if (!existsSync(presetYml)) continue
-      const meta = loadYaml(readFileSync(presetYml, 'utf8'))
+      const meta = existsSync(metaPath) ? loadYaml(readFileSync(metaPath, 'utf8')) : undefined
       const plugins = existsSync(agentYml) ? loadYaml(readFileSync(agentYml, 'utf8')) : []
       rows.push({
         id: `agent-preset-askai-${dir}`,
@@ -178,31 +232,54 @@ function disabledHostRows(webAppPatches) {
   return [...rows.values()]
 }
 
-export async function buildAskaiHostOverlay({
+// Cordis replaces the whole config on each patch. Preserve the effective
+// upstream settings, including whichever fetch provider the profile selects.
+function webConfig(patches) {
+  let config
+  for (const patch of patches ?? []) {
+    const web = patch.insert?.find(row => row.id === 'web') ?? (patch.id === 'web' ? patch : null)
+    if (web?.config) config = web.config
+  }
+  return config
+}
+
+export function buildAskaiHostOverlay({
   storageRoot,
+  durableStorageRoot,
   askaiPresetRoot,
   shippedPresetRoot = askaiPresetRoot,
   declarativePresets = false,
   webSearchProvider,
+  profilePatches = [],
   occupiedIds = new Set(),
   hostFeatures = { subagentModelSelection: false },
   isPresetRegistryTrain = false,
   webAppPatches = [],
   hostRoot = undefined,
   browserSurface = false,
+  pluginWeb = false,
+  pluginModelName,
+  desktopNative,
+  desktopCode,
+  sshTarget,
+  ptcLaunch,
 }) {
   const sessionRoot = resolve(storageRoot)
   const runtimeHome = resolve(storageRoot, 'dsh-home')
-  const storageDomainRoot = resolve(storageRoot, 'host-storage')
-  const rows = await hostRows({
+  const storageDomainRoot = resolve(durableStorageRoot ?? storageRoot, 'host-storage')
+  const rows = hostRows({
     askaiPresetRoot,
     shippedPresetRoot,
     storageDomainRoot,
     hostFeatures,
+    declarativePresets,
     isPresetRegistryTrain,
     webAppPatches,
     hostRoot,
     browserSurface,
+    desktopNative,
+    desktopCode,
+    sshTarget,
   })
   // 禁用行必须保持**顶层 patch 行**形状（`{ id, disabled }`）才能覆盖官方 bundle 的
   // 同名行；`planOverlayRows` 会把已存在的 id 降级为只带 config，故不经它处理。
@@ -219,15 +296,36 @@ export async function buildAskaiHostOverlay({
   for (const row of disabledHostRows(webAppPatches)) disabledRows.set(row.id, row)
   return [
     ...disabledRows.values(),
+    // 声明式 train：官方 registry 行已由 web-app patch 置 disabled:false（default:
+    // standard），这里只改写 default 为 ASKAI 自有 preset。
+    ...(declarativePresets
+      ? [{ id: 'agent-preset-registry', config: { default: ASKAI_ENTERPRISE_PRESET_ID } }]
+      : []),
+    {
+      id: 'ptc-runtime',
+      config: {
+        executionMode: 'persistent-in-memory',
+        ...(ptcLaunch ? { launch: ptcLaunch } : {}),
+      },
+    },
     {
       id: 'session-persistence-jsonl',
       config: { root: sessionRoot, compression: 'none' },
     },
     { id: 'settings', config: { dshHome: runtimeHome, watch: false } },
     { id: 'credentials', config: { dshHome: runtimeHome, watch: false } },
+    ...(pluginWeb && pluginModelName ? [{
+      id: 'agent-default-model',
+      config: { provider: 'askai-model-gateway', model: pluginModelName },
+    }] : []),
+    ...(pluginWeb && pluginModelName ? [
+      { id: 'llm-deepseek', disabled: true },
+      { id: 'llm-deepseek-account', disabled: true },
+      { id: 'llm-pi-ai', disabled: true },
+    ] : []),
     { id: 'attachment-local', config: { dshHome: runtimeHome } },
     ...(webSearchProvider
-      ? [{ id: 'web', config: { searchProvider: webSearchProvider } }]
+      ? [{ id: 'web', config: { ...webConfig(profilePatches), searchProvider: webSearchProvider } }]
       : []),
     ...planOverlayRows(rows, occupiedIds),
   ]

@@ -22,7 +22,7 @@ export class ChatStreamHttpError extends Error {
   status: number
   code: string | null
 
-  constructor(status: number, code: string | null, message: string) {
+  constructor(status: number, code: string | null, message: string, readonly disposition?: 'deferred') {
     super(message)
     this.name = 'ChatStreamHttpError'
     this.status = status
@@ -33,6 +33,7 @@ export class ChatStreamHttpError extends Error {
 export interface ChatStreamRequest {
   messages: any[]
   modelId?: string
+  reasoningLevel?: string
   output_spec?: Record<string, any>
   knowledgeQaEnabled?: boolean
   /** 067 本轮能力选择：插件多选 / 本体范围 / 记忆检索范围（未声明则不参与，服务端回落基线）。 */
@@ -252,6 +253,7 @@ export function startChatStream(
       if (!resp.ok) {
         const { code, message } = await readChatStreamError(resp)
         throw new ChatStreamHttpError(resp.status, code, message)
+
       }
       captureStreamHeaders(resp, handle, opts, opts.userMessageId)
       readiness.settle()

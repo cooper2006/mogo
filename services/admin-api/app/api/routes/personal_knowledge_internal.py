@@ -38,6 +38,7 @@ async def upload_personal_document(
     result = await upload_document(
         file=file, name=name, description=description, directoryId=resourceId,
         knowledgeBaseId=resourceId, tags=tags, replaceExisting=replaceExisting,
+        versionOf="",
         documentScope="personal", ownerUserId=ownerUserId, resourceId=resourceId,
         current_user=_actor(tenantId, ownerUserId),
     )

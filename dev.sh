@@ -17,6 +17,7 @@ export MOGO_PLUGIN_UI_PORT
 DOC_PROCESSING_PORT="${DOC_PROCESSING_PORT:-8200}"
 ASKAI_REDIS_URL="${ASKAI_REDIS_URL:-redis://127.0.0.1:6379/0}"
 BACKEND_PYTHON_BIN=""
+ADMIN_PYTHON_BIN=""
 DOC_PROCESSING_PYTHON_BIN=""
 
 # 环境 profile：与 ./mogo 共用同一套归一化与校验（deploy/cli/env-profiles.sh），
@@ -129,7 +130,20 @@ ensure_backend_venv() {
     export ASKAI_ADMIN_ADMIN_API_PUBLIC_BASE_URL="${ASKAI_ADMIN_ADMIN_API_PUBLIC_BASE_URL:-http://127.0.0.1:$ADMIN_API_PORT}"
     export ASKAI_DOC_PROCESSING_REDIS_URL="${ASKAI_DOC_PROCESSING_REDIS_URL:-$ASKAI_REDIS_URL}"
     BACKEND_PYTHON_BIN="$(pwd)/venv/bin/python"
+    "$BACKEND_PYTHON_BIN" "$ROOT_DIR/scripts/dev/ensure_mongo_dependencies.py" "$CHAT_API_DIR/requirements.txt"
     cd "$ROOT_DIR"
+}
+
+ensure_admin_dependencies() {
+    if [ ! -x "$ADMIN_API_DIR/.venv/bin/python" ]; then
+        "$BACKEND_PYTHON_BIN" -m venv "$ADMIN_API_DIR/.venv"
+    fi
+    ADMIN_PYTHON_BIN="$ADMIN_API_DIR/.venv/bin/python"
+    if ! "$ADMIN_PYTHON_BIN" -c "import fastapi, uvicorn, pydantic, pydantic_settings, motor, neo4j, pymongo, multipart, openpyxl, oss2, msgpack, certifi, httpx" >/dev/null 2>&1; then
+        echo "Installing Admin API dependencies into its dedicated environment..."
+        "$ADMIN_PYTHON_BIN" -m pip install --prefer-binary -r "$ADMIN_API_DIR/requirements.txt"
+    fi
+    "$ADMIN_PYTHON_BIN" "$ROOT_DIR/scripts/dev/ensure_mongo_dependencies.py" "$ADMIN_API_DIR/requirements.txt"
 }
 
 ensure_document_processing_venv() {
@@ -187,7 +201,7 @@ start_frontend() {
 start_admin_api() {
     echo "Starting Admin API on :$ADMIN_API_PORT ..."
     cd "$ADMIN_API_DIR"
-    PYTHONPATH="$(pwd)" "$BACKEND_PYTHON_BIN" -m uvicorn app.main:app --reload --reload-dir app --port "$ADMIN_API_PORT" &
+    PYTHONPATH="$(pwd)" "$ADMIN_PYTHON_BIN" -m uvicorn app.main:app --reload --reload-dir app --port "$ADMIN_API_PORT" &
     cd "$ROOT_DIR"
 }
 
@@ -200,11 +214,12 @@ start_document_processing_service() {
 
 start_document_worker() {
     echo "Starting Document Worker ..."
-    cd "$DOCUMENT_PARSER_DIR"
-    PYTHONPATH="$(pwd)" "$DOC_PROCESSING_PYTHON_BIN" -m celery -A app.workers.celery_app:celery_app worker \
-        --loglevel=info \
-        --queues="${ASKAI_DOC_PROCESSING_CELERY_QUEUE:-document_processing}" &
-    cd "$ROOT_DIR"
+    (
+        cd "$DOCUMENT_PARSER_DIR"
+        PYTHONPATH="$(pwd)" exec "$DOC_PROCESSING_PYTHON_BIN" "$ROOT_DIR/scripts/dev/document_worker.py" \
+            --queue "${ASKAI_DOC_PROCESSING_CELERY_QUEUE:-document_processing}" \
+            --log-file "${DOCUMENT_WORKER_LOG_PATH:-$DOCUMENT_PARSER_DIR/document-worker.log}"
+    ) &
 }
 
 start_admin_web() {
@@ -223,10 +238,12 @@ echo "Starting AskAI Platform..."
 mogo_prepare_internal_service_auth "$ROOT_DIR"
 cleanup_ports
 ensure_backend_venv
+ensure_admin_dependencies
 ensure_document_processing_venv
 ensure_redis
 ensure_profile_database
 echo "Using Backend Python: $BACKEND_PYTHON_BIN"
+echo "Using Admin Python: $ADMIN_PYTHON_BIN"
 echo "Using Doc Processing Python: $DOC_PROCESSING_PYTHON_BIN"
 
 start_runtime_backend

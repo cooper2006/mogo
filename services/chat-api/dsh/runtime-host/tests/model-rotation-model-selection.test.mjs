@@ -38,6 +38,9 @@ test('a rotated Session asks the gateway for the new model, not the inherited on
       modelInstanceId: 'model-a',
       modelName: 'model-a',
       displayName: 'Model A',
+      // DSH 0.4 prices the target route before a model switch; without a
+      // context window the switch fails with MODEL_SWITCH_COMPACTION_FAILED.
+      contextWindow: 128000,
       gatewayUrl,
       accessToken: 'rotation-token',
     }

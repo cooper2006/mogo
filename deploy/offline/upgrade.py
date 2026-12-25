@@ -9,7 +9,7 @@ import shutil
 from common import compose, config, json_write, merge_env, read_env, run, sha256
 
 RELEASE_KEYS = {"MOGO_IMAGE_PREFIX", "MOGO_VERSION", "MOGO_ALPINE_IMAGE", "MOGO_MONGO_IMAGE",
-                "MOGO_REDIS_IMAGE", "MOGO_WEAVIATE_IMAGE", "MOGO_DOCUMENT_API_IMAGE",
+                "MOGO_REDIS_IMAGE", "MOGO_WEAVIATE_IMAGE", "MOGO_NEO4J_IMAGE", "ASKAI_NEO4J_IMAGE", "MOGO_DOCUMENT_API_IMAGE",
                 "MOGO_DOCUMENT_WORKER_IMAGE", "MOGO_SANDBOX_SCRIPT_IMAGE",
                 "MOGO_SANDBOX_RUNTIME_IMAGE"}
 

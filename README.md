@@ -1,11 +1,13 @@
 <p align="center">
   <img src="apps/user-web/public/mogo-logo.png" alt="MOGO" width="180">
+
 </p>
 
 <h1 align="center">MOGO</h1>
 
 <p align="center">
   An enterprise Agent platform built on DeepSeek Harness (DSH), developed from the open-source MOGO platform.
+
 </p>
 
 <p align="center">
@@ -17,9 +19,12 @@
   <a href="企业级智能体功能补强规划.md"><strong>📐 Capability Roadmap</strong></a> ·
   <a href="SDD界面呈现对照表.md"><strong>🔍 SDD Traceability</strong></a> ·
   <a href="docs/cases/README.md"><strong>🧩 Cases</strong></a>
+
 </p>
 
-<br>
+<p align="center">
+  <sub>If MOVO is useful to you, click <strong>Star</strong> in the upper-right corner to support the project.</sub>
+</p>
 
 ## 典型场景与不适用边界
 
@@ -39,23 +44,47 @@
 
 > **一句话定位**：DSH 运行 Agent，MOGO 把 Agent 带进企业生产。
 
+
 MOGO is an enterprise Agent platform built on top of the open-source MOGO platform. It keeps the execution foundation and product surface the upstream project already proved, and carries them into enterprise production along three lines: **adopting the spec-kit SDD workflow**, **hardening enterprise capabilities**, and **supporting horizontal scaling of Agent instances**.
 
 > **In one sentence:** DSH runs the Agent; MOGO brings the Agent into enterprise production.
 
-<br>
-
 <p align="center">
-  <img src="docs/assets/dsh-responsibilities-en.png" alt="How DeepSeek Harness and MOGO divide responsibilities" width="760">
+  <img src="assets/dsh-movo-responsibilities-en.png" alt="How DeepSeek Harness and MOVO divide responsibilities" width="780">
 </p>
 
-<br>
+This repository contains the self-hosted **MOVO Community Edition**.
+
+---
+
+## Product Demo
+
+Watch the 4-minute walkthrough to see MOVO in action—from one-sentence complex task delivery and private model governance to tri-engine enterprise knowledge:
+
+<!-- To enable native inline video playback inside GitHub README, drag the MP4 into any GitHub Issue/PR comment box and replace the clickable poster block below with the generated https://github.com/user-attachments/assets/<id> URL on its own line. -->
+<p align="center">
+  <img src="docs/assets/dsh-responsibilities-en.png" alt="How DeepSeek Harness and MOGO divide responsibilities" width="760">
+
+</p>
+
+<p align="center">
+  <a href="https://www.himovo.com/en/#product-video"><strong>▶ Play on MOVO Website (1080P HD · 04:15)</strong></a> ·
+  <a href="https://www.himovo.com/videos/movo-v4-cn.mp4"><strong>Direct MP4 Stream</strong></a>
+</p>
 
 This repository contains the self-hosted MOGO Open-Source Edition, currently at release **0.2.13**. The complete change history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Relationship to open-source MOGO
 
 MOGO is not a platform written from scratch. It is the enterprise evolution of the open-source MOGO project, a comparatively complete starting point. Five capabilities the upstream project already proved are treated as a "do not rebuild" boundary:
+| Highlight | What you will see |
+| --- | --- |
+| **01 · End-to-End Task Delivery** | Hand over deep research, editable PPT/document generation and scheduled tasks in a single prompt. |
+| **02 · Private Models & Access Control** | Connect private LLM endpoints with fine-grained department, role and user permissions. |
+| **03 · Tri-Engine Enterprise Knowledge** | Combine **RAG**, **LLM Wiki** and **Knowledge Graph** for grounded, traceable answers. |
+---
+## Start in 5 Minutes
+With **Git** and **Docker Desktop** (or Docker Engine with Docker Compose v2) installed:
 
 | Capability MOGO leads on | What it provides |
 | --- | --- |
@@ -72,6 +101,7 @@ MOGO only **adds** on top of these five; every new capability belongs to one of 
 MOGO adopts [spec-kit](https://github.com/github/spec-kit) Spec-Driven Development so that every capability addition becomes a traceable specification asset instead of a scattering of commit history.
 
 The `.specify/` and `specs/` directories carry that contract:
+
 
 ```text
 .specify/                 # spec-kit workflows, templates and project constitution
@@ -152,6 +182,14 @@ The payoff is that every enterprise capability has a documented requirement sour
 ## Line two: enterprise capability hardening
 
 The hardening backlog comes from [`企业级智能体功能补强规划.md`](企业级智能体功能补强规划.md) and is sequenced P0 → P1 → P2. **All 15 backlog items are implemented and covered by tests** (the governance item itself spans several sub-capabilities: the six-layer gate, the risk matrix, permission codes and redaction). "Implemented" here means library code plus unit tests, all green; four of them (the 001 six-layer gate on the runtime side, 007 gateway resilience, 009 hooks, 002 session versioning) have completed **production wiring + UI delivery** — see the wiring notes in [`SDD界面呈现对照表.md`](SDD界面呈现对照表.md) §4.
+The launcher pulls the official prebuilt images, waits for services to become healthy and prints the setup address. No `.env` file or local image build is required. Windows users should run MOVO inside an Ubuntu WSL 2 distribution; see the [online quick-start guide](https://www.himovo.com/en/guide/getting-started.html).
+<details>
+<summary><strong>Mainland China mirror (<code>--mirror cn</code>) &amp; image registry notes</strong></summary>
+For users in mainland China, use `./movo --mirror cn up` to pull both MOVO and its MongoDB, Redis, Weaviate and Alpine images from the public Beijing ACR mirror. The default `./movo up` continues to use GHCR and Docker Hub. Mirror selection is explicit rather than inferred from language or IP address; no `.env` changes are required. Use the same flag with `update` when upgrading. The China mirror supports `linux/amd64` and `linux/arm64`; Docker selects the matching image for the host. Source builds remain `./movo up --build` without a mirror flag.
+If `.env` pins `MOGO_VERSION`, the same tag must exist in the selected registry. The China mirror initially publishes `latest` and the immutable `candidate-<commit SHA>` tag; it does not automatically contain every GHCR release tag. Back up your data before switching an existing deployment between registries.
+</details>
+> Got MOVO running? Please click **Star** in the upper-right corner—it helps more developers discover the project.
+---
 
 ### P0 — the compliance entry ticket: production availability
 
@@ -281,6 +319,16 @@ Four features lift the platform from "a tool that executes one request" to "an o
 | 43 | **Plaza template distribution** | The asset market turns into a template plaza: employee and SOP templates are claimable copies that reuse the 045 `(asset_type, asset_key)` coordinate, the 016 market rules, 001 approval and the 032 eval gate. Tasks 29/29 | [053](specs/053-plaza-template-distribution/) |
 
 ### Resource centre and menu overlay: 054–055
+## What MOVO Provides
+| Capability | What you can do |
+| --- | --- |
+| **DSH-native Agent runtime** | Use planning, tool calls, Skills, sub-agents and governed execution through the bundled DSH Runtime Host. |
+| **Tri-engine enterprise knowledge** | Combine **RAG**, **LLM Wiki** and **Knowledge Graph** with web search and multi-round research, retaining citations and supporting evidence. |
+| **Document & multimodal intelligence** | Parse PDF, DOCX, XLSX, PPTX, CSV and Markdown files, including images, charts and other visual content. |
+| **Content & file generation** | Create reports, articles, editable PPTX decks, spreadsheets, PDFs and Markdown deliverables. |
+| **Skills, Tools & MCP** | Reuse workflows and connect HTTP or MCP services to enterprise business systems. |
+| **Automation & governance** | Schedule tasks, require approval for sensitive tool actions, trace executions and retain generated artifacts. |
+| **Enterprise administration** | Manage organizations, users, roles, models, knowledge, Skills, Tools, audit records and runtime health. |
 
 | # | Capability | What it delivers | Spec |
 | :-: | --- | --- | :-: |
@@ -399,12 +447,12 @@ The launcher builds the images from this checkout (`--build`), waits for the ser
 
 A tenant created by the self-hosted setup flow is marked as `community`:
 
-- no member-count limit;
-- billing and commercial plan enforcement are disabled;
-- self-managed model connections are enabled;
-- data and runtime services remain in your own deployment.
+- No member-count limit;
+- Billing and commercial plan enforcement are disabled;
+- Self-managed model connections are enabled;
+- Data and runtime services remain in your own deployment.
 
-The repository includes the Web user workspace, administration console, conversation and Agent APIs, DSH Runtime Host, document parser and retrieval services, and Docker deployment configuration.
+The repository includes the Web user workspace, administration console, desktop application (`apps/desktop-electron/`), conversation and Agent APIs, DSH Runtime Host, document parser and retrieval services, and Docker deployment configuration.
 
 Both Web apps share one design system ([`docs/design-system.md`](docs/design-system.md)): semantic `--mg-*` tokens, light and dark themes, a compact/comfortable density toggle, and a single brand mark taken from `public/favicon.svg`. The administration console renders one full-width top bar — brand block, current page title and page actions — and its environment chip shows the **runtime** profile reported by the API (`/health` → `profile`), so a single image labels itself correctly as dev, test or production.
 
@@ -413,6 +461,8 @@ Both Web apps share one design system ([`docs/design-system.md`](docs/design-sys
 The self-hosted Web workspace supports chat, research, knowledge, files and content generation. To use **Browser Agent** or **Code Agent**, install the MOGO desktop client and connect it to your self-hosted MOGO service.
 
 The desktop client provides the local browser session, code workspace, project terminal and Git integration these capabilities require. It is distributed separately as proprietary software; its source code is not included in this repository.
+The self-hosted Web workspace supports chat, research, knowledge, files and content generation. To use **Browser Agent** or **Code Agent**, install [MOVO Desktop](https://www.himovo.com/en/download.html) (or build it from [`apps/desktop-electron`](apps/desktop-electron)) and connect it to your self-hosted MOVO service.
+MOVO Desktop provides the local browser session, code workspace, project terminal and Git integration required by these capabilities. Its source code is included in this repository under [`apps/desktop-electron`](apps/desktop-electron) under the same [MOVO Community License](LICENSE); it is not built or installed by server Docker commands, and can be built locally following [`apps/desktop-electron/BUILDING.md`](apps/desktop-electron/BUILDING.md).
 
 | Capability | Self-hosted Web | Desktop client |
 | --- | :---: | :---: |
@@ -421,7 +471,7 @@ The desktop client provides the local browser session, code workspace, project t
 | Browser Agent | — | ✓ |
 | Code Agent, local projects, terminal and Git | — | ✓ |
 | Requires a self-hosted MOGO service | ✓ | ✓, connects to that service |
-| Source included in this repository | ✓ | —, distributed separately |
+| Source included in this repository | ✓ | ✓ (`apps/desktop-electron`) |
 
 ## 浏览器与系统支持矩阵
 
@@ -461,9 +511,9 @@ PanWeiDB (the optional MongoDB → PanWeiDB migration target) is managed by the 
 
 Environments are selected with Compose profiles: `./mogo --profile dev up` (arm64 + in-stack MongoDB), `./mogo --profile test up` (arm64 + external PanWeiDB) and `./mogo --profile prod up` (amd64 + external PanWeiDB, redis/weaviate still in-stack). Without `--profile` the environment is inferred from `.env`, so existing deployments keep their current behaviour. See [docs/environments.md](docs/environments.md).
 
-## Deployment and operations
+## Deployment and Operations
 
-### Requirements and platform notes
+### Requirements and Platform Notes
 
 - Git
 - Docker Desktop, or Docker Engine with Docker Compose v2
@@ -471,6 +521,7 @@ Environments are selected with Compose profiles: `./mogo --profile dev up` (arm6
 - at least 20 GB of available disk space for images and application data
 - network access to Docker Hub (or `MOGO_BASE_IMAGE_MIRROR`) for the base images, and to the npm / PyPI mirrors during the first build
 - credentials for at least one compatible model API to complete setup
+
 
 The quick-start command above works on Linux and macOS. `./mogo up --build` builds every application image from this checkout and then starts the stack; the build is the slow part (≈5–6 minutes on an 8-core laptop, cached afterwards). `./mogo up` without `--build` never pulls: it runs strictly on the images already tagged locally and stops with a hint when one is missing, so a fresh clone needs the `--build` form once before plain `./mogo up` works.
 
@@ -488,9 +539,11 @@ After setup:
 
 The gateway terminates TLS on 443 by default. Plain HTTP on the host port (`MOGO_PORT`, default 3000) answers `301` to the matching HTTPS URL, except `/healthz`, which keeps answering HTTP `200` so load balancers and container health checks are unaffected.
 
-The setup wizard checks the deployment and guides you through creating the organization and initial accounts, connecting a default chat model, and optionally configuring embedding, reranking, vision, image generation and Web search providers. Provider credentials are encrypted before storage.
+
+</details>
 
 ### HTTPS and TLS certificates
+
 
 The gateway terminates TLS itself. `deploy/nginx/nginx.conf` is the single source of truth for the HTTPS server and `docker-compose.yml` mounts it by default; TLS 1.2/1.3 only, HSTS with `preload`, and the usual security headers are configured there.
 
@@ -554,7 +607,7 @@ Two behaviours worth knowing before debugging:
 
 Full operational detail — including the certificate helper, the known-pitfall table and troubleshooting — lives in [`deploy/tls/README.md`](deploy/tls/README.md); the regression guard is `deploy/tests/test_tls_gateway_config.py`.
 
-### Common operations
+### Common Operations
 
 ```bash
 ./mogo status
@@ -648,6 +701,9 @@ Treat a train upgrade as a compatibility change, not a patch bump. DSH releases 
 
 A second trap, hit during the `0.1.7-rc.2` → `0.2.0-rc.2` move: never branch on the kernel version *string*. Production code in `src/official-host/installation.mjs` already detects the preset-plane generation the durable way — by resolving which preset package is actually installed (`isPresetRegistryTrain`) — but a test had written the equivalent check as `ASKAI_DSH_KERNEL_VERSION === '0.1.7-rc.2'`, so the moment the version changed it silently fell back to the old-train branch and asserted a `@deepseek-ai/dsh-agent-presets` package that no longer exists. Branch on resolved package identity, not on a version literal.
 
+<details>
+<summary><strong>Configuration (<code>.env</code>) &amp; Build from Source</strong></summary>
+
 ### Configuration
 
 The default local deployment does not require an `.env` file. To change the public port, canonical URL, image version or volume prefix:
@@ -668,9 +724,11 @@ Keep `MOGO_VOLUME_PREFIX` stable after first startup. DNS, TLS certificates and 
 
 Compose profiles merge from `MOGO_PROFILE` only: `./mogo up` adds `dev` (the in-stack MongoDB) by default and ignores a `COMPOSE_PROFILES=` line written in `.env`. Services behind other profiles — `sandbox` (`sandbox-manager` / `sandbox-egress` / `sandbox-script`) and `pool` (the multi-replica Runtime Host) — start only when the profile is passed explicitly, for example `COMPOSE_PROFILES=dev,sandbox ./mogo up`.
 
-## Build from source
+
+### Build from Source
 
 Building locally is intended for contributors and developers:
+
 
 ```bash
 ./mogo up --build
@@ -690,7 +748,9 @@ The DSH Runtime Host is part of the default topology: its Compose service carrie
 
 See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 
-## Repository layout
+</details>
+
+## Repository Layout
 
 | Path | Component |
 | --- | --- |
@@ -699,6 +759,7 @@ See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 | `.specify/` | spec-kit workflows, templates and project constitution |
 | `apps/user-web/` | Vue 3 user workspace |
 | `apps/admin-web/` | Vue 3 setup and administration console |
+| `apps/desktop-electron/` | Electron desktop client for Browser Agent and Code Agent |
 | `services/chat-api/` | FastAPI conversation, task, Agent, Skill and DSH gateway |
 | `services/chat-api/dsh/runtime-host/` | Node.js DSH Runtime Host |
 | `services/admin-api/` | FastAPI organization, user, model and platform management API |
@@ -709,7 +770,7 @@ See [docs/docker-deployment.md](docs/docker-deployment.md) for details.
 | `docs/` | Operations guides, deployment and migration runbooks, cases |
 | `企业级智能体功能补强规划.md`, `SDD界面呈现对照表.md` (repo root) | Capability roadmap and the spec → UI traceability matrix |
 
-## Contributing and support
+## Contributing and Support
 
 Issues and feature requests are welcome. Clear use cases and reproducible feedback may be implemented quickly when they benefit the wider community.
 
@@ -750,7 +811,7 @@ The Docker build images use Chinese mirrors by default, so dependency installati
 
 Three more mirrors are wired in alongside them: the Python base images come from `docker.m.daocloud.io` through `ARG BASE_IMAGE`, chat-api downloads Playwright browsers from `cdn.npmmirror.com`, and chat-api, document-parser and the Runtime Host rewrite `deb.debian.org` to `mirrors.tuna.tsinghua.edu.cn/debian` via `ARG MOGO_APT_MIRROR`.
 
-The movo→mogo brand migration is complete: build args accept the `MOGO_` prefix only, and `MOGO_` is now the single authoritative spelling. The transitional fallback mechanism (the `movo_` key fallback, secret double-writes, the `movo` volume-prefix default and the CLI's internal `movo_*` helper names) has been fully retired — any `MOVO_*` keys still left in `.env` or CI must be renamed to `MOGO_*`.
+The movo→mogo brand migration is complete: build args accept the `MOGO_` prefix only, and `MOGO_` is now the single authoritative spelling. The transitional fallback mechanism (the `movo_` key fallback, secret double-writes, the `movo` volume-prefix default and the CLI's internal `movo_*` helper names) has been fully retired — any `MOGO_*` keys still left in `.env` or CI must be renamed to `MOGO_*`.
 
 To use official sources instead, override the build args:
 
@@ -769,3 +830,7 @@ docker build --build-arg MOGO_APT_MIRROR=http://deb.debian.org/debian -t image-n
 ```
 
 chat-api and admin-api declare `PIP_INDEX_URL` as an `ENV` rather than an `ARG`, so switching those two to an official index means editing the Dockerfile. No authentication credentials are required for any of these mirrors; they are public read-only proxies.
+MOVO is source-available under the [MOVO Community License, Version 1.0](LICENSE), based on Apache License 2.0 with additional conditions. Without written authorization, the license does not permit operating a hosted multi-tenant SaaS or commercial managed hosting service, removing or modifying the MOVO logo, copyright notices, or the MOVO name and brand identity in the frontends, desktop application, or Agents, or selling MOVO or a derivative as an OEM, white-label, or rebranded enterprise Agent platform whose primary product is MOVO itself.
+These additional restrictions mean that the MOVO Community License is not the unmodified Apache License 2.0 and should not be represented as an OSI-approved open-source license. For commercial licensing, multi-tenant SaaS authorization, OEM or white-label distribution, or alternative branding rights, contact `support@himovo.com`.
+## Optional Desktop Application
+Desktop source lives in [`apps/desktop-electron`](apps/desktop-electron). It is not built or installed by server Docker or deployment commands. To develop or package it, enter that directory and follow its build guide. Users supply their own signing, notarization, and distribution configuration; MOVO supplies no official identity or credentials for user builds. MOVO logos, copyright notices, and the MOVO name in Agents remain protected by the repository license, including desktop packages.

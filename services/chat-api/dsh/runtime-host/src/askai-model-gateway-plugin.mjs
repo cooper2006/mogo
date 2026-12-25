@@ -2,7 +2,7 @@ import { LlmAdapter, LlmError } from '@deepseek-ai/dsh-llm'
 
 import { stableModelRequest } from './official-host/model-request-compat.mjs'
 import { compatibleModelToolCall } from './official-host/model-tool-call-compat.mjs'
-import { materializeModelImages } from './official-host/model-image-compat.mjs'
+import { GatewayImages } from './gateway-images.mjs'
 
 async function *readNdjson(response) {
   if (response.body === null) throw new Error('MOGO Model Gateway returned an empty stream')
@@ -22,6 +22,7 @@ async function *readNdjson(response) {
 }
 
 export class AskaiModelGatewayAdapter extends LlmAdapter {
+  #images = new GatewayImages()
   #knowledgeModeBySession = new Map()
 
   constructor(config, attachments) {
@@ -40,6 +41,7 @@ export class AskaiModelGatewayAdapter extends LlmAdapter {
   }
 
   clearKnowledgeMode(sessionId) {
+    this.#images.clear(sessionId)
     this.#knowledgeModeBySession.delete(sessionId)
   }
 
@@ -59,34 +61,26 @@ export class AskaiModelGatewayAdapter extends LlmAdapter {
       provider,
       id: model,
       name: this.config.displayName || model,
-      contextWindow: this.config.contextWindow || undefined,
+      context: this.config.contextWindow ? { contextWindow: this.config.contextWindow } : undefined,
+      defaultMaxTokens: this.config.maxOutputTokens || undefined,
       inputModalities: this.config.visionEnabled ? ['text', 'image'] : ['text'],
     }
   }
 
   async *stream(options) {
     const request = stableModelRequest(options)
-    const messages = await materializeModelImages(request.messages, this.attachments, this.config.visionEnabled === true)
-    const response = await fetch(this.config.gatewayUrl, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.config.accessToken}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        profileVersion: this.config.profileVersion,
-        modelInstanceId: this.config.modelInstanceId,
-        provider: options.provider,
-        model: options.model,
-        system: request.system,
-        messages,
-        tools: options.tools,
-        maxTokens: options.maxTokens,
-        sessionId: options.sessionId,
-        knowledgeQaEnabled: this.#knowledgeModeBySession.get(options.sessionId) === true,
-      }),
-      signal: options.signal,
-    })
+    const response = await this.#images.send(this.config, this.attachments, {
+      profileVersion: this.config.profileVersion,
+      modelInstanceId: this.config.modelInstanceId,
+      provider: options.provider,
+      model: options.model,
+      system: request.system,
+      messages: request.messages,
+      tools: options.tools,
+      maxTokens: options.maxTokens,
+      sessionId: options.sessionId,
+      knowledgeQaEnabled: this.#knowledgeModeBySession.get(options.sessionId) === true,
+    }, options.signal)
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}))
       const code = payload?.error?.code ?? 'askai_model_gateway_error'

@@ -4,7 +4,7 @@ const MAX_ROUTE_LENGTH = 256
 const REMOTE_ENDPOINT = /^[A-Za-z0-9_$.-]+\/[A-Za-z0-9_$.-]+$/
 const SESSION_READ_ENDPOINTS = new Set([
   'session/list', 'session/search', 'session/projections', 'session/page',
-  'session/control', 'session/follow',
+  'session/events', 'session/control', 'session/follow',
 ])
 // 官方客户端服务（api-session-controller / ui-settings）在页面启动时就读取
 // 会话目录与设置描述；面板页拿不到这些只读端点会一直重试并刷 403。

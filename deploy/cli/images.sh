@@ -97,6 +97,7 @@ mogo_enable_compose_profile() {
     *",${want},"*)
       export COMPOSE_PROFILES="${existing}"
       return 0
+
       ;;
   esac
   if [[ -n "${existing}" ]]; then

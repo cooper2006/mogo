@@ -13,7 +13,7 @@ BLOCKED_PARTS = (
     "apps/official-website/docs/.vitepress/cache/",
 )
 BLOCKED_PREFIXES = (
-    "apps/desktop-electron/",
+    "docs/",
     "apps/local-browser-agent/",
     "apps/official-website/",
     "apps/crm/",
@@ -90,6 +90,7 @@ MOGO_VOLUME_NAME_PATTERN = re.compile(
 # for these paths; every other check (blocked paths, .env files, symlinks)
 # still applies to them.
 TEST_PATH_MARKERS = ("/tests/", "/test/", "/__tests__/", "/tests-", "/e2e/")
+
 
 
 def tracked_files() -> list[str]:

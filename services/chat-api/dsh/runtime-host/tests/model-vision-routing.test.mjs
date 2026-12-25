@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import test from 'node:test'
 
 import { AskaiModelGatewayAdapter } from '../src/askai-model-gateway-plugin.mjs'
@@ -6,16 +7,21 @@ import { normalizeTurnContext, renderTurnContext } from '../src/runtime-turn-con
 import { materializeModelImages } from '../src/official-host/model-image-compat.mjs'
 
 test('vision profile materializes durable images for the authenticated model gateway', async () => {
-  const originalFetch = globalThis.fetch
   const requests = []
-  globalThis.fetch = async (_url, options) => {
-    requests.push(JSON.parse(options.body))
-    return new Response('{"type":"text-delta","text":"ok"}\n{"type":"finish","reason":{"kind":"stop"}}\n', { status: 200 })
-  }
+  const server = createServer((request, response) => {
+    const chunks = []
+    request.on('data', chunk => chunks.push(chunk))
+    request.on('end', () => {
+      requests.push(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      response.writeHead(200, { 'content-type': 'application/x-ndjson' })
+      response.end('{"type":"text-delta","text":"ok"}\n{"type":"finish","reason":{"kind":"stop"}}\n')
+    })
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
     const adapter = new AskaiModelGatewayAdapter({
       profileVersion: 'profile-a', modelInstanceId: 'model-a', modelName: 'vision-model',
-      gatewayUrl: 'https://gateway.example.test/generate', accessToken: 'short-lived', visionEnabled: true,
+      gatewayUrl: `http://127.0.0.1:${server.address().port}/generate`, accessToken: 'short-lived', visionEnabled: true,
     }, { readImage: async () => ({ ref: { mediaType: 'image/png' }, data: Uint8Array.from([1, 2, 3]) }) })
     const models = await adapter.listModels('askai-model-gateway')
     assert.deepEqual(models[0].inputModalities, ['text', 'image'])
@@ -26,7 +32,8 @@ test('vision profile materializes durable images for the authenticated model gat
     ] })) {}
     assert.equal(requests[0].messages[0].content[1].image_url.url, 'data:image/png;base64,AQID')
   } finally {
-    globalThis.fetch = originalFetch
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
   }
 })
 
@@ -42,4 +49,19 @@ test('text-only model cannot dispatch an image even if projection is bypassed', 
     materializeModelImages([{ role: 'user', content: [{ type: 'image', attachment: {} }] }], null, false),
     /not configured for visual input/,
   )
+})
+
+
+test('native and wrapped tool screenshots use the same vision gate and attachment store', async () => {
+  const image = { type: 'image', attachment: { attachmentId: 'test' } }
+  const wrapped = { type: 'tool-result', toolCallId: 'b', content: [image] }
+  const input = [{ role: 'tool', toolCallId: 'a', content: [image] }, { role: 'user', content: [wrapped] }]
+  const store = { readImage: async () => ({ ref: { mediaType: 'image/png' }, data: [1, 2, 3] }) }
+  const [native, legacy] = await materializeModelImages(input, store, true)
+  assert.equal(native.content[0].image_url.url, 'data:image/png;base64,AQID')
+  assert.deepEqual(legacy.content[0].content, native.content)
+  assert.equal(wrapped.content[0].type, 'image')
+  await assert.rejects(materializeModelImages([input[1]], store, false), /visual input/)
+  const plain = [{ role: 'user', content: [{ ...wrapped, content: [{ type: 'text', text: 'ok' }] }] }]
+  assert.deepEqual(await materializeModelImages(plain, null, false), plain)
 })

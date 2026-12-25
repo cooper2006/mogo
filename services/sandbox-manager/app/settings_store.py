@@ -25,6 +25,7 @@ class SettingsStore:
             raise ValueError("Invalid sandbox settings document")
         return data
 
+
     def max_pending(self, default: int) -> int:
         data = self._read()
         if "max_pending" not in data:

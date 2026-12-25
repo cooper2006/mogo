@@ -2,25 +2,39 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { KernelRuntime } from './kernel-runtime.mjs'
 import { normalizeModelProfile } from './model-profile.mjs'
+import { RuntimeIdleReaper } from './runtime-idle-reaper.mjs'
+import { SharedOperation } from './shared-operation.mjs'
+import { checkHostStartup } from './host-startup-check.mjs'
 
 export class RuntimeManager {
   #runtimes = new Map()
+  #creation = new SharedOperation()
   #isolationOwners = new Map()
 
-  constructor({ storageRoot, deferredExecutorFactory }) {
+  #leases = new Map()
+  #reaper
+
+  constructor({ storageRoot, idleMs = 900_000, readIdleMs }) {
+    // Child lifetime belongs exclusively to its supervising pool.
+    if (process.env.MOGO_DSH_PLUGIN_CHILD !== '1') {
+      this.#reaper = new RuntimeIdleReaper({
+        idleMs, readIdleMs,
+        canRetire: ({ runtime }) => runtime.canRetire(),
+        onIdle: ({ runtime }) => this.dispose(runtime.runtimeId),
+      })
+    }
     this.storageRoot = storageRoot
-    this.deferredExecutorFactory = deferredExecutorFactory
   }
 
   async probe() {
-    const runtime = await this.create({
-      isolationKey: `startup-probe-${randomUUID()}`,
-      profileVersion: 'startup-probe',
-    })
-    await this.dispose(runtime.runtimeId)
+    await checkHostStartup(this.storageRoot)
   }
 
-  async create({ isolationKey, profileVersion, modelProfile }) {
+  async create(body, options = {}) {
+    return this.#creation.run(body.isolationKey, () => this.#create(body, options))
+  }
+
+  async #create({ isolationKey, profileVersion, modelProfile, desktopNative }, options = {}) {
     if (this.#isolationOwners.has(isolationKey)) {
       throw new Error(`isolation key already has a runtime: ${isolationKey}`)
     }
@@ -31,9 +45,8 @@ export class RuntimeManager {
       profileVersion,
       storageRoot: this.storageRoot,
       modelProfile: normalizeModelProfile(modelProfile, profileVersion),
-      deferredExecutor: this.deferredExecutorFactory?.({
-        isolationKey, profileVersion, modelProfile: normalizeModelProfile(modelProfile, profileVersion),
-      }),
+      desktopNative,
+      invokeDeferredTool: options.invokeDeferredTool,
     })
     // Claim the isolation key *before* the async start so two concurrent
     // creates cannot both pass the check above: the second sees the owner
@@ -45,9 +58,16 @@ export class RuntimeManager {
     try {
       await runtime.start()
     } catch (error) {
+      // A failed initialization must not leave services alive or poison retries.
       this.#runtimes.delete(runtimeId)
       this.#isolationOwners.delete(isolationKey)
+      await runtime.dispose().catch(() => {})
       throw error
+    }
+    if (this.#reaper) {
+      const lease = { runtime }
+      this.#leases.set(runtimeId, lease)
+      this.#reaper.add(lease)
     }
     return runtime
   }
@@ -55,6 +75,8 @@ export class RuntimeManager {
   get(runtimeId) {
     const runtime = this.#runtimes.get(runtimeId)
     if (runtime === undefined) throw new Error(`runtime not found: ${runtimeId}`)
+    const lease = this.#leases.get(runtimeId)
+    if (lease !== undefined) this.#reaper.touch(lease)
     return runtime
   }
 
@@ -67,7 +89,12 @@ export class RuntimeManager {
 
   findByIsolation(isolationKey) {
     const runtimeId = this.#isolationOwners.get(isolationKey)
-    return runtimeId === undefined ? undefined : this.#runtimes.get(runtimeId)
+    const runtime = runtimeId === undefined ? undefined : this.#runtimes.get(runtimeId)
+    if (runtime !== undefined) {
+      const lease = this.#leases.get(runtimeId)
+      if (lease !== undefined) this.#reaper.touch(lease)
+    }
+    return runtime
   }
 
   describe(runtime) {
@@ -79,8 +106,19 @@ export class RuntimeManager {
     }
   }
 
-  async exportCompletedSeed(runtimeId, sessionId) {
-    return await this.get(runtimeId).exportCompletedSeed(sessionId)
+  async handle(runtimeId, request, action) {
+    const runtime = this.get(runtimeId)
+    const lease = this.#leases.get(runtimeId)
+    if (!lease) return action(runtime)
+    return this.#reaper.forward(lease, request, () => action(runtime))
+  }
+
+  async sweep(now) {
+    await this.#reaper?.sweep(now)
+  }
+
+  async exportCompletedSeed(runtimeId, sessionId, side) {
+    return this.handle(runtimeId, { method: 'POST' }, runtime => runtime.exportCompletedSeed(sessionId, side))
   }
 
   async dispose(runtimeId, { purge = false } = {}) {
@@ -88,6 +126,8 @@ export class RuntimeManager {
     if (purge && !runtime.isolationKey.startsWith('plugin-install-validation:')) {
       throw new Error('only plugin validation runtimes may be purged')
     }
+    this.#reaper?.delete(this.#leases.get(runtimeId))
+    this.#leases.delete(runtimeId)
     this.#runtimes.delete(runtimeId)
     this.#isolationOwners.delete(runtime.isolationKey)
     await runtime.dispose()
@@ -95,6 +135,8 @@ export class RuntimeManager {
   }
 
   async disposeAll() {
+    this.#reaper?.stop()
+    await this.#creation.drain()
     for (const runtimeId of [...this.#runtimes.keys()]) await this.dispose(runtimeId)
   }
 

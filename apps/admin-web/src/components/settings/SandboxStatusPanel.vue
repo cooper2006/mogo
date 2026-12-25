@@ -14,6 +14,8 @@
         <div><strong>{{ status.pending }}</strong><span>{{ t('sandbox.pending') }}</span></div>
         <div><strong>{{ status.capacity }}</strong><span>{{ t('sandbox.capacity') }}</span></div>
         <div><strong>{{ status.plugin_runtimes }}</strong><span>{{ t('sandbox.plugins') }}</span></div>
+        <div><strong>{{ status.resident_containers ?? 0 }}/{{ status.task_capacity ?? 10 }}</strong><span>{{ t('sandbox.resident') }}</span></div>
+        <div><strong>{{ status.skill_preparing ?? 0 }} / {{ status.skill_failed ?? 0 }}</strong><span>{{ t('sandbox.skillBuilds') }}</span></div>
       </div>
       <div class="queue-setting">
         <span>{{ t('sandbox.maxPending') }}</span>

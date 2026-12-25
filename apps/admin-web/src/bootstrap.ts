@@ -1,6 +1,8 @@
-import { createPinia } from 'pinia';
+import productUiExtension from '@mogo-admin-product-extension';
+import { registerProductMessages } from './composables/i18n';
+import { pinia } from './stores/pinia';
 import { createApp } from 'vue';
-import { create, NAvatar, NBadge, NButton, NCard, NCheckbox, NConfigProvider, NDataTable, NDescriptions, NDescriptionsItem, NDialogProvider, NDivider, NDrawer, NDrawerContent, NDropdown, NEmpty, NForm, NFormItem, NGrid, NGridItem, NIcon, NInput, NInputNumber, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NLayoutSider, NMenu, NMessageProvider, NModal, NNumberAnimation, NPageHeader, NPagination, NPopover, NRadio, NRadioButton, NRadioGroup, NResult, NSelect, NSpace, NSpin, NStatistic, NSwitch, NTabPane, NTable, NTabs, NTag, NThing, NTree } from 'naive-ui';
+import { create, NAlert, NAvatar, NBadge, NButton, NCard, NCheckbox, NCollapse, NCollapseItem, NCollapseTransition, NConfigProvider, NDatePicker, NDataTable, NDescriptions, NDescriptionsItem, NDialogProvider, NDivider, NDrawer, NDrawerContent, NDropdown, NEmpty, NForm, NFormItem, NGrid, NGridItem, NIcon, NInput, NInputNumber, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NLayoutSider, NMenu, NMessageProvider, NModal, NNumberAnimation, NPageHeader, NPagination, NPopover, NRadio, NRadioButton, NRadioGroup, NResult, NSelect, NSpace, NSpin, NStatistic, NSwitch, NTabPane, NTable, NTabs, NTag, NText, NThing, NTree } from 'naive-ui';
 import App from './App.vue';
 import { router } from './router';
 import { initVitals } from './plugins/vitals';
@@ -13,16 +15,21 @@ const vitalsReportUrl = (import.meta.env.VITE_VITALS_REPORT_URL as string | unde
 if (vitalsReportUrl) initVitals({ reportUrl: vitalsReportUrl });
 
 export function bootstrap() {
+  registerProductMessages(productUiExtension.messages);
   const app = createApp(App);
-  const pinia = createPinia();
   const naive = create({
     components: [
+      NAlert,
       NButton,
       NAvatar,
       NBadge,
       NCard,
       NCheckbox,
+      NCollapse,
+      NCollapseItem,
+      NCollapseTransition,
       NConfigProvider,
+      NDatePicker,
       NDataTable,
       NDescriptions,
       NDescriptionsItem,
@@ -64,6 +71,7 @@ export function bootstrap() {
       NTable,
       NTabs,
       NTag,
+      NText,
       NThing,
       NTree,
     ],

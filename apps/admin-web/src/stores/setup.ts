@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { readSetupCompleted, rememberSetupCompleted } from './setupCompletionCache';
 import { fetchSetupStatus, type SetupServiceStatus, type SetupStatus, type SetupUrls } from '@/api/setup';
 
 interface SetupState {
@@ -31,7 +32,7 @@ export const useSetupStore = defineStore('setup', {
   state: (): SetupState => ({
     checked: false,
     loading: false,
-    completed: false,
+    completed: readSetupCompleted(),
     orgName: '',
     tenantId: '',
     initializedAt: '',
@@ -48,6 +49,7 @@ export const useSetupStore = defineStore('setup', {
       try {
         const status = await fetchSetupStatus();
         Object.assign(this, toState(status));
+        rememberSetupCompleted(this.completed);
         this.checked = true;
       } finally {
         this.loading = false;

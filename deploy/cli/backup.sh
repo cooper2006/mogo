@@ -4,6 +4,7 @@ MOGO_VOLUME_SUFFIXES=(
   deployment-secrets
   mongo-data
   redis-data
+  neo4j-data
   weaviate-data
   dsh-runtime-data
   askai-storage
@@ -87,6 +88,9 @@ mogo_write_backup() {
   for suffix in "${MOGO_VOLUME_SUFFIXES[@]}"; do
     volume="${prefix}_${suffix}"
     if ! "${DOCKER_BIN}" volume inspect "${volume}" >/dev/null 2>&1; then
+      if [[ "${suffix}" == neo4j-data ]] && ! grep -q 'neo4j:' "${ROOT_DIR}/docker-compose.yml"; then
+        continue
+      fi
       printf 'Required Docker volume does not exist: %s\n' "${volume}" >&2
       return 1
     fi
@@ -192,6 +196,7 @@ mogo_restore() {
 
   mogo_compose down
   for suffix in "${MOGO_VOLUME_SUFFIXES[@]}"; do
+    if [[ "${suffix}" == neo4j-data && ! -f "${source_dir}/${suffix}.tar.gz" ]]; then continue; fi
     if [[ ! -f "${effective_dir}/${suffix}.tar.gz" ]]; then
       printf 'Backup archive is missing: %s.tar.gz\n' "${suffix}" >&2
       return 1

@@ -29,6 +29,7 @@ import { OntologyIcon } from '@/icons/OntologyIcon';
 import { ResourceCenterIcon } from '@/icons/ResourceCenterIcon';
 import { OrganizationUsersIcon } from '@/icons/OrganizationUsersIcon';
 import { OperationsIcon } from '@/icons/OperationsIcon';
+import { LinkOutline } from '@vicons/ionicons5';
 
 export const ORGANIZATION_GROUP_KEY = '/organizations-group';
 export const OPERATIONS_GROUP_KEY = '/operations-group';
@@ -37,6 +38,8 @@ export const OPERATIONS_GROUP_KEY = '/operations-group';
 const HARDCODED_GROUPS: Record<string, { key: string; title: string; icon: unknown }> = {
   organizations: { key: ORGANIZATION_GROUP_KEY, title: '权限中心', icon: OrganizationUsersIcon },
   operations: { key: OPERATIONS_GROUP_KEY, title: '系统运维', icon: OperationsIcon },
+  knowledge: { key: '/knowledge-group', title: '知识库', icon: KnowledgeDocumentsIcon },
+  governance: { key: '/governance-group', title: '企业治理', icon: LinkOutline },
 };
 
 /** 图标枚举：与后端 app/menu_settings/catalog.py 的 ICON_KEYS 保持一致。 */

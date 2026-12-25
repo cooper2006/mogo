@@ -118,6 +118,7 @@
               </span>
             </n-button>
           </n-dropdown>
+          <component :is="productUi.headerActions" v-if="productUi.headerActions" />
           <n-dropdown trigger="click" show-arrow :options="languageOptions" @select="handleLanguageSelect">
             <n-button quaternary circle class="header-round-button" :title="`${t('语言')}: ${currentLanguageLabel}`">
               <span class="header-icon" aria-hidden="true">
@@ -234,6 +235,7 @@ import { displayAdminName, isMobileLike } from '@/composables/privacy';
 import { useTheme, type ThemeMode } from '@/composables/theme';
 import { useUiDensity } from '@/composables/uiDensity';
 import CommandPalette from '@/components/CommandPalette.vue';
+import productUi from '@mogo-admin-product-extension';
 
 const router = useRouter();
 const route = useRoute();
@@ -887,6 +889,9 @@ async function handleSelect(key: string) {
   border-left: none;
 }
 
+/* Keep page actions separate from global account controls. */
+.header-actions-teleport:not(:empty){padding-right:16px;margin-right:4px;border-right:1px solid var(--mg-border)}
+.header-actions-teleport :deep(.n-button){height:32px;border-radius:999px;padding:0 12px;font-size:13px;font-weight:500}
 .header-actions-teleport {
   display: inline-flex;
   align-items: center;

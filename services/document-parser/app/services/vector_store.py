@@ -85,7 +85,8 @@ class WeaviateVectorStore:
         }
         self._request_json("POST", "/v1/schema", body)
 
-    def delete_document_chunks(self, *, tenant_id: str, document_id: str) -> int:
+    def delete_document_chunks(self, *, tenant_id: str = "", main_id: str = "", document_id: str) -> int:
+        tenant_id = tenant_id or main_id
         if not tenant_id or not document_id:
             return 0
         schema = self._request_json("GET", f"/v1/schema/{self.collection}", allow_404=True)
@@ -94,7 +95,6 @@ class WeaviateVectorStore:
         where = {
             "operator": "And",
             "operands": [
-                {"path": ["tenantId"], "operator": "Equal", "valueText": tenant_id},
                 {"path": ["tenantId"], "operator": "Equal", "valueText": tenant_id},
                 {"path": ["documentId"], "operator": "Equal", "valueText": document_id},
             ],
@@ -121,6 +121,43 @@ class WeaviateVectorStore:
                 except (TypeError, ValueError):
                     continue
         return 0
+
+    def delete_chunk_ids(self, *, tenant_id: str = "", main_id: str = "", document_id: str, chunk_ids: list[str]) -> int:
+        tenant_id = tenant_id or main_id
+        if not tenant_id or not document_id:
+            return 0
+        deleted = 0
+        for chunk_id in chunk_ids:
+            object_id = _stable_uuid(tenant_id, document_id, chunk_id)
+            self._request_json("DELETE", f"/v1/objects/{self.collection}/{object_id}", allow_404=True)
+            deleted += 1
+        return deleted
+
+    def delete_obsolete_chunks(self, *, tenant_id: str = "", main_id: str = "", document_id: str, active_generation_id: str) -> int:
+        tenant_id = tenant_id or main_id
+        if not tenant_id or not document_id or not active_generation_id:
+            return 0
+        schema = self._request_json("GET", f"/v1/schema/{self.collection}", allow_404=True)
+        if not schema:
+            return 0
+        where = _graphql_value({"operator": "And", "operands": [
+            {"path": ["tenantId"], "operator": "Equal", "valueText": tenant_id},
+            {"path": ["documentId"], "operator": "Equal", "valueText": document_id},
+        ]})
+        offset = 0
+        stale: list[str] = []
+        while True:
+            query = {"query": f"{{ Get {{ {self.collection}(where: {where}, limit: 500, offset: {offset}) {{ chunkId }} }} }}"}
+            body = self._request_json("POST", "/v1/graphql", query)
+            if isinstance(body, dict) and body.get("errors"):
+                raise VectorStoreError(f"Weaviate cleanup query failed: {body['errors']}")
+            rows = (((body.get("data") or {}).get("Get") or {}).get(self.collection) or []) if isinstance(body, dict) else []
+            stale.extend(str(row.get("chunkId") or "") for row in rows
+                         if row.get("chunkId") and not str(row.get("chunkId")).startswith(f"g_{active_generation_id}_"))
+            if len(rows) < 500:
+                break
+            offset += len(rows)
+        return self.delete_chunk_ids(tenant_id=tenant_id, document_id=document_id, chunk_ids=stale)
 
     def upsert_chunks(self, chunks: list[dict[str, Any]], vectors: list[list[float]]) -> int:
         if len(chunks) != len(vectors):
@@ -161,7 +198,8 @@ class WeaviateVectorStore:
         body = self._request_json("POST", "/v1/batch/objects", {"objects": objects})
         errors = [item for item in body if isinstance(item, dict) and item.get("result", {}).get("errors")] if isinstance(body, list) else []
         if errors:
-            raise VectorStoreError(f"Weaviate batch upsert failed: {errors[:1]}")
+            from app.services.vector_errors import batch_error_message
+            raise VectorStoreError(batch_error_message(errors))
         return len(objects)
 
     def search(
@@ -169,30 +207,31 @@ class WeaviateVectorStore:
         *,
         query_vector: list[float],
         query: str,
-        tenant_id: str,
+        tenant_id: str = "",
+        main_id: str = "",
         knowledge_base_id: str,
         mode: str,
         limit: int,
         offset: int = 0,
         score_threshold: float,
     ) -> list[dict[str, Any]]:
-        where_operands = [{
-            "operator": "Or",
-            "operands": [
-                {"path": ["tenantId"], "operator": "Equal", "valueText": tenant_id},
-                {"path": ["tenantId"], "operator": "Equal", "valueText": tenant_id},
-            ],
-        }]
+        tenant_id = tenant_id or main_id
+        where_operands = [
+            {"path": ["tenantId"], "operator": "Equal", "valueText": tenant_id},
+        ]
         if knowledge_base_id:
             where_operands.append({"path": ["knowledgeBaseId"], "operator": "Equal", "valueText": knowledge_base_id})
         where = {"operator": "And", "operands": where_operands}
         fields = "tenantId knowledgeBaseId documentId chunkId chunkStage text contextualText titlePath pageNo contentType sourceChunkIds ordinal anchorJson _additional { distance score }"
-        if mode == "hybrid":
+        if mode == "keyword":
+            bm25 = _graphql_value({"query": query, "properties": ["text", "contextualText"]})
+            selector = f"bm25: {bm25}"
+        elif mode == "hybrid":
             hybrid = _graphql_value({"query": query, "vector": query_vector, "alpha": 0.7})
-            selector = f'hybrid: {hybrid}'
+            selector = f"hybrid: {hybrid}"
         else:
             near_vector = _graphql_value({"vector": query_vector})
-            selector = f'nearVector: {near_vector}'
+            selector = f"nearVector: {near_vector}"
         where_text = _graphql_value(where)
         graphql = {
             "query": f"{{ Get {{ {self.collection}({selector}, where: {where_text}, limit: {int(limit)}, offset: {int(offset)}) {{ {fields} }} }} }}"

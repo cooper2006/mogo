@@ -6,6 +6,7 @@ import './style.css'
 import './styles/tokens.css'
 import './styles/base.css'
 
+
 // /research 子路由（竞品深度调研，产品经理拍板的接入形态）：无 vue-router，按路径分流；
 // nginx try_files 对 /research 回 index.html，由这里挂载对应页面。
 const isResearch = /^\/research(\/|$)/.test(window.location.pathname)

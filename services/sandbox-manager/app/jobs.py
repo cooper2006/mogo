@@ -32,6 +32,7 @@ class ScriptJobs:
         self._settings = SettingsStore(manager_state_root(), legacy_root=legacy_runtime_root())
         self._max_pending = self._settings.max_pending(int(sandbox_env("SANDBOX_MAX_PENDING", "8")))
         self._runtime_mode = self._settings.runtime_mode("off")
+
         self.environments = SkillEnvironments(engine)
 
     def set_max_pending(self, value: int) -> dict:
@@ -64,6 +65,7 @@ class ScriptJobs:
                 "capacity": int(sandbox_env("SANDBOX_MAX_CONCURRENT", "2")),
                 "max_pending": self._max_pending,
             }
+
 
     def execute(self, job_id: str) -> dict:
         if not JOB_ID.fullmatch(job_id):
@@ -114,7 +116,9 @@ class ScriptJobs:
                     "ReadonlyRootfs": True,
                     "CapDrop": ["ALL"],
                     "SecurityOpt": ["no-new-privileges:true"],
-                    "PidsLimit": 64,
+                    # Chromium counts worker threads against the container PID limit.
+                    "PidsLimit": 64 if skill_digest else 128,
+                    "Init": not skill_digest,
                     "Memory": 1024 * 1024 * 1024,
                     "NanoCpus": 1_000_000_000,
                     "Tmpfs": {"/tmp": "rw,nosuid,noexec,size=64m"},

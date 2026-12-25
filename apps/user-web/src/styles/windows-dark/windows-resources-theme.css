@@ -1,4 +1,4 @@
-/* Windows resource-page adjustments; Mac keeps its existing presentation. */
+/* Windows light adjustments and shared desktop/non-Windows web dark resources. */
 html.platform-windows:not(.theme-dark) .skills-page .empty-shell,
 html.platform-windows:not(.theme-dark) .tools-page .empty-shell {
   background: var(--mg-win-surface-f8fbff) !important;
@@ -84,7 +84,7 @@ html.platform-desktop.theme-dark .tools-page .tools-header h1 {
   color: var(--mg-win-text-f1f5f9) !important;
 }
 
-html.platform-desktop.theme-dark :is(.skills-page, .tools-page) .metric-icon {
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) :is(.skills-page, .tools-page) .metric-icon {
   box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.16) !important;
 }
 

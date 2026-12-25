@@ -1,4 +1,4 @@
-/* Windows-only dark user-web styles. */
+/* Shared desktop and non-Windows web dark styles. */
 /* Naive modal plus hand-styled knowledge and Skill detail content. */
 html.platform-desktop.theme-dark .skill-details-modal .summary-card {
   color: var(--mg-win-text-e8f1ff) !important;

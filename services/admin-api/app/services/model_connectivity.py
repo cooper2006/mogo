@@ -43,7 +43,7 @@ def backend_vision_probe(instance_id: str, tenant_id: str) -> bool:
     return payload.get("data", {}).get("supported") is True
 
 
-def backend_model_test_events(instance_id: str, tenant_id: str, prompt: str) -> Iterator[dict[str, object]]:
+def backend_model_test_events(instance_id: str, tenant_id: str, prompt: str, preview: dict | None = None) -> Iterator[dict[str, object]]:
     base_url = str(settings.backend_base_url or "http://127.0.0.1:8000").rstrip("/")
     path_id = urllib.parse.quote(instance_id, safe="")
     request = urllib.request.Request(
@@ -53,6 +53,7 @@ def backend_model_test_events(instance_id: str, tenant_id: str, prompt: str) -> 
         data=json.dumps(
             {
                 "tenant_id": tenant_id,
+                **({"preview": preview} if preview is not None else {}),
                 "prompt": prompt or "Reply with one short sentence to confirm the connection.",
             },
             ensure_ascii=False,

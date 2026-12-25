@@ -20,6 +20,8 @@ interface ElectronApi {
   dshWorkspace: {
     list(modelId?: string): Promise<DshWorkspace[]>
     select(modelId?: string): Promise<DshWorkspace | null>
+    snapshot?(identity: string, token: string): Promise<{ bindings: import('../api/sessions').DesktopProject[]; workspaces: DshWorkspace[] }>
+    relocate(replace: string): Promise<DshWorkspace | null>
     rename(workspaceId: string, title: string, modelId?: string): Promise<DshWorkspace>
     delete(workspaceId: string, modelId?: string): Promise<boolean>
     branches(workspaceId: string, modelId?: string): Promise<DshGitBranchSnapshot>
@@ -128,6 +130,9 @@ export const installDesktopUpdate = () => api().updates.install()
 export const onDesktopUpdateState = (listener: (state: DesktopUpdateState) => void) => api().updates.onState(listener)
 export const listDshWorkspaces = (modelId?: string) => api().dshWorkspace.list(modelId)
 export const selectDshWorkspace = (modelId?: string) => api().dshWorkspace.select(modelId)
+export const desktopProjectSnapshot = (identity: string, token: string) =>
+  api().dshWorkspace.snapshot?.(identity, token)
+export const relocateProject = (id: string) => api().dshWorkspace.relocate(id)
 // Desktop uses its own native OS dialog, never the browser File System Access API.
 export const isFileSystemAccessSupported = () => false
 export const renameDshWorkspace = (workspaceId: string, title: string, modelId?: string) =>

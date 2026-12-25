@@ -53,7 +53,7 @@ const emit = defineEmits<{
     <div class="desktop-window-chrome__sidebar">
       <span class="desktop-window-chrome__brand">
         <img src="/favicon.svg" alt="" />
-        <span>MOGO</span>
+        <span>墨攻</span>
       </span>
     </div>
     <div class="desktop-window-chrome__content">

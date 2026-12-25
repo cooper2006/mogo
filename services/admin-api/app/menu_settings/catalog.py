@@ -15,6 +15,8 @@ KNOWN_GROUP_KEYS: frozenset[str] = frozenset(
         "/audit",
         "/organizations-group",
         "/operations-group",
+        "/knowledge-group",
+        "/governance-group",
     }
 )
 

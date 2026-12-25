@@ -3,6 +3,7 @@ export const name = 'mogo-dsh-test-bundle'
 
 export function apply(ctx) {
   ctx.provide('mogoDshTestBundle', { ready: true })
+
   ctx.tools.register({
     name: 'mogo_plugin_smoke',
     description: 'Return a deterministic plugin execution marker.',

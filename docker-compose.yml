@@ -231,6 +231,23 @@ services:
           echo "MOGO_SANDBOX_MANAGER_TOKEN=$$(random_hex)" >> "$$temp_file"
           mv "$$temp_file" "$$secret_file"
         fi
+        if ! grep -q '^ASKAI_GRAPH_NEO4J_PASSWORD=' "$$secret_file"; then
+          temp_file="$${secret_file}.tmp"
+          cp "$$secret_file" "$$temp_file"
+          echo "ASKAI_GRAPH_NEO4J_PASSWORD=$$(random_hex)" >> "$$temp_file"
+          mv "$$temp_file" "$$secret_file"
+        fi
+        graph_password="$$(sed -n 's/^ASKAI_GRAPH_NEO4J_PASSWORD=//p' "$$secret_file" | head -n 1)"
+        if ! grep -q '^ASKAI_ADMIN_GRAPH_NEO4J_PASSWORD=' "$$secret_file"; then
+          echo "ASKAI_ADMIN_GRAPH_NEO4J_PASSWORD=$$graph_password" >> "$$secret_file"
+        fi
+        if ! grep -q '^MOGO_DOC_PROCESSING_GRAPH_NEO4J_PASSWORD=' "$$secret_file"; then
+          echo "MOGO_DOC_PROCESSING_GRAPH_NEO4J_PASSWORD=$$graph_password" >> "$$secret_file"
+        fi
+        graph_auth_file=/run/askai-secrets/neo4j-auth
+        printf 'neo4j/%s\n' "$$graph_password" > "$${graph_auth_file}.tmp"
+        chmod 0444 "$${graph_auth_file}.tmp"
+        mv "$${graph_auth_file}.tmp" "$$graph_auth_file"
         admin_backend_service_token="$$(sed -n 's/^ADMIN_BACKEND_SERVICE_TOKEN=//p' "$$secret_file" | head -n 1)"
         if [ -z "$$admin_backend_service_token" ]; then
           admin_backend_service_token="$$(sed -n 's/^ASKAI_ADMIN_BACKEND_SERVICE_TOKEN=//p' "$$secret_file" | head -n 1)"
@@ -619,6 +636,30 @@ services:
       retries: 30
       start_period: 30s
 
+  neo4j:
+    image: ${MOGO_NEO4J_IMAGE:-neo4j:5.26.33-community}
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH_FILE: /run/askai-secrets/neo4j-auth
+    volumes:
+      - neo4j-data:/data
+      - deployment-secrets:/run/askai-secrets:ro
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          graph_password="$$(sed -n 's@^neo4j/@@p' /run/askai-secrets/neo4j-auth | head -n 1)";
+          cypher-shell -u neo4j -p "$$graph_password" 'RETURN 1' >/dev/null
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
   # 单节点拓扑（默认）：一个裸 host，最小化自托管部署用。
   #
   # 无 profile，普通 `docker compose up -d` / `./mogo up` 即启动。
@@ -767,6 +808,8 @@ services:
       # SEC-20261214-02/05: 出站私钥隔离与 SSRF 豁免只认生产档位；
       # 缺省与 MOGO_PROFILE 同源，未设置时按生产 fail-closed。
       APP_ENV: ${MOGO_APP_ENV:-${MOGO_PROFILE:-prod}}
+      MOGO_USAGE_BALANCE: ${MOGO_USAGE_BALANCE:-off}
+      MOGO_APPLY_QUOTA_OVERRIDES: ${MOGO_APPLY_QUOTA_OVERRIDES:-0}
       OPENAI_API_KEY: ""
       MONGODB_URI: ${MOGO_MONGODB_URI:-mongodb://mongo:27017}
       MONGODB_DB: ${MOGO_MONGODB_DB:-mogo_dev}
@@ -811,8 +854,10 @@ services:
       #
       # 单节点模式下不要设置 DSH_RUNTIME_HOSTS_URL；池化模式由 pool 覆盖文件
       # 单独配置。
+      MOGO_SANDBOX_CLEAN_SLOTS: ${MOGO_SANDBOX_CLEAN_SLOTS:-0}
       DSH_RUNTIME_HOST_URL: ${DSH_RUNTIME_HOST_URL:-http://dsh-runtime-host:8101}
       DSH_RUNTIME_HOSTS_URL: ${DSH_RUNTIME_HOSTS_URL:-}
+      DSH_RUNTIME_STORAGE_ROOT: /data/dsh-runtime
       # Ownership probe targets（§12.4 option B）。单节点模式下只有一个裸
       # host，没有副本可探测，默认为空；池化模式（`--profile pool`，自动
       # 加载 docker-compose.pool.yml）注入三个副本的 URL，让 chat-api 在 LB
@@ -831,6 +876,8 @@ services:
       # token 由 bootstrap 写入 runtime.env，经 entrypoint source 注入。
       MOGO_SANDBOX_MANAGER_URL: ${MOGO_SANDBOX_MANAGER_URL:-}
       MOGO_SANDBOX_PLUGIN_IDLE_SECONDS: ${MOGO_SANDBOX_PLUGIN_IDLE_SECONDS:-900}
+      # 桌面端「关于」读取部署状态服务记录的当前部署代码版本。
+      MOGO_DEPLOYMENT_STATUS_URL: ${MOGO_DEPLOYMENT_STATUS_URL:-http://deployment-observer:8400}
     volumes:
       - deployment-secrets:/run/askai-secrets:ro
       - askai-storage:/app/storage
@@ -949,6 +996,9 @@ services:
       MOGO_SANDBOX_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-mogo}
       MOGO_SANDBOX_MAX_CONCURRENT: ${MOGO_SANDBOX_MAX_CONCURRENT:-2}
       MOGO_SANDBOX_MAX_PENDING: ${MOGO_SANDBOX_MAX_PENDING:-8}
+      MOGO_SANDBOX_PLUGIN_IDLE_SECONDS: ${MOGO_SANDBOX_PLUGIN_IDLE_SECONDS:-900}
+      MOGO_SANDBOX_CLEAN_SLOTS: ${MOGO_SANDBOX_CLEAN_SLOTS:-0}
+      MOGO_SANDBOX_MAX_TASKS: ${MOGO_SANDBOX_MAX_TASKS:-10}
       MOGO_SANDBOX_RUNTIME_IMAGE: ${MOGO_DSH_RUNTIME_HOST_IMAGE:-ghcr.io/mogoai/dsh-runtime-host:dsh-0.4.0-alpha.1}
       MOGO_SANDBOX_RUNTIME_VOLUME: ${MOGO_VOLUME_PREFIX:-mogo}_dsh-runtime-data
       MOGO_SANDBOX_RUNTIME_ROOT: /runtime-data
@@ -1016,6 +1066,9 @@ services:
       # 部署档位（dev/test/prod）：管理端顶栏环境标签读 /health 的 profile 字段，
       # 与 .env 的 MOGO_PROFILE 同源；未注入时后端回退 ASKAI_ADMIN_APP_ENV 推断。
       MOGO_PROFILE: ${MOGO_PROFILE:-prod}
+      MOGO_APPLY_QUOTA_OVERRIDES: ${MOGO_APPLY_QUOTA_OVERRIDES:-0}
+      MOGO_REPORT_CONCURRENCY: ${MOGO_REPORT_CONCURRENCY:-6}
+      MOGO_REPORT_POOL_SIZE: ${MOGO_REPORT_POOL_SIZE:-8}
       # sandbox（P1 移植）：管理端读取 sandbox-manager 健康/配置；默认空即不启用。
       # MOGO_* 是管理端代理路由（deployment_status / offline_packages /
       # sandbox_images / sandbox_settings / skill_preparation_records）实际读取的
@@ -1050,6 +1103,8 @@ services:
       # Redis 连接信息来自 .env（MOGO_REDIS_URL，默认栈内 redis 服务 DB/0）。
       ASKAI_ADMIN_REDIS_URL: ${MOGO_REDIS_URL:-redis://redis:6379/0}
       ASKAI_ADMIN_WEAVIATE_ENDPOINT: http://weaviate:8080
+      ASKAI_ADMIN_GRAPH_NEO4J_URI: bolt://neo4j:7687
+      ASKAI_ADMIN_GRAPH_NEO4J_USER: neo4j
       ASKAI_ADMIN_DOCUMENT_PROCESSING_BASE_URL: http://document-api:8200
       ASKAI_ADMIN_ADMIN_API_PUBLIC_BASE_URL: http://admin-api:8100
       ASKAI_ADMIN_USER_PORTAL_BASE_URL: http://localhost:${MOGO_PORT:-3000}
@@ -1078,6 +1133,8 @@ services:
         condition: service_healthy
         required: false
       document-api:
+        condition: service_healthy
+      neo4j:
         condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -1130,8 +1187,11 @@ services:
       PANWEIDB_DB: ${PANWEIDB_DB:-mogo_dev}
       PANWEIDB_SCHEMA: ${PANWEIDB_SCHEMA:-public}
       MOGO_DOC_PROCESSING_WEAVIATE_ENDPOINT: http://weaviate:8080
+      MOGO_DOC_PROCESSING_GRAPH_NEO4J_URI: bolt://neo4j:7687
+      MOGO_DOC_PROCESSING_GRAPH_NEO4J_USER: neo4j
       MOGO_DOC_PROCESSING_WEAVIATE_COLLECTION_NAME: AskAIKnowledgeChunks
       MOGO_DOC_PROCESSING_WEAVIATE_DISTANCE_METRIC: cosine
+      MOGO_VERSION: ${MOGO_VERSION:-}
       MOGO_DOC_PROCESSING_AZURE_EMBEDDING_ENDPOINT: ${AZURE_EMBEDDING_ENDPOINT:-}
       MOGO_DOC_PROCESSING_AZURE_EMBEDDING_DEPLOYMENT_NAME: ${AZURE_EMBEDDING_DEPLOYMENT_NAME:-text_embedding}
       MOGO_DOC_PROCESSING_AZURE_EMBEDDING_API_VERSION: ${AZURE_EMBEDDING_API_VERSION:-2025-04-01-preview}
@@ -1159,6 +1219,8 @@ services:
         required: false
       weaviate:
         condition: service_healthy
+      neo4j:
+        condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -1182,7 +1244,9 @@ services:
     # - cap_drop ALL: the container starts with zero Linux capabilities
     # - read_only: the image filesystem cannot be modified at runtime, so a
     #   compromise can't drop a backdoor or overwrite a binary
-    # - tmpfs /tmp: the only scratch space the process gets (rw, no setuid)
+    # - tmpfs /tmp: the only scratch space the process gets (rw, no setuid).
+    #   mode=1777 is required: Docker's tmpfs default is 0755, which the
+    #   non-root container user cannot write to.
     user: "10001:10001"
     security_opt:
       - "no-new-privileges:true"
@@ -1213,6 +1277,8 @@ services:
         condition: service_healthy
         required: false
       weaviate:
+        condition: service_healthy
+      neo4j:
         condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -1606,6 +1672,8 @@ volumes:
     name: ${MOGO_VOLUME_PREFIX:-mogo}_redis-data
   weaviate-data:
     name: ${MOGO_VOLUME_PREFIX:-mogo}_weaviate-data
+  neo4j-data:
+    name: ${MOGO_VOLUME_PREFIX:-mogo}_neo4j-data
   dsh-runtime-data:
     name: ${MOGO_VOLUME_PREFIX:-mogo}_dsh-runtime-data
   # 062 离线包自动收集：三方共享的包源卷。sandbox-manager 的 OfflinePackageStore、

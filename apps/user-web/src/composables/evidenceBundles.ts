@@ -124,6 +124,7 @@ export function mergeEvidenceBundles(bundles: EvidenceBundleItem[]): EvidenceBun
   collectStrings(bundles, (bundle) => bundle.confirmed_facts, confirmedFacts, seenFacts)
   collectStrings(bundles, (bundle) => bundle.open_questions, openQuestions, seenQuestions)
 
+
   if (!sources.length && !confirmedFacts.length && !openQuestions.length) return null
   return {
     id: `merged_${bundles.map((bundle) => bundle.id).join('_')}`,

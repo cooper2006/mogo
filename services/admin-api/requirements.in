@@ -32,3 +32,5 @@ prometheus-client>=0.20
 pybreaker>=1.2
 # openpyxl —— 层级部门 Excel 导入（api/routes/directory_import.py → services/department_import.py）
 openpyxl>=3.1.5,<4
+# Upstream 0.3.0 knowledge wiki/graph Neo4j driver (app/connectors/graph, wiki routes).
+neo4j>=5.26,<7

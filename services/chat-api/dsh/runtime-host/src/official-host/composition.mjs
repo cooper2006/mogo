@@ -3,12 +3,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 import { loadAssociatedAppBoot, resolveDshInstallation } from './installation.mjs'
+import { preparePtcNodeLaunchConfig } from '../desktop-native/node-launch-shim.mjs'
 import {
   ASKAI_DSH_HOST_OVERLAY_VERSION,
   buildAskaiHostOverlay,
 } from './overlay.mjs'
 import { collectInsertedEntryIds } from './overlay-planner.mjs'
+import { applyDesktopNativeCuaPatchConfig } from '../desktop-native/cua-platform-overlay.mjs'
 import { extractOfficialPresetIsolation } from './preset-isolation.mjs'
+import { pluginClientShellPatches } from './plugin-client-shell.mjs'
 import { resolvePresetModules } from './preset-module-resolution.mjs'
 import { readPluginInventory } from './inventory-compat.mjs'
 import { prepareManagedProfile } from './managed-profile.mjs'
@@ -26,10 +29,15 @@ export class OfficialDshHostComposition {
   #inventory
   #activationDiagnostics = []
 
-  constructor({ storageRoot, webSearchProvider, plugins = [] }) {
+  constructor({ storageRoot, durableStorageRoot, webSearchProvider, plugins = [], pluginModelName, desktopNative, desktopCode, sshTarget }) {
     this.storageRoot = resolve(storageRoot)
+    this.durableStorageRoot = durableStorageRoot
     this.webSearchProvider = webSearchProvider
     this.plugins = plugins
+    this.pluginModelName = pluginModelName
+    this.desktopNative = desktopNative
+    this.desktopCode = desktopCode
+    this.sshTarget = sshTarget
   }
 
   async start() {
@@ -83,10 +91,14 @@ export class OfficialDshHostComposition {
       appBoot, installation, moduleHome, overlays: [],
     })
     const basePatches = initialProfile.basePatches
-    const webAppPatches = installation.webAppPatchPath.flatMap(path => appBoot.loadOverlayPatches(
-      'askai-dsh-official-preset-isolation', path,
-    ))
+    const webAppPatches = applyDesktopNativeCuaPatchConfig(
+      installation.webAppPatchPath.flatMap(path => appBoot.loadOverlayPatches(
+        'askai-dsh-official-preset-isolation', path,
+      )),
+      this.desktopNative,
+    )
     const presetIsolation = extractOfficialPresetIsolation(webAppPatches)
+    const ptcLaunch = await preparePtcNodeLaunchConfig(this.storageRoot)
     // 0.1.7-rc.2 train：preset 条目（standard/ptc/minimal/code/cordis）的
     // `agent-preset` insert 行在 web-app preset patch 里，registry 行在
     // web-app cordis.patch.yml 里。extractOfficialPresetIsolation 在 0.1.7
@@ -103,10 +115,18 @@ export class OfficialDshHostComposition {
     const browserSurface = (this.plugins?.length ?? 0) > 0
     const askaiOverlay = await buildAskaiHostOverlay({
       storageRoot: this.storageRoot,
+      durableStorageRoot: this.durableStorageRoot,
       askaiPresetRoot: ASKAI_PRESET_ROOT,
       shippedPresetRoot: installation.shippedPresetRoot,
       declarativePresets: presetIsolation.declarative,
       webSearchProvider: this.webSearchProvider,
+      profilePatches: initialProfile.patches,
+      pluginWeb: this.plugins.length > 0,
+      pluginModelName: this.pluginModelName,
+      desktopNative: this.desktopNative,
+      desktopCode: this.desktopCode,
+      sshTarget: this.sshTarget,
+      ptcLaunch,
       occupiedIds: browserSurface
         ? new Set([
             ...collectInsertedEntryIds(basePatches),
@@ -123,9 +143,14 @@ export class OfficialDshHostComposition {
       hostRoot: RUNTIME_HOST_ROOT,
       browserSurface,
     })
+    const clientPatches = this.plugins.length === 0 ? [] : pluginClientShellPatches(webAppPatches)
     const overlays = [
       ...(browserSurface ? webAppPatches : []),
-      ...resolvePresetModules([...presetIsolation.patches, ...askaiOverlay], installation),
+      ...resolvePresetModules(
+        [...presetIsolation.patches, ...clientPatches, ...askaiOverlay],
+        installation,
+        this.pluginModelName,
+      ),
     ]
     const managedProfile = await prepareManagedProfile({
       appBoot, installation, moduleHome, overlays,

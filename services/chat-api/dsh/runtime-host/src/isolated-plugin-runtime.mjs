@@ -1,20 +1,26 @@
+import { withDesktopArtifacts } from './desktop-plugin-artifacts.mjs'
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { request as httpRequest } from 'node:http'
 import { dirname, resolve } from 'node:path'
+import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+
+import { pluginUserHome } from './plugin-user-home.mjs'
+import { RuntimeIdleReaper } from './runtime-idle-reaper.mjs'
+import { SharedOperation } from './shared-operation.mjs'
 
 const HOST_ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), 'host.mjs')
 const READY_EVENT = 'askai-dsh-runtime-ready'
 
-function childEnvironment(token) {
+export function pluginChildEnvironment(token, home) {
   const names = [
     'PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT',
     'TEMP', 'TMP', 'TMPDIR', 'NODE_ENV', 'DSH_TELEMETRY_DISABLED',
-    // /tmp is a noexec tmpfs in the container: native loaders that copy a .node
-    // into a /tmp cache then dlopen it fail with "failed to map segment from
-    // shared object". The host disables that cache via NARB_DISABLE_NATIVE_CACHE;
-    // isolated children must inherit it or plugin install fails at host prep.
+    'MOGO_RUNTIME_EXTENSION_MODULE',
+    // /tmp 是容器内 noexec tmpfs：native loader 把 .node 拷进 /tmp 缓存再 dlopen
+    // 会失败。宿主用 NARB_DISABLE_NATIVE_CACHE 关掉该缓存，隔离子进程必须继承，
+    // 否则插件安装在 host prep 阶段就失败。
     'NARB_DISABLE_NATIVE_CACHE', 'NARB_NATIVE_CACHE_DIR',
   ]
   const env = Object.fromEntries(names.filter(name => process.env[name] !== undefined)
@@ -29,6 +35,10 @@ function childEnvironment(token) {
   }
   env.DSH_RUNTIME_HOST_TOKEN = token
   env.MOGO_DSH_PLUGIN_CHILD = '1'
+  env.HOME = home
+  env.USERPROFILE = home
+  env.APPDATA = resolve(home, 'AppData', 'Roaming')
+  env.LOCALAPPDATA = resolve(home, 'AppData', 'Local')
   if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
   return env
 }
@@ -71,10 +81,10 @@ function waitForReady(child) {
   })
 }
 
-function requestJson(port, token, method, path, body) {
+function requestJson(port, token, method, path, body, signal) {
   return new Promise((resolveRequest, rejectRequest) => {
     const request = httpRequest({
-      hostname: '127.0.0.1', port, path, method,
+      hostname: '127.0.0.1', port, path, method, signal,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     }, response => {
       let text = ''
@@ -92,16 +102,29 @@ function requestJson(port, token, method, path, body) {
 }
 
 export class IsolatedPluginRuntimePool {
+  #creation = new SharedOperation()
+  #reaper = new RuntimeIdleReaper({
+    idleMs: 900_000,
+    canRetire: async entry => (await requestJson(entry.port, entry.token, 'GET',
+      `/v1/runtimes/${entry.runtime.runtimeId}/idle`, undefined, AbortSignal.timeout(2500))).idle === true,
+    onIdle: entry => this.dispose(entry.runtime.runtimeId),
+  })
   #byRuntime = new Map()
   #byIsolation = new Map()
 
   constructor(storageRoot) { this.storageRoot = storageRoot }
 
   async create(body) {
+    return this.#creation.run(body.isolationKey, () => withDesktopArtifacts(this.storageRoot, body, () => this.#create(body)))
+  }
+
+  async #create(body) {
     if (this.#byIsolation.has(body.isolationKey)) throw new Error('isolation key already has a Runtime')
     const token = randomBytes(32).toString('hex')
+    const home = pluginUserHome(this.storageRoot, body)
+    await mkdir(home, { recursive: true })
     const child = spawn(process.execPath, [HOST_ENTRY, '--host', '127.0.0.1', '--port', '0', '--storage-root', this.storageRoot], {
-      env: childEnvironment(token), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      env: pluginChildEnvironment(token, home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     })
     let port
     try {
@@ -113,9 +136,11 @@ export class IsolatedPluginRuntimePool {
       child.stderr.on('data', () => {})
       this.#byRuntime.set(runtime.runtimeId, entry)
       this.#byIsolation.set(body.isolationKey, entry)
+      this.#reaper.add(entry)
       child.once('exit', () => {
+        this.#reaper.delete(entry)
         this.#byRuntime.delete(runtime.runtimeId)
-        this.#byIsolation.delete(body.isolationKey)
+        if (this.#byIsolation.get(body.isolationKey) === entry) this.#byIsolation.delete(body.isolationKey)
       })
       return runtime
     } catch (error) {
@@ -125,33 +150,29 @@ export class IsolatedPluginRuntimePool {
   }
 
   get(runtimeId) { return this.#byRuntime.get(runtimeId) }
-  // 插件面板的 WebSocket 走子运行时：父进程只做握手转发，
-  // 端点白名单仍由子运行时按插件声明执行。
   upgradeTarget(entry, path) {
-    return {
-      url: `ws://127.0.0.1:${entry.port}${path}`,
-      headers: { authorization: `Bearer ${entry.token}` },
-    }
+    return { url: `ws://127.0.0.1:${entry.port}${path}`,
+      headers: { authorization: `Bearer ${entry.token}` } }
   }
   findByIsolation(isolationKey) { return this.#byIsolation.get(isolationKey)?.runtime }
   inventory() { return [...this.#byRuntime.values()].map(entry => entry.runtime) }
 
-  async exportCompletedSeed(runtimeId, sessionId) {
+  async exportCompletedSeed(runtimeId, sessionId, side) {
     const entry = this.get(runtimeId)
     if (!entry) throw new Error(`runtime not found: ${runtimeId}`)
-    const result = await requestJson(entry.port, entry.token, 'POST',
-      `/v1/runtimes/${runtimeId}/seed-export`, { sessionId })
+    const result = await this.#reaper.use(entry, () => requestJson(entry.port, entry.token, 'POST',
+      `/v1/runtimes/${runtimeId}/seed-export`, { sessionId, side }))
     return result.seed
   }
 
   async createSession(entry, body) {
-    return await requestJson(entry.port, entry.token, 'POST',
-      `/v1/runtimes/${entry.runtime.runtimeId}/trusted-session`, body)
+    return await this.#reaper.use(entry, () => requestJson(entry.port, entry.token, 'POST',
+      `/v1/runtimes/${entry.runtime.runtimeId}/trusted-session`, body))
   }
 
   async forward(entry, request, response) {
     const target = new URL(request.url, `http://127.0.0.1:${entry.port}`)
-    await new Promise((resolveForward, rejectForward) => {
+    await this.#reaper.forward(entry, request, () => new Promise((resolveForward, rejectForward) => {
       let finished = false
       const finish = error => {
         if (finished) return
@@ -171,12 +192,13 @@ export class IsolatedPluginRuntimePool {
       upstream.once('error', finish)
       response.once('close', () => { upstream.destroy(); finish() })
       request.pipe(upstream)
-    })
+    }))
   }
 
   async dispose(runtimeId, { purge = false } = {}) {
     const entry = this.#byRuntime.get(runtimeId)
     if (!entry) throw new Error(`runtime not found: ${runtimeId}`)
+    this.#reaper.delete(entry)
     this.#byRuntime.delete(runtimeId)
     this.#byIsolation.delete(entry.runtime.isolationKey)
     try { await requestJson(entry.port, entry.token, 'DELETE', `/v1/runtimes/${runtimeId}${purge ? '?purge=1' : ''}`) }
@@ -184,6 +206,8 @@ export class IsolatedPluginRuntimePool {
   }
 
   async disposeAll() {
+    this.#reaper.stop()
+    await this.#creation.drain()
     await Promise.allSettled([...this.#byRuntime.keys()].map(runtimeId => this.dispose(runtimeId)))
   }
 }

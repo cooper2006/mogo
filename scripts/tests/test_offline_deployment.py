@@ -59,10 +59,13 @@ def test_upgrade_preserves_identity_and_volume_names(tmp_path, monkeypatch):
     (source / 'offline-compose.json').write_text(json.dumps({'services': {
         'bootstrap': {'image': 'offline:alpine'}, 'sandbox-script': {'image': 'offline:script'}}}))
     (target / '.env').write_text('MOGO_VERSION=old\nMOGO_PORT=3002\nCUSTOM_SECRET=secret\n')
+
     (target / 'docker-compose.yml').write_text('old')
     old = {'name': 'customer-project', 'volumes': {'mongo-data': {'name': 'original_mongo'}}, 'services': {}}
     monkeypatch.setattr(upgrade, 'config', lambda *a, **k: old)
     env, volumes, _ = upgrade.deployment_env(source, target)
+    assert 'ASKAI_GRAPH_NEO4J_PASSWORD=existing-secret' in env
+    assert 'ASKAI_NEO4J_IMAGE=neo4j:new' in env
     assert 'MOGO_PORT=3002' in env and 'CUSTOM_SECRET=secret' in env
     assert 'COMPOSE_PROJECT_NAME=customer-project' in env
     assert volumes['mongo-data']['name'] == 'original_mongo'

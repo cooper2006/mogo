@@ -21,8 +21,19 @@ export class DesktopApprovalBroker {
         calls.set(String(event.data.callId), String(event.data.arguments ?? ''))
         if (calls.size > 100) calls.delete(calls.keys().next().value)
         this.#calls.set(session.id, calls)
+      } else if (event.type === 'tool/ptc-dispatch-start' || event.type === 'tool/code-dispatch-start') {
+        const calls = this.#calls.get(session.id) ?? new Map()
+        const subId = String(event.data.subCallId ?? event.data.callId ?? '')
+        const rawArgs = event.data.arguments
+        const serialized = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? '')
+        if (subId) calls.set(subId, serialized)
+        if (calls.size > 100) calls.delete(calls.keys().next().value)
+        this.#calls.set(session.id, calls)
       }
       if (event.type === 'tool/result') this.#calls.get(session.id)?.delete(String(event.data.callId))
+      if (event.type === 'tool/ptc-dispatch' || event.type === 'tool/code-dispatch') {
+        this.#calls.get(session.id)?.delete(String(event.data.subCallId ?? event.data.callId ?? ''))
+      }
       if (event.type === 'user/message' || event.type === 'assistant/message') {
         const context = this.#context.get(session.id) ?? []
         context.push(JSON.stringify(event.data ?? {}).slice(0, 2_000))
@@ -37,6 +48,9 @@ export class DesktopApprovalBroker {
         this.#asked.set(session.id, asked.filter(item => item.data.id !== event.data.id))
       }
     }, { global: true })
+    // Plugin Web mounts DSH's remote approval answerer before this broker.
+    // MOGO owns native approvals even when that auxiliary UI is available.
+    // The enterprise bridge is registered later with prepend and keeps its tools.
     this.#disposeApproval = ctx.on('approval/request', async (request, next) => {
       if (this.excludedTools.has(request.toolName)) return next()
       const sessionId = String(request.agent.id)
@@ -90,7 +104,7 @@ export class DesktopApprovalBroker {
         })
         request.signal?.addEventListener('abort', abort, { once: true })
       })
-    })
+    }, { global: true, prepend: true })
   }
 
   list(sessionId) {

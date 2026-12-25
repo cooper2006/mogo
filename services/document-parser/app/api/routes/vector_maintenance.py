@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from app.core.security import verify_service_token
-from app.domain.jobs import DeleteDocumentVectorsRequest
+from app.domain.jobs import DeleteDocumentVectorsRequest, DeleteChunkVectorsRequest, CleanupDocumentVectorsRequest
 from app.services.vector_store import get_vector_store
+from app.services.question_index import question_store
 
 router = APIRouter()
 
@@ -20,6 +21,9 @@ async def delete_document_vectors(
     deleted = vector_store.delete_document_chunks(
         tenant_id=payload.tenantId,
         document_id=payload.documentId,
+    )
+    deleted += question_store(vector_store).delete_document_chunks(
+        tenant_id=payload.tenantId, document_id=payload.documentId,
     )
     return {
         "documentId": payload.documentId,
@@ -40,3 +44,40 @@ async def delete_document_vectors_legacy(request: Request, _: None = Depends(ver
         request.url_for("delete_document_vectors"),
         status_code=308,
     )
+
+
+@router.post("/vectors/chunks/deletion")
+async def delete_chunk_vectors(
+    payload: DeleteChunkVectorsRequest,
+    _: None = Depends(verify_service_token),
+) -> dict[str, int]:
+    store = get_vector_store(dict(payload.config or {}))
+    deleted = store.delete_chunk_ids(
+        tenant_id=payload.tenantId, document_id=payload.documentId, chunk_ids=payload.chunkIds,
+    )
+    return {"deleted": deleted}
+
+
+@router.post("/vectors/chunks/delete", include_in_schema=False, deprecated=True)
+async def delete_chunk_vectors_legacy(request: Request, _: None = Depends(verify_service_token)):
+    """Backward-compatible alias for the old `POST /vectors/chunks/delete` route."""
+    return RedirectResponse(
+        request.url_for("delete_chunk_vectors"),
+        status_code=308,
+    )
+
+
+@router.post("/vectors/documents/cleanup")
+async def cleanup_document_vectors(
+    payload: CleanupDocumentVectorsRequest,
+    _: None = Depends(verify_service_token),
+) -> dict[str, int]:
+    from app.services.generation_retention import protected_generations
+    if protected_generations(payload.tenantId, payload.documentId) - {payload.activeGenerationId}:
+        return {"deleted": 0}
+    store = get_vector_store(dict(payload.config or {}))
+    deleted = sum(index.delete_obsolete_chunks(
+        tenant_id=payload.tenantId, document_id=payload.documentId,
+        active_generation_id=payload.activeGenerationId,
+    ) for index in (store, question_store(store)))
+    return {"deleted": deleted}

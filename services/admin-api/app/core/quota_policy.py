@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from datetime import datetime, timezone, timedelta
 from typing import Any
@@ -194,6 +195,8 @@ async def resolve_user_policy(tenant_id: str, user_id: str) -> dict[str, Any]:
 
 async def sum_active_overrides(tenant_id: str, user_id: str, now: datetime | None = None) -> int:
     db = get_db()
+    if os.getenv("MOGO_APPLY_QUOTA_OVERRIDES", "0") != "1":
+        return 0
     current = now or utc_now()
     rows = await db[USER_QUOTA_OVERRIDE_COLLECTION].aggregate(
         [
@@ -205,7 +208,7 @@ async def sum_active_overrides(tenant_id: str, user_id: str, now: datetime | Non
                     "$or": [{"expires_at": {"$exists": False}}, {"expires_at": None}, {"expires_at": {"$gt": current}}],
                 }
             },
-            {"$group": {"_id": None, "tokens": {"$sum": {"$ifNull": ["extra_tokens", 0]}}}},
+            {"$group": {"_id": None, "tokens": {"$sum": {"$ifNull": ["$extra_tokens", 0]}}}},
         ],
     ).to_list(length=1)
     return int(rows[0].get("tokens") or 0) if rows else 0
@@ -391,32 +394,9 @@ async def _emit_layer_alerts(db, tenant_id: str, layers: list[dict[str, Any]], t
 async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, Any]:
     db = get_db()
     user_id = str(user.get("_id") or "")
-    space_type = str(user.get("space_type") or "").strip().lower()
-    if space_type not in {"personal", "enterprise"}:
-        org_name = str(user.get("org_name") or "").strip()
-        space_type = "personal" if org_name == "个人空间" else "enterprise"
     org = await db[ORG_COLLECTION].find_one({"tenant_id": tenant_id}) or {}
-
-    # T033/T034: personal/community 空间沿用 organizations.points_unlimited，
-    # 默认不限额（058 T019：显式 True；与 shared_constants.points_unlimited_default
-    # 及 chat-api 侧同名字面保持一致）。
-    if space_type != "enterprise":
-        total = int(org.get("total_points") or 0)
-        used = int(org.get("used_points") or 0)
-        points_unlimited = bool(org.get("points_unlimited", True))
-        return {
-            "tenantId": tenant_id,
-            "orgName": org.get("org_name") or user.get("org_name") or "个人空间",
-            "spaceType": "personal",
-            "quotaSource": "registration_gift",
-            "period": "lifetime",
-            "totalPoints": total,
-            "usedPoints": used,
-            "unlimited": points_unlimited,
-            "remainingPoints": -1 if points_unlimited else max(0, total - used),
-            "resetAt": "",
-            "status": "active",
-        }
+    if not is_enterprise(user):
+        return personal_summary(tenant_id, org, user)
 
     # org 策略 / 周期窗口：unlimited short-circuit 分支与常规分支都依赖这些变量。
     # da0c4b8a（057-059）曾误删本段及上面的 personal 分支，导致 get_quota_summary
@@ -426,13 +406,9 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
     tz_name = normalize_timezone(org_policy.get("timezone"))
     org_start, org_end = period_window(str(org_policy.get("period") or "monthly"), tz_name)
     user_start, user_end = period_window(str(user_policy.get("period") or org_policy.get("period") or "monthly"), tz_name)
-
-    # T033/T034: unlimited short-circuit (decision 12).
-    # org_quota_policies.unlimited defaults to True for new tenants; legacy
-    # rows without the field are treated as limited (backward-compatible).
-    org_unlimited = bool(org_policy.get("unlimited", False))
-    if org_unlimited:
-        # Usage is still recorded for reporting; the limit itself is lifted.
+    org_total = int(org_policy.get("total_tokens") or 0)
+    base_user_total = int(user_policy.get("quota_tokens") or 0)
+    if bool(org_policy.get("unlimited", False)):
         org_used = await sum_usage(tenant_id, start_at=org_start, end_at=org_end)
         user_used = await sum_usage(tenant_id, user_id=user_id, start_at=user_start, end_at=user_end)
         return {
@@ -454,8 +430,6 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
 
     org_used = await sum_usage(tenant_id, start_at=org_start, end_at=org_end)
     user_used = await sum_usage(tenant_id, user_id=user_id, start_at=user_start, end_at=user_end)
-    org_total = int(org_policy.get("total_tokens") or 0)
-    base_user_total = int(user_policy.get("quota_tokens") or 0)
     extra = await sum_active_overrides(tenant_id, user_id)
     user_total = max(0, base_user_total + extra)
     remaining = max(0, min(user_total - user_used, org_total - org_used))
@@ -521,6 +495,59 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
     }
     result.update(extra_fields)
     return result
+
+
+def is_enterprise(user: dict[str, Any]) -> bool:
+    space_type = str(user.get("space_type") or "").strip().lower()
+    if space_type not in {"personal", "enterprise"}:
+        space_type = "personal" if str(user.get("org_name") or "").strip() == "个人空间" else "enterprise"
+    return space_type == "enterprise"
+
+
+def personal_summary(tenant_id: str, org: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+    total = int(org.get("total_points") or 0)
+    used = int(org.get("used_points") or 0)
+    points_unlimited = bool(org.get("points_unlimited", True))
+    return {
+        "tenantId": tenant_id,
+        "orgName": org.get("org_name") or user.get("org_name") or "个人空间",
+        "spaceType": "personal",
+        "quotaSource": "registration_gift",
+        "period": "lifetime",
+        "totalPoints": total,
+        "usedPoints": used,
+        "unlimited": points_unlimited,
+        "remainingPoints": -1 if points_unlimited else max(0, total - used),
+        "resetAt": "",
+        "status": "active",
+    }
+
+
+def enterprise_summary(tenant_id: str, org: dict[str, Any], user: dict[str, Any], org_policy: dict[str, Any], user_policy: dict[str, Any], org_used: int, user_used: int, extra: int, user_end: datetime) -> dict[str, Any]:
+    reset_at = user_end.replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
+    status = "active" if org_policy.get("status") == "active" else "disabled"
+    period = normalize_period(user_policy.get("period") or org_policy.get("period"))
+    org_name = org.get("org_name") or user.get("org_name") or "组织空间"
+    if bool(org_policy.get("unlimited", False)):
+        return {
+            "tenantId": tenant_id, "orgName": org_name, "spaceType": "enterprise",
+            "quotaSource": "enterprise_allocation", "period": period,
+            "totalPoints": -1, "usedPoints": user_used, "unlimited": True,
+            "remainingPoints": -1, "resetAt": reset_at, "status": status,
+            "orgTotalPoints": -1, "orgUsedPoints": org_used, "orgRemainingPoints": -1,
+        }
+    org_total = int(org_policy.get("total_tokens") or 0)
+    base_user_total = int(user_policy.get("quota_tokens") or 0)
+    user_total = max(0, base_user_total + extra)
+    remaining = max(0, min(user_total - user_used, org_total - org_used))
+    return {
+        "tenantId": tenant_id, "orgName": org_name, "spaceType": "enterprise",
+        "quotaSource": "enterprise_allocation", "period": period,
+        "totalPoints": user_total, "usedPoints": user_used, "unlimited": False,
+        "remainingPoints": remaining, "resetAt": reset_at, "status": status,
+        "orgTotalPoints": org_total, "orgUsedPoints": org_used,
+        "orgRemainingPoints": max(0, org_total - org_used),
+    }
 
 
 def _layer_denial_message(scope_type: str, summary: dict[str, Any]) -> str:

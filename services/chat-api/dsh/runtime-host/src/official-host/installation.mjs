@@ -1,6 +1,7 @@
+import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readFile, readdir } from 'node:fs/promises'
 
 const requireFromHost = createRequire(import.meta.url)
@@ -14,7 +15,7 @@ async function readManifest(path) {
 export function assertLockedDshVersion(actualVersion, hostManifest) {
   const expectedVersion = hostManifest.dependencies?.['@deepseek-ai/dsh']
   if (typeof expectedVersion !== 'string' || !expectedVersion || expectedVersion !== actualVersion) {
-    throw new Error(`Installed DSH ${actualVersion} does not match the MOVO Runtime lock ${expectedVersion ?? 'missing'}`)
+    throw new Error(`Installed DSH ${actualVersion} does not match the MOGO Runtime lock ${expectedVersion ?? 'missing'}`)
   }
 }
 
@@ -40,6 +41,10 @@ export async function resolveDshInstallation() {
     throw new Error('@deepseek-ai/dsh-base does not declare dsh.bundle.patch')
   }
   const webAppManifestPath = requireFromDsh.resolve('@deepseek-ai/dsh-web-app/package.json')
+  // pnpm 安装下 manifest 路径可能是符号链接，createRequire 前先取真实路径。
+  const requireFromWebApp = createRequire(realpathSync(webAppManifestPath))
+  const requireFromBase = createRequire(realpathSync(baseManifestPath))
+  const fallbackResolvers = [requireFromDsh, requireFromBase, requireFromWebApp, requireFromHost]
   const webAppManifest = await readManifest(webAppManifestPath)
   const webAppPatchField = webAppManifest?.dsh?.bundle?.patch
   // 0.1.7-rc.2 起 dsh-web-app 的 dsh.bundle.patch 是补丁清单（string[]）；
@@ -51,6 +56,8 @@ export async function resolveDshInstallation() {
   const webAppDir = dirname(webAppManifestPath)
   const webAppPatchPath = webAppPatchList.map((item) => join(webAppDir, item))
   const dshManifest = await readManifest(dshManifestPath)
+  const hostManifest = await readManifest(join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), 'package.json'))
+  assertLockedDshVersion(dshManifest.version, hostManifest)
   // 0.1.7-rc.2 将 `@deepseek-ai/dsh-agent-presets`（复数）更名为 `@deepseek-ai/dsh-agent-preset`（单数）；
   // 两种形态都接受，先试单数（新版）再试复数（旧版 train）。
   let presetManifestPath
@@ -96,24 +103,35 @@ export async function resolveDshInstallation() {
     dshPackageDir,
     moduleBaseUrl: pathToFileURL(dshManifestPath).href,
     basePatchPath: join(dirname(baseManifestPath), basePatch),
+    webAppPatchPaths: webAppPatchPath,
     webAppPatchPath,
     shippedPresetRoot,
     presetPackageName,
     isPresetRegistryTrain,
     resolveDependency(specifier) {
-      return requireFromDsh.resolve(specifier)
+      let lastError
+      for (const resolver of fallbackResolvers) {
+        try {
+          return resolver.resolve(specifier)
+        } catch (error) {
+          lastError = error
+        }
+      }
+      throw lastError
     },
     canResolveDependency(specifier) {
-      try {
-        requireFromDsh.resolve(specifier)
-        return true
-      } catch (error) {
-        if (
-          error?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED'
-          || error?.code === 'MODULE_NOT_FOUND'
-        ) return false
-        throw error
+      for (const resolver of fallbackResolvers) {
+        try {
+          resolver.resolve(specifier)
+          return true
+        } catch (error) {
+          if (
+            error?.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+            && error?.code !== 'MODULE_NOT_FOUND'
+          ) throw error
+        }
       }
+      return false
     },
   })
 }

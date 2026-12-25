@@ -231,6 +231,7 @@ export type ExternalTurnHandle = {
   apply(event: ExecutionEventV3): boolean
   finish(): void
   setCodeChanges(changes: DshTaskChangeSet): void
+  discardPending?(): void
 }
 
 /** T8：本机发送被拒的原因（他人正在运行 / 手动介入模式）。 */

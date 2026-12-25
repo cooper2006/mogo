@@ -15,7 +15,7 @@ import DirectoryBrowser from './components/code/DirectoryBrowser.vue'
 import MemberPicker from './components/project/MemberPicker.vue'
 import { exchangePortalTicket, fetchOrgBilling, fetchUserProfile, getAdminSSOToken, logoutWithToken, switchTenant, type TenantCandidate, type UserProfile } from './api/auth'
 import { AUTH_EXPIRED_EVENT } from './api/authExpiry'
-import { activateEmbeddedBrowserSession, capabilities, deleteDshWorkspace, getDshWorkspaceSummary, getSettings, updateSettings, startAgent, stopAgent, getAgentStatus, openResource, selectEmbeddedBrowserSession, selectDshWorkspace, isFileSystemAccessSupported, renameDshWorkspace } from './platform'
+import { activateEmbeddedBrowserSession, capabilities, deleteDshWorkspace, desktopProjectSnapshot, getDshWorkspaceSummary, getSettings, updateSettings, startAgent, stopAgent, getAgentStatus, openResource, selectEmbeddedBrowserSession, selectDshWorkspace, isFileSystemAccessSupported, renameDshWorkspace } from './platform'
 import type { DshTaskChangeSet, DshWorkspace, DshWorkspaceSummary } from './platform/types'
 import {
   archiveSession,
@@ -582,6 +582,11 @@ async function chooseProjectFolder(): Promise<void> {
   if (capabilities.isDesktop) {
     createProjectBusy.value = true
     try {
+      const token = authToken.value || ''
+      const uid = userProfile.value?.userId
+      if (!token || uid === undefined || uid === null || !String(uid)) throw new Error('请先登录后再选择项目目录')
+      await syncDesktopAgentIdentity(token, uid)
+      await desktopProjectSnapshot(userBoundProjects.identity(), token)
       const workspace = await selectDshWorkspace()
       if (workspace) createProjectWorkspace.value = workspace
     } catch (err: unknown) {
@@ -2668,7 +2673,7 @@ const chatPaneActions: AppChatPaneActions = {
   <div
     v-if="capabilities.isDesktop && desktopServerState === 'checking'"
     class="flex h-screen items-center justify-center bg-slate-50"
-    aria-label="Loading MOGO"
+    aria-label="正在加载墨攻"
   >
     <div class="flex h-14 w-16 items-center justify-center rounded-2xl bg-white shadow-lg" aria-hidden="true">
       <img src="/favicon.svg" alt="" class="h-10 w-10 object-contain" />
