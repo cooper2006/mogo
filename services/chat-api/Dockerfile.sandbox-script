@@ -64,7 +64,7 @@ RUN --mount=type=bind,from=offline-bundles,source=/out/pip,target=/tmp/pip-wheel
     else \
         echo "No offline wheel bundle for ${wheel_arch} and no MOGO_PIP_INDEX_URL; using the public index."; \
     fi; \
-    python -m pip install --no-cache-dir ${pip_args} --upgrade ${pip_cert_args} pip setuptools wheel; \
+    python -m pip install --no-cache-dir ${pip_args} --upgrade ${pip_cert_args} pip setuptools wheel playwright==1.56.0; \
     rm -f /tmp/combined-ca.crt
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
