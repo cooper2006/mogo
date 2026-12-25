@@ -17,6 +17,7 @@ import {
 import { ICON_REGISTRY, LOCKED_KEYS, menuCatalog } from '@/composables/menuCatalog';
 
 const VALID_LOCALES = new Set(['zh-CN', 'en-US']);
+let loadEpoch = 0;
 
 function sanitize(nodes: unknown): MenuNodeOverride[] {
   if (!Array.isArray(nodes)) return [];
@@ -89,7 +90,8 @@ export const useMenuConfigStore = defineStore('menuConfig', {
   actions: {
     /** 幂等加载；tenantKey 变化（切租户 / 重新登录）自动失效重载。 */
     async load(tenantKey: string, force = false) {
-      if (this.loading) return;
+      if (this.loading && this.tenantKey === tenantKey && !force) return;
+      const epoch = ++loadEpoch;
       const tenantChanged = this.tenantKey !== tenantKey;
       if (tenantChanged) {
         this.tenantKey = tenantKey;
@@ -100,17 +102,21 @@ export const useMenuConfigStore = defineStore('menuConfig', {
       this.loading = true;
       try {
         const plan = await fetchMenuPlan();
+        if (epoch !== loadEpoch) return;
         this.nodes = sanitize(plan?.nodes);
         this.updatedAt = plan?.updatedAt || '';
         this.loadFailed = false;
       } catch {
+        if (epoch !== loadEpoch) return;
         // 静默回退默认菜单：侧边栏不因配置接口故障而消失。
         this.nodes = [];
         this.updatedAt = '';
         this.loadFailed = true;
       } finally {
-        this.loaded = true;
-        this.loading = false;
+        if (epoch === loadEpoch) {
+          this.loaded = true;
+          this.loading = false;
+        }
       }
     },
     async save(nodes: MenuNodeOverride[]) {

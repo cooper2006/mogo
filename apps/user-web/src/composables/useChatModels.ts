@@ -12,6 +12,7 @@ export function useChatModels(options: {
   const selectedModelId = ref('')
   const modelLoadError = ref('')
   const modelsLoading = ref(false)
+  let loadSeq = 0
 
   const selectedModel = computed(() => chatModels.value.find((item) => item.id === selectedModelId.value) || null)
   const modelSelectorLabel = computed(() => {
@@ -29,10 +30,12 @@ export function useChatModels(options: {
     // 带不上有效 token 而 401。直接跳过，等 watch(() => props.tenantId) 重试。
     const tenantId = options.getTenantId()
     if (!tenantId || tenantId === 'default') return
+    const seq = ++loadSeq
     try {
       modelsLoading.value = true
       modelLoadError.value = ''
       const items = await fetchChatModels(tenantId)
+      if (seq !== loadSeq || tenantId !== options.getTenantId()) return
       chatModels.value = items
       const preferredModelId = options.getPreferredModelId?.() || ''
       if (preferredModelId && items.some((item) => item.id === preferredModelId)) {
@@ -43,11 +46,12 @@ export function useChatModels(options: {
         selectedModelId.value = items[0]?.id || ''
       }
     } catch (error: any) {
+      if (seq !== loadSeq || tenantId !== options.getTenantId()) return
       chatModels.value = []
       selectedModelId.value = ''
       modelLoadError.value = String(error?.message || t('chat.models_load_failed'))
     } finally {
-      modelsLoading.value = false
+      if (seq === loadSeq) modelsLoading.value = false
     }
   }
 

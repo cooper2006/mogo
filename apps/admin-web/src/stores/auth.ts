@@ -27,6 +27,7 @@ const STORAGE_KEY = 'askai-admin-auth';
 
 /** Reserved platform tenant_id; mirrors ``PLATFORM_TENANT_ID`` in admin-api. */
 export const PLATFORM_TENANT_ID = '__platform__';
+let sessionEpoch = 0;
 
 function readState(): AuthState {
   if (typeof window === 'undefined') {
@@ -63,12 +64,14 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     clearSession() {
+      sessionEpoch += 1;
       this.token = '';
       this.profile = null;
       this.initialized = true;
       persistState({ token: '', profile: null });
     },
     login(payload: Pick<AuthState, 'token' | 'profile'>) {
+      sessionEpoch += 1;
       this.token = payload.token;
       this.profile = payload.profile;
       this.initialized = true;
@@ -79,6 +82,7 @@ export const useAuthStore = defineStore('auth', {
       persistState({ token: this.token, profile: this.profile });
     },
     async initializeSession() {
+      let epoch = sessionEpoch;
       // 022 FR-14（T031）：SSO 令牌不再从 URL 查询串读取。
       // user-web 用 window.open(url, '_blank', 'state=...') 传入，落在
       // window.history.state 中 —— 不进地址栏、不进浏览器历史、不进访问日志。
@@ -90,6 +94,9 @@ export const useAuthStore = defineStore('auth', {
           window.history.replaceState({}, '');
           try {
             const result = await exchangeSsoToken(ssoToken);
+            if (epoch !== sessionEpoch) return;
+            sessionEpoch += 1;
+            epoch = sessionEpoch;
             this.token = result.accessToken;
             this.profile = null;
             this.initialized = false;
@@ -111,40 +118,48 @@ export const useAuthStore = defineStore('auth', {
       }
       try {
         const profile = await fetchCurrentProfile();
-        this.setProfile({
-          name: profile.name,
-          roleName: profile.roleName,
-          orgName: profile.orgName,
-          groupCode: profile.groupCode,
-          username: profile.username,
-          email: profile.email,
-          phone: profile.phone,
-          avatarUrl: profile.avatarUrl,
-          avatarUpdatedAt: profile.avatarUpdatedAt,
-          lastLoginAt: profile.lastLoginAt,
-          tenantId: profile.tenantId,
-        });
+        if (epoch === sessionEpoch) this.applyProfile(profile);
       } catch (error) {
-        // Only clear local auth on real auth failures.
-        // Temporary network issues / 5xx should not force logout.
-        if (axios.isAxiosError(error)) {
-          const status = error.response?.status;
-          if (status === 401 || status === 403) {
-            this.clearSession();
-          }
-        }
+        if (epoch === sessionEpoch) this.handleProfileFailure(error);
       } finally {
-        this.initialized = true;
-        persistState({ token: this.token, profile: this.profile });
+        if (epoch === sessionEpoch) this.finishInitialization();
       }
     },
+    /** 写入 profile；字段映射与远端 /auth/me 保持一致。 */
+    applyProfile(profile: Awaited<ReturnType<typeof fetchCurrentProfile>>) {
+      this.setProfile({
+        name: profile.name,
+        roleName: profile.roleName,
+        orgName: profile.orgName,
+        groupCode: profile.groupCode,
+        username: profile.username,
+        email: profile.email,
+        phone: profile.phone,
+        avatarUrl: profile.avatarUrl,
+        avatarUpdatedAt: profile.avatarUpdatedAt,
+        lastLoginAt: profile.lastLoginAt,
+        tenantId: profile.tenantId,
+      });
+    },
+    /** 仅真实鉴权失败（401/403）清会话；网络抖动 / 5xx 保留本地登录态。 */
+    handleProfileFailure(error: unknown) {
+      if (!axios.isAxiosError(error)) return;
+      const status = error.response?.status;
+      if (status === 401 || status === 403) this.clearSession();
+    },
+    finishInitialization() {
+      this.initialized = true;
+      persistState({ token: this.token, profile: this.profile });
+    },
     async logout() {
+      const epoch = sessionEpoch;
       if (this.token) {
         try {
           await logoutApi();
         } catch {
           // Ignore remote logout failures and still clear local state.
         }
+        if (epoch !== sessionEpoch) return;
       }
       this.clearSession();
     },

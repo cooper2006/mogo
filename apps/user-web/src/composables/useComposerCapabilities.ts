@@ -155,6 +155,8 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
   const loadedSessionId = ref('')
   const hydrated = ref(false)
   let inflight: { key: string; promise: Promise<void> } | null = null
+  let hydrateEpoch = 0
+  const isCurrentHydrate = (epoch: number) => () => epoch === hydrateEpoch
 
   /** 平台未开启按需装载时的说明（US1-4）：选择不报错，但退化为全量常驻。 */
   const notice = computed(() => {
@@ -204,7 +206,7 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
     copySelection(next, baseline)
   }
 
-  async function loadPlugins(catalog: CapabilityCatalog | null): Promise<void> {
+  async function loadPlugins(catalog: CapabilityCatalog | null, isCurrent: () => boolean): Promise<void> {
     if (!catalog) {
       degraded.plugins = true
       options.plugins = []
@@ -215,25 +217,28 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
     const names = await listDshPlugins()
       .then((items) => new Map((items || []).map((item) => [item.id, item.name || item.id])))
       .catch(() => new Map<string, string>())
+    if (!isCurrent()) return
     options.plugins = ids.map<CapabilityOption>((id) => ({ label: names.get(id) || id, value: id }))
     degraded.plugins = false
   }
 
-  async function loadKnowledgeBases(): Promise<void> {
+  async function loadKnowledgeBases(isCurrent: () => boolean): Promise<void> {
     try {
       const page = await fetchPersonalKnowledge('mine', 'all', '', 1, LIMITS.knowledgePageSize)
+      if (!isCurrent()) return
       options.knowledgeBases = (page.items || []).map<CapabilityOption>((item) => ({
         label: item.name || item.id,
         value: item.id,
       }))
       degraded.knowledge = false
     } catch {
+      if (!isCurrent()) return
       options.knowledgeBases = []
       degraded.knowledge = true
     }
   }
 
-  async function loadSkills(ctx: ComposerCapabilityContext): Promise<void> {
+  async function loadSkills(ctx: ComposerCapabilityContext, isCurrent: () => boolean): Promise<void> {
     if (!ctx.userId) {
       // 没有身份就拿不到候选，但这不算目录故障（不降级）。
       options.skills = []
@@ -246,6 +251,7 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
         scope: 'all',
         limit: LIMITS.skillLimit,
       })
+      if (!isCurrent()) return
       options.skills = (page.items || []).map<CapabilityOption>((item) => ({
         label: item.name || item.id,
         value: item.id,
@@ -253,14 +259,16 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
       }))
       degraded.skill = false
     } catch {
+      if (!isCurrent()) return
       options.skills = []
       degraded.skill = true
     }
   }
 
-  async function loadOntologies(): Promise<void> {
+  async function loadOntologies(isCurrent: () => boolean): Promise<void> {
     try {
       const scope = await fetchMyOntologyGrants()
+      if (!isCurrent()) return
       const visible = (scope.ontologies || []).filter((item) => item.visible)
       options.ontologies = visible.map<CapabilityOption>((item) => ({
         label: item.ontologyId,
@@ -268,18 +276,20 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
       }))
       degraded.ontology = false
     } catch {
+      if (!isCurrent()) return
       options.ontologies = []
       degraded.ontology = true
     }
   }
 
-  async function loadMemoryScopes(catalog: CapabilityCatalog | null): Promise<void> {
+  async function loadMemoryScopes(catalog: CapabilityCatalog | null, isCurrent: () => boolean): Promise<void> {
     if (!catalog) {
       // 不知道哪些档位可用时不能让用户选（服务端只看令牌，猜错就是越权）。
       degraded.memory = true
       options.memoryScopes = []
       return
     }
+    if (!isCurrent()) return
     const allowed = new Set((catalog.memoryScopes || []).map((item) => String(item)))
     options.memoryScopes = MEMORY_SCOPES.map<CapabilityOption>((scope) => {
       // personal 恒可用（FR-015）；project / department 只认 catalog 里出现的档位。
@@ -301,12 +311,15 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
 
   // eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
   async function runHydrate(sessionId: string, ctx: ComposerCapabilityContext): Promise<void> {
+    const epoch = ++hydrateEpoch
+    const isCurrent = isCurrentHydrate(epoch)
     loading.value = true
     try {
       const [baselineSnapshot, preferencesSnapshot] = await Promise.all([
         sessionId ? fetchSessionCapabilityBaseline(sessionId).catch(() => null) : Promise.resolve(null),
         fetchCapabilityPreferences().catch(() => null),
       ])
+      if (!isCurrent()) return
       const catalog = baselineSnapshot?.catalog ?? preferencesSnapshot?.catalog ?? null
       runtimeMode.value = String(
         preferencesSnapshot?.runtimeMode || catalog?.runtimeMode || '',
@@ -316,12 +329,13 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
         tenantId: ctx.tenantId ?? initialContext.tenantId,
       }
       await Promise.all([
-        loadPlugins(catalog),
-        loadKnowledgeBases(),
-        loadSkills(resolvedContext),
-        loadOntologies(),
-        loadMemoryScopes(catalog),
+        loadPlugins(catalog, isCurrent),
+        loadKnowledgeBases(isCurrent),
+        loadSkills(resolvedContext, isCurrent),
+        loadOntologies(isCurrent),
+        loadMemoryScopes(catalog, isCurrent),
       ])
+      if (!isCurrent()) return
       // 预填：会话基线优先；新建会话（尚无 sessionId）按「我的默认」。
       // 基线读失败 → 静默不预填，但不置 degraded（plan Key Decision 6）。
       const prefill = baselineSnapshot?.preferences
@@ -330,7 +344,7 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
       loadedSessionId.value = sessionId
       hydrated.value = true
     } finally {
-      loading.value = false
+      if (isCurrent()) loading.value = false
     }
   }
 
@@ -346,12 +360,11 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
     const key = String(sessionId || '').trim()
     if (!force && hydrated.value && key === loadedSessionId.value) return
     if (!force && inflight) {
-      // 同一会话的并发调用复用同一次加载；切会话则等上一次收尾再拉新会话。
+      // 同一会话的并发调用复用同一次加载；切会话直接让旧在途 hydrate 失效。
       if (inflight.key === key) return inflight.promise
-      await inflight.promise
     }
     const promise = runHydrate(key, ctx).finally(() => {
-      if (inflight?.key === key) inflight = null
+      if (inflight?.promise === promise) inflight = null
     })
     inflight = { key, promise }
     return promise
@@ -373,6 +386,7 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
     runtimeMode.value = ''
     loadedSessionId.value = ''
     hydrated.value = false
+    hydrateEpoch += 1
     inflight = null
     loading.value = false
   }
