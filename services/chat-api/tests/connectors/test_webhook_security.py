@@ -70,6 +70,42 @@ def test_dingtalk_plaintext_requires_signature_and_fresh_timestamp(monkeypatch):
     assert response.status_code == 200
 
 
+def test_feishu_webhook_requires_signature_and_token(monkeypatch):
+    import app.api.endpoints.sso_connectors as sso_mod
+
+    async def _conn(_cid):
+        return {'provider': 'feishu', 'config': {}, 'secrets': {}, 'bot': {'enabled': False}}
+
+    monkeypatch.setattr(sso_mod, 'get_enabled_connector', _conn)
+    monkeypatch.setattr(sso_mod, 'decrypt_connector_secrets', lambda _c: {'encrypt_key': 'k' * 32, 'verification_token': 'vt'})
+    body = json.dumps({'type': 'event'}).encode()
+    ts, nonce = '1700000000', 'n1'
+    sig = hashlib.sha256((ts + nonce + 'k' * 32).encode() + body).hexdigest()
+    headers = {'X-Lark-Request-Timestamp': ts, 'X-Lark-Request-Nonce': nonce, 'X-Lark-Signature': sig}
+
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(sso_mod.feishu_webhook_callback('cid', _Request(body, {})))
+    assert e.value.status_code == 403
+    tampered = _Request(body + b' ', {}, headers)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(sso_mod.feishu_webhook_callback('cid', tampered))
+    assert e.value.status_code == 403
+
+
+def test_feishu_webhook_without_encrypt_key_requires_token(monkeypatch):
+    import app.api.endpoints.sso_connectors as sso_mod
+
+    async def _conn(_cid):
+        return {'provider': 'feishu', 'config': {}, 'secrets': {}, 'bot': {'enabled': False}}
+
+    monkeypatch.setattr(sso_mod, 'get_enabled_connector', _conn)
+    monkeypatch.setattr(sso_mod, 'decrypt_connector_secrets', lambda _c: {})
+    body = json.dumps({'type': 'event'}).encode()
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(sso_mod.feishu_webhook_callback('cid', _Request(body, {})))
+    assert e.value.status_code == 403
+
+
 def test_dingtalk_encrypted_callback_rejects_expired_timestamp(monkeypatch):
     async def _conn(_cid):
         return _connector()

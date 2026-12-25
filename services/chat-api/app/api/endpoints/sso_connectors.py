@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import secrets
@@ -255,6 +257,17 @@ async def feishu_webhook_callback(connector_id: str, request: Request) -> JSONRe
 
     secrets = decrypt_connector_secrets(connector)
     encrypt_key = str(secrets.get("encrypt_key") or "").strip()
+    verification_token = str(secrets.get("verification_token") or "").strip()
+    if encrypt_key:
+        signature = str(request.headers.get("x-lark-signature") or request.headers.get("X-Lark-Signature") or "").strip()
+        timestamp = str(request.headers.get("x-lark-request-timestamp") or request.headers.get("X-Lark-Request-Timestamp") or "").strip()
+        nonce = str(request.headers.get("x-lark-request-nonce") or request.headers.get("X-Lark-Request-Nonce") or "").strip()
+        if not signature or not timestamp or not nonce:
+            raise HTTPException(status_code=403, detail="Feishu webhook signature required")
+        signing_material = (timestamp + nonce + encrypt_key).encode("utf-8") + raw_body
+        expected_signature = hashlib.sha256(signing_material).hexdigest()
+        if not hmac.compare_digest(expected_signature, signature):
+            raise HTTPException(status_code=403, detail="Feishu webhook signature mismatch")
     if "encrypt" in payload:
         if not encrypt_key:
             raise HTTPException(status_code=400, detail="Missing encrypt key configuration")
@@ -263,6 +276,8 @@ async def feishu_webhook_callback(connector_id: str, request: Request) -> JSONRe
             payload = json.loads(decrypted)
         except Exception as exc:
             raise HTTPException(status_code=400, detail="Payload decryption failed") from exc
+    elif not verification_token:
+        raise HTTPException(status_code=403, detail="Feishu webhook verification token required")
 
     expected_token = str(secrets.get("verification_token") or "").strip()
     if expected_token:
