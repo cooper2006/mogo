@@ -15,7 +15,7 @@ def _submit(document: dict[str, Any], config: dict[str, Any]) -> str:
         raise RuntimeError("Document processing URL is missing")
     payload = {"mainId": str(document.get("tenant_id") or document.get("main_id") or "default"), "documentId": str(document["_id"]), "generationId": str(document.get("active_generation_id") or ""), "config": config}
     request = urllib.request.Request(
-        f"{base}/api/jobs/wiki-generate", data=json.dumps(payload).encode(),
+        f"{base}/api/v1/jobs/wiki-generate", data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {settings.document_processing_service_token}", "Content-Type": "application/json"}, method="POST",
     )
     with urllib.request.urlopen(request, timeout=8) as response:
@@ -54,7 +54,7 @@ def enqueue_wiki_tree(main_id: str, config: dict[str, Any]) -> str:
         raise RuntimeError("Document processing URL is missing")
     payload = {"mainId": main_id, "config": config}
     request = urllib.request.Request(
-        f"{base}/api/jobs/wiki-tree-rebuild", data=json.dumps(payload).encode(),
+        f"{base}/api/v1/jobs/wiki-tree-rebuild", data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {settings.document_processing_service_token}",
                  "Content-Type": "application/json"}, method="POST",
     )

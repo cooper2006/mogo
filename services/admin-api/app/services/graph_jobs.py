@@ -14,7 +14,7 @@ def _submit(document: dict[str, Any], config: dict[str, Any]) -> str:
     payload = {"mainId": str(document.get("tenant_id") or document.get("main_id") or "default"), "documentId": str(document["_id"]),
                "generationId": str(document.get("active_generation_id") or ""), "config": config}
     request = urllib.request.Request(
-        f"{base}/api/jobs/graph-generate", data=json.dumps(payload).encode(),
+        f"{base}/api/v1/jobs/graph-generate", data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {settings.document_processing_service_token}",
                  "Content-Type": "application/json"}, method="POST",
     )
@@ -59,7 +59,7 @@ async def enqueue_graph(document: dict[str, Any], config: dict[str, Any], *, aut
 def enqueue_graph_removal(main_id: str, document_id: str) -> str:
     base = str(settings.document_processing_base_url or "").rstrip("/")
     request = urllib.request.Request(
-        f"{base}/api/jobs/graph-remove",
+        f"{base}/api/v1/jobs/graph-remove",
         data=json.dumps({"mainId": main_id, "documentId": document_id}).encode(),
         headers={"Authorization": f"Bearer {settings.document_processing_service_token}",
                  "Content-Type": "application/json"}, method="POST",
