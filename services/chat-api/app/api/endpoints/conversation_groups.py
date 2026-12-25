@@ -70,8 +70,8 @@ def _normalize_groups(raw_groups: list[dict]) -> list[dict]:
 
 @router.get("/conversation-groups", response_model=ApiResponse)
 async def get_conversation_groups(authorization: str | None = Header(default=None)):
-    main_id, user_id = await _identity(authorization)
-    doc = await get_db().user_conversation_groups.find_one({"main_id": main_id, "user_id": user_id})
+    tenant_id, user_id = await _identity(authorization)
+    doc = await get_db().user_conversation_groups.find_one({"tenant_id": tenant_id, "user_id": user_id})
     groups = _normalize_groups(doc.get("groups") or []) if doc else []
     return ApiResponse(data={"groups": groups, "updated_at": doc.get("updated_at") if doc else None})
 
@@ -81,10 +81,10 @@ async def save_conversation_groups(
     payload: ConversationGroupsSavePayload,
     authorization: str | None = Header(default=None),
 ):
-    main_id, user_id = await _identity(authorization)
+    tenant_id, user_id = await _identity(authorization)
     now = datetime.utcnow()
     groups = _normalize_groups([item.model_dump() for item in payload.groups])
-    scope = {"main_id": main_id, "user_id": user_id}
+    scope = {"tenant_id": tenant_id, "user_id": user_id}
     await get_db().user_conversation_groups.update_one(
         scope,
         {"$set": {"groups": groups, "updated_at": now}, "$setOnInsert": {"created_at": now}},

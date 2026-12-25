@@ -21,8 +21,8 @@ class Selection(BaseModel):
 def _scope(principal, model, session):
     if principal.kind != "end_user" or not principal.user_id:
         raise HTTPException(403, "end_user_required")
-    key = json.dumps([principal.main_id, principal.user_id, model, session])
-    return {"_id": sha256(key.encode()).hexdigest(), "main_id": principal.main_id,
+    key = json.dumps([principal.tenant_id, principal.user_id, model, session])
+    return {"_id": sha256(key.encode()).hexdigest(), "tenant_id": principal.tenant_id,
             "user_id": principal.user_id, "model": model, "session": session}
 
 

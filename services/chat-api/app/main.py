@@ -322,6 +322,10 @@ from app.api.endpoints import (
     dsh_plugin_ui,
     knowledge_references,
     knowledge_source_config,
+    reasoning_preferences,
+    conversation_groups,
+    account_password,
+    sso_connectors,
 )
 from app.scheduled_tasks import scheduled_task_scheduler
 from app.services.dream_cycle import runtime as dream_cycle_runtime
@@ -346,6 +350,10 @@ app.include_router(knowledge_sources.router, prefix="/api/v1")
 app.include_router(organization_resources.router, prefix="/api/v1")
 app.include_router(external_tools.router, prefix="/api/v1")
 app.include_router(models.router, prefix="/api/v1")
+app.include_router(reasoning_preferences.router, prefix="/api/v1")
+app.include_router(conversation_groups.router, prefix="/api/v1")
+app.include_router(account_password.router, prefix="/api/v1")
+app.include_router(sso_connectors.router, prefix="/api/v1")
 app.include_router(projects.router, prefix="/api/v1")
 app.include_router(directories.router, prefix="/api/v1")
 app.include_router(product.router, prefix="/api/v1")
