@@ -113,3 +113,33 @@ def test_generic_error_still_retries(monkeypatch) -> None:
 
     assert len(retried) == 1
     assert retried[0]["countdown"] == 15
+
+
+def test_parse_failure_callback_transport_error_is_swallowed(monkeypatch) -> None:
+    from app.domain.jobs import ParseDocumentJobRequest
+    from app.services import document_parsing_service as service
+
+    def _fail(*_args, **_kwargs):
+        raise RuntimeError("callback endpoint unreachable")
+
+    monkeypatch.setattr(service, "post_callback", _fail)
+    request = ParseDocumentJobRequest.model_validate(_PAYLOAD)
+    service.post_parse_failure_callback("job-1", request, "bad input")
+
+
+def test_preview_failure_callback_transport_error_is_swallowed(monkeypatch) -> None:
+    from app.domain.jobs import PreviewConvertJobRequest
+    from app.services import preview_conversion_service as service
+
+    def _fail(*_args, **_kwargs):
+        raise RuntimeError("callback endpoint unreachable")
+
+    monkeypatch.setattr(service, "post_callback", _fail)
+    payload = {
+        "documentId": "doc-1",
+        "source": {"storageKey": "uploads/file.docx", "filename": "file.docx"},
+        "target": {"storageKey": "preview/doc-1.pdf", "mimeType": "application/pdf"},
+        "callback": _PAYLOAD["callback"],
+    }
+    request = PreviewConvertJobRequest.model_validate(payload)
+    service.post_preview_failure_callback("job-1", request, "conversion failed")

@@ -60,14 +60,23 @@ def run_preview_conversion(job_id: str, request: PreviewConvertJobRequest) -> No
 
 
 def post_preview_failure_callback(job_id: str, request: PreviewConvertJobRequest, error: str) -> None:
-    post_callback(
-        request.callback.url,
-        request.callback.token,
-        {
-            "jobId": job_id,
-            "status": "failed",
-            "previewKey": "",
-            "previewMimeType": "",
-            "error": error[:2000],
-        },
-    )
+    # Callback delivery failure must not mask the local terminal state or turn a
+    # conversion failure into an unbounded Celery retry loop.
+    try:
+        post_callback(
+            request.callback.url,
+            request.callback.token,
+            {
+                "jobId": job_id,
+                "status": "failed",
+                "previewKey": "",
+                "previewMimeType": "",
+                "error": error[:2000],
+            },
+        )
+    except Exception:
+        logger.warning(
+            "failure callback failed after job failed",
+            extra={"jobId": job_id},
+            exc_info=True,
+        )

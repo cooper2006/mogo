@@ -1094,21 +1094,30 @@ def _write_json_artifact(storage: Any, storage_key: str, payload: dict[str, Any]
 
 
 def post_parse_failure_callback(job_id: str, request: ParseDocumentJobRequest, error: str) -> None:
-    post_callback(
-        request.callback.url,
-        request.callback.token,
-        {
-            "jobId": job_id,
-            "status": "failed",
-            "generationId": request.generationId,
-            "markdownKey": "",
-            "jsonKey": "",
-            "rawChunksKey": "",
-            "rawChunkCount": 0,
-            "ragChunksKey": "",
-            "ragChunkCount": 0,
-            "chunksKey": "",
-            "chunkCount": 0,
-            "error": error[:2000],
-        },
-    )
+    # The local terminal state is already persisted; a callback transport error
+    # must not re-trigger the task or leave the job stuck in running.
+    try:
+        post_callback(
+            request.callback.url,
+            request.callback.token,
+            {
+                "jobId": job_id,
+                "status": "failed",
+                "generationId": request.generationId,
+                "markdownKey": "",
+                "jsonKey": "",
+                "rawChunksKey": "",
+                "rawChunkCount": 0,
+                "ragChunksKey": "",
+                "ragChunkCount": 0,
+                "chunksKey": "",
+                "chunkCount": 0,
+                "error": error[:2000],
+            },
+        )
+    except Exception:
+        logger.warning(
+            "failure callback failed after parse job failed",
+            extra={"jobId": job_id},
+            exc_info=True,
+        )
