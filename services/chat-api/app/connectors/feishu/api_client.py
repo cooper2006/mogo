@@ -125,20 +125,27 @@ class FeishuRuntimeClient:
             raise FeishuApiError(code, str(payload.get("msg") or "api_error"), path)
         return dict(payload.get("data") or payload.get("bot") or {})
 
-    async def exchange_code_for_principal(self, code: str) -> ExternalPrincipal:
+    async def exchange_code_for_principal(
+        self, code: str, *, redirect_uri: str = "", code_verifier: str = "",
+    ) -> ExternalPrincipal:
         app_token = await self.get_app_access_token()
+        token_body: dict[str, Any] = {"grant_type": "authorization_code", "code": code}
+        if redirect_uri:
+            token_body["redirect_uri"] = redirect_uri
+        if code_verifier:
+            token_body["code_verifier"] = code_verifier
         try:
             token_data = await self._request(
                 "POST",
                 "/open-apis/authen/v1/oidc/access_token",
-                json_body={"grant_type": "authorization_code", "code": code},
+                json_body=token_body,
                 bearer_token=app_token,
             )
         except FeishuApiError:
             token_data = await self._request(
                 "POST",
                 "/open-apis/authen/v1/access_token",
-                json_body={"grant_type": "authorization_code", "code": code},
+                json_body=token_body,
                 bearer_token=app_token,
             )
         user_access_token = str(token_data.get("access_token") or "")

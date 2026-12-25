@@ -77,8 +77,19 @@ class FeishuRuntimeProvider:
     def build_authorize_url(self, connector: dict[str, Any], redirect_uri: str, state: str) -> str:
         return self._client(connector).build_authorize_url(redirect_uri, state)
 
-    async def exchange_code(self, connector: dict[str, Any], code: str) -> ExternalPrincipal:
-        return await self._client(connector).exchange_code_for_principal(code)
+    async def exchange_code(
+        self,
+        connector: dict[str, Any],
+        code: str,
+        *,
+        context: dict[str, Any] | None = None,
+    ) -> ExternalPrincipal:
+        ctx = context or {}
+        return await self._client(connector).exchange_code_for_principal(
+            code,
+            redirect_uri=str(ctx.get("redirect_uri") or ""),
+            code_verifier=str(ctx.get("code_verifier") or ""),
+        )
 
     def create_ws_task(self, connector: dict[str, Any], secrets: dict[str, str]) -> asyncio.Task[None] | None:
         try:
