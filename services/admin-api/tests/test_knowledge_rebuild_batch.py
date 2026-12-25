@@ -47,9 +47,9 @@ def test_batch_rebuild_scopes_documents_and_stages_generation(monkeypatch):
     monkeypatch.setattr(knowledge_rebuild, "_request_document_parse", lambda *_args, **_kwargs: "job-1")
     result = asyncio.run(knowledge_rebuild.rebuild_knowledge_batch(
         knowledge_rebuild.RebuildBatchRequest(knowledgeBaseId="kb"),
-        {"main_id": "tenant"},
+        {"tenant_id": "tenant"},
     ))
-    assert collection.queries[0]["main_id"] == "tenant"
+    assert collection.queries[0]["$or"] == [{"tenant_id": "tenant"}, {"main_id": "tenant"}]
     assert collection.queries[0]["knowledge_base_id"] == "kb"
     assert result["queuedDocumentIds"] == ["doc-1"]
     assert collection.updates[0][1]["$set"]["pending_generation_id"]

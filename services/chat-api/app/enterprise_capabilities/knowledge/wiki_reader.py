@@ -9,7 +9,7 @@ from app.enterprise_capabilities.knowledge.document_reader import _resolve_docum
 
 async def search_wiki(*, tenant_id: str, user_id: str, query: str, knowledge_base_ids: list[str], limit: int = 5, document_ids: set[str] | None = None) -> list[dict[str, Any]]:
     db = get_db()
-    settings = await db.knowledge_document_settings.find_one({"main_id": tenant_id, "kind": "knowledge"}) or {}
+    settings = await db.knowledge_document_settings.find_one({"$or": [{"tenant_id": tenant_id}, {"main_id": tenant_id}], "kind": "knowledge"}) or {}
     if not (settings.get("config") or {}).get("retrieval", {}).get("wikiEnabled", False):
         return []
     page_ref = query[5:].strip() if query.startswith("wiki:") else ""

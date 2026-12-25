@@ -11,8 +11,8 @@ TASK_STATUSES = ["running", "queued", "failed", "ready"]
 
 async def list_generation_tasks(main_id: str, kind: TaskKind, page: int, page_size: int) -> dict[str, Any]:
     collection = get_db().knowledge_documents
-    base = {"main_id": main_id, "deleted_at": None,
-            "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}
+    base = {"$and": [{"$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+                     {"deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}]}
     selector = {**base, f"{kind}_status": {"$in": TASK_STATUSES}}
     total = await collection.count_documents(selector)
     running_count = await collection.count_documents({**base, f"{kind}_status": "running"})
@@ -64,9 +64,10 @@ async def list_generation_tasks(main_id: str, kind: TaskKind, page: int, page_si
         offset = 0
 
     if kind == "graph":
-        cleanup = {"main_id": main_id, "deleted_at": {"$ne": None},
-                   "graph_cleanup_status": {"$in": ["pending", "failed"]},
-                   "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}
+        cleanup = {"$and": [{"$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+                            {"deleted_at": {"$ne": None},
+                             "graph_cleanup_status": {"$in": ["pending", "failed"]},
+                             "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}]}
         cleanup_count = await collection.count_documents(cleanup)
         page_offset = (page - 1) * page_size
         if len(items) < page_size and page_offset + len(items) >= total:

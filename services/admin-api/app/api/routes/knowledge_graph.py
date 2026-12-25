@@ -23,7 +23,7 @@ router = APIRouter()
 
 
 def _tenant(user: dict[str, Any]) -> str:
-    return str(user.get("main_id") or "default")
+    return str(user.get("tenant_id") or user.get("main_id") or "default")
 
 
 class BackfillRequest(BaseModel):
@@ -86,9 +86,10 @@ async def get_graph_overview(center: str = "", query: str = "", limit: int = Que
 @router.get("/documents")
 async def list_graph_documents(current_user: dict = Depends(get_current_admin_user)) -> list[dict[str, Any]]:
     cursor = get_db().knowledge_documents.find({
-        "main_id": _tenant(current_user), "deleted_at": None,
-        "graph_status": {"$in": ["queued", "running", "ready", "failed"]},
-        "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
+        "$and": [{"$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}]},
+                 {"deleted_at": None,
+                  "graph_status": {"$in": ["queued", "running", "ready", "failed"]},
+                  "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}],
     }, {"_id": 1, "name": 1, "graph_status": 1, "graph_stage": 1, "graph_progress": 1,
         "graph_error": 1, "graph_node_count": 1, "graph_fact_count": 1,
         "graph_generation_id": 1, "active_generation_id": 1}).sort("updated_at", -1)
@@ -100,9 +101,10 @@ async def list_graph_documents(current_user: dict = Depends(get_current_admin_us
                              str(doc.get("graph_generation_id") or "") == str(doc.get("active_generation_id") or ""))}
             async for doc in cursor]
     failed_cleanup = get_db().knowledge_documents.find({
-        "main_id": _tenant(current_user), "deleted_at": {"$ne": None},
-        "graph_cleanup_status": {"$in": ["pending", "failed"]},
-        "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
+        "$and": [{"$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}]},
+                 {"deleted_at": {"$ne": None},
+                  "graph_cleanup_status": {"$in": ["pending", "failed"]},
+                  "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}],
     }, {"_id": 1, "name": 1, "graph_cleanup_error": 1})
     async for doc in failed_cleanup:
         documents.append({"id": str(doc["_id"]), "name": doc.get("name") or "",
@@ -122,7 +124,7 @@ async def list_graph_tasks(page: int = Query(default=1, ge=1),
 @router.post("/cleanup/{document_id}/retry")
 async def retry_graph_cleanup(document_id: str, current_user: dict = Depends(get_current_admin_user)) -> dict[str, str]:
     main_id = _tenant(current_user)
-    selector = {"_id": document_id, "main_id": main_id, "deleted_at": {"$ne": None},
+    selector = {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": {"$ne": None},
                 "graph_cleanup_status": {"$in": ["pending", "failed"]}}
     result = await get_db().knowledge_documents.update_one(selector,
         {"$set": {"graph_cleanup_status": "queued", "graph_cleanup_error": ""}})
@@ -131,7 +133,7 @@ async def retry_graph_cleanup(document_id: str, current_user: dict = Depends(get
     try:
         job_id = await asyncio.to_thread(enqueue_graph_removal, main_id, document_id)
     except Exception as exc:
-        await get_db().knowledge_documents.update_one({"_id": document_id, "main_id": main_id},
+        await get_db().knowledge_documents.update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
             {"$set": {"graph_cleanup_status": "failed", "graph_cleanup_error": str(exc)[:1200]}})
         raise HTTPException(status_code=503, detail="Graph cleanup queue unavailable") from exc
     await _audit(main_id, current_user, "retry_cleanup", {"documentId": document_id})
@@ -147,7 +149,7 @@ async def graph_backfill_candidates(query: str = "", directoryId: str = "",
                                    page=page, page_size=pageSize)
     ids = [item["id"] for item in result["items"]]
     docs = {str(doc["_id"]): doc async for doc in get_db().knowledge_documents.find(
-        {"main_id": _tenant(current_user), "_id": {"$in": ids}},
+        {"$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}], "_id": {"$in": ids}},
         {"_id": 1, "graph_status": 1, "graph_node_count": 1, "graph_generation_id": 1, "active_generation_id": 1})}
     for item in result["items"]:
         doc = docs.get(item["id"], {})
@@ -167,8 +169,9 @@ async def backfill_graph(payload: BackfillRequest, current_user: dict = Depends(
     jobs = []
     for document_id in dict.fromkeys(payload.documentIds):
         document = await get_db().knowledge_documents.find_one({
-            "_id": document_id, "main_id": main_id, "status": "indexed", "deleted_at": None,
-            "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
+            "$and": [{"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+                     {"status": "indexed", "deleted_at": None,
+                      "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}],
         })
         if not document:
             continue
@@ -213,8 +216,8 @@ async def split_graph_entity(payload: SplitRequest,
                              current_user: dict = Depends(get_current_admin_user)) -> dict[str, str]:
     main_id = _tenant(current_user)
     document = await get_db().knowledge_documents.find_one({
-        "_id": payload.documentId, "main_id": main_id, "deleted_at": None,
-        "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
+        "$and": [{"_id": payload.documentId, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+                 {"deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}],
     }, {"_id": 1})
     if not document:
         raise HTTPException(status_code=404, detail="Source document not found")

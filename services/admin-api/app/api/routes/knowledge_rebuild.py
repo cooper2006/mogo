@@ -27,10 +27,10 @@ async def rebuild_knowledge_batch(
     payload: RebuildBatchRequest,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    main_id = str(current_user.get("main_id") or "default")
+    main_id = str(current_user.get("tenant_id") or current_user.get("main_id") or "default")
     db = get_db()
     query: dict[str, Any] = {
-        "main_id": main_id, "knowledge_base_id": payload.knowledgeBaseId,
+        "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "knowledge_base_id": payload.knowledgeBaseId,
         "deleted_at": None, "storage_key": {"$ne": ""},
     }
     if payload.afterId:
@@ -55,7 +55,7 @@ async def rebuild_knowledge_batch(
             failed.append(document_id)
             continue
         result = await db.knowledge_documents.update_one(
-            {"_id": document_id, "main_id": main_id, "deleted_at": None},
+            {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None},
             {"$set": {
                 "parse_job_id": job_id, "pending_generation_id": generation_id,
                 "parse_status": "queued", "chunk_status": "queued",

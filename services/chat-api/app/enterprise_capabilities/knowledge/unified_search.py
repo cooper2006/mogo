@@ -75,7 +75,7 @@ def evidence_bundle(query, items, language):
 async def unified_search(arguments, context):
     query = str(arguments.get('query') or '').strip()
     language = str(context.turn_context.get('language') or 'zh')
-    config = (await get_db().knowledge_document_settings.find_one({'main_id': context.tenant_id, 'kind': 'knowledge'}) or {}).get('config') or {}
+    config = (await get_db().knowledge_document_settings.find_one({'$or': [{'tenant_id': context.tenant_id}, {'main_id': context.tenant_id}], 'kind': 'knowledge'}) or {}).get('config') or {}
     retrieval = config.get('retrieval') or {}
     directories = [str(item) for item in context.turn_context.get('knowledge_base_ids', []) if str(item)]
     resolver = SourceResolver(context.tenant_id, context.user_id, directories, await selected_documents(context))

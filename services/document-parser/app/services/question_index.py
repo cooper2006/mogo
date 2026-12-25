@@ -59,8 +59,11 @@ def resolve_question_hits(hits: list[dict[str, Any]], *, main_id: str) -> list[d
     if not references:
         return []
     rows = get_db()["knowledge_document_chunks"].find({
-        "main_id": main_id, "chunk_stage": "rag",
-        "$or": [{"document_id": document_id, "chunk_id": chunk_id} for document_id, chunk_id in references],
+        "$and": [
+            {"$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+            {"chunk_stage": "rag",
+             "$or": [{"document_id": document_id, "chunk_id": chunk_id} for document_id, chunk_id in references]},
+        ],
     })
     chunks = {(str(row["document_id"]), str(row["chunk_id"])): row for row in rows}
     output = []

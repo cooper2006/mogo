@@ -10,7 +10,7 @@ from app.core.db import get_db
 def expand_parent_context(items: list[dict[str, Any]], *, main_id: str, max_chars: int = 7000, total_chars: int = 24000) -> list[dict[str, Any]]:
     child_ids = [str(item.get("chunkId") or "") for item in items]
     child_rows = get_db()["knowledge_document_chunks"].find({
-        "main_id": main_id, "chunk_stage": "rag", "chunk_id": {"$in": child_ids},
+        "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "chunk_stage": "rag", "chunk_id": {"$in": child_ids},
     }, {"document_id": 1, "chunk_id": 1, "parent_chunk_id": 1})
     child_parents = {
         (str(row.get("document_id") or ""), str(row.get("chunk_id") or "")):
@@ -30,7 +30,7 @@ def expand_parent_context(items: list[dict[str, Any]], *, main_id: str, max_char
     if not clauses:
         return items
     rows = get_db()["knowledge_document_chunks"].find({
-        "main_id": main_id, "chunk_stage": "parent", "$or": clauses,
+        "chunk_stage": "parent", "$and": [{"$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$or": clauses}],
     })
     parents = {
         (str(row.get("document_id") or ""), str(row.get("chunk_id") or "")): row

@@ -91,7 +91,7 @@ def _compose_page(main_id: str, model_id: str, candidate: dict[str, Any], chunks
 
 def generate_wiki(main_id: str, document_id: str, generation_id: str, config: dict[str, Any]) -> int:
     db = get_db()
-    document = db["knowledge_documents"].find_one({"_id": document_id, "main_id": main_id, "deleted_at": None, "active_generation_id": generation_filter(generation_id)})
+    document = db["knowledge_documents"].find_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None, "active_generation_id": generation_filter(generation_id)})
     if not document or document.get("scope") == "personal":
         raise ValueError("Active organization document not found")
     wiki = dict(config.get("wiki") or {})
@@ -170,22 +170,22 @@ def generate_wiki(main_id: str, document_id: str, generation_id: str, config: di
     pages.append({"id": summary_id, "kind": "summary", "title": title, "aliases": [], "links": [page["id"] for page in pages], "source": {"documentId": document_id, "generationId": generation_id, "documentTitle": title, "title": title, "aliases": [], "chunkIds": [str(chunk.get("chunk_id") or "") for chunk in chunks], "description": summary[:500], "details": summary}})
     for page in pages:
         page["source"]["links"] = page["links"]
-    active = db["knowledge_documents"].find_one({"_id": document_id, "main_id": main_id, "deleted_at": None})
+    active = db["knowledge_documents"].find_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None})
     if not active or str(active.get("active_generation_id") or "") != generation_id:
         raise ValueError("Document generation changed during Wiki extraction")
-    effective = db["knowledge_document_settings"].find_one({"main_id": main_id, "kind": "knowledge"}) or {}
+    effective = db["knowledge_document_settings"].find_one({"$or": [{"tenant_id": main_id}, {"main_id": main_id}], "kind": "knowledge"}) or {}
     if not (effective.get("config") or {}).get("wiki", {}).get("enabled"):
         raise ValueError("Wiki was disabled during extraction")
     report_progress(main_id, document_id, generation_id, "publishing", 90)
     reconcile_document(main_id, document_id, generation_id, pages)
     report_progress(main_id, document_id, generation_id, "organizing", 95)
     plan_tree(main_id, model_id, [page["id"] for page in pages if page["kind"] in {"entity", "concept"}], language, strict=True)
-    final_document = db["knowledge_documents"].find_one({"_id": document_id, "main_id": main_id, "deleted_at": None})
+    final_document = db["knowledge_documents"].find_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None})
     if not final_document or str(final_document.get("active_generation_id") or "") != generation_id:
         remove_document(main_id, document_id)
         raise ValueError("Document changed during Wiki publication")
     db["knowledge_documents"].update_one(
-        {"_id": document_id, "main_id": main_id, "active_generation_id": generation_filter(generation_id), "deleted_at": None},
+        {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "active_generation_id": generation_filter(generation_id), "deleted_at": None},
         {"$set": {"wiki_status": "ready", "wiki_generation_id": generation_id,
                   "wiki_stage": "ready", "wiki_progress": 100,
                   "wiki_updated_at": datetime.now(timezone.utc), "wiki_error": ""}},

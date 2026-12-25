@@ -23,7 +23,7 @@ router = APIRouter()
 
 
 def _tenant(user: dict[str, Any]) -> str:
-    return str(user.get("main_id") or "default")
+    return str(user.get("tenant_id") or user.get("main_id") or "default")
 
 
 def _view(page: dict[str, Any]) -> dict[str, Any]:
@@ -75,12 +75,12 @@ async def list_pages(
         selector["kind"] = kind
     if directoryId:
         db = get_db()
-        directory = await db.knowledge_directories.find_one({"_id": directoryId, "main_id": _tenant(current_user), "deleted_at": None})
+        directory = await db.knowledge_directories.find_one({"_id": directoryId, "$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}], "deleted_at": None})
         if not directory:
             raise HTTPException(status_code=404, detail="Knowledge directory not found")
-        descendants = await db.knowledge_directories.find({"main_id": _tenant(current_user), "path_ids": directoryId, "deleted_at": None}, {"_id": 1}).to_list(length=5000)
+        descendants = await db.knowledge_directories.find({"$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}], "path_ids": directoryId, "deleted_at": None}, {"_id": 1}).to_list(length=5000)
         directory_ids = [directoryId, *(str(item["_id"]) for item in descendants)]
-        document_ids = [str(item["_id"]) async for item in db.knowledge_documents.find({"main_id": _tenant(current_user), "knowledge_base_id": {"$in": directory_ids}, "deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}, {"_id": 1})]
+        document_ids = [str(item["_id"]) async for item in db.knowledge_documents.find({"$and": [{"$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}]}, {"knowledge_base_id": {"$in": directory_ids}, "deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}]}, {"_id": 1})]
         selector["sources.documentId"] = {"$in": document_ids}
     if query.strip():
         term = re.compile(re.escape(query.strip()[:100]), re.I)
@@ -98,7 +98,7 @@ async def list_pages(
 
 @router.get("/documents")
 async def list_backfill_documents(current_user: dict = Depends(get_current_admin_user)) -> list[dict[str, Any]]:
-    selector = {"main_id": _tenant(current_user), "status": "indexed", "deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}
+    selector = {"$and": [{"$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}]}, {"status": "indexed", "deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}]}
     cursor = get_db().knowledge_documents.find(selector, {"_id": 1, "name": 1, "wiki_status": 1, "wiki_stage": 1, "wiki_progress": 1, "wiki_error": 1, "wiki_page_count": 1, "wiki_updated_at": 1, "wiki_generation_id": 1, "active_generation_id": 1}).sort("updated_at", -1)
     return [{"id": str(doc["_id"]), "name": doc.get("name", ""), "status": doc.get("wiki_status", "not_started"),
              "stage": doc.get("wiki_stage", ""), "progress": int(doc.get("wiki_progress") or 0),
@@ -131,7 +131,7 @@ async def backfill(payload: BackfillRequest, current_user: dict = Depends(get_cu
         raise HTTPException(status_code=409, detail="Enable Wiki before backfill")
     jobs = []
     for document_id in dict.fromkeys(payload.documentIds):
-        document = await get_db().knowledge_documents.find_one({"_id": document_id, "main_id": main_id, "status": "indexed", "deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]})
+        document = await get_db().knowledge_documents.find_one({"$and": [{"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"status": "indexed", "deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}]})
         if not document:
             continue
         try:
@@ -164,7 +164,7 @@ async def get_page(page_id: str, current_user: dict = Depends(get_current_admin_
         name_counts[key] = name_counts.get(key, 0) + 1
     self_names = {str(name).strip().casefold() for name in [page.get("title", ""), *(page.get("aliases") or [])] if str(name).strip()}
     source_ids = [str(source.get("documentId") or "") for source in page.get("sources", []) if source.get("documentId")]
-    source_cursor = db.knowledge_documents.find({"_id": {"$in": source_ids}, "main_id": _tenant(current_user)}, {"_id": 1, "name": 1})
+    source_cursor = db.knowledge_documents.find({"_id": {"$in": source_ids}, "$or": [{"tenant_id": _tenant(current_user)}, {"main_id": _tenant(current_user)}]}, {"_id": 1, "name": 1})
     source_names = {str(doc["_id"]): doc.get("name") or "" async for doc in source_cursor}
     counts = await usage_counts(_tenant(current_user), 'wiki', [page_id])
     return {**_view(page), "usage": counts.get(page_id, {"questionCount": 0, "viewCount": 0}), "linkTitles": {str(item["_id"]): item.get("title", "") for item in related},

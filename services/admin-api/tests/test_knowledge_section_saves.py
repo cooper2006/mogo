@@ -16,7 +16,7 @@ def test_settings_are_independent(monkeypatch, order):
     monkeypatch.setattr(api, "find_instance_by_id", AsyncMock(return_value={"status": "active", "capabilities": ["chat"]}))
 
     async def update(query, change, upsert):
-        assert query == {"main_id": "tenant", "kind": "knowledge"}
+        assert query == {"tenant_id": "tenant", "kind": "knowledge"}
         for key, value in change["$set"].items():
             assert key != "config"
             target = doc
@@ -26,7 +26,7 @@ def test_settings_are_independent(monkeypatch, order):
             target[field] = value
 
     collection.update_one.side_effect = update
-    user = {"main_id": "tenant"}
+    user = {"tenant_id": "tenant"}
     for key in order:
         value = ({"wikiEnabled": True, "graphEnabled": True} if key == "retrieval"
                  else {"enabled": True, "modelInstanceId": key, "autoGenerate": False})

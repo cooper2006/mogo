@@ -24,15 +24,15 @@ class Cursor:
 
 class Collection:
     def find(self, selector, _projection):
-        assert selector["main_id"] == "tenant"
-        assert selector["status"] == "indexed"
+        assert selector["$and"][0]["$or"] == [{"tenant_id": "tenant"}, {"main_id": "tenant"}]
+        assert selector["$and"][1]["status"] == "indexed"
         return Cursor()
 
 
 def test_document_status_returns_progress_and_stage(monkeypatch):
     db = type("Database", (), {"knowledge_documents": Collection()})()
     monkeypatch.setattr(knowledge_wiki, "get_db", lambda: db)
-    items = asyncio.run(knowledge_wiki.list_backfill_documents({"main_id": "tenant"}))
+    items = asyncio.run(knowledge_wiki.list_backfill_documents({"tenant_id": "tenant"}))
     assert len(items) == 1
     assert items[0]["stage"] == "writing"
     assert items[0]["progress"] == 72

@@ -12,9 +12,12 @@ async def search_graph(*, query: str, resolver: SourceResolver) -> dict:
     document_ids = resolver.document_ids
     if document_ids is None and resolver.directories:
         document_ids = {str(doc['_id']) async for doc in get_db().knowledge_documents.find({
-            'main_id': resolver.tenant_id, 'deleted_at': None,
-            'knowledge_base_id': {'$in': resolver.directories},
-            '$or': [{'scope': 'organization'}, {'scope': {'$exists': False}}],
+            '$and': [
+                {'$or': [{'tenant_id': resolver.tenant_id}, {'main_id': resolver.tenant_id}]},
+                {'deleted_at': None,
+                 'knowledge_base_id': {'$in': resolver.directories},
+                 '$or': [{'scope': 'organization'}, {'scope': {'$exists': False}}]},
+            ],
         }, {'_id': 1})}
     async with httpx.AsyncClient(timeout=15) as transport:
         response = await transport.post(f'{client.base_url}/api/retrieval/graph',

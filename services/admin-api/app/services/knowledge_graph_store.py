@@ -57,8 +57,8 @@ async def _live_documents(main_id: str, document_ids: set[str]) -> dict[str, dic
     if not document_ids:
         return {}
     cursor = get_db().knowledge_documents.find({
-        "main_id": main_id, "_id": {"$in": list(document_ids)}, "deleted_at": None,
-        "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
+        "$and": [{"_id": {"$in": list(document_ids)}, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+                 {"deleted_at": None, "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]}],
     })
     from app.product.knowledge_projection import documents
     rows = await documents(main_id, [doc async for doc in cursor])
@@ -80,7 +80,7 @@ async def read_graph(main_id: str, *, center: str = "", limit: int = 100,
     chunk_texts = {}
     if chunk_ids:
         cursor = get_db().knowledge_document_chunks.find({
-            "main_id": main_id, "chunk_id": {"$in": list(chunk_ids)}, "deleted_at": None,
+            "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "chunk_id": {"$in": list(chunk_ids)}, "deleted_at": None,
         }, {"document_id": 1, "generation_id": 1, "chunk_id": 1, "text": 1})
         async for row in cursor:
             identity = (str(row.get('document_id') or ''), str(row.get('generation_id') or ''), str(row.get('chunk_id') or ''))

@@ -14,7 +14,7 @@ from app.workers.celery_app import celery_app
 
 def _status(main_id: str, document_id: str, active_generation_id: str, **fields) -> None:
     get_db().knowledge_documents.update_one(
-        {"_id": document_id, "main_id": main_id, "active_generation_id": generation_filter(active_generation_id), "deleted_at": None},
+        {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "active_generation_id": generation_filter(active_generation_id), "deleted_at": None},
         {"$set": {**{f"graph_{key}": value for key, value in fields.items()}, "graph_updated_at": datetime.now(timezone.utc)}},
     )
 
@@ -22,12 +22,12 @@ def _status(main_id: str, document_id: str, active_generation_id: str, **fields)
 @celery_app.task(name="graph.generate", bind=True, max_retries=2)
 def graph_generation_task(self, main_id: str, document_id: str, generation_id: str, config: dict) -> None:
     db = get_db()
-    selector = {"_id": document_id, "main_id": main_id, "active_generation_id": generation_filter(generation_id),
+    selector = {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "active_generation_id": generation_filter(generation_id),
                 "deleted_at": None, "status": "indexed"}
     document = db.knowledge_documents.find_one(selector)
     if not document or document.get("scope") == "personal":
         return
-    effective = db.knowledge_document_settings.find_one({"main_id": main_id, "kind": "knowledge"}) or {}
+    effective = db.knowledge_document_settings.find_one({"$or": [{"tenant_id": main_id}, {"main_id": main_id}], "kind": "knowledge"}) or {}
     if not (effective.get("config") or {}).get("graph", {}).get("enabled"):
         _status(main_id, document_id, generation_id, status="failed", stage="failed", error="Graph was disabled")
         return
@@ -74,14 +74,14 @@ def graph_remove_task(self, main_id: str, document_id: str) -> None:
         with graph_driver() as driver:
             remove_document(driver, main_id, document_id)
         get_db().knowledge_documents.update_one(
-            {"_id": document_id, "main_id": main_id},
+            {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
             {"$set": {"graph_cleanup_status": "succeeded", "graph_cleanup_error": ""}},
         )
     except Exception as exc:
         if self.request.retries < self.max_retries:
             raise self.retry(exc=exc, countdown=30 * (self.request.retries + 1))
         get_db().knowledge_documents.update_one(
-            {"_id": document_id, "main_id": main_id},
+            {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
             {"$set": {"graph_cleanup_status": "failed", "graph_cleanup_error": str(exc)[:1200]}},
         )
         raise

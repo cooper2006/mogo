@@ -12,10 +12,11 @@ async def list_candidates(main_id: str, *, query: str, directory_id: str,
                           page: int, page_size: int) -> dict[str, Any]:
     db = get_db()
     selector: dict[str, Any] = {
-        "main_id": main_id,
-        "status": "indexed",
-        "deleted_at": None,
-        "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
+        "$and": [
+            {"$or": [{"tenant_id": main_id}, {"main_id": main_id}]},
+            {"status": "indexed", "deleted_at": None,
+             "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}]},
+        ],
     }
     if query.strip():
         selector["name"] = re.compile(re.escape(query.strip()[:100]), re.I)
@@ -23,12 +24,12 @@ async def list_candidates(main_id: str, *, query: str, directory_id: str,
         selector["knowledge_base_id"] = {"$in": [None, ""]}
     elif directory_id:
         directory = await db.knowledge_directories.find_one({
-            "_id": directory_id, "main_id": main_id, "deleted_at": None,
+            "_id": directory_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None,
         }, {"_id": 1})
         if not directory:
             raise HTTPException(status_code=404, detail="Knowledge directory not found")
         descendant_ids = [str(item["_id"]) async for item in db.knowledge_directories.find({
-            "main_id": main_id, "path_ids": directory_id, "deleted_at": None,
+            "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "path_ids": directory_id, "deleted_at": None,
         }, {"_id": 1})]
         selector["knowledge_base_id"] = {"$in": [directory_id, *descendant_ids]}
 

@@ -14,28 +14,28 @@ from app.workers.celery_app import celery_app
 @celery_app.task(name="wiki.generate", bind=True, max_retries=2)
 def wiki_generation_task(self, main_id: str, document_id: str, generation_id: str, config: dict) -> None:
     db = get_db()
-    document = db["knowledge_documents"].find_one({"_id": document_id, "main_id": main_id, "deleted_at": None})
+    document = db["knowledge_documents"].find_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None})
     if not document or document.get("scope") == "personal" or str(document.get("active_generation_id") or "") != generation_id:
         return
-    effective = db["knowledge_document_settings"].find_one({"main_id": main_id, "kind": "knowledge"}) or {}
+    effective = db["knowledge_document_settings"].find_one({"$or": [{"tenant_id": main_id}, {"main_id": main_id}], "kind": "knowledge"}) or {}
     if not (effective.get("config") or {}).get("wiki", {}).get("enabled"):
         return
-    db["knowledge_documents"].update_one({"_id": document_id, "main_id": main_id}, {"$set": {"wiki_status": "running", "wiki_stage": "reading", "wiki_progress": 3, "wiki_error": "", "wiki_updated_at": datetime.now(timezone.utc)}})
+    db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_status": "running", "wiki_stage": "reading", "wiki_progress": 3, "wiki_error": "", "wiki_updated_at": datetime.now(timezone.utc)}})
     try:
         count = generate_wiki(main_id, document_id, generation_id, config)
-        db["knowledge_documents"].update_one({"_id": document_id, "main_id": main_id}, {"$set": {"wiki_page_count": count}})
+        db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_page_count": count}})
     except Exception as exc:
         if self.request.retries < self.max_retries and retryable_generation_error(exc):
-            db["knowledge_documents"].update_one({"_id": document_id, "main_id": main_id}, {"$set": {"wiki_status": "queued", "wiki_stage": "retrying", "wiki_progress": 0, "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
+            db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_status": "queued", "wiki_stage": "retrying", "wiki_progress": 0, "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
             raise self.retry(exc=exc, countdown=30 * (self.request.retries + 1))
-        db["knowledge_documents"].update_one({"_id": document_id, "main_id": main_id}, {"$set": {"wiki_status": "failed", "wiki_stage": "failed", "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
+        db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_status": "failed", "wiki_stage": "failed", "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
         raise
 
 
 @celery_app.task(name="wiki.rebuild_tree", bind=True, max_retries=2)
 def wiki_tree_rebuild_task(self, main_id: str, config: dict) -> None:
     db = get_db()
-    effective = db["knowledge_document_settings"].find_one({"main_id": main_id, "kind": "knowledge"}) or {}
+    effective = db["knowledge_document_settings"].find_one({"$or": [{"tenant_id": main_id}, {"main_id": main_id}], "kind": "knowledge"}) or {}
     if not (effective.get("config") or {}).get("wiki", {}).get("enabled"):
         set_tree_job_status(main_id, self.request.id, "failed", "failed", "Wiki was disabled")
         return

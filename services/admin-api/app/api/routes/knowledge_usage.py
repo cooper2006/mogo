@@ -19,7 +19,7 @@ class ViewEvent(BaseModel):
 @router.post('/{kind}/{target_id}/views')
 async def record_view(kind: Literal['wiki', 'graph'], target_id: str, payload: ViewEvent,
                       user: dict = Depends(get_current_admin_user)) -> dict:
-    main_id = str(user.get('main_id') or 'default')
+    main_id = str(user.get('tenant_id') or user.get('main_id') or 'default')
     if len(target_id) > 128:
         raise HTTPException(status_code=422, detail='Invalid knowledge target')
     if kind == 'wiki':
@@ -42,4 +42,4 @@ async def get_usage(kind: Literal['wiki', 'graph'], ids: str = Query(max_length=
     targets = list(dict.fromkeys(part for part in ids.split(',') if part))
     if len(targets) > 100 or any(len(target) > 128 for target in targets):
         raise HTTPException(status_code=422, detail='Too many knowledge targets')
-    return await usage_counts(str(user.get('main_id') or 'default'), kind, targets)
+    return await usage_counts(str(user.get('tenant_id') or user.get('main_id') or 'default'), kind, targets)

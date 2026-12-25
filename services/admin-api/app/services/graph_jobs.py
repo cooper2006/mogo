@@ -11,7 +11,7 @@ from app.core.db import get_db
 
 def _submit(document: dict[str, Any], config: dict[str, Any]) -> str:
     base = str(settings.document_processing_base_url or "").rstrip("/")
-    payload = {"mainId": str(document.get("main_id") or "default"), "documentId": str(document["_id"]),
+    payload = {"mainId": str(document.get("tenant_id") or document.get("main_id") or "default"), "documentId": str(document["_id"]),
                "generationId": str(document.get("active_generation_id") or ""), "config": config}
     request = urllib.request.Request(
         f"{base}/api/jobs/graph-generate", data=json.dumps(payload).encode(),
@@ -28,7 +28,8 @@ async def enqueue_graph(document: dict[str, Any], config: dict[str, Any], *, aut
         return ""
     if document.get("scope") == "personal" or document.get("deleted_at") is not None or document.get("status") != "indexed":
         return ""
-    selector = {"_id": document["_id"], "main_id": document["main_id"], "deleted_at": None}
+    tenant_value = str(document.get("tenant_id") or document.get("main_id") or "")
+    selector = {"_id": document["_id"], "$or": [{"tenant_id": tenant_value}, {"main_id": tenant_value}], "deleted_at": None}
     current = await get_db().knowledge_documents.find_one(selector, {
         "graph_status": 1, "graph_generation_id": 1, "graph_target_generation_id": 1, "graph_job_id": 1,
     })

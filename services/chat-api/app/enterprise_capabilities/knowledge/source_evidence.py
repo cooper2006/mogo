@@ -37,7 +37,7 @@ class SourceResolver:
         if channel == 'graph' and str(doc.get('graph_generation_id') or '') != generation_id:
             return None
         chunk = await get_db().knowledge_document_chunks.find_one({
-            'main_id': self.tenant_id, 'document_id': document_id, 'chunk_id': chunk_id,
+            '$or': [{'tenant_id': self.tenant_id}, {'main_id': self.tenant_id}], 'document_id': document_id, 'chunk_id': chunk_id,
             'generation_id': {'$in': ['', None]} if not generation_id else generation_id, 'deleted_at': None,
         })
         if not chunk:

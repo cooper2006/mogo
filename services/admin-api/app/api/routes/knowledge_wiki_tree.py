@@ -17,7 +17,7 @@ router = APIRouter()
 
 
 def _tenant(user: dict[str, Any]) -> str:
-    return str(user.get("main_id") or "default")
+    return str(user.get("tenant_id") or user.get("main_id") or "default")
 
 
 def _actor(user: dict[str, Any]) -> str:

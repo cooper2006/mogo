@@ -28,7 +28,7 @@ def generation_filter(generation_id: str) -> Any:
 
 
 def load_chunks(main_id: str, document_id: str, generation_id: str) -> list[dict[str, Any]]:
-    query: dict[str, Any] = {"main_id": main_id, "document_id": document_id, "chunk_stage": "raw", "deleted_at": None}
+    query: dict[str, Any] = {"$or": [{"tenant_id": main_id}, {"main_id": main_id}], "document_id": document_id, "chunk_stage": "raw", "deleted_at": None}
     query["generation_id"] = generation_filter(generation_id)
     chunks = list(get_db()["knowledge_document_chunks"].find(query).sort("ordinal", 1))
     if not chunks:
