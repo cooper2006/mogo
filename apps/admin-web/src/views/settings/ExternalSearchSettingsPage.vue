@@ -1009,7 +1009,7 @@ function defaultKnowledgeSettings(): KnowledgeSettings {
     questionGeneration: {
       enabled: false,
       modelInstanceId: '',
-      questionCount: 0,
+      questionCount: 3,
     },
     context: {
       expandParentChunks: false,
@@ -1154,6 +1154,15 @@ function applyKnowledgeSettings(settings: KnowledgeSettings) {
   Object.assign(knowledgeForm.retrieval.hybrid, settings.retrieval.hybrid);
   Object.assign(knowledgeForm.retrieval.rerank, settings.retrieval.rerank);
   knowledgeForm.retrieval.rerank.provider = 'model_center';
+  if (settings.questionGeneration) {
+    Object.assign(knowledgeForm.questionGeneration, settings.questionGeneration);
+  }
+  if (settings.wiki) {
+    Object.assign(knowledgeForm.wiki, settings.wiki);
+  }
+  if (settings.graph) {
+    Object.assign(knowledgeForm.graph, settings.graph);
+  }
   Object.assign(knowledgeForm.context, settings.context);
   Object.assign(knowledgeForm.citation, settings.citation);
   Object.assign(knowledgeForm.index, settings.index);
