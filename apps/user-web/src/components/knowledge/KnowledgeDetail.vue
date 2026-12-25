@@ -96,7 +96,7 @@ async function loadGrants(){
   try{const items=(await fetchKnowledgeGrants(id)).items;if(props.item?.id===id&&seq===grantsSeq)grants.value=items}catch{message.error(t('knowledge.load_grants_failed'))}finally{if(seq===grantsSeq)grantsLoading.value=false}
 }
 async function shared(){await loadGrants();emit('changed')}
-async function changeReshare(grant:KnowledgeGrant,value:boolean){if(!knowledge.value)return;await updatePersonalKnowledgeGrant(knowledge.value.id,grant.userId,value);grant.canReshare=value;message.success(t('knowledge.permission_updated'))}
+async function changeReshare(grant:KnowledgeGrant,value:boolean){if(!knowledge.value)return;try{await updatePersonalKnowledgeGrant(knowledge.value.id,grant.userId,value);grant.canReshare=value;message.success(t('knowledge.permission_updated'))}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.operation_failed'))}}
 function revoke(grant:KnowledgeGrant,cascade=false){if(!knowledge.value)return;dialog.warning({title:t('knowledge.revoke'),content:t(cascade?'knowledge.revoke_cascade_hint':'knowledge.revoke_single_hint'),positiveText:t('knowledge.revoke'),negativeText:t('knowledge.back'),onPositiveClick:async()=>{await revokePersonalKnowledge(knowledge.value!.id,grant.userId,cascade);message.success(t('knowledge.permission_revoked'));await loadGrants();emit('changed')}})}
 function retryFromStatus(){
   if(!canRetry.value||!knowledge.value)return

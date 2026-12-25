@@ -13,7 +13,7 @@ from pymongo.errors import OperationFailure
 
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.core.tenant import DEFAULT_MAIN_ID, resolve_main_id
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 from .models import (
     BOT_CONVERSATION_COLLECTION,
     BOT_LEASE_COLLECTION,
@@ -106,20 +106,20 @@ async def resolve_effective_main_id(requested_main_id: str = "", connector_id: s
     if connector_id:
         conn = await db[CONNECTOR_COLLECTION].find_one({"_id": connector_id}, {"main_id": 1})
         if conn and conn.get("main_id"):
-            return resolve_main_id(conn["main_id"])
+            return resolve_tenant_id(conn["main_id"])
     cleaned = str(requested_main_id or "").strip()
-    if cleaned and cleaned != DEFAULT_MAIN_ID:
-        return resolve_main_id(cleaned)
+    if cleaned and cleaned != DEFAULT_TENANT_ID:
+        return resolve_tenant_id(cleaned)
     rows = await db[CONNECTOR_COLLECTION].distinct("main_id", {"enabled": True})
-    valid = [resolve_main_id(item) for item in rows if item and resolve_main_id(item) != DEFAULT_MAIN_ID]
+    valid = [resolve_tenant_id(item) for item in rows if item and resolve_tenant_id(item) != DEFAULT_TENANT_ID]
     if len(valid) == 1:
         return valid[0]
     orgs = await db["organizations"].find(
-        {"main_id": {"$nin": ["", DEFAULT_MAIN_ID]}, "space_type": {"$ne": "personal"}},
+        {"main_id": {"$nin": ["", DEFAULT_TENANT_ID]}, "space_type": {"$ne": "personal"}},
         {"main_id": 1},
     ).limit(2).to_list(length=2)
     if len(orgs) == 1:
-        return resolve_main_id(orgs[0].get("main_id"))
+        return resolve_tenant_id(orgs[0].get("main_id"))
     return cleaned
 
 

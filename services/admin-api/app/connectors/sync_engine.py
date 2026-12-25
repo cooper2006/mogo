@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -31,6 +32,13 @@ _SYNC_LOCKS: dict[str, asyncio.Lock] = {}
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+_SECRET_QUERY_RE = re.compile(r"([?&](?:access_token|token|app_secret|client_secret)=)[^&\s'\"]+", re.IGNORECASE)
+
+
+def redact_secrets(message: str) -> str:
+    return _SECRET_QUERY_RE.sub(r"\1***", message)
 
 
 def _lock_for(connector_id: str) -> asyncio.Lock:
@@ -65,13 +73,13 @@ def _topological_departments(items: list[ExternalDepartmentRecord]) -> list[Exte
     return ordered
 
 
-async def _load_org_name(main_id: str) -> str:
-    org = await get_db()["organizations"].find_one({"main_id": main_id}, {"org_name": 1})
-    return str((org or {}).get("org_name") or main_id)
+async def _load_org_name(tenant_id: str) -> str:
+    org = await get_db()["organizations"].find_one({"tenant_id": tenant_id}, {"org_name": 1})
+    return str((org or {}).get("org_name") or tenant_id)
 
 
 async def run_directory_sync(
-    main_id: str,
+    tenant_id: str,
     connector_id: str,
     *,
     trigger: str = "manual",
@@ -83,7 +91,7 @@ async def run_directory_sync(
 
     async with lock:
         db = get_db()
-        connector = await get_connector(main_id, connector_id)
+        connector = await get_connector(tenant_id, connector_id)
         if connector is None:
             raise LookupError("Connector not found")
 
@@ -92,8 +100,8 @@ async def run_directory_sync(
         secrets = decrypt_connector_secrets(connector)
         config = dict(connector.get("config") or {})
         dir_cfg = dict(connector.get("directory") or {})
-        policy = await get_identity_policy(main_id)
-        org_name = await _load_org_name(main_id)
+        policy = await get_identity_policy(tenant_id)
+        org_name = await _load_org_name(tenant_id)
 
         run_id = f"sync_{uuid.uuid4().hex[:16]}"
         started_at = utcnow()
@@ -109,7 +117,7 @@ async def run_directory_sync(
             "errors": [],
         }
         await db[CONNECTOR_COLLECTION].update_one(
-            {"_id": connector_id, "main_id": main_id},
+            {"_id": connector_id, "tenant_id": tenant_id},
             {"$set": {"directory.last_sync_status": "running", "directory.last_sync_error": ""}},
         )
 
@@ -117,8 +125,8 @@ async def run_directory_sync(
             snapshot = await adapter.fetch_directory(config, secrets, dir_cfg)
             stats["warnings"] = list(snapshot.warnings[:20])
 
-            await ensure_root_department(main_id)
-            root_doc = await db[DEPARTMENT_COLLECTION].find_one({"main_id": main_id, "code": "root"})
+            await ensure_root_department(tenant_id)
+            root_doc = await db[DEPARTMENT_COLLECTION].find_one({"tenant_id": tenant_id, "code": "root"})
             if not root_doc:
                 raise RuntimeError("Root department initialization failed")
             root_id = str(root_doc["_id"])
@@ -137,14 +145,14 @@ async def run_directory_sync(
                 path_names = [*parent_info["path_names"], parent_info["name"]]
                 now = utcnow()
                 existing_dept = await db[DEPARTMENT_COLLECTION].find_one(
-                    {"main_id": main_id, "connector_id": connector_id, "source_dept_id": dept.external_id}
+                    {"tenant_id": tenant_id, "connector_id": connector_id, "source_dept_id": dept.external_id}
                 )
                 status_val = "active" if dept.active else "disabled"
                 if existing_dept is None:
                     code_suffix = connector_id[-6:] if len(connector_id) >= 6 else connector_id
                     code = f"{provider}_{code_suffix}_{dept.external_id}"[:64]
                     doc = {
-                        "main_id": main_id,
+                        "tenant_id": tenant_id,
                         "name": dept.name.strip() or dept.external_id,
                         "code": code,
                         "parent_id": parent_id,
@@ -186,7 +194,7 @@ async def run_directory_sync(
                 }
 
             role_ids, primary_role_id = await resolve_assignable_roles(
-                main_id,
+                tenant_id,
                 list(dir_cfg.get("default_role_ids") or []),
                 str(dir_cfg.get("primary_role_id") or ""),
             )
@@ -196,6 +204,7 @@ async def run_directory_sync(
             ext_user_to_movo: dict[str, str] = {}
             dept_leaders: dict[str, list[str]] = {}
             active_seen_provider_ids: set[str] = set()
+            failed_provider_ids: set[str] = set()
 
             for record in snapshot.users:
                 mapped_depts = [
@@ -209,7 +218,7 @@ async def run_directory_sync(
                 primary_dept = ext_to_dept[primary_ext]["id"] if primary_ext in ext_to_dept else mapped_depts[0]
                 try:
                     movo_uid, outcome = await upsert_external_user(
-                        main_id=main_id,
+                        tenant_id=tenant_id,
                         org_name=org_name,
                         connector_id=connector_id,
                         connector_name=str(connector.get("name") or provider),
@@ -223,7 +232,8 @@ async def run_directory_sync(
                         auto_link_on_match=auto_link,
                     )
                 except Exception as exc:
-                    stats["errors"].append(f"{record.name or record.provider_user_id}: {exc}")
+                    stats["errors"].append(redact_secrets(f"{record.name or record.provider_user_id}: {exc}"))
+                    failed_provider_ids.add(record.provider_user_id)
                     continue
 
                 if record.active and movo_uid:
@@ -254,26 +264,26 @@ async def run_directory_sync(
                     mapped_dept = ext_to_dept.get(dept.external_id)
                     if mapped_dept and mapped_dept["id"] != root_id:
                         await db[DEPARTMENT_COLLECTION].update_one(
-                            {"main_id": main_id, "connector_id": connector_id, "source_dept_id": dept.external_id},
+                            {"tenant_id": tenant_id, "connector_id": connector_id, "source_dept_id": dept.external_id},
                             {"$set": {"leader_user_ids": unique_leaders, "updated_at": utcnow()}},
                         )
 
             if bool(dir_cfg.get("deactivate_missing_users", True)) and snapshot.full_scope:
                 bound_rows = await db[USER_IDENTITY_COLLECTION].find(
-                    {"main_id": main_id, "connector_id": connector_id, "bind_status": "bound"}
+                    {"tenant_id": tenant_id, "connector_id": connector_id, "bind_status": "bound"}
                 ).to_list(length=20000)
                 for row in bound_rows:
                     p_uid = str(row.get("provider_user_id") or "")
                     u_id = str(row.get("user_id") or "")
-                    if p_uid and p_uid not in active_seen_provider_ids:
-                        revoked = await deactivate_user_binding(main_id, connector_id, provider, u_id, p_uid)
+                    if p_uid and p_uid not in active_seen_provider_ids and p_uid not in failed_provider_ids:
+                        revoked = await deactivate_user_binding(tenant_id, connector_id, provider, u_id, p_uid)
                         stats["usersDeactivated"] += 1
                         stats["sessionsRevoked"] += revoked
 
             finished_at = utcnow()
             status_label = "completed_with_errors" if stats["errors"] else "succeeded"
             await db[CONNECTOR_COLLECTION].update_one(
-                {"_id": connector_id, "main_id": main_id},
+                {"_id": connector_id, "tenant_id": tenant_id},
                 {
                     "$set": {
                         "directory.last_sync_at": finished_at,
@@ -286,7 +296,7 @@ async def run_directory_sync(
             )
             run_doc = {
                 "_id": run_id,
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "connector_id": connector_id,
                 "provider": provider,
                 "trigger": trigger,
@@ -300,9 +310,9 @@ async def run_directory_sync(
             return run_doc
         except Exception as exc:
             finished_at = utcnow()
-            error_msg = str(exc)[:500]
+            error_msg = redact_secrets(str(exc))[:500]
             await db[CONNECTOR_COLLECTION].update_one(
-                {"_id": connector_id, "main_id": main_id},
+                {"_id": connector_id, "tenant_id": tenant_id},
                 {
                     "$set": {
                         "directory.last_sync_at": finished_at,
@@ -314,7 +324,7 @@ async def run_directory_sync(
             await db[SYNC_RUN_COLLECTION].insert_one(
                 {
                     "_id": run_id,
-                    "main_id": main_id,
+                    "tenant_id": tenant_id,
                     "connector_id": connector_id,
                     "provider": provider,
                     "trigger": trigger,

@@ -167,6 +167,7 @@ async def read_graph(main_id: str, *, center: str = "", limit: int = 100,
         node["sources"] = [{"documentId": document_id, "documentTitle": documents[document_id].get("name") or ""}
                            for document_id in sorted(sources[node["id"]])]
     await enrich_usage(main_id, 'graph', selected, db=get_db())
-    visible_edges = [edge for edge in edges.values() if edge["source"] in selected_ids and edge["target"] in selected_ids]
+    visible_edges = [edge for edge in edges.values()
+                     if not edge["hidden"] and edge["source"] in selected_ids and edge["target"] in selected_ids]
     return {"nodes": selected, "edges": visible_edges[:500], "total": candidate_total,
             "truncated": len(selected) < candidate_total or len(visible_edges) > 500}

@@ -11,7 +11,7 @@ from fastapi import Request
 from app.api.endpoints.auth import _create_session, _ensure_root_department
 from app.core.db import get_db
 from app.core.product_edition import member_limit
-from app.core.tenant import DEFAULT_MAIN_ID, resolve_main_id
+from app.core.tenant import DEFAULT_TENANT_ID, resolve_tenant_id
 from app.product.extensions import get_product_extension
 from app.services.end_user_tenant_access import load_tenant_candidates
 from .models import (
@@ -164,8 +164,8 @@ async def resolve_or_provision_user(
     principal: ExternalPrincipal,
 ) -> dict[str, Any]:
     db = get_db()
-    main_id = resolve_main_id(connector.get("main_id"))
-    if not main_id or main_id == DEFAULT_MAIN_ID:
+    main_id = resolve_tenant_id(connector.get("main_id"))
+    if not main_id or main_id == DEFAULT_TENANT_ID:
         raise IdentityResolutionError("sso_invalid_tenant")
     connector_id = str(connector["_id"])
     provider = str(connector.get("provider") or principal.provider)
@@ -355,7 +355,7 @@ async def mint_sso_session(
 ) -> dict[str, Any]:
     db = get_db()
     user_doc = await resolve_or_provision_user(connector, principal)
-    main_id = resolve_main_id(user_doc.get("main_id"))
+    main_id = resolve_tenant_id(user_doc.get("main_id"))
 
     login_policy = get_product_extension().login_access_policy
     if login_policy is not None and request is not None:

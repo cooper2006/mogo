@@ -41,12 +41,20 @@ class _Collection:
     def __init__(self, rows):
         self.rows = rows
 
+    def _matches(self, row, query):
+        for key, value in query.items():
+            if key == "$or":
+                if not any(self._matches(row, clause) for clause in value):
+                    return False
+            elif isinstance(value, dict) and "$in" in value:
+                if row.get(key) not in value["$in"]:
+                    return False
+            elif row.get(key) != value:
+                return False
+        return True
+
     def _matching(self, query):
-        return [row for row in self.rows if all(
-            any(all(row.get(field) == expected for field, expected in clause.items()) for clause in value)
-            if key == "$or" else row.get(key) == value
-            for key, value in query.items()
-        )]
+        return [row for row in self.rows if self._matches(row, query)]
 
     async def find_one(self, query):
         return next(iter(self._matching(query)), None)

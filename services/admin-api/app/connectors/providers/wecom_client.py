@@ -158,7 +158,7 @@ class WeComAdminClient:
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.get(f"{WECOM_API_BASE}{path}", params=merged_params)
             if resp.status_code >= 500:
-                resp.raise_for_status()
+                raise RuntimeError(f"WeCom API HTTP {resp.status_code} on {path}")
             payload = resp.json()
         errcode = int(payload.get("errcode", -1))
         if errcode in (40014, 42001, 41001):
@@ -170,6 +170,8 @@ class WeComAdminClient:
             merged_params["access_token"] = token
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.get(f"{WECOM_API_BASE}{path}", params=merged_params)
+                if resp.status_code >= 500:
+                    raise RuntimeError(f"WeCom API HTTP {resp.status_code} on {path}")
                 payload = resp.json()
             errcode = int(payload.get("errcode", -1))
         if errcode != 0:

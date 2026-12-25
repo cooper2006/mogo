@@ -9,7 +9,7 @@ from urllib.parse import quote, urlparse
 
 from app.core.db import get_db
 from app.core.quota_policy import QuotaExceededError, assert_quota_available
-from app.core.tenant import resolve_main_id
+from app.core.tenant import resolve_tenant_id
 from ..feishu.bot_handler import FeishuBotHandler
 from ..identity_broker import IdentityResolutionError, resolve_or_provision_user
 from ..locales import bot_text, detect_text_lang
@@ -66,7 +66,7 @@ class WeComBotHandler:
     def __init__(self, connector: dict[str, Any], client: WeComRuntimeClient) -> None:
         self.connector = connector
         self.connector_id = str(connector["_id"])
-        self.main_id = resolve_main_id(connector.get("main_id"))
+        self.main_id = resolve_tenant_id(connector.get("main_id"))
         self.client = client
 
     def _deep_link(self, portal_base: str, session_id: str) -> str:

@@ -29,6 +29,17 @@ def merge_entities(main_id: str, source_id: str, target_id: str) -> tuple[str, s
             documents = [row["document"] for row in tx.run(
                 "MATCH (m:KgMention {tenant:$tenant})-[:MENTIONS]->(source:KgEntity {tenant:$tenant, id:$source}) "
                 "RETURN DISTINCT m.document AS document", tenant=main_id, source=source_id)]
+            # Capture only facts that this merge will turn into self-loops, so
+            # cleanup never deletes unrelated tenant facts that were already loops.
+            self_loop_ids = [row["id"] for row in tx.run(
+                "MATCH (f:KgFact {tenant:$tenant})-[:SUBJECT]->(source:KgEntity {tenant:$tenant, id:$source}), "
+                "(f)-[:OBJECT]->(target:KgEntity {tenant:$tenant, id:$target}) "
+                "RETURN DISTINCT f.id AS id "
+                "UNION "
+                "MATCH (f:KgFact {tenant:$tenant})-[:OBJECT]->(source:KgEntity {tenant:$tenant, id:$source}), "
+                "(f)-[:SUBJECT]->(target:KgEntity {tenant:$tenant, id:$target}) "
+                "RETURN DISTINCT f.id AS id",
+                tenant=main_id, source=source_id, target=target_id)]
             tx.run("MATCH (m:KgMention {tenant:$tenant})-[r:MENTIONS]->(source:KgEntity {tenant:$tenant, id:$source}) "
                    "MATCH (target:KgEntity {tenant:$tenant, id:$target}) DELETE r CREATE (m)-[:MENTIONS]->(target)",
                    tenant=main_id, source=source_id, target=target_id).consume()
@@ -41,8 +52,9 @@ def merge_entities(main_id: str, source_id: str, target_id: str) -> tuple[str, s
                    "SET target.alias_keys = reduce(acc = coalesce(target.alias_keys, []), k IN "
                    "coalesce(source.alias_keys, []) + [source.name_key] | CASE WHEN k IN acc THEN acc ELSE acc + k END) "
                    "DETACH DELETE source", tenant=main_id, source=source_id, target=target_id).consume()
-            tx.run("MATCH (f:KgFact {tenant:$tenant})-[:SUBJECT]->(e:KgEntity)<-[:OBJECT]-(f) DETACH DELETE f",
-                   tenant=main_id).consume()
+            if self_loop_ids:
+                tx.run("MATCH (f:KgFact {tenant:$tenant}) WHERE f.id IN $ids DETACH DELETE f",
+                       tenant=main_id, ids=self_loop_ids).consume()
             return rows[0]["kind"], rows[0]["name_key"], documents
         return session.execute_write(merge)
 

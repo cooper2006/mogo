@@ -38,32 +38,32 @@ async def ensure_connector_indexes() -> None:
             {"$set": {"connector_id": ""}},
         )
         await db[USER_IDENTITY_COLLECTION].create_index(
-            [("main_id", 1), ("connector_id", 1), ("provider", 1), ("provider_user_id", 1)],
+            [("tenant_id", 1), ("connector_id", 1), ("provider", 1), ("provider_user_id", 1)],
             unique=True,
             name="identity_connector_provider_user_unique",
         )
         await db[USER_IDENTITY_COLLECTION].create_index(
-            [("main_id", 1), ("provider", 1), ("union_id", 1)],
+            [("tenant_id", 1), ("provider", 1), ("union_id", 1)],
             name="identity_provider_union",
         )
         await db[USER_IDENTITY_COLLECTION].create_index(
-            [("main_id", 1), ("connector_id", 1)],
+            [("tenant_id", 1), ("connector_id", 1)],
             name="identity_main_connector",
         )
         await db[DEPARTMENT_COLLECTION].create_index(
-            [("main_id", 1), ("connector_id", 1), ("source_dept_id", 1)],
+            [("tenant_id", 1), ("connector_id", 1), ("source_dept_id", 1)],
             name="dept_main_connector_source",
         )
         await db[CONNECTOR_COLLECTION].create_index(
-            [("main_id", 1), ("provider", 1)],
+            [("tenant_id", 1), ("provider", 1)],
             name="connector_main_provider",
         )
         await db[CONNECTOR_COLLECTION].create_index(
-            [("main_id", 1), ("enabled", 1)],
+            [("tenant_id", 1), ("enabled", 1)],
             name="connector_main_enabled",
         )
         await db[SYNC_RUN_COLLECTION].create_index(
-            [("main_id", 1), ("connector_id", 1), ("started_at", -1)],
+            [("tenant_id", 1), ("connector_id", 1), ("started_at", -1)],
             name="connector_sync_runs_recent",
         )
     except OperationFailure:
@@ -84,11 +84,11 @@ def decrypt_connector_secrets(doc: dict[str, Any]) -> dict[str, str]:
     return decrypted
 
 
-def build_integration_urls(connector_id: str, main_id: str, provider: str, portal_base: str) -> dict[str, str]:
+def build_integration_urls(connector_id: str, tenant_id: str, provider: str, portal_base: str) -> dict[str, str]:
     base = str(portal_base or "").strip().rstrip("/")
     if not base:
         return {
-            "workbenchUrl": f"/?sso_connector={connector_id}&tenant={main_id}",
+            "workbenchUrl": f"/?sso_connector={connector_id}&tenant={tenant_id}",
             "oauthRedirectUri": "/",
             "webhookUrl": f"/api/connectors/webhooks/{provider}/{connector_id}",
             "samlAcsUrl": f"/api/auth/sso/saml/{connector_id}/acs",
@@ -96,7 +96,7 @@ def build_integration_urls(connector_id: str, main_id: str, provider: str, porta
             "scimBaseUrl": f"/api/scim/v2/{connector_id}",
         }
     return {
-        "workbenchUrl": f"{base}/?sso_connector={connector_id}&tenant={main_id}",
+        "workbenchUrl": f"{base}/?sso_connector={connector_id}&tenant={tenant_id}",
         "oauthRedirectUri": f"{base}/",
         "webhookUrl": f"{base}/api/connectors/webhooks/{provider}/{connector_id}",
         "samlAcsUrl": f"{base}/api/auth/sso/saml/{connector_id}/acs",
@@ -107,7 +107,7 @@ def build_integration_urls(connector_id: str, main_id: str, provider: str, porta
 
 def serialize_connector(doc: dict[str, Any], definition: ConnectorDefinition | None, portal_base: str) -> dict[str, Any]:
     connector_id = str(doc.get("_id") or "")
-    main_id = str(doc.get("main_id") or "")
+    tenant_id = str(doc.get("tenant_id") or "")
     provider = str(doc.get("provider") or "")
     raw_config = dict(doc.get("config") or {})
     secrets_masked = dict(doc.get("secrets_masked") or {})
@@ -125,7 +125,7 @@ def serialize_connector(doc: dict[str, Any], definition: ConnectorDefinition | N
     runtime_status = dict(bot.get("runtime_status") or {})
     return {
         "id": connector_id,
-        "mainId": main_id,
+        "mainId": tenant_id,
         "provider": provider,
         "name": str(doc.get("name") or ""),
         "enabled": bool(doc.get("enabled", True)),
@@ -172,7 +172,7 @@ def serialize_connector(doc: dict[str, Any], definition: ConnectorDefinition | N
                 "botName": str(runtime_status.get("bot_name") or ""),
             },
         },
-        "urls": build_integration_urls(connector_id, main_id, provider, portal_base),
+        "urls": build_integration_urls(connector_id, tenant_id, provider, portal_base),
         "createdAt": utc_iso(doc.get("created_at")),
         "updatedAt": utc_iso(doc.get("updated_at")),
     }
@@ -209,24 +209,24 @@ def _prepare_config_and_secrets(
     return config, secrets_encrypted, secrets_masked
 
 
-async def list_connectors(main_id: str) -> list[dict[str, Any]]:
-    cursor = get_db()[CONNECTOR_COLLECTION].find({"main_id": main_id}).sort("created_at", 1)
+async def list_connectors(tenant_id: str) -> list[dict[str, Any]]:
+    cursor = get_db()[CONNECTOR_COLLECTION].find({"tenant_id": tenant_id}).sort("created_at", 1)
     return await cursor.to_list(length=200)
 
 
-async def get_connector(main_id: str, connector_id: str) -> dict[str, Any] | None:
-    return await get_db()[CONNECTOR_COLLECTION].find_one({"_id": connector_id, "main_id": main_id})
+async def get_connector(tenant_id: str, connector_id: str) -> dict[str, Any] | None:
+    return await get_db()[CONNECTOR_COLLECTION].find_one({"_id": connector_id, "tenant_id": tenant_id})
 
 
 async def save_connector(
-    main_id: str,
+    tenant_id: str,
     definition: ConnectorDefinition,
     payload: ConnectorUpsertPayload,
     connector_id: str | None = None,
 ) -> dict[str, Any]:
     db = get_db()
     now = utcnow()
-    existing = await get_connector(main_id, connector_id) if connector_id else None
+    existing = await get_connector(tenant_id, connector_id) if connector_id else None
     if connector_id and existing is None:
         raise LookupError("Connector not found")
 
@@ -236,7 +236,7 @@ async def save_connector(
     supported = set(definition.capabilities)
 
     doc_fields: dict[str, Any] = {
-        "main_id": main_id,
+        "tenant_id": tenant_id,
         "provider": definition.provider,
         "name": payload.name.strip(),
         "enabled": bool(payload.enabled),
@@ -284,24 +284,24 @@ async def save_connector(
         await db[CONNECTOR_COLLECTION].insert_one(full_doc)
         return full_doc
 
-    await db[CONNECTOR_COLLECTION].update_one({"_id": connector_id, "main_id": main_id}, {"$set": doc_fields})
+    await db[CONNECTOR_COLLECTION].update_one({"_id": connector_id, "tenant_id": tenant_id}, {"$set": doc_fields})
     return {**existing, **doc_fields}
 
 
-async def delete_connector(main_id: str, connector_id: str) -> bool:
+async def delete_connector(tenant_id: str, connector_id: str) -> bool:
     db = get_db()
-    result = await db[CONNECTOR_COLLECTION].delete_one({"_id": connector_id, "main_id": main_id})
+    result = await db[CONNECTOR_COLLECTION].delete_one({"_id": connector_id, "tenant_id": tenant_id})
     if result.deleted_count:
-        await db[USER_IDENTITY_COLLECTION].delete_many({"main_id": main_id, "connector_id": connector_id})
+        await db[USER_IDENTITY_COLLECTION].delete_many({"tenant_id": tenant_id, "connector_id": connector_id})
         return True
     return False
 
 
-async def get_identity_policy(main_id: str) -> dict[str, Any]:
-    doc = await get_db()[POLICY_COLLECTION].find_one({"_id": main_id})
+async def get_identity_policy(tenant_id: str) -> dict[str, Any]:
+    doc = await get_db()[POLICY_COLLECTION].find_one({"_id": tenant_id})
     if not doc:
         return {
-            "mainId": main_id,
+            "mainId": tenant_id,
             "mergeMatchOrder": list(DEFAULT_MERGE_ORDER),
             "autoLinkOnMatch": True,
             "allowPasswordLogin": True,
@@ -311,7 +311,7 @@ async def get_identity_policy(main_id: str) -> dict[str, Any]:
             "updatedAt": "",
         }
     return {
-        "mainId": main_id,
+        "mainId": tenant_id,
         "mergeMatchOrder": list(doc.get("merge_match_order") or DEFAULT_MERGE_ORDER),
         "autoLinkOnMatch": bool(doc.get("auto_link_on_match", True)),
         "allowPasswordLogin": bool(doc.get("allow_password_login", True)),
@@ -322,11 +322,11 @@ async def get_identity_policy(main_id: str) -> dict[str, Any]:
     }
 
 
-async def save_identity_policy(main_id: str, payload: IdentityPolicyPayload) -> dict[str, Any]:
+async def save_identity_policy(tenant_id: str, payload: IdentityPolicyPayload) -> dict[str, Any]:
     now = utcnow()
     order = list(dict.fromkeys(payload.mergeMatchOrder))
     fields = {
-        "main_id": main_id,
+        "tenant_id": tenant_id,
         "merge_match_order": order,
         "auto_link_on_match": bool(payload.autoLinkOnMatch),
         "allow_password_login": bool(payload.allowPasswordLogin),
@@ -335,5 +335,5 @@ async def save_identity_policy(main_id: str, payload: IdentityPolicyPayload) -> 
         "portal_base_url": payload.portalBaseUrl.strip().rstrip("/"),
         "updated_at": now,
     }
-    await get_db()[POLICY_COLLECTION].update_one({"_id": main_id}, {"$set": fields}, upsert=True)
-    return await get_identity_policy(main_id)
+    await get_db()[POLICY_COLLECTION].update_one({"_id": tenant_id}, {"$set": fields}, upsert=True)
+    return await get_identity_policy(tenant_id)

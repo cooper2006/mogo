@@ -31,10 +31,14 @@ def graph_generation_task(self, main_id: str, document_id: str, generation_id: s
     if not (effective.get("config") or {}).get("graph", {}).get("enabled"):
         _status(main_id, document_id, generation_id, status="failed", stage="failed", error="Graph was disabled")
         return
-    graph_config = upgrade_graph_settings(dict(config.get("graph") or {}))
-    model_id = str(graph_config.get("modelInstanceId") or "")
-    if not model_id:
-        raise ValueError("Graph model is required")
+    try:
+        graph_config = upgrade_graph_settings(dict(config.get("graph") or {}))
+        model_id = str(graph_config.get("modelInstanceId") or "")
+        if not model_id:
+            raise ValueError("Graph model is required")
+    except Exception as exc:
+        _status(main_id, document_id, generation_id, status="failed", stage="failed", error=str(exc)[:1200])
+        raise
     _status(main_id, document_id, generation_id, status="running", stage="extracting", progress=5, error="")
     try:
         chunks = load_chunks(main_id, document_id, generation_id)

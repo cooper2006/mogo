@@ -68,7 +68,13 @@ async def read_knowledge_document(
         from app.knowledge_references.original_reader import read_original
         return await read_original(document, scope=scope, source_id=source_id, offset=offset, char_offset=char_offset, max_chars=max_chars)
     db = get_db()
-    base = {"tenant_id": tenant_id, "document_id": document_id}
+    active_generation_id = str(document.get("active_generation_id") or "")
+    base = {
+        "tenant_id": tenant_id,
+        "document_id": document_id,
+        "generation_id": {"$in": ["", None]} if not active_generation_id else active_generation_id,
+        "deleted_at": None,
+    }
     stage = "raw" if await db.knowledge_document_chunks.count_documents({**base, "chunk_stage": "raw"}) else "rag"
     query = {**base, "chunk_stage": "raw"} if stage == "raw" else {
         **base, "$or": [{"chunk_stage": "rag"}, {"chunk_stage": {"$exists": False}}],

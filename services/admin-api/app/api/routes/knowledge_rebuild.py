@@ -41,9 +41,18 @@ async def rebuild_knowledge_batch(
     failed: list[str] = []
     for document in documents:
         document_id = str(document.get("_id") or "")
-        if document.get("parse_status") in {"queued", "running"} or document.get("index_status") in {"queued", "running"}:
-            continue
         generation_id = generate_hex32_id()
+        claimed = await db.knowledge_documents.update_one(
+            {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None,
+             "parse_status": {"$nin": ["queued", "running"]}, "index_status": {"$nin": ["queued", "running"]}},
+            {"$set": {
+                "parse_job_id": "", "pending_generation_id": generation_id,
+                "parse_status": "queued", "chunk_status": "queued",
+                "index_status": "not_started", "index_job_id": "",
+            }},
+        )
+        if not claimed.matched_count:
+            continue
         try:
             job_id = _request_document_parse(
                 {**document, "pending_generation_id": generation_id},
@@ -52,17 +61,19 @@ async def rebuild_knowledge_batch(
                 chunk_overlap=parse_settings["chunkOverlap"],
             )
         except Exception:
+            await db.knowledge_documents.update_one(
+                {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "pending_generation_id": generation_id},
+                {"$set": {"parse_status": document.get("parse_status") or "not_started",
+                          "chunk_status": document.get("chunk_status") or "not_started",
+                          "parse_job_id": "", "pending_generation_id": ""}},
+            )
             failed.append(document_id)
             continue
-        result = await db.knowledge_documents.update_one(
-            {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None},
-            {"$set": {
-                "parse_job_id": job_id, "pending_generation_id": generation_id,
-                "parse_status": "queued", "chunk_status": "queued",
-                "index_status": "not_started", "index_job_id": "",
-            }},
+        updated = await db.knowledge_documents.update_one(
+            {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "pending_generation_id": generation_id},
+            {"$set": {"parse_job_id": job_id}},
         )
-        if result.matched_count:
+        if updated.matched_count:
             queued.append(document_id)
         else:
             failed.append(document_id)

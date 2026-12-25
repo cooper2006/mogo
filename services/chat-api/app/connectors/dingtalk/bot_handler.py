@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -9,7 +10,7 @@ from urllib.parse import quote, urlparse
 
 from app.core.db import get_db
 from app.core.quota_policy import QuotaExceededError, assert_quota_available
-from app.core.tenant import resolve_main_id
+from app.core.tenant import resolve_tenant_id
 from ..feishu.bot_handler import FeishuBotHandler
 from ..identity_broker import IdentityResolutionError, resolve_or_provision_user
 from ..locales import bot_text, detect_text_lang
@@ -60,7 +61,7 @@ class DingTalkBotHandler:
     def __init__(self, connector: dict[str, Any], client: DingTalkRuntimeClient) -> None:
         self.connector = connector
         self.connector_id = str(connector["_id"])
-        self.main_id = resolve_main_id(connector.get("main_id"))
+        self.main_id = resolve_tenant_id(connector.get("main_id"))
         self.client = client
 
     def _deep_link(self, portal_base: str, session_id: str) -> str:
@@ -75,7 +76,11 @@ class DingTalkBotHandler:
 
     async def handle_event(self, payload: dict[str, Any]) -> None:
         msg_id = str(payload.get("msgId") or "").strip()
-        if msg_id and not await claim_event_once(self.connector_id, msg_id):
+        if not msg_id:
+            # Fallback idempotency key: never process an unkeyed event twice.
+            canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+            msg_id = "payload:" + hashlib.sha256(canonical).hexdigest()[:40]
+        if not await claim_event_once(self.connector_id, msg_id):
             return
 
         bot_cfg = dict(self.connector.get("bot") or {})

@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 from app.services.end_user_session import resolve_session_user
 from app.core.db import get_db
-from app.core.tenant import resolve_main_id
+from app.core.tenant import resolve_tenant_id
 from .personal import Personal, view
 
 router = APIRouter(prefix="/memory", tags=["memory"])
@@ -19,7 +19,7 @@ class Change(BaseModel):
 
 async def owner(authorization: str | None = Header(default=None)):
     auth = await resolve_session_user(authorization)
-    return Personal(get_db(), resolve_main_id(auth["main_id"]), str(auth["user"]["_id"]))
+    return Personal(get_db(), resolve_tenant_id(auth["tenant_id"]), str(auth["user"]["_id"]))
 
 
 @router.get("")

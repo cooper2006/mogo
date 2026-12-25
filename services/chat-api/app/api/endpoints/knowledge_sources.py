@@ -76,7 +76,7 @@ async def list_organization_documents(
         if access_policy is not None:
             try:
                 await access_policy.require_view(
-                    tenant_id=tenant_id, user_id=user_id, document_id=document_id,
+                    main_id=tenant_id, user_id=user_id, document_id=document_id,
                 )
             except PermissionError:
                 continue
@@ -115,7 +115,7 @@ async def _find_document_or_404(document_id: str, tenant_id: str, user_id: str =
         if access_policy is not None:
             try:
                 await access_policy.require_view(
-                    tenant_id=tenant_id,
+                    main_id=tenant_id,
                     user_id=user_id,
                     document_id=document_id,
                 )

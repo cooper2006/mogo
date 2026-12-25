@@ -1705,7 +1705,10 @@ function collectDirIds(nodes: KnowledgeDirectoryNode[]): string[] {
   return ids;
 }
 
+let reloadSeq = 0;
+let documentsUnmounted = false;
 async function reload(options: { silent?: boolean } = {}) {
+  const seq = ++reloadSeq;
   if (!options.silent) {
     loading.value = true;
   }
@@ -1729,19 +1732,21 @@ async function reload(options: { silent?: boolean } = {}) {
         sortOrder: 'descend',
       }),
     ]);
+    if (seq !== reloadSeq || documentsUnmounted) return;
     stats.value = statsResult;
     documents.value = listResult.data;
     const visibleIds = new Set(listResult.data.map((item) => item.id));
     selectedDocumentKeys.value = selectedDocumentKeys.value.filter((id) => visibleIds.has(String(id)));
     pagination.total = listResult.total;
   } catch (error) {
+    if (seq !== reloadSeq || documentsUnmounted) return;
     if (options.silent) {
       console.warn(readError(error, t('知识文档加载失败')));
     } else {
       message.error(readError(error, t('知识文档加载失败')));
     }
   } finally {
-    if (!options.silent) {
+    if (!options.silent && seq === reloadSeq) {
       loading.value = false;
     }
   }
@@ -1759,7 +1764,7 @@ async function initializePage() {
 onMounted(initializePage);
 onActivated(initializePage);
 onDeactivated(stopProcessingPoll);
-onUnmounted(stopProcessingPoll);
+onUnmounted(() => { documentsUnmounted = true; reloadSeq += 1; stopProcessingPoll(); });
 
 watch(documents, syncProcessingPoll, { deep: true });
 </script>

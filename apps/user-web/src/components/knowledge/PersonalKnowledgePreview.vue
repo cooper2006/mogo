@@ -38,6 +38,9 @@ const previewKind = computed(() => {
   return mimeType.value.startsWith('image/') ? 'image' : 'document'
 })
 
+let loadSeq = 0
+let unmounted = false
+
 function clearPreview() {
   if (objectUrl.value) URL.revokeObjectURL(objectUrl.value)
   previewUrl.value = ''
@@ -46,41 +49,53 @@ function clearPreview() {
 }
 
 async function load() {
+  const seq = ++loadSeq
   clearPreview()
   if (!props.documentId) {
+    loading.value = false
     message.value = t('knowledge.not_uploaded')
     return
   }
   loading.value = true
   try {
     const document = await fetchKnowledgeSourceDocument(props.documentId)
+    if (seq !== loadSeq || unmounted) return
     if (['queued', 'running', 'pending'].includes(document.previewStatus)) {
       message.value = t('knowledge.preview_generating')
       return
     }
-    mimeType.value = document.previewMimeType || document.mimeType
-    if (mimeType.value.includes('pdf')) {
+    const mime = document.previewMimeType || document.mimeType
+    if (mime.includes('pdf')) {
+      mimeType.value = mime
       previewUrl.value = knowledgeSourcePreviewUrl(props.documentId)
     } else {
       const blob = await fetchKnowledgeSourcePreview(props.documentId)
-      mimeType.value = blob.type || mimeType.value
+      if (seq !== loadSeq || unmounted) return
+      mimeType.value = blob.type || mime
       const type = mimeType.value.split(';')[0].trim().toLowerCase()
       if (['text/plain', 'text/markdown', 'text/csv', 'text/tab-separated-values', 'application/json', 'application/xml', 'text/xml'].includes(type)) {
-        previewText.value = await blob.text()
+        const text = await blob.text()
+        if (seq !== loadSeq || unmounted) return
+        previewText.value = text
       } else {
         objectUrl.value = URL.createObjectURL(blob)
       }
     }
   } catch (error: any) {
+    if (seq !== loadSeq || unmounted) return
     const status = error?.message?.match(/Request failed: (\d+)/)?.[1]
     message.value = status === '409' ? t('knowledge.preview_pending') : status === '403' ? t('knowledge.preview_forbidden') : t('knowledge.preview_retry_failed')
   } finally {
-    loading.value = false
+    if (seq === loadSeq && !unmounted) loading.value = false
   }
 }
 
 watch(() => props.documentId, load, { immediate: true })
-onBeforeUnmount(clearPreview)
+onBeforeUnmount(() => {
+  unmounted = true
+  loadSeq += 1
+  clearPreview()
+})
 </script>
 
 <style scoped>

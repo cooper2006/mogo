@@ -11,7 +11,7 @@ from ..contracts import (
     ExternalDepartmentRecord,
     ExternalUserRecord,
 )
-from .feishu_client import DEFAULT_FEISHU_DOMAIN, FeishuAdminClient, FeishuApiError
+from .feishu_client import DEFAULT_FEISHU_DOMAIN, FeishuAdminClient, FeishuApiError, validate_feishu_domain
 
 
 FEISHU_DEFINITION = ConnectorDefinition(
@@ -147,7 +147,7 @@ class FeishuConnectorAdapter:
     def _client(self, config: dict[str, Any], secrets: dict[str, str]) -> FeishuAdminClient:
         app_id = str(config.get("app_id") or "").strip()
         app_secret = str(secrets.get("app_secret") or "").strip()
-        domain = str(config.get("domain") or DEFAULT_FEISHU_DOMAIN).strip()
+        domain = validate_feishu_domain(str(config.get("domain") or DEFAULT_FEISHU_DOMAIN))
         if not app_id or not app_secret:
             raise ValueError("Feishu App ID and App Secret are required")
         return FeishuAdminClient(app_id=app_id, app_secret=app_secret, domain=domain)
@@ -230,6 +230,7 @@ class FeishuConnectorAdapter:
                             if sub_parsed:
                                 dept_map[sub_parsed.external_id] = sub_parsed
                     except FeishuApiError as sub_exc:
+                        full_scope = False
                         warnings.append(f"Department {d_id}: {sub_exc.feishu_message}")
                 seed_dept_ids.extend(dept_map.keys())
             else:
@@ -249,9 +250,8 @@ class FeishuConnectorAdapter:
                             user_raw = {**prev, **user_raw, "department_ids": merged_depts}
                         raw_users_by_id[key] = user_raw
             except FeishuApiError as exc:
-                if dept_id != "0":
-                    full_scope = False
-                    warnings.append(f"Users in {dept_id}: {exc.feishu_message}")
+                full_scope = False
+                warnings.append(f"Users in {dept_id}: {exc.feishu_message}")
 
         for u_id in dict.fromkeys(explicit_user_ids):
             if u_id in raw_users_by_id:

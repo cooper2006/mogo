@@ -134,6 +134,7 @@ export const knowledgeMessages = {
   'knowledge.share_action': { zh: '分享', en: 'Share' },
   'knowledge.share_success': { zh: '分享成功', en: 'Shared successfully' },
   'knowledge.share_failed': { zh: '分享失败', en: 'Failed to share' },
+  'knowledge.operation_failed': { zh: '操作失败', en: 'Operation failed' },
   'knowledge.upload_drag': { zh: '拖入一个或多个文件', en: 'Drop one or more files' },
   'knowledge.or': { zh: '或', en: 'or' },
   'knowledge.choose_files': { zh: '选择文件', en: 'Choose files' },

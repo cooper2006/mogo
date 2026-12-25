@@ -12,7 +12,7 @@ from app.services.wiki_candidates import eligible, merge_candidate
 from app.services.wiki_document import generation_filter, load_chunks, ordered_segments, resolve_language
 from app.services.wiki_llm import call_json
 from app.services.wiki_prompts import CANDIDATE_SYSTEM, CITATION_SYSTEM, IDENTITY_SYSTEM, PAGE_SYSTEM, SUMMARY_SYSTEM, candidate_prompt
-from app.services.wiki_store import PAGES, reconcile_document, remove_document
+from app.services.wiki_store import PAGES, reconcile_document
 from app.services.wiki_tree import plan_tree
 from app.services.wiki_progress import report as report_progress
 
@@ -182,7 +182,9 @@ def generate_wiki(main_id: str, document_id: str, generation_id: str, config: di
     plan_tree(main_id, model_id, [page["id"] for page in pages if page["kind"] in {"entity", "concept"}], language, strict=True)
     final_document = db["knowledge_documents"].find_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "deleted_at": None})
     if not final_document or str(final_document.get("active_generation_id") or "") != generation_id:
-        remove_document(main_id, document_id)
+        # Retire only the stale generation's contributions; protected generations
+        # (including the newly active one) must survive a late publisher.
+        reconcile_document(main_id, document_id, generation_id, [])
         raise ValueError("Document changed during Wiki publication")
     db["knowledge_documents"].update_one(
         {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "active_generation_id": generation_filter(generation_id), "deleted_at": None},

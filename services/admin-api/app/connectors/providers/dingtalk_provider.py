@@ -271,14 +271,16 @@ class DingTalkConnectorAdapter:
                             if parsed:
                                 dept_map[parsed.external_id] = parsed
                         except DingTalkApiError as sub_exc:
+                            full_scope = False
                             warnings.append(f"Department {d_id}: {sub_exc.dingtalk_message}")
                     try:
                         for sub in await client.list_sub_departments(d_id):
                             sub_id = str(sub.get("dept_id") or "").strip()
                             if sub_id and sub_id not in visited_depts:
                                 sub_queue.append(sub_id)
-                    except DingTalkApiError:
-                        pass
+                    except DingTalkApiError as sub_exc:
+                        full_scope = False
+                        warnings.append(f"Sub-departments of {d_id}: {sub_exc.dingtalk_message}")
             else:
                 raise exc
 
@@ -296,9 +298,8 @@ class DingTalkConnectorAdapter:
                             user_raw = {**prev, **user_raw, "dept_id_list": merged_depts}
                         raw_users_by_id[uid] = user_raw
             except DingTalkApiError as exc:
-                if d_id != "1":
-                    full_scope = False
-                    warnings.append(f"Users in {d_id}: {exc.dingtalk_message}")
+                full_scope = False
+                warnings.append(f"Users in {d_id}: {exc.dingtalk_message}")
 
         for uid in dict.fromkeys(explicit_user_ids):
             if uid in raw_users_by_id:

@@ -254,6 +254,7 @@ class WeComConnectorAdapter:
                 if parsed:
                     dept_map[parsed.external_id] = parsed
         except WeComApiError as exc:
+            full_scope = False
             warnings.append(f"Departments: {exc.wecom_message}")
             if agent_id:
                 try:
@@ -285,9 +286,8 @@ class WeComConnectorAdapter:
                             user_raw = {**prev, **user_raw, "department": merged_depts}
                         raw_users_by_id[uid] = user_raw
             except WeComApiError as exc:
-                if d_id != "1":
-                    full_scope = False
-                    warnings.append(f"Users in {d_id}: {exc.wecom_message}")
+                full_scope = False
+                warnings.append(f"Users in {d_id}: {exc.wecom_message}")
 
         if agent_id and not raw_users_by_id and not explicit_user_ids:
             try:
@@ -298,8 +298,9 @@ class WeComConnectorAdapter:
                     for u in allow_users
                     if isinstance(u, dict) and str(u.get("userid") or "").strip()
                 )
-            except WeComApiError:
-                pass
+            except WeComApiError as exc:
+                full_scope = False
+                warnings.append(f"Agent info: {exc.wecom_message}")
 
         for uid in dict.fromkeys(explicit_user_ids):
             if uid in raw_users_by_id:

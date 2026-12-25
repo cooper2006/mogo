@@ -30,7 +30,7 @@ def _patch_db(monkeypatch, db: AsyncDatabase) -> None:
     monkeypatch.setattr(repository, "decrypt_secret", lambda v: v.removeprefix("enc:"))
     monkeypatch.setattr(repository, "mask_secret", lambda v: "***")
 
-    async def _no_limit(_main_id: str) -> None:
+    async def _no_limit(_tenant_id: str) -> None:
         return None
 
     monkeypatch.setattr(identity_merger, "assert_member_capacity", _no_limit)
@@ -222,6 +222,6 @@ async def test_multi_platform_sync_merges_dingtalk_and_wecom_into_same_employee(
     assert r2["stats"]["usersCreated"] == 0
     assert r2["stats"]["usersLinked"] == 1
 
-    assert db.raw.end_users.count_documents({"main_id": "tenant_m"}) == 1
-    identities = list(db.raw.user_identities.find({"main_id": "tenant_m", "bind_status": "bound"}))
+    assert db.raw.end_users.count_documents({"tenant_id": "tenant_m"}) == 1
+    identities = list(db.raw.user_identities.find({"tenant_id": "tenant_m", "bind_status": "bound"}))
     assert {row["provider"] for row in identities} == {"dingtalk", "wecom"}

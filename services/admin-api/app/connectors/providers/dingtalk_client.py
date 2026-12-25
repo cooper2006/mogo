@@ -37,7 +37,8 @@ class DingTalkAdminClient:
                 f"{DINGTALK_OAPI_BASE}/gettoken",
                 params={"appkey": self.client_id, "appsecret": self.client_secret},
             )
-            resp.raise_for_status()
+            if resp.status_code >= 500:
+                raise RuntimeError(f"DingTalk API HTTP {resp.status_code} on /gettoken")
             payload = resp.json()
         errcode = int(payload.get("errcode", -1))
         if errcode != 0:
@@ -109,13 +110,15 @@ class DingTalkAdminClient:
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.request(method, url, params={"access_token": token}, json=json_body)
             if resp.status_code >= 500:
-                resp.raise_for_status()
+                raise RuntimeError(f"DingTalk API HTTP {resp.status_code} on {path}")
             payload = resp.json()
         errcode = int(payload.get("errcode", -1))
         if errcode in (40014, 41001, 42001, 88):
             token = await self.get_oapi_access_token(force_refresh=True)
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.request(method, url, params={"access_token": token}, json=json_body)
+                if resp.status_code >= 500:
+                    raise RuntimeError(f"DingTalk API HTTP {resp.status_code} on {path}")
                 payload = resp.json()
             errcode = int(payload.get("errcode", -1))
         if errcode != 0:

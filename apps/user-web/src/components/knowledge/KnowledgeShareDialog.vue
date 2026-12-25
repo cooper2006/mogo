@@ -17,8 +17,26 @@ const emit = defineEmits<{ 'update:show': [value:boolean]; shared: [] }>()
 const message=useMessage(), selected=ref<string[]>([]), members=ref<SkillShareMember[]>([]), loading=ref(false), sending=ref(false), canReshare=ref(false)
 const options=computed(()=>members.value.map(item=>({value:item.userId,label:[item.displayName,item.username||item.email].filter(Boolean).join(' · ')})))
 let timer:ReturnType<typeof setTimeout>|null=null
-function search(value:string){ if(timer)clearTimeout(timer);timer=setTimeout(async()=>{loading.value=true;try{members.value=(await searchSkillShareMembers({keyword:value,limit:40})).items}finally{loading.value=false}},250) }
+let searchSeq=0
+function search(value:string){
+  if(timer)clearTimeout(timer)
+  const seq=++searchSeq
+  timer=setTimeout(async()=>{
+    loading.value=true
+    try{
+      const result=await searchSkillShareMembers({keyword:value,limit:40})
+      if(seq===searchSeq) members.value=result.items
+    }catch{
+      if(seq===searchSeq) members.value=[]
+    }finally{
+      if(seq===searchSeq) loading.value=false
+    }
+  },250)
+}
 async function submit(){if(!props.knowledge)return;sending.value=true;try{await sharePersonalKnowledge(props.knowledge.id,selected.value.map(userId=>({userId,canReshare:canReshare.value})));message.success(t('knowledge.share_success'));emit('update:show',false);emit('shared')}catch(error:any){message.error(error?.response?.data?.detail||t('knowledge.share_failed'))}finally{sending.value=false}}
-watch(()=>props.show,value=>{if(value){selected.value=[];canReshare.value=false;search('')}})
+watch(()=>props.show,value=>{
+  if(value){selected.value=[];canReshare.value=false;search('')}
+  else { searchSeq+=1; if(timer)clearTimeout(timer); loading.value=false }
+})
 </script>
 <style scoped>.permission{margin-top:18px}.hint{margin:8px 0;color: var(--mg-text-3);font-size:12px}</style>

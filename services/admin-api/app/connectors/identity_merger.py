@@ -50,7 +50,7 @@ def normalize_email(raw: str) -> str:
 
 
 async def resolve_assignable_roles(
-    main_id: str,
+    tenant_id: str,
     requested_role_ids: list[str],
     requested_primary_id: str,
 ) -> tuple[list[str], str]:
@@ -59,7 +59,7 @@ async def resolve_assignable_roles(
     cleaned = list(dict.fromkeys(str(item).strip() for item in requested_role_ids if str(item).strip()))
     if cleaned:
         valid_rows = await db[POSITION_ROLE_COLLECTION].find(
-            {"main_id": main_id, "_id": {"$in": cleaned}, "status": "active"},
+            {"tenant_id": tenant_id, "_id": {"$in": cleaned}, "status": "active"},
             {"_id": 1},
         ).to_list(length=50)
         valid_ids = [str(row["_id"]) for row in valid_rows]
@@ -68,20 +68,20 @@ async def resolve_assignable_roles(
             return valid_ids, primary
 
     any_active = await db[POSITION_ROLE_COLLECTION].find_one(
-        {"main_id": main_id, "status": "active"},
+        {"tenant_id": tenant_id, "status": "active"},
         sort=[("protected", 1), ("created_at", 1)],
     )
     if any_active:
         role_id = str(any_active["_id"])
         return [role_id], role_id
 
-    full_role = await role_repo.ensure_full_access_role(main_id)
+    full_role = await role_repo.ensure_full_access_role(tenant_id)
     role_id = str(full_role["_id"])
     return [role_id], role_id
 
 
 async def find_existing_user_for_external(
-    main_id: str,
+    tenant_id: str,
     connector_id: str,
     provider: str,
     record: ExternalUserRecord,
@@ -93,7 +93,7 @@ async def find_existing_user_for_external(
     if candidate_ids:
         identity = await db[USER_IDENTITY_COLLECTION].find_one(
             {
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "connector_id": connector_id,
                 "provider": provider,
                 "$or": [
@@ -104,17 +104,17 @@ async def find_existing_user_for_external(
             }
         )
         if identity and ObjectId.is_valid(str(identity.get("user_id") or "")):
-            user = await db[USER_COLLECTION].find_one({"_id": ObjectId(str(identity["user_id"])), "main_id": main_id})
+            user = await db[USER_COLLECTION].find_one({"_id": ObjectId(str(identity["user_id"])), "tenant_id": tenant_id})
             if user:
                 return user, identity, False
 
     if record.union_id:
         union_identity = await db[USER_IDENTITY_COLLECTION].find_one(
-            {"main_id": main_id, "provider": provider, "union_id": record.union_id}
+            {"tenant_id": tenant_id, "provider": provider, "union_id": record.union_id}
         )
         if union_identity and ObjectId.is_valid(str(union_identity.get("user_id") or "")):
             user = await db[USER_COLLECTION].find_one(
-                {"_id": ObjectId(str(union_identity["user_id"])), "main_id": main_id}
+                {"_id": ObjectId(str(union_identity["user_id"])), "tenant_id": tenant_id}
             )
             if user:
                 return user, None, True
@@ -122,20 +122,20 @@ async def find_existing_user_for_external(
     for key in merge_order:
         if key == "employee_no" and record.employee_no.strip():
             user = await db[USER_COLLECTION].find_one(
-                {"main_id": main_id, "employee_no": record.employee_no.strip()}
+                {"tenant_id": tenant_id, "employee_no": record.employee_no.strip()}
             )
             if user:
                 return user, None, True
         elif key == "mobile":
             variants = phone_variants(record.mobile)
             if variants:
-                user = await db[USER_COLLECTION].find_one({"main_id": main_id, "mobile": {"$in": variants}})
+                user = await db[USER_COLLECTION].find_one({"tenant_id": tenant_id, "mobile": {"$in": variants}})
                 if user:
                     return user, None, True
         elif key == "email" and normalize_email(record.email):
             email = normalize_email(record.email)
             user = await db[USER_COLLECTION].find_one(
-                {"main_id": main_id, "email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}}
+                {"tenant_id": tenant_id, "email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}}
             )
             if user:
                 return user, None, True
@@ -146,7 +146,7 @@ async def find_existing_user_for_external(
                 if value and value.strip()
             ]
             if candidates:
-                user = await db[USER_COLLECTION].find_one({"main_id": main_id, "login_name": {"$in": candidates}})
+                user = await db[USER_COLLECTION].find_one({"tenant_id": tenant_id, "login_name": {"$in": candidates}})
                 if user:
                     return user, None, True
 
@@ -155,7 +155,7 @@ async def find_existing_user_for_external(
 
 async def upsert_external_user(
     *,
-    main_id: str,
+    tenant_id: str,
     org_name: str,
     connector_id: str,
     connector_name: str,
@@ -172,7 +172,7 @@ async def upsert_external_user(
     db = get_db()
     now = utcnow()
     user_doc, identity_doc, matched_by_rule = await find_existing_user_for_external(
-        main_id, connector_id, provider, record, merge_order
+        tenant_id, connector_id, provider, record, merge_order
     )
     if matched_by_rule and not auto_link_on_match:
         user_doc = None
@@ -184,10 +184,10 @@ async def upsert_external_user(
     if user_doc is None:
         if not record.active:
             return "", "skipped_inactive"
-        await assert_member_capacity(main_id)
+        await assert_member_capacity(tenant_id)
         new_doc: dict[str, Any] = {
-            "main_id": main_id,
-            **employee_tenant_fields(main_id, org_name),
+            "tenant_id": tenant_id,
+            **employee_tenant_fields(tenant_id, org_name),
             "name": record.name.strip() or record.provider_user_id,
             "mobile": normalized_mobile,
             "email": normalized_mail,
@@ -207,7 +207,7 @@ async def upsert_external_user(
     else:
         user_id = str(user_doc["_id"])
         if not record.active:
-            await deactivate_user_binding(main_id, connector_id, provider, user_id, record.provider_user_id)
+            await deactivate_user_binding(tenant_id, connector_id, provider, user_id, record.provider_user_id)
             return user_id, "deactivated"
         updates: dict[str, Any] = {
             "name": record.name.strip() or str(user_doc.get("name") or ""),
@@ -223,16 +223,16 @@ async def upsert_external_user(
             updates["employee_no"] = record.employee_no.strip()
         if record.avatar.strip() and not user_doc.get("avatar_object_path"):
             updates["avatar"] = record.avatar.strip()
-        await db[USER_COLLECTION].update_one({"_id": user_doc["_id"], "main_id": main_id}, {"$set": updates})
+        await db[USER_COLLECTION].update_one({"_id": user_doc["_id"], "tenant_id": tenant_id}, {"$set": updates})
         outcome = "linked" if matched_by_rule and identity_doc is None else "updated"
 
     unique_depts = list(dict.fromkeys([d for d in [primary_department_id, *department_ids] if d]))
     if unique_depts:
-        await db[USER_ORG_REL_COLLECTION].delete_many({"main_id": main_id, "user_id": user_id})
+        await db[USER_ORG_REL_COLLECTION].delete_many({"tenant_id": tenant_id, "user_id": user_id})
         await db[USER_ORG_REL_COLLECTION].insert_many(
             [
                 {
-                    "main_id": main_id,
+                    "tenant_id": tenant_id,
                     "user_id": user_id,
                     "org_id": dept_id,
                     "is_primary": dept_id == unique_depts[0],
@@ -243,15 +243,15 @@ async def upsert_external_user(
             ]
         )
 
-    existing_roles = await db[USER_ROLE_COLLECTION].count_documents({"main_id": main_id, "user_id": user_id})
+    existing_roles = await db[USER_ROLE_COLLECTION].count_documents({"tenant_id": tenant_id, "user_id": user_id})
     if existing_roles == 0 and role_ids:
         await PositionRoleRepository().replace_user_roles(
-            main_id, user_id, role_ids, primary_role_id, actor=f"connector:{connector_id}"
+            tenant_id, user_id, role_ids, primary_role_id, actor=f"connector:{connector_id}"
         )
 
     await db[USER_IDENTITY_COLLECTION].update_one(
         {
-            "main_id": main_id,
+            "tenant_id": tenant_id,
             "connector_id": connector_id,
             "provider": provider,
             "provider_user_id": record.provider_user_id,
@@ -280,7 +280,7 @@ async def upsert_external_user(
 
 
 async def deactivate_user_binding(
-    main_id: str,
+    tenant_id: str,
     connector_id: str,
     provider: str,
     user_id: str,
@@ -291,7 +291,7 @@ async def deactivate_user_binding(
     now = utcnow()
     await db[USER_IDENTITY_COLLECTION].update_many(
         {
-            "main_id": main_id,
+            "tenant_id": tenant_id,
             "connector_id": connector_id,
             "provider": provider,
             "user_id": user_id,
@@ -300,21 +300,21 @@ async def deactivate_user_binding(
         {"$set": {"bind_status": "inactive", "last_sync_at": now, "updated_at": now}},
     )
     remaining_active = await db[USER_IDENTITY_COLLECTION].count_documents(
-        {"main_id": main_id, "user_id": user_id, "bind_status": "bound"}
+        {"tenant_id": tenant_id, "user_id": user_id, "bind_status": "bound"}
     )
     if remaining_active > 0 or not ObjectId.is_valid(user_id):
         return 0
-    user_doc = await db[USER_COLLECTION].find_one({"_id": ObjectId(user_id), "main_id": main_id})
+    user_doc = await db[USER_COLLECTION].find_one({"_id": ObjectId(user_id), "tenant_id": tenant_id})
     if not user_doc:
         return 0
     if user_doc.get("source") == "local" and user_doc.get("password_hash"):
         return 0
     await db[USER_COLLECTION].update_one(
-        {"_id": ObjectId(user_id), "main_id": main_id},
+        {"_id": ObjectId(user_id), "tenant_id": tenant_id},
         {"$set": {"status": "disabled", "updated_at": now}},
     )
     revoked = await db[USER_SESSION_COLLECTION].update_many(
-        {"main_id": main_id, "user_id": user_id, "status": "active"},
+        {"tenant_id": tenant_id, "user_id": user_id, "status": "active"},
         {"$set": {"status": "revoked", "updated_at": now}},
     )
     return int(revoked.modified_count)

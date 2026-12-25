@@ -9,7 +9,7 @@ from urllib.parse import quote, urlparse
 
 from app.core.db import get_db
 from app.core.quota_policy import QuotaExceededError, assert_quota_available
-from app.core.tenant import resolve_main_id
+from app.core.tenant import resolve_tenant_id
 from ..identity_broker import IdentityResolutionError, resolve_or_provision_user
 from ..locales import bot_text, detect_text_lang
 from ..models import BOT_CONVERSATION_COLLECTION
@@ -93,7 +93,7 @@ class FeishuBotHandler:
     def __init__(self, connector: dict[str, Any], client: FeishuRuntimeClient) -> None:
         self.connector = connector
         self.connector_id = str(connector["_id"])
-        self.main_id = resolve_main_id(connector.get("main_id"))
+        self.main_id = resolve_tenant_id(connector.get("main_id"))
         self.client = client
         self._bot_open_id: str | None = None
 

@@ -106,12 +106,15 @@ async function openGraphPage(id: string) {
   }
 }
 
+let pagesRequest = 0;
 async function loadPages() {
+  const request = ++pagesRequest;
   try {
     const result = await fetchWikiPages('', 'summary', page.value);
+    if (request !== pagesRequest) return;
     if (JSON.stringify(result.items) !== JSON.stringify(pages.value)) pages.value = result.items;
     total.value = result.total;
-  } catch { message.error(t('wiki.loadingFailed')); }
+  } catch { if (request === pagesRequest) message.error(t('wiki.loadingFailed')); }
 }
 const usageSelection = computed(() => selected.value ? [selected.value] : []);
 useKnowledgeUsage('wiki', () => usageSelection.value);
@@ -156,10 +159,12 @@ async function refresh() {
   await reloadSelectedPage();
   try { tasks.value = await fetchCurrentTaskPage(); } catch { message.error(t('wiki.loadingFailed')); }
 }
+let taskPageRequest = 0;
 async function changeTaskPage(value: number) {
   taskPage.value = value;
-  try { tasks.value = await fetchCurrentTaskPage(); }
-  catch { message.error(t('wiki.loadingFailed')); }
+  const request = ++taskPageRequest;
+  try { const next = await fetchCurrentTaskPage(); if (request === taskPageRequest) tasks.value = next; }
+  catch { if (request === taskPageRequest) message.error(t('wiki.loadingFailed')); }
 }
 async function pollTasks() {
   if (polling) return;
@@ -201,7 +206,7 @@ onMounted(async () => {
     if (activeTaskCount.value || showTasks.value || pollTicks % 3 === 0) void pollTasks();
   }, 5000);
 });
-onUnmounted(() => { if (refreshTimer !== null) window.clearInterval(refreshTimer); });
+onUnmounted(() => { if (refreshTimer !== null) window.clearInterval(refreshTimer); pagesRequest += 1; taskPageRequest += 1; });
 </script>
 
 <style scoped>

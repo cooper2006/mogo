@@ -39,11 +39,13 @@ async def enqueue_graph(document: dict[str, Any], config: dict[str, Any], *, aut
         return str(current.get("graph_job_id") or "")
     if automatic and current.get("graph_status") == "ready" and str(current.get("graph_generation_id") or "") == str(document.get("active_generation_id") or ""):
         return str(current.get("graph_job_id") or "")
-    await get_db().knowledge_documents.update_one(selector, {"$set": {
+    claimed = await get_db().knowledge_documents.update_one(selector, {"$set": {
         "graph_status": "queued", "graph_stage": "queued", "graph_progress": 0,
         "graph_error": "", "graph_target_generation_id": str(document.get("active_generation_id") or ""),
         "graph_updated_at": datetime.now(timezone.utc),
     }})
+    if not claimed.matched_count:
+        return ""
     try:
         job_id = _submit(document, config)
     except Exception as exc:

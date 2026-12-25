@@ -33,12 +33,12 @@ from app.services.invite_links import request_portal_origin, resolve_portal_base
 router = APIRouter()
 
 
-def _main_id(current_user: dict[str, Any]) -> str:
-    return str(current_user.get("main_id", "default"))
+def _tenant_id(current_user: dict[str, Any]) -> str:
+    return str(current_user.get("tenant_id", "default"))
 
 
-async def _portal_base(request: Request, main_id: str) -> str:
-    policy = await get_identity_policy(main_id)
+async def _portal_base(request: Request, tenant_id: str) -> str:
+    policy = await get_identity_policy(tenant_id)
     explicit = str(policy.get("portalBaseUrl") or "").strip().rstrip("/")
     if explicit:
         return explicit
@@ -51,7 +51,7 @@ async def _portal_base(request: Request, main_id: str) -> str:
 
 
 async def _audit(
-    main_id: str,
+    tenant_id: str,
     operator: str,
     action: str,
     target_id: str,
@@ -59,7 +59,7 @@ async def _audit(
 ) -> None:
     await get_db()[AUDIT_LOG_COLLECTION].insert_one(
         {
-            "main_id": main_id,
+            "tenant_id": tenant_id,
             "operator": operator,
             "action": action,
             "target_type": "identity_connector",
@@ -81,7 +81,7 @@ async def get_connector_catalog(
 async def read_identity_policy(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    return await get_identity_policy(_main_id(current_user))
+    return await get_identity_policy(_tenant_id(current_user))
 
 
 @router.put("/policy")
@@ -89,13 +89,13 @@ async def update_identity_policy(
     payload: IdentityPolicyPayload,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    main_id = _main_id(current_user)
-    updated = await save_identity_policy(main_id, payload)
+    tenant_id = _tenant_id(current_user)
+    updated = await save_identity_policy(tenant_id, payload)
     await _audit(
-        main_id,
+        tenant_id,
         str(current_user.get("username") or ""),
         "update_policy",
-        main_id,
+        tenant_id,
         payload.model_dump(),
     )
     return updated
@@ -106,9 +106,9 @@ async def list_tenant_connectors(
     request: Request,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> list[dict[str, Any]]:
-    main_id = _main_id(current_user)
-    portal = await _portal_base(request, main_id)
-    rows = await list_connectors(main_id)
+    tenant_id = _tenant_id(current_user)
+    portal = await _portal_base(request, tenant_id)
+    rows = await list_connectors(tenant_id)
     result: list[dict[str, Any]] = []
     for row in rows:
         adapter = connector_registry.get(str(row.get("provider") or ""))
@@ -123,22 +123,22 @@ async def create_tenant_connector(
     request: Request,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    main_id = _main_id(current_user)
+    tenant_id = _tenant_id(current_user)
     adapter = connector_registry.get(payload.provider)
     if adapter is None:
         raise HTTPException(status_code=400, detail="connector_provider_unsupported")
     try:
-        doc = await save_connector(main_id, adapter.definition, payload)
+        doc = await save_connector(tenant_id, adapter.definition, payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     await _audit(
-        main_id,
+        tenant_id,
         str(current_user.get("username") or ""),
         "create",
         str(doc["_id"]),
         {"provider": payload.provider, "name": payload.name},
     )
-    portal = await _portal_base(request, main_id)
+    portal = await _portal_base(request, tenant_id)
     return serialize_connector(doc, adapter.definition, portal)
 
 
@@ -149,24 +149,24 @@ async def update_tenant_connector(
     request: Request,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    main_id = _main_id(current_user)
+    tenant_id = _tenant_id(current_user)
     adapter = connector_registry.get(payload.provider)
     if adapter is None:
         raise HTTPException(status_code=400, detail="connector_provider_unsupported")
     try:
-        doc = await save_connector(main_id, adapter.definition, payload, connector_id=connector_id)
+        doc = await save_connector(tenant_id, adapter.definition, payload, connector_id=connector_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="connector_not_found") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     await _audit(
-        main_id,
+        tenant_id,
         str(current_user.get("username") or ""),
         "update",
         connector_id,
         {"provider": payload.provider, "name": payload.name, "enabled": payload.enabled},
     )
-    portal = await _portal_base(request, main_id)
+    portal = await _portal_base(request, tenant_id)
     return serialize_connector(doc, adapter.definition, portal)
 
 
@@ -175,11 +175,11 @@ async def remove_tenant_connector(
     connector_id: str,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, bool]:
-    main_id = _main_id(current_user)
-    deleted = await delete_connector(main_id, connector_id)
+    tenant_id = _tenant_id(current_user)
+    deleted = await delete_connector(tenant_id, connector_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="connector_not_found")
-    await _audit(main_id, str(current_user.get("username") or ""), "delete", connector_id, {})
+    await _audit(tenant_id, str(current_user.get("username") or ""), "delete", connector_id, {})
     return {"success": True}
 
 
@@ -201,8 +201,8 @@ async def test_saved_connector(
     payload: ConnectorTestPayload | None = None,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    main_id = _main_id(current_user)
-    doc = await get_connector(main_id, connector_id)
+    tenant_id = _tenant_id(current_user)
+    doc = await get_connector(tenant_id, connector_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="connector_not_found")
     adapter = connector_registry.get(str(doc.get("provider") or ""))
@@ -214,7 +214,10 @@ async def test_saved_connector(
         for k, v in payload.secrets.items():
             if str(v or "").strip():
                 merged_secrets[k] = str(v).strip()
-    outcome = await adapter.test_connection(merged_config, merged_secrets)
+    try:
+        outcome = await adapter.test_connection(merged_config, merged_secrets)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": outcome.ok, "summaryCode": outcome.summary_code, "details": outcome.details}
 
 
@@ -223,17 +226,17 @@ async def trigger_connector_sync(
     connector_id: str,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    main_id = _main_id(current_user)
+    tenant_id = _tenant_id(current_user)
     operator = str(current_user.get("username") or "")
     try:
-        run_doc = await run_directory_sync(main_id, connector_id, trigger="manual", operator=operator)
+        run_doc = await run_directory_sync(tenant_id, connector_id, trigger="manual", operator=operator)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="connector_not_found") from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    await _audit(main_id, operator, "sync", connector_id, dict(run_doc.get("stats") or {}))
+    await _audit(tenant_id, operator, "sync", connector_id, dict(run_doc.get("stats") or {}))
     return {
         "id": str(run_doc["_id"]),
         "status": run_doc["status"],
@@ -249,10 +252,10 @@ async def list_connector_sync_runs(
     limit: int = Query(default=20, ge=1, le=100),
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> list[dict[str, Any]]:
-    main_id = _main_id(current_user)
+    tenant_id = _tenant_id(current_user)
     rows = (
         await get_db()[SYNC_RUN_COLLECTION]
-        .find({"main_id": main_id, "connector_id": connector_id})
+        .find({"tenant_id": tenant_id, "connector_id": connector_id})
         .sort("started_at", -1)
         .limit(limit)
         .to_list(length=limit)

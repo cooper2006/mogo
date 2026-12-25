@@ -185,7 +185,7 @@ async function loadPreviewContent(
     if (currentLoadSeq !== loadSeq) return
     await renderPreviewBlob(blob, kind)
   } catch {
-    previewUnavailable.value = true
+    if (currentLoadSeq === loadSeq) previewUnavailable.value = true
   }
 }
 
@@ -1241,7 +1241,9 @@ async function renderPdf(blob: Blob) {
   const highlight = buildHighlightSetup()
   try {
     const pdfjs = pdfjsLib = await loadPdfjs()
+    if (currentSeq !== renderSeq) return
     const buffer = await blob.arrayBuffer()
+    if (currentSeq !== renderSeq) return
     const task = pdfjs.getDocument({ data: buffer })
     const pdf = await task.promise
     if (currentSeq !== renderSeq) {
@@ -1251,12 +1253,20 @@ async function renderPdf(blob: Blob) {
     pdfDocument.value = pdf
     const explicitPageNo = pageNo.value
     const firstPage = await pdf.getPage(1)
+    if (currentSeq !== renderSeq) {
+      await pdf.destroy()
+      return
+    }
     const baseViewport = firstPage.getViewport({ scale: 1 })
     const availableWidth = Math.max(160, host.clientWidth - PDF_SOURCE_HORIZONTAL_PADDING)
     const pdfScale = createPdfInitialScale(availableWidth, baseViewport.width)
     const estimatedViewport = firstPage.getViewport({ scale: pdfScale })
     const wrappers = createPdfPageWrappers(host, pdf, estimatedViewport)
     await nextTick()
+    if (currentSeq !== renderSeq) {
+      await pdf.destroy()
+      return
+    }
 
     const ctx: PdfRenderContext = {
       seq: currentSeq,
@@ -1281,6 +1291,7 @@ async function renderPdf(blob: Blob) {
     const remainingPages = order.slice(priorityCount)
     for (const pageNumber of priorityPages) {
       await renderSinglePage(ctx, pageNumber, true)
+      if (currentSeq !== renderSeq) return
     }
 
     settleSelectedHighlightPage(host, ctx)
@@ -1294,6 +1305,7 @@ async function renderPdf(blob: Blob) {
 
     renderRemainingPages(host, ctx, remainingPages)
   } catch (error: any) {
+    if (currentSeq !== renderSeq) return
     errorText.value = String(error?.message || '').includes('409') ? t('evidence.source_version_changed') : String(error?.message || error || t('evidence.load_failed'))
   } finally {
     if (currentSeq === renderSeq) {

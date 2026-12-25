@@ -6,6 +6,16 @@ from typing import Any
 import httpx
 
 DEFAULT_FEISHU_DOMAIN = "https://open.feishu.cn"
+ALLOWED_FEISHU_DOMAINS = {"https://open.feishu.cn", "https://open.larksuite.com"}
+
+
+def validate_feishu_domain(domain: str) -> str:
+    normalized = str(domain or "").strip().rstrip("/")
+    if not normalized:
+        return DEFAULT_FEISHU_DOMAIN
+    if normalized not in ALLOWED_FEISHU_DOMAINS:
+        raise ValueError("unsupported_feishu_domain")
+    return normalized
 
 
 class FeishuApiError(RuntimeError):

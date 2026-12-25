@@ -98,7 +98,7 @@ def _patch_admin_db(monkeypatch, db: AsyncDatabase) -> None:
     monkeypatch.setattr(directory_repository, "get_db", lambda: db)
     monkeypatch.setattr(role_repo_module, "get_db", lambda: db)
 
-    async def _no_limit(_main_id: str) -> None:
+    async def _no_limit(_tenant_id: str) -> None:
         return None
 
     monkeypatch.setattr(identity_merger, "assert_member_capacity", _no_limit)
@@ -156,7 +156,7 @@ async def test_directory_sync_merges_existing_users_builds_tree_and_revokes_depa
 
     existing_inserted = db.raw.end_users.insert_one(
         {
-            "main_id": "tenant_1",
+            "tenant_id": "tenant_1",
             "name": "Li Ming",
             "mobile": "13800138000",
             "email": "liming@example.com",
@@ -232,19 +232,19 @@ async def test_directory_sync_merges_existing_users_builds_tree_and_revokes_depa
     assert run1["stats"]["departmentsCreated"] == 2
     assert run1["stats"]["usersLinked"] == 1
     assert run1["stats"]["usersCreated"] == 1
-    assert db.raw.end_users.count_documents({"main_id": "tenant_1"}) == 2
+    assert db.raw.end_users.count_documents({"tenant_id": "tenant_1"}) == 2
 
-    rd_dept = db.raw.org_units.find_one({"main_id": "tenant_1", "source_dept_id": "od_rd"})
-    sub_dept = db.raw.org_units.find_one({"main_id": "tenant_1", "source_dept_id": "od_sub"})
+    rd_dept = db.raw.org_units.find_one({"tenant_id": "tenant_1", "source_dept_id": "od_rd"})
+    sub_dept = db.raw.org_units.find_one({"tenant_id": "tenant_1", "source_dept_id": "od_sub"})
     assert rd_dept is not None and sub_dept is not None
     assert sub_dept["parent_id"] == str(rd_dept["_id"])
     assert rd_dept["leader_user_ids"] == [existing_uid]
 
-    zhang = db.raw.end_users.find_one({"main_id": "tenant_1", "mobile": "13900139000"})
+    zhang = db.raw.end_users.find_one({"tenant_id": "tenant_1", "mobile": "13900139000"})
     assert zhang is not None
     zhang_uid = str(zhang["_id"])
     db.raw.end_user_sessions.insert_one(
-        {"main_id": "tenant_1", "user_id": zhang_uid, "token_id": "tok_1", "status": "active"}
+        {"tenant_id": "tenant_1", "user_id": zhang_uid, "token_id": "tok_1", "status": "active"}
     )
 
     second_snapshot = DirectorySnapshot(

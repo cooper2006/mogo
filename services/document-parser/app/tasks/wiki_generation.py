@@ -7,6 +7,7 @@ from app.services.wiki_pipeline import generate_wiki
 from app.services.wiki_links import rebuild_links
 from app.services.wiki_tree import plan_tree, reconcile_tree
 from app.services.wiki_tree_job_status import set_status as set_tree_job_status
+from app.services.wiki_document import generation_filter
 from app.services.model_request_error import retryable_generation_error
 from app.workers.celery_app import celery_app
 
@@ -20,15 +21,16 @@ def wiki_generation_task(self, main_id: str, document_id: str, generation_id: st
     effective = db["knowledge_document_settings"].find_one({"$or": [{"tenant_id": main_id}, {"main_id": main_id}], "kind": "knowledge"}) or {}
     if not (effective.get("config") or {}).get("wiki", {}).get("enabled"):
         return
-    db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_status": "running", "wiki_stage": "reading", "wiki_progress": 3, "wiki_error": "", "wiki_updated_at": datetime.now(timezone.utc)}})
+    generation_selector = {"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}], "active_generation_id": generation_filter(generation_id), "deleted_at": None}
+    db["knowledge_documents"].update_one(generation_selector, {"$set": {"wiki_status": "running", "wiki_stage": "reading", "wiki_progress": 3, "wiki_error": "", "wiki_updated_at": datetime.now(timezone.utc)}})
     try:
         count = generate_wiki(main_id, document_id, generation_id, config)
-        db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_page_count": count}})
+        db["knowledge_documents"].update_one(generation_selector, {"$set": {"wiki_page_count": count}})
     except Exception as exc:
         if self.request.retries < self.max_retries and retryable_generation_error(exc):
-            db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_status": "queued", "wiki_stage": "retrying", "wiki_progress": 0, "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
+            db["knowledge_documents"].update_one(generation_selector, {"$set": {"wiki_status": "queued", "wiki_stage": "retrying", "wiki_progress": 0, "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
             raise self.retry(exc=exc, countdown=30 * (self.request.retries + 1))
-        db["knowledge_documents"].update_one({"_id": document_id, "$or": [{"tenant_id": main_id}, {"main_id": main_id}]}, {"$set": {"wiki_status": "failed", "wiki_stage": "failed", "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
+        db["knowledge_documents"].update_one(generation_selector, {"$set": {"wiki_status": "failed", "wiki_stage": "failed", "wiki_error": str(exc)[:1200], "wiki_updated_at": datetime.now(timezone.utc)}})
         raise
 
 

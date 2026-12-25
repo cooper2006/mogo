@@ -29,10 +29,12 @@ async def enqueue_wiki(document: dict[str, Any], config: dict[str, Any], *, auto
         return ""
     if document.get("scope") == "personal" or document.get("deleted_at") is not None or document.get("status") != "indexed":
         return ""
-    await get_db()["knowledge_documents"].update_one(
+    claimed = await get_db()["knowledge_documents"].update_one(
         {"_id": document["_id"], "$or": [{"tenant_id": document.get("tenant_id") or document.get("main_id")}, {"main_id": document.get("tenant_id") or document.get("main_id")}], "deleted_at": None},
         {"$set": {"wiki_status": "queued", "wiki_stage": "queued", "wiki_progress": 0, "wiki_job_id": "", "wiki_error": "", "wiki_updated_at": datetime.now(timezone.utc)}},
     )
+    if not claimed.matched_count:
+        return ""
     try:
         job_id = _submit(document, config)
     except Exception as exc:

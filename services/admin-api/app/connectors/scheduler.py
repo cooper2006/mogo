@@ -32,21 +32,21 @@ async def _poll_due_connectors() -> None:
     rows = await cursor.to_list(length=500)
     for row in rows:
         connector_id = str(row.get("_id") or "")
-        main_id = str(row.get("main_id") or "")
+        tenant_id = str(row.get("tenant_id") or "")
         dir_cfg = dict(row.get("directory") or {})
         interval = int(dir_cfg.get("sync_interval_minutes") or 0)
-        if interval <= 0 or not connector_id or not main_id:
+        if interval <= 0 or not connector_id or not tenant_id:
             continue
         last_sync = _as_utc(dir_cfg.get("last_sync_at"))
         if last_sync is not None and (now - last_sync) < timedelta(minutes=interval):
             continue
         try:
-            await run_directory_sync(main_id, connector_id, trigger="scheduled", operator="scheduler")
+            await run_directory_sync(tenant_id, connector_id, trigger="scheduled", operator="scheduler")
         except Exception as exc:
             logger.warning(
-                "Scheduled directory sync failed: connector_id=%s main_id=%s error=%s",
+                "Scheduled directory sync failed: connector_id=%s tenant_id=%s error=%s",
                 connector_id,
-                main_id,
+                tenant_id,
                 exc,
             )
 

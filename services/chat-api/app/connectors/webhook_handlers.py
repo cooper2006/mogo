@@ -5,6 +5,7 @@ import hmac
 import hashlib
 import base64
 import json
+import time
 from datetime import datetime
 from typing import Any
 
@@ -20,6 +21,16 @@ from .wecom.bot_handler import WeComBotHandler
 from .wecom.crypto import WeComMsgCrypt, parse_wecom_xml
 
 _BG_WEBHOOK_TASKS: set[asyncio.Task[None]] = set()
+_DINGTALK_TIMESTAMP_WINDOW_SECONDS = 300
+
+
+def _valid_dingtalk_timestamp(raw: str) -> bool:
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return False
+    seconds = value / 1000 if abs(value) >= 1_000_000_000_000 else value
+    return abs(time.time() - seconds) <= _DINGTALK_TIMESTAMP_WINDOW_SECONDS
 
 
 def _spawn_bg(coro: Any) -> None:
@@ -54,6 +65,8 @@ async def handle_dingtalk_webhook(connector_id: str, request: Request) -> JSONRe
 
     crypto: DingTalkCallbackCrypto | None = None
     if "encrypt" in payload:
+        if not _valid_dingtalk_timestamp(timestamp):
+            raise HTTPException(status_code=403, detail="DingTalk callback timestamp expired")
         if not token or not aes_key:
             raise HTTPException(status_code=400, detail="Missing DingTalk webhook encryption configuration")
         for candidate_owner in [k for k in (client_id, corp_id, "") if k is not None]:
@@ -70,13 +83,16 @@ async def handle_dingtalk_webhook(connector_id: str, request: Request) -> JSONRe
     else:
         header_sign = str(request.headers.get("sign") or "").strip()
         header_ts = str(request.headers.get("timestamp") or "").strip()
-        if header_sign and header_ts and client_secret:
-            string_to_sign = f"{header_ts}\n{client_secret}".encode("utf-8")
-            expected = base64.b64encode(
-                hmac.new(client_secret.encode("utf-8"), string_to_sign, hashlib.sha256).digest()
-            ).decode("ascii")
-            if not hmac.compare_digest(expected, header_sign):
-                raise HTTPException(status_code=403, detail="DingTalk outgoing robot signature mismatch")
+        if not client_secret or not header_sign or not header_ts:
+            raise HTTPException(status_code=403, detail="DingTalk outgoing robot signature required")
+        if not _valid_dingtalk_timestamp(header_ts):
+            raise HTTPException(status_code=403, detail="DingTalk outgoing robot timestamp expired")
+        string_to_sign = f"{header_ts}\n{client_secret}".encode("utf-8")
+        expected = base64.b64encode(
+            hmac.new(client_secret.encode("utf-8"), string_to_sign, hashlib.sha256).digest()
+        ).decode("ascii")
+        if not hmac.compare_digest(expected, header_sign):
+            raise HTTPException(status_code=403, detail="DingTalk outgoing robot signature mismatch")
 
     if payload.get("EventType") == "check_url":
         if crypto is not None:
