@@ -176,3 +176,21 @@ def test_reassign_and_cancel() -> None:
         assert (await store.get_run(run["run_id"]))["status"] == "cancelled"
 
     asyncio.run(scenario())
+
+def test_run_visibility_and_terminal_state_guards() -> None:
+    async def scenario() -> None:
+        store = RunStore(_Database())
+        run = await store.create_run(document=_document(), tenant_id="t1", user_id="u1", context={"secret": "token"})
+        run_id = run["run_id"]
+        assert await store.get_run(run_id, tenant_id="t1", user_id="u1") is not None
+        assert await store.get_run(run_id, tenant_id="t1", user_id="u2") is None
+        assert len(await store.list_runs(tenant_id="t1", user_id="u2")) == 0
+        await store.suspend(run_id, node_id="approve", todo={"approver": "u2", "deadline": "2099-01-01T00:00:00+00:00", "resume_token": "t"})
+        assert await store.get_run(run_id, tenant_id="t1", user_id="u2") is not None
+        assert len(await store.list_runs(tenant_id="t1", user_id="u2")) == 1
+        await store.cancel(run_id, actor_id="u1")
+        assert (await store.get_run(run_id))["status"] == "cancelled"
+        await store.set_status(run_id, RUN_RUNNING, actor_id="u1")
+        assert (await store.get_run(run_id))["status"] == "cancelled"
+
+    asyncio.run(scenario())

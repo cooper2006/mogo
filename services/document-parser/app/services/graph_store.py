@@ -98,17 +98,17 @@ def replace_document(driver, main_id: str, document_id: str, generation_id: str,
                tenant=main_id, document=document_id, generation=generation_id).consume()
         tx.run("UNWIND $rows AS row MERGE (e:KgEntity {id:row.id}) "
                "ON CREATE SET e.tenant=row.tenant, e.kind=row.kind, e.name=row.name, e.name_key=row.nameKey "
+               "WITH e, row WHERE e.tenant = row.tenant "
                "SET e.alias_keys=reduce(acc=coalesce(e.alias_keys, []), k IN row.aliasKeys | "
                "CASE WHEN k IN acc THEN acc ELSE acc + k END), e.description=row.description",
                rows=entity_rows).consume()
-        tx.run("UNWIND $rows AS row MATCH (e:KgEntity {id:row.entityId}) "
+        tx.run("UNWIND $rows AS row MATCH (e:KgEntity {id:row.entityId, tenant:row.tenant}) "
                "CREATE (m:KgMention {id:row.id, tenant:row.tenant, document:row.document, generation:row.generation, chunk:row.chunk, description:row.description, semantic_type:row.semanticType, admission:row.admission, attributes:row.attributes, attribute_quotes:row.attributeQuotes})-[:MENTIONS]->(e)",
                rows=mentions).consume()
-        tx.run("UNWIND $rows AS row MATCH (s:KgEntity {id:row.subjectId}), (o:KgEntity {id:row.objectId}) "
+        tx.run("UNWIND $rows AS row MATCH (s:KgEntity {id:row.subjectId, tenant:row.tenant}), (o:KgEntity {id:row.objectId, tenant:row.tenant}) "
                "CREATE (f:KgFact {id:row.id, tenant:row.tenant, document:row.document, generation:row.generation, chunk:row.chunk, type:row.type, description:row.description, quote:row.quote, assertion:row.assertion, state_evidence:row.stateEvidence, qualifiers:row.qualifiers})-[:SUBJECT]->(s) "
                "CREATE (f)-[:OBJECT]->(o)", rows=facts).consume()
-        tx.run("MATCH (e:KgEntity {tenant:$tenant}) WHERE NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)} DETACH DELETE e",
-               tenant=main_id).consume()
+        tx.run("MATCH (e:KgEntity) WHERE NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)} DETACH DELETE e").consume()
 
     with driver.session() as session:
         session.execute_write(write)
@@ -121,8 +121,7 @@ def remove_document(driver, main_id: str, document_id: str) -> None:
                tenant=main_id, document=document_id).consume()
         tx.run("MATCH (m:KgMention {tenant:$tenant, document:$document}) DETACH DELETE m",
                tenant=main_id, document=document_id).consume()
-        tx.run("MATCH (e:KgEntity {tenant:$tenant}) WHERE NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)} DETACH DELETE e",
-               tenant=main_id).consume()
+        tx.run("MATCH (e:KgEntity) WHERE NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)} DETACH DELETE e").consume()
     with driver.session() as session:
         session.execute_write(remove)
 
@@ -133,7 +132,6 @@ def prune_document(driver, main_id: str, document_id: str, keep_generation: str)
                tenant=main_id, document=document_id, keep=keep_generation).consume()
         tx.run("MATCH (m:KgMention {tenant:$tenant, document:$document}) WHERE m.generation <> $keep DETACH DELETE m",
                tenant=main_id, document=document_id, keep=keep_generation).consume()
-        tx.run("MATCH (e:KgEntity {tenant:$tenant}) WHERE NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)} DETACH DELETE e",
-               tenant=main_id).consume()
+        tx.run("MATCH (e:KgEntity) WHERE NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)} DETACH DELETE e").consume()
     with driver.session() as session:
         session.execute_write(prune)

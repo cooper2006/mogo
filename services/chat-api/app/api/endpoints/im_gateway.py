@@ -132,13 +132,16 @@ async def handle_webhook(
         user_id = str((resolved.get("user") or {}).get("_id") or "")
         if not await _session_owned_by(tenant_id, user_id, session_ref):
             raise HTTPException(status_code=403, detail="session_not_owned")
-        await _bindings.bind(
-            channel=msg.channel,
-            conversation_id=msg.channel_conversation_id,
-            mogo_session_id=session_ref,
-            tenant_id=tenant_id,
-            initiator=str(payload.get("sender_id") or ""),
-        )
+        try:
+            await _bindings.bind(
+                channel=msg.channel,
+                conversation_id=msg.channel_conversation_id,
+                mogo_session_id=session_ref,
+                tenant_id=tenant_id,
+                initiator=str(payload.get("sender_id") or ""),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="session_not_owned") from exc
     # Acknowledge receipt; actual reply is handled by the adapter asynchronously.
     return {
         "code": 0,

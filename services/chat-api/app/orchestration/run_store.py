@@ -97,20 +97,41 @@ class RunStore:
         await self._col.insert_one(run)
         return deepcopy(run)
 
-    async def get_run(self, run_id: str, *, tenant_id: str | None = None) -> dict[str, Any] | None:
+    @staticmethod
+    def _visible_to(doc: dict[str, Any], user_id: str | None) -> bool:
+        if not user_id:
+            return True
+        if str(doc.get("initiator_id") or "") == user_id:
+            return True
+        approvals = doc.get("pending_approvals") or {}
+        if any(str(todo.get("approver") or "") == user_id for todo in approvals.values()):
+            return True
+        for entry in doc.get("decision_history") or []:
+            if str(entry.get("actor_id") or "") == user_id:
+                return True
+        return False
+
+    async def get_run(
+        self, run_id: str, *, tenant_id: str | None = None, user_id: str | None = None
+    ) -> dict[str, Any] | None:
         query: dict[str, Any] = {"run_id": run_id}
         if tenant_id is not None:
             query["tenant_id"] = tenant_id
         doc = await self._col.find_one(query)
-        return deepcopy(doc) if doc else None
+        if not doc or not self._visible_to(doc, user_id):
+            return None
+        return deepcopy(doc)
 
-    async def list_runs(self, *, tenant_id: str, status: str | None = None) -> list[dict[str, Any]]:
+    async def list_runs(
+        self, *, tenant_id: str, status: str | None = None, user_id: str | None = None
+    ) -> list[dict[str, Any]]:
         query: dict[str, Any] = {"tenant_id": tenant_id}
         if status:
             query["status"] = status
         items: list[dict[str, Any]] = []
         async for doc in self._col.find(query).sort("created_at", -1):
-            items.append(deepcopy(doc))
+            if self._visible_to(doc, user_id):
+                items.append(deepcopy(doc))
         return items
 
     # -------------------------------------------------------------- checkpoint
@@ -257,7 +278,7 @@ class RunStore:
 
     async def set_status(self, run_id: str, status: str, *, reason: str = "", actor_id: str = "") -> None:
         await self._col.update_one(
-            {"run_id": run_id},
+            {"run_id": run_id, "status": {"$in": list(ACTIVE_STATES)}},
             {
                 "$set": {"status": status, "lease_owner": None, "lease_until": None, "updated_at": utcnow()},
                 "$push": {"events": {"event": f"run.{status}", "reason": reason, "actor_id": actor_id, "at": utcnow().isoformat()}},
@@ -288,8 +309,8 @@ class RunStore:
             raise RunStoreError(f"改派失败：待办不存在 {run_id}/{node_id}")
         if not str(new_approver or "").strip():
             raise RunStoreError("改派失败：新审批人为空")
-        await self._col.update_one(
-            {"run_id": run_id, f"pending_approvals.{node_id}": {"$exists": True}},
+        result = await self._col.update_one(
+            {"run_id": run_id, "status": RUN_AWAITING, f"pending_approvals.{node_id}": {"$exists": True}},
             {
                 "$set": {f"pending_approvals.{node_id}.approver": new_approver, "updated_at": utcnow()},
                 "$push": {
@@ -298,6 +319,8 @@ class RunStore:
                 },
             },
         )
+        if not getattr(result, "matched_count", 0):
+            raise RunStoreError(f"改派失败：待办不存在 {run_id}/{node_id}")
 
     async def cancel(self, run_id: str, *, actor_id: str, reason: str = "") -> None:
         doc = await self.get_run(run_id)
@@ -305,8 +328,8 @@ class RunStore:
             raise RunStoreError(f"运行不存在：{run_id}")
         if doc.get("status") in TERMINAL_STATES:
             raise RunStoreError(f"运行已终态，不可取消：{doc.get('status')}")
-        await self._col.update_one(
-            {"run_id": run_id},
+        result = await self._col.update_one(
+            {"run_id": run_id, "status": {"$in": list(ACTIVE_STATES)}},
             {
                 "$set": {"pending_approvals": {}, "status": RUN_CANCELLED, "lease_owner": None, "lease_until": None, "updated_at": utcnow()},
                 "$push": {
@@ -315,6 +338,8 @@ class RunStore:
                 },
             },
         )
+        if not getattr(result, "matched_count", 0):
+            raise RunStoreError(f"运行已终态，不可取消：{run_id}")
 
     # -------------------------------------------------------- recovery sweeps
 
@@ -389,8 +414,8 @@ class RunStore:
         outcome: dict[str, Any] = {"node_id": node_id, "state": state, "reason": f"needs_review resolved: {action}"}
         if action == "terminate":
             outcome["error"] = f"terminated by {actor_id}"
-        await self._col.update_one(
-            {"run_id": run_id},
+        result = await self._col.update_one(
+            {"run_id": run_id, "status": RUN_NEEDS_REVIEW},
             {
                 "$set": {f"outcomes.{node_id}": outcome, "status": RUN_AWAITING, "updated_at": utcnow()},
                 "$push": {
@@ -400,6 +425,8 @@ class RunStore:
                 "$inc": {"revision": 1},
             },
         )
+        if not getattr(result, "matched_count", 0):
+            raise RunStoreError(f"运行不存在或不处于 needs_review：{run_id}")
         result = await self.get_run(run_id)
         if result is None:
             raise RunStoreError(f"运行不存在：{run_id}")

@@ -574,7 +574,11 @@ watch(fieldDefs, (list) => {
 });
 
 watch([selectedDeptId, sourceFilter, statusFilter], async () => {
-  await loadUsers();
+  try {
+    await loadUsers();
+  } catch (error) {
+    message.error(parseError(error));
+  }
 });
 
 function parseError(error: unknown) {

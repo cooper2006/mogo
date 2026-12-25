@@ -211,6 +211,11 @@ class PersistedSessionBindingRegistry:
         )
         db = await self._db()
         if db is not None:
+            existing = await db[BINDING_COLLECTION].find_one(
+                {"mogo_session_id": mogo_session_id, "tenant_id": {"$ne": tenant_id}}
+            )
+            if existing is not None:
+                raise ValueError(f"session {mogo_session_id!r} already bound to another tenant")
             await db[BINDING_COLLECTION].update_one(
                 {
                     "tenant_id": tenant_id,

@@ -669,16 +669,20 @@ const orgFilters = ref({ keyword: '' });
 const orgPage = ref(1);
 const ORG_PAGE_SIZE = 20;
 
+let orgRowsRequest = 0;
 async function loadOrgRows(silent = false) {
+  const request = ++orgRowsRequest;
   if (!silent) orgLoading.value = true;
   try {
     const result = await fetchOrgTools(orgFilters.value.keyword, orgPage.value, ORG_PAGE_SIZE);
+    if (request !== orgRowsRequest) return;
     orgRows.value = (result.items || []).sort((a, b) => a.name.localeCompare(b.name));
   } catch (e: any) {
+    if (request !== orgRowsRequest) return;
     if (!silent) message.error(e?.response?.data?.detail || t('tools.org_loading_failed'));
     orgRows.value = [];
   } finally {
-    if (!silent) orgLoading.value = false;
+    if (!silent && request === orgRowsRequest) orgLoading.value = false;
   }
 }
 

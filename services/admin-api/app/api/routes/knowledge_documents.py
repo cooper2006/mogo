@@ -1389,14 +1389,19 @@ async def document_parse_callback(
     # sets deleted_at on the document; the deleted_at:None filter makes this
     # claim fail so we never rebuild chunks for an already deleted document.
     claim = await db[COLLECTION].update_one(
-        {"_id": document_id, "parse_job_id": payload.jobId, "deleted_at": None},
+        {
+            "_id": document_id,
+            "parse_job_id": payload.jobId,
+            "deleted_at": None,
+            "parse_status": {"$nin": ["succeeded", "failed"]},
+        },
         {"$set": {"parse_status": "running", "parse_updated_at": now}},
     )
     if getattr(claim, "matched_count", None) == 0:
         return {"success": True}
     if payload.status == "failed":
         await db[COLLECTION].update_one(
-            {"_id": document_id, "parse_job_id": payload.jobId, "deleted_at": None},
+            {"_id": document_id, "parse_job_id": payload.jobId, "deleted_at": None, "parse_status": {"$nin": ["succeeded", "failed"]}},
             {
                 "$set": {
                     "status": "failed",
@@ -1570,8 +1575,13 @@ async def document_index_callback(
 
     now = _now()
     if payload.status == "failed":
-        await db[COLLECTION].update_one(
-            {"_id": document_id, "index_job_id": payload.jobId, "deleted_at": None},
+        failed_update = await db[COLLECTION].update_one(
+            {
+                "_id": document_id,
+                "index_job_id": payload.jobId,
+                "deleted_at": None,
+                "index_status": {"$nin": ["succeeded", "failed"]},
+            },
             {
                 "$set": {
                     "status": "parsed",
@@ -1581,13 +1591,19 @@ async def document_index_callback(
                 }
             },
         )
-        await update_current_resource(
-            db, doc, {"status": "failed", "error": payload.error[:2000], "updated_at": now},
-        )
+        if getattr(failed_update, "matched_count", 0):
+            await update_current_resource(
+                db, doc, {"status": "failed", "error": payload.error[:2000], "updated_at": now},
+            )
         return {"success": True}
 
-    await db[COLLECTION].update_one(
-        {"_id": document_id, "index_job_id": payload.jobId, "deleted_at": None},
+    settled = await db[COLLECTION].update_one(
+        {
+            "_id": document_id,
+            "index_job_id": payload.jobId,
+            "deleted_at": None,
+            "index_status": {"$nin": ["succeeded", "failed"]},
+        },
         {
             "$set": {
                 "status": "indexed",
@@ -1601,6 +1617,8 @@ async def document_index_callback(
             }
         },
     )
+    if not getattr(settled, "matched_count", 0):
+        return {"success": True}
     if is_personal_document(doc):
         activated, previous_document_id = await activate_indexed_document(db, doc, updated_at=now)
         if not activated:

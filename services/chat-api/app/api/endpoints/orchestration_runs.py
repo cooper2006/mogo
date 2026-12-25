@@ -171,9 +171,9 @@ async def start_run(
     run_context = dict(payload.context or {})
     if payload.debug:
         run_context["debug"] = True
-    # 生产 runner（LocalBridge）按 user_id 绑定浏览器 agent 会话，缺省补发起人
-    # 身份，调用方不必每次手传（session_id 无法代补，仍由 payload.context 提供）。
-    run_context.setdefault("user_id", principal.user_id)
+    # 生产 runner（LocalBridge）按 user_id 绑定浏览器 agent 会话：账号身份必须由
+    # 认证主体决定，禁止客户端通过 context 指定他人 user_id 越权投递任务。
+    run_context["user_id"] = principal.user_id
     driver = await _driver(principal)
     try:
         run = await driver.start(
@@ -195,7 +195,7 @@ async def list_runs(
     status: Optional[str] = None,
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ) -> ApiResponse:
-    runs = await _store().list_runs(tenant_id=principal.tenant_id, status=status)
+    runs = await _store().list_runs(tenant_id=principal.tenant_id, status=status, user_id=principal.user_id)
     return ApiResponse(data=[_run_view(run) for run in runs])
 
 
@@ -214,7 +214,7 @@ async def get_run(
     run_id: str,
     principal: ApiPrincipal = Depends(require_end_user_principal),
 ) -> ApiResponse:
-    run = await _store().get_run(run_id, tenant_id=principal.tenant_id)
+    run = await _store().get_run(run_id, tenant_id=principal.tenant_id, user_id=principal.user_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"run {run_id!r} not found")
     return ApiResponse(data=_run_view(run))
@@ -322,7 +322,7 @@ async def resolve_review(
         except (ApprovalError, RunStoreError) as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return ApiResponse(data=_run_view(final))
-    refreshed = await store.get_run(run_id)
+    refreshed = await store.get_run(run_id, tenant_id=principal.tenant_id)
     return ApiResponse(data=_run_view(refreshed or run))
 
 

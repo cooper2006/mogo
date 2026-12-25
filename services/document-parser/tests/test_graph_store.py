@@ -64,3 +64,18 @@ def test_replace_document_keeps_provenance_and_version_boundary():
     remove_document(driver, "tenant", "doc")
     assert any("generation:$generation" not in query and params.get("document") == "doc"
                for query, params in driver.calls if "DETACH DELETE f" in query)
+
+
+def test_graph_entity_writes_and_cleanup_are_tenant_safe():
+    driver = FakeDriver()
+    entities = [
+        {"id": "a", "name": "Expense form", "kind": "concept", "nameKey": "expenseform", "aliasKeys": [],
+         "description": "", "chunkIds": ["c1"], "attributes": []},
+    ]
+    replace_document(driver, "tenant-a", "doc", "v1", entities, [])
+    merge = next(query for query, _ in driver.calls if "MERGE (e:KgEntity" in query)
+    assert "WITH e, row WHERE e.tenant = row.tenant" in merge
+    mention_match = next(query for query, _ in driver.calls if "CREATE (m:KgMention" in query)
+    assert "id:row.entityId, tenant:row.tenant" in mention_match
+    orphans = [query for query, _ in driver.calls if "NOT EXISTS {(e)<-[:MENTIONS]-(:KgMention)}" in query]
+    assert len(orphans) == 1 and "tenant:$tenant" not in orphans[0]

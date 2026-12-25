@@ -74,17 +74,26 @@ const columns = computed<DataTableColumns<SystemAuditLog>>(() => [
   { title: t('操作'), key: 'detail', width: 100, render: row => actionSpace([{ label: t('详情'), icon: 'detail', tone: 'primary', onClick: () => openDetail(row) }]) },
 ]);
 
+let loadRequest = 0;
+const loadError = ref(false);
 async function load() {
+  const request = ++loadRequest;
   loading.value = true;
+  loadError.value = false;
   try {
     const [summary, data] = await Promise.all([
       fetchSystemAuditOverview(),
       fetchSystemAuditLogs({ category: category.value, page: page.value, pageSize, keyword: keyword.value.trim(), result: result.value, module: category.value === 'management' ? module.value : '' }),
     ]);
+    if (request !== loadRequest) return;
     overview.value = summary;
     rows.value = data.items;
     total.value = data.total;
-  } finally { loading.value = false; }
+  } catch {
+    if (request === loadRequest) loadError.value = true;
+  } finally {
+    if (request === loadRequest) loading.value = false;
+  }
 }
 
 function applyFilters() { page.value = 1; void load(); }
@@ -192,7 +201,12 @@ function rowProps(row: SystemAuditLog) {
             </span>
             <button type="button" class="mg-chips__clear" @click="clearAllFilters">{{ t('清除全部') }}</button>
           </div>
+          <n-space v-if="loadError" align="center" :size="8">
+            <span>{{ t('加载失败') }}</span>
+            <n-button size="small" @click="load">{{ t('重试') }}</n-button>
+          </n-space>
           <n-data-table
+            v-else
             :columns="columns"
             :data="rows"
             :loading="loading"
