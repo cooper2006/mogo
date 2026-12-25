@@ -11,7 +11,8 @@ from app.workers.celery_app import celery_app
 def document_parse_task(self, job_id: str, payload: dict) -> None:
     request = ParseDocumentJobRequest.model_validate(payload)
     try:
-        mark_job_running(job_id)
+        if not mark_job_running(job_id):
+            return
         run_document_parse(job_id, request)
     except (ValueError, TypeError) as exc:
         # Deterministic input/format errors will never succeed on a retry.

@@ -62,7 +62,13 @@ def create_job(job_id: str, job_type: str, payload: dict[str, Any]) -> dict[str,
     return _serialize(job) or {}
 
 
-def mark_job_running(job_id: str) -> None:
+def mark_job_running(job_id: str) -> bool:
+    """Claim a queued/retrying job for this worker.
+
+    Returns False when the job is already terminal (succeeded/failed), so a
+    redelivered Celery message cannot re-run the parse and post a duplicate
+    success callback.
+    """
     now = utcnow()
     result = _collection().update_one(
         {"jobId": job_id, "status": {"$nin": ["succeeded", "failed"]}},
@@ -77,13 +83,12 @@ def mark_job_running(job_id: str) -> None:
             "$inc": {"attempts": 1},
         },
     )
-    if result.matched_count == 0:
-        return
+    return result.matched_count > 0
 
 
 def update_job_progress(job_id: str, progress: int) -> None:
     _collection().update_one(
-        {"jobId": job_id},
+        {"jobId": job_id, "status": {"$nin": ["succeeded", "failed"]}},
         {"$set": {"progress": max(0, min(100, progress)), "updatedAt": utcnow()}},
     )
 

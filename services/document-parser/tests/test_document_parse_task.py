@@ -74,7 +74,7 @@ def test_value_error_fails_without_retry(monkeypatch) -> None:
     def _retry(**kwargs):
         raise AssertionError("deterministic error must not be retried")
 
-    monkeypatch.setattr(task_module, "mark_job_running", lambda job_id: events.append("running"))
+    monkeypatch.setattr(task_module, "mark_job_running", lambda job_id: events.append("running") or True)
     monkeypatch.setattr(
         task_module, "mark_job_failed", lambda job_id, msg: events.append(("failed", msg))
     )
@@ -104,7 +104,7 @@ def test_generic_error_still_retries(monkeypatch) -> None:
         retried.append(kwargs)
         raise RuntimeError("retry-signalled")
 
-    monkeypatch.setattr(task_module, "mark_job_running", lambda job_id: None)
+    monkeypatch.setattr(task_module, "mark_job_running", lambda job_id: True)
     monkeypatch.setattr(task_module, "run_document_parse", _raise)
     monkeypatch.setattr(task_module.document_parse_task, "retry", _retry)
 

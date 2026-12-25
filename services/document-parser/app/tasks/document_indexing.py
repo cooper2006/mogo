@@ -11,7 +11,8 @@ from app.workers.celery_app import celery_app
 def document_index_task(self, job_id: str, payload: dict) -> None:
     request = IndexDocumentJobRequest.model_validate(payload)
     try:
-        mark_job_running(job_id)
+        if not mark_job_running(job_id):
+            return
         run_document_index(job_id, request)
     except Exception as exc:
         message = str(exc)
