@@ -3,6 +3,7 @@ from app.core.tenant import resolve_tenant_id
 
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import Optional
 
 from prometheus_client import Counter
@@ -133,23 +134,53 @@ class TokenUsageDispatcher:
             actual=int(record.total_tokens or 0),
         )
 
+    @staticmethod
+    async def _settle_billing_once(record: TokenUsageRecord) -> bool:
+        """按 request_id 原子认领后结算，防止 DLQ 重放重复扣点。
+
+        ``token_usage_logs.billing_settled`` 是唯一结算凭证：只有把它从
+        「未结算」CAS 成 True 的调用方才能扣点；结算抛错时回滚认领，
+        留给 DLQ 对账重试。
+        """
+        logs = get_db().token_usage_logs
+        request_id = str(record.request_id or "")
+        claim = await logs.update_one(
+            {"request_id": request_id, "billing_settled": {"$ne": True}},
+            {
+                "$set": {
+                    "billing_settled": True,
+                    "billing_settled_at": datetime.now(tz=timezone.utc),
+                }
+            },
+        )
+        if not getattr(claim, "matched_count", 0):
+            return False
+        try:
+            await TokenUsageDispatcher._settle_billing(record, first_insert=True)
+        except Exception:
+            await logs.update_one(
+                {"request_id": request_id},
+                {"$set": {"billing_settled": False, "billing_settled_at": None}},
+            )
+            raise
+        return True
+
     async def _run(self) -> None:
         while True:
             record = await self._queue.get()  # type: ignore[union-attr]
             try:
                 repo = TokenUsageRepository(get_db())
-                first_insert = await repo.upsert_for_billing(record)
+                await repo.upsert_for_billing(record)
 
                 # 同一 request_id 只结算一次；already_logged 时若账已结清仍按幂等跳过
                 try:
-                    await self._settle_billing(record, first_insert=first_insert)
+                    await self._settle_billing_once(record)
                 except Exception as b_err:
                     logger.error(f"Failed to process billing for record {record.request_id}: {b_err}")
-                    if first_insert:
-                        # 日志已落库但结算失败：转 DLQ，等对账按"补结算"状态重放，避免漏账。
-                        await self._try_dlq_append(
-                            record, reason=f"billing_error:{type(b_err).__name__}"
-                        )
+                    # 认领已回滚：转 DLQ，等对账按"补结算"状态重放，避免漏账。
+                    await self._try_dlq_append(
+                        record, reason=f"billing_error:{type(b_err).__name__}"
+                    )
 
                 if get_settings().DEBUG:
                     logger.debug(
@@ -216,26 +247,15 @@ async def _reconcile_token_usage():
             )
             # 幂等 upsert：重复重放不会新增第二条日志，也不会重复扣点。
             first_insert = await repo.upsert_for_billing(record_model)
-            if first_insert:
-                await TokenUsageDispatcher._settle_billing(
-                    record_model, first_insert=True
-                )
-                await db[DLQ_COLLECTION].update_one(
-                    {"request_id": record["request_id"]},
-                    {"$set": {"processed": True, "billing_status": "settled"}},
-                )
-            else:
-                # 日志已存在：旧 DLQ 数据无状态可查，默认已结算；billing_pending
-                # 记录（worker 结算失败转 DLQ）才补结算，补完置 settled。
-                known = record.get("billing_status")
-                if known == "pending":
-                    await TokenUsageDispatcher._settle_billing(
-                        record_model, first_insert=True
-                    )
-                await db[DLQ_COLLECTION].update_one(
-                    {"request_id": record["request_id"]},
-                    {"$set": {"processed": True, "billing_status": "settled"}},
-                )
+            # 首次落库或 billing_status=pending（worker 结算失败转 DLQ）才补结算；
+            # 是否扣点由 _settle_billing_once 的 billing_settled 原子认领裁决，
+            # 结算成功后 push 异常转 DLQ 的记录不会二次扣点。
+            if first_insert or record.get("billing_status") == "pending":
+                await TokenUsageDispatcher._settle_billing_once(record_model)
+            await db[DLQ_COLLECTION].update_one(
+                {"request_id": record["request_id"]},
+                {"$set": {"processed": True, "billing_status": "settled"}},
+            )
         except Exception as exc:
             logger.error(f"DLQ replay failed for {record.get('request_id')}: {exc}")
             # 保留在 DLQ 以便后续重试

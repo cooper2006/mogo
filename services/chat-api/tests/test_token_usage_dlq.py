@@ -379,3 +379,87 @@ async def test_reconcile_settles_pending_billing_once(fake_db) -> None:
     inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
     assert len(inc_calls) == 1
     assert inc_calls[0][1]["$inc"] == {"used_points": -30, "reserved_points": -80}
+
+@pytest.mark.asyncio
+async def test_reconcile_does_not_resettle_after_settled_push_failure(fake_db) -> None:
+    """结算成功后 push 失败转 DLQ：对账重放不得再次扣点（billing_settled 认领）。"""
+    record = _make_record("r-settled-push-failed")
+    record.total_tokens = 50
+    record.request_payload["quota_reserved_tokens"] = 80
+    fake_db.token_usage_logs.docs.append(record.model_dump())
+    assert await TokenUsageDispatcher._settle_billing_once(record) is True
+    assert len([c for c in fake_db.organizations.update_calls if "$inc" in c[1]]) == 1
+
+    fake_db.token_usage_dlq.docs.append(
+        {
+            "request_id": record.request_id,
+            "tenant_id": "t1",
+            "total_tokens": 50,
+            "quota_reserved_tokens": 80,
+            "processed": False,
+            "billing_status": "pending",
+        }
+    )
+    await _reconcile_token_usage()
+    inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
+    assert len(inc_calls) == 1
+    assert fake_db.token_usage_dlq.docs[0]["processed"] is True
+
+
+@pytest.mark.asyncio
+async def test_reconcile_retry_after_processed_mark_failure_does_not_double_charge(fake_db) -> None:
+    """对账结算成功但 DLQ processed 标记失败时，下一轮重放不得二次扣点。"""
+    fake_db.token_usage_dlq.docs.append(
+        {
+            "request_id": "r-reconcile-mark-fail",
+            "tenant_id": "t1",
+            "total_tokens": 50,
+            "quota_reserved_tokens": 80,
+            "processed": False,
+            "billing_status": "pending",
+        }
+    )
+    real_update = fake_db.token_usage_dlq.update_one
+    state = {"calls": 0}
+
+    async def flaky_update(filter_, update, **kwargs):
+        state["calls"] += 1
+        if state["calls"] == 1:
+            raise RuntimeError("dlq write failed")
+        return await real_update(filter_, update, **kwargs)
+
+    fake_db.token_usage_dlq.update_one = flaky_update
+    await _reconcile_token_usage()
+    assert fake_db.token_usage_dlq.docs[0]["processed"] is False
+
+    await _reconcile_token_usage()
+    inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
+    assert len(inc_calls) == 1
+    assert fake_db.token_usage_dlq.docs[0]["processed"] is True
+
+
+@pytest.mark.asyncio
+async def test_settle_billing_claim_released_when_settlement_fails(fake_db, monkeypatch) -> None:
+    """结算抛错时回滚 billing_settled 认领，对账才能补结算一次。"""
+    record = _make_record("r-claim-released")
+    record.total_tokens = 50
+    fake_db.token_usage_logs.docs.append(record.model_dump())
+
+    original = TokenUsageDispatcher._settle_billing
+    state = {"calls": 0}
+
+    async def boom_once(rec, *, first_insert):
+        state["calls"] += 1
+        if state["calls"] == 1:
+            raise RuntimeError("settlement boom")
+        return await original(rec, first_insert=first_insert)
+
+    monkeypatch.setattr(TokenUsageDispatcher, "_settle_billing", staticmethod(boom_once))
+    with pytest.raises(RuntimeError):
+        await TokenUsageDispatcher._settle_billing_once(record)
+    assert fake_db.token_usage_logs.docs[0]["billing_settled"] is False
+
+    assert await TokenUsageDispatcher._settle_billing_once(record) is True
+    assert fake_db.token_usage_logs.docs[0]["billing_settled"] is True
+    inc_calls = [c for c in fake_db.organizations.update_calls if "$inc" in c[1]]
+    assert len(inc_calls) == 1
