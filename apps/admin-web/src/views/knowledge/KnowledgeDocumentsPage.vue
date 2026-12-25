@@ -1210,7 +1210,7 @@ async function closeFloatPanel() {
 }
 
 function openDetail(row: KnowledgeDocumentItem) {
-  void router.push({ name: 'ResourceKnowledgeDocumentDetail', params: { id: row.id } });
+  void router.push({ name: 'KnowledgeDocumentDetail', params: { id: row.id } });
 }
 
 // 编辑弹窗：PUT /knowledge/documents/{id} 支持 name/description/directoryId/tags，

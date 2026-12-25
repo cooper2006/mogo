@@ -133,18 +133,7 @@ export const appRoutes: RouteRecordRaw[] = [
             component: () => import('@/views/models/ModelsPage.vue'),
             meta: { title: '模型中心', icon: ModelsCenterIcon },
           },
-          {
-            path: 'knowledge/documents',
-            name: 'ResourceKnowledgeDocuments',
-            component: () => import('@/views/knowledge/KnowledgeDocumentsPage.vue'),
-            meta: { title: '知识文档', icon: KnowledgeDocumentsIcon },
-          },
-          {
-            path: 'knowledge/documents/:id',
-            name: 'ResourceKnowledgeDocumentDetail',
-            component: () => import('@/views/knowledge/KnowledgeDocumentPreviewPage.vue'),
-            meta: { title: '文档详情', hideInMenu: true },
-          },
+          // 知识文档已迁移到「知识库」分组菜单（见下方 /knowledge/documents）。
           {
             path: 'ontologies',
             name: 'ResourceOntologies',
@@ -190,9 +179,12 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { hideInMenu: true },
       },
       {
+        // 知识文档归入「知识库」分组菜单（原资源中心），规范路径回到 /knowledge/documents，
+        // 与 /knowledge/wiki、/knowledge/graph 同前缀；页面内既有链接可直达，无需再走重定向。
         path: '/knowledge/documents',
-        redirect: '/resources/knowledge/documents',
-        meta: { hideInMenu: true },
+        name: 'KnowledgeDocuments',
+        component: () => import('@/views/knowledge/KnowledgeDocumentsPage.vue'),
+        meta: { title: '知识文档', icon: KnowledgeDocumentsIcon, menuGroup: 'knowledge' },
       },
       {
         path: '/knowledge/wiki',
@@ -208,7 +200,20 @@ export const appRoutes: RouteRecordRaw[] = [
       },
       {
         path: '/knowledge/documents/:id',
-        redirect: '/resources/knowledge/documents/:id',
+        name: 'KnowledgeDocumentDetail',
+        component: () => import('@/views/knowledge/KnowledgeDocumentPreviewPage.vue'),
+        meta: { title: '文档详情', hideInMenu: true },
+      },
+      // 资源中心下的旧路径保留重定向（书签兼容）；用函数显式透传 :id 与 query/hash：
+      // Vue Router 4 的字符串重定向不会替换 :id 占位符，会把字面量 ":id" 当作文档 id。
+      {
+        path: '/resources/knowledge/documents',
+        redirect: '/knowledge/documents',
+        meta: { hideInMenu: true },
+      },
+      {
+        path: '/resources/knowledge/documents/:id',
+        redirect: (to) => ({ name: 'KnowledgeDocumentDetail', params: to.params, query: to.query, hash: to.hash }),
         meta: { hideInMenu: true },
       },
       {
