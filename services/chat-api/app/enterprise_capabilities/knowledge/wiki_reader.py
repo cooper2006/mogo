@@ -7,12 +7,18 @@ from app.core.db import get_db
 from app.enterprise_capabilities.knowledge.document_reader import _resolve_document
 
 
+async def get_knowledge_settings(tenant_id: str) -> dict[str, Any]:
+    """Read tenant settings; prefer a tenant_id row, fall back to a legacy main_id row."""
+    collection = get_db().knowledge_document_settings
+    settings = await collection.find_one({"tenant_id": tenant_id, "kind": "knowledge"})
+    if settings is None:
+        settings = await collection.find_one({"main_id": tenant_id, "kind": "knowledge"})
+    return settings or {}
+
+
 async def search_wiki(*, tenant_id: str, user_id: str, query: str, knowledge_base_ids: list[str], limit: int = 5, document_ids: set[str] | None = None) -> list[dict[str, Any]]:
     db = get_db()
-    settings = await db.knowledge_document_settings.find_one(
-        {"$or": [{"tenant_id": tenant_id}, {"main_id": tenant_id}], "kind": "knowledge"},
-        sort=[("tenant_id", 1)],
-    ) or {}
+    settings = await get_knowledge_settings(tenant_id)
     if not (settings.get("config") or {}).get("retrieval", {}).get("wikiEnabled", False):
         return []
     page_ref = query[5:].strip() if query.startswith("wiki:") else ""

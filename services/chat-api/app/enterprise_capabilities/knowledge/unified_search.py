@@ -10,6 +10,7 @@ from .search_scope import selected_documents
 from .model_evidence import evidence_reference, model_passage, model_relations, within_token_budget
 from .usage_tracking import attach_usage_targets
 from .source_evidence import SourceResolver
+from .wiki_reader import get_knowledge_settings
 from .wiki_retrieval import retrieve_wiki
 from .graph_reader import search_graph
 from .unified_evidence import fuse_evidence
@@ -75,13 +76,7 @@ def evidence_bundle(query, items, language):
 async def unified_search(arguments, context):
     query = str(arguments.get('query') or '').strip()
     language = str(context.turn_context.get('language') or 'zh')
-    config = (
-        await get_db().knowledge_document_settings.find_one(
-            {'$or': [{'tenant_id': context.tenant_id}, {'main_id': context.tenant_id}], 'kind': 'knowledge'},
-            sort=[('tenant_id', 1)],
-        )
-        or {}
-    ).get('config') or {}
+    config = (await get_knowledge_settings(context.tenant_id)).get('config') or {}
     retrieval = config.get('retrieval') or {}
     directories = [str(item) for item in context.turn_context.get('knowledge_base_ids', []) if str(item)]
     resolver = SourceResolver(context.tenant_id, context.user_id, directories, await selected_documents(context))
