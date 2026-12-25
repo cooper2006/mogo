@@ -20,7 +20,7 @@ def async_test(function):
 
 def setup_account():
     password_hash, salt = hash_password('old-password-123')
-    user = {'_id': ObjectId(), 'login_name': 'account-test', 'main_id': 'one', 'source': 'local', 'password_hash': password_hash, 'password_salt': salt}
+    user = {'_id': ObjectId(), 'login_name': 'account-test', 'tenant_id': 'one', 'source': 'local', 'password_hash': password_hash, 'password_salt': salt}
     collections = {}
     for name in ['end_users', 'admin_accounts', 'end_user_sessions', 'admin_sessions']:
         collections[name] = SimpleNamespace(update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)), update_many=AsyncMock(), find_one_and_update=AsyncMock(return_value={'password_change_failures': 1}))
@@ -40,7 +40,7 @@ async def test_rotates_hashed_credentials_and_revokes_sessions():
     assert verify_password('new-password-456', values['password_hash'], values['password_salt'])
     assert not verify_password('old-password-123', values['password_hash'], values['password_salt'])
     assert db['end_users'].update_many.call_args.args[0]['password_hash'] == user['password_hash']
-    assert db['admin_accounts'].update_many.call_args.args[0]['main_id'] == {'$in': ['one']}
+    assert db['admin_accounts'].update_many.call_args.args[0]['tenant_id'] == {'$in': ['one']}
     assert db['end_user_sessions'].update_many.call_args.args[1]['$set']['status'] == 'revoked'
     db['admin_sessions'].update_many.assert_awaited_once()
 

@@ -48,19 +48,19 @@ def _now() -> datetime:
     return datetime.utcnow()
 
 
-async def _assert_tenant_seat_available(main_id: str) -> dict[str, Any]:
+async def _assert_tenant_seat_available(tenant_id: str) -> dict[str, Any]:
     db = get_db()
-    org = await db["organizations"].find_one({"main_id": main_id}) or {"main_id": main_id}
+    org = await db["organizations"].find_one({"tenant_id": tenant_id}) or {"tenant_id": tenant_id}
     limit = member_limit(org)
     if limit is not None:
-        current = await db[USER_COLLECTION].count_documents({"main_id": main_id, "status": "active"})
+        current = await db[USER_COLLECTION].count_documents({"tenant_id": tenant_id, "status": "active"})
         if current >= limit:
             raise IdentityResolutionError("sso_member_limit_reached")
     return org
 
 
 async def _resolve_jit_departments(
-    main_id: str,
+    tenant_id: str,
     connector_id: str,
     ext_dept_ids: tuple[str, ...],
     default_department_id: str,
@@ -70,7 +70,7 @@ async def _resolve_jit_departments(
     if ext_dept_ids:
         rows = await db[DEPARTMENT_COLLECTION].find(
             {
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "connector_id": connector_id,
                 "source_dept_id": {"$in": list(ext_dept_ids)},
                 "status": "active",
@@ -80,39 +80,39 @@ async def _resolve_jit_departments(
         mapped = [str(row["_id"]) for row in rows]
     if not mapped and default_department_id and ObjectId.is_valid(default_department_id):
         dep = await db[DEPARTMENT_COLLECTION].find_one(
-            {"_id": ObjectId(default_department_id), "main_id": main_id, "status": "active"},
+            {"_id": ObjectId(default_department_id), "tenant_id": tenant_id, "status": "active"},
             {"_id": 1},
         )
         if dep:
             mapped = [str(dep["_id"])]
     if not mapped:
-        root_id = await _ensure_root_department(main_id)
+        root_id = await _ensure_root_department(tenant_id)
         mapped = [root_id]
     return mapped[0], list(dict.fromkeys(mapped))
 
 
 async def _assign_default_roles_if_empty(
-    main_id: str,
+    tenant_id: str,
     user_id: str,
     requested_role_ids: list[str],
     requested_primary_id: str,
     connector_id: str,
 ) -> None:
     db = get_db()
-    existing = await db[USER_ROLE_COLLECTION].count_documents({"main_id": main_id, "user_id": user_id})
+    existing = await db[USER_ROLE_COLLECTION].count_documents({"tenant_id": tenant_id, "user_id": user_id})
     if existing > 0:
         return
     cleaned = [str(item).strip() for item in requested_role_ids if str(item).strip()]
     role_ids: list[str] = []
     if cleaned:
         valid = await db[POSITION_ROLE_COLLECTION].find(
-            {"main_id": main_id, "_id": {"$in": cleaned}, "status": "active"},
+            {"tenant_id": tenant_id, "_id": {"$in": cleaned}, "status": "active"},
             {"_id": 1},
         ).to_list(length=50)
         role_ids = [str(item["_id"]) for item in valid]
     if not role_ids:
         fallback = await db[POSITION_ROLE_COLLECTION].find_one(
-            {"main_id": main_id, "status": "active"},
+            {"tenant_id": tenant_id, "status": "active"},
             sort=[("protected", 1), ("created_at", 1)],
         )
         if fallback:
@@ -120,14 +120,14 @@ async def _assign_default_roles_if_empty(
         else:
             now = _now()
             full_doc = await db[POSITION_ROLE_COLLECTION].find_one(
-                {"main_id": main_id, "system_key": FULL_ACCESS_ROLE_KEY}
+                {"tenant_id": tenant_id, "system_key": FULL_ACCESS_ROLE_KEY}
             )
             if not full_doc:
                 role_id = generate_hex32_id()
                 await db[POSITION_ROLE_COLLECTION].insert_one(
                     {
                         "_id": role_id,
-                        "main_id": main_id,
+                        "tenant_id": tenant_id,
                         "name": "Default Employee",
                         "description": "",
                         "status": "active",
@@ -146,7 +146,7 @@ async def _assign_default_roles_if_empty(
     await db[USER_ROLE_COLLECTION].insert_many(
         [
             {
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "user_id": user_id,
                 "role_id": rid,
                 "is_primary": rid == primary_id,
@@ -164,13 +164,13 @@ async def resolve_or_provision_user(
     principal: ExternalPrincipal,
 ) -> dict[str, Any]:
     db = get_db()
-    main_id = resolve_tenant_id(connector.get("main_id"))
-    if not main_id or main_id == DEFAULT_TENANT_ID:
+    tenant_id = resolve_tenant_id(connector.get("tenant_id"))
+    if not tenant_id or tenant_id == DEFAULT_TENANT_ID:
         raise IdentityResolutionError("sso_invalid_tenant")
     connector_id = str(connector["_id"])
     provider = str(connector.get("provider") or principal.provider)
     sso_cfg = dict(connector.get("sso") or {})
-    policy = await load_tenant_policy(main_id)
+    policy = await load_tenant_policy(tenant_id)
 
     candidate_ids = [v for v in (principal.provider_user_id, principal.open_id, principal.external_user_id) if v]
     user_doc: dict[str, Any] | None = None
@@ -179,7 +179,7 @@ async def resolve_or_provision_user(
     if candidate_ids:
         bound_identity = await db[USER_IDENTITY_COLLECTION].find_one(
             {
-                "main_id": main_id,
+                "tenant_id": tenant_id,
                 "connector_id": connector_id,
                 "provider": provider,
                 "$or": [
@@ -191,34 +191,34 @@ async def resolve_or_provision_user(
         )
         if bound_identity and ObjectId.is_valid(str(bound_identity.get("user_id") or "")):
             user_doc = await db[USER_COLLECTION].find_one(
-                {"_id": ObjectId(str(bound_identity["user_id"])), "main_id": main_id}
+                {"_id": ObjectId(str(bound_identity["user_id"])), "tenant_id": tenant_id}
             )
 
     if user_doc is None and principal.union_id:
         union_row = await db[USER_IDENTITY_COLLECTION].find_one(
-            {"main_id": main_id, "provider": provider, "union_id": principal.union_id}
+            {"tenant_id": tenant_id, "provider": provider, "union_id": principal.union_id}
         )
         if union_row and ObjectId.is_valid(str(union_row.get("user_id") or "")):
             user_doc = await db[USER_COLLECTION].find_one(
-                {"_id": ObjectId(str(union_row["user_id"])), "main_id": main_id}
+                {"_id": ObjectId(str(union_row["user_id"])), "tenant_id": tenant_id}
             )
 
     if user_doc is None and bool(policy.get("auto_link_on_match", True)):
         for key in policy.get("merge_match_order") or ["employee_no", "mobile", "email"]:
             if key == "employee_no" and principal.employee_no.strip():
                 user_doc = await db[USER_COLLECTION].find_one(
-                    {"main_id": main_id, "employee_no": principal.employee_no.strip()}
+                    {"tenant_id": tenant_id, "employee_no": principal.employee_no.strip()}
                 )
             elif key == "mobile":
                 variants = phone_variants(principal.mobile)
                 if variants:
                     user_doc = await db[USER_COLLECTION].find_one(
-                        {"main_id": main_id, "mobile": {"$in": variants}}
+                        {"tenant_id": tenant_id, "mobile": {"$in": variants}}
                     )
             elif key == "email" and normalize_email(principal.email):
                 mail = normalize_email(principal.email)
                 user_doc = await db[USER_COLLECTION].find_one(
-                    {"main_id": main_id, "email": {"$regex": f"^{re.escape(mail)}$", "$options": "i"}}
+                    {"tenant_id": tenant_id, "email": {"$regex": f"^{re.escape(mail)}$", "$options": "i"}}
                 )
             elif key == "login_name":
                 names = [
@@ -228,7 +228,7 @@ async def resolve_or_provision_user(
                 ]
                 if names:
                     user_doc = await db[USER_COLLECTION].find_one(
-                        {"main_id": main_id, "login_name": {"$in": names}}
+                        {"tenant_id": tenant_id, "login_name": {"$in": names}}
                     )
             if user_doc is not None:
                 break
@@ -240,16 +240,16 @@ async def resolve_or_provision_user(
     if user_doc is None:
         if not bool(sso_cfg.get("auto_provision", True)):
             raise IdentityResolutionError("sso_user_not_provisioned")
-        org = await _assert_tenant_seat_available(main_id)
+        org = await _assert_tenant_seat_available(tenant_id)
         primary_dept, dept_ids = await _resolve_jit_departments(
-            main_id,
+            tenant_id,
             connector_id,
             principal.department_external_ids,
             str(sso_cfg.get("default_department_id") or ""),
         )
         new_user: dict[str, Any] = {
-            "main_id": main_id,
-            "org_name": str(org.get("org_name") or main_id),
+            "tenant_id": tenant_id,
+            "org_name": str(org.get("org_name") or tenant_id),
             "space_type": "enterprise",
             "name": principal.name.strip() or principal.provider_user_id,
             "mobile": normalized_mobile,
@@ -271,7 +271,7 @@ async def resolve_or_provision_user(
         await db[USER_ORG_REL_COLLECTION].insert_many(
             [
                 {
-                    "main_id": main_id,
+                    "tenant_id": tenant_id,
                     "user_id": user_id,
                     "org_id": did,
                     "is_primary": did == primary_dept,
@@ -282,7 +282,7 @@ async def resolve_or_provision_user(
             ]
         )
         await _assign_default_roles_if_empty(
-            main_id,
+            tenant_id,
             user_id,
             list(sso_cfg.get("default_role_ids") or []),
             str(sso_cfg.get("primary_role_id") or ""),
@@ -308,7 +308,7 @@ async def resolve_or_provision_user(
                 await db[USER_COLLECTION].update_one({"_id": user_doc["_id"]}, {"$set": patch})
                 user_doc.update(patch)
         await _assign_default_roles_if_empty(
-            main_id,
+            tenant_id,
             user_id,
             list(sso_cfg.get("default_role_ids") or []),
             str(sso_cfg.get("primary_role_id") or ""),
@@ -317,7 +317,7 @@ async def resolve_or_provision_user(
 
     await db[USER_IDENTITY_COLLECTION].update_one(
         {
-            "main_id": main_id,
+            "tenant_id": tenant_id,
             "connector_id": connector_id,
             "provider": provider,
             "provider_user_id": principal.provider_user_id,
@@ -355,13 +355,13 @@ async def mint_sso_session(
 ) -> dict[str, Any]:
     db = get_db()
     user_doc = await resolve_or_provision_user(connector, principal)
-    main_id = resolve_tenant_id(user_doc.get("main_id"))
+    tenant_id = resolve_tenant_id(user_doc.get("tenant_id"))
 
     login_policy = get_product_extension().login_access_policy
     if login_policy is not None and request is not None:
         denied = await login_policy.check_login(
             db,
-            main_id=main_id,
+            tenant_id=tenant_id,
             user_id=str(user_doc["_id"]),
             request=request,
             accept_language=accept_language,

@@ -16,7 +16,7 @@ USER_IDENTITY_COLLECTION = "user_identities"
 USER_ORG_REL_COLLECTION = "end_user_org_relations"
 DEPARTMENT_COLLECTION = "org_units"
 POSITION_ROLE_COLLECTION = "position_roles"
-USER_ROLE_COLLECTION = "employee_position_roles"
+USER_ROLE_COLLECTION = "end_user_position_roles"
 
 DEFAULT_MERGE_ORDER = ["employee_no", "mobile", "email"]
 

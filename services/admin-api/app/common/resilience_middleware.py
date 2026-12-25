@@ -31,9 +31,6 @@ DEFAULT_EXEMPT_PATHS: tuple[str, ...] = (
     "/metrics",
 )
 
-#: 限流键的候选请求头（第一个非空者生效）。
-TENANT_HEADERS: tuple[bytes, ...] = (b"x-tenant-id", b"x-mogo-tenant", b"x-org-id")
-
 RATE_LIMITED_CODE = "rate_limited"
 BACKPRESSURE_CODE = "backpressure_exceeded"
 
@@ -76,13 +73,23 @@ class ResilienceMiddleware:
         return {k.lower(): v for k, v in scope.get("headers") or []}
 
     def _limit_key(self, scope: dict[str, Any], headers: dict[bytes, bytes]) -> str:
-        for name in TENANT_HEADERS:
-            value = headers.get(name)
-            if value:
-                return value.decode("latin-1").strip()[:128]
+        # Tenant headers (x-tenant-id / x-mogo-tenant / x-org-id) are supplied by
+        # the caller, so keying the limiter on them lets a client rotate the
+        # header to obtain a fresh token bucket. Key on the peer address only;
+        # proxy headers are trusted only when the direct peer is loopback.
         client = scope.get("client")
-        if client:
-            return f"ip:{client[0]}"
+        host = str(client[0]) if client else ""
+        if host in ("127.0.0.1", "::1"):
+            real_ip = (headers.get(b"x-real-ip") or b"").decode("latin-1").strip()
+            if real_ip:
+                host = real_ip
+            else:
+                forwarded = (headers.get(b"x-forwarded-for") or b"").decode("latin-1").strip()
+                if forwarded:
+                    # The rightmost hop is appended by our own proxy.
+                    host = forwarded.split(",")[-1].strip()
+        if host:
+            return f"ip:{host[:128]}"
         return "anonymous"
 
     @staticmethod
@@ -212,6 +219,5 @@ __all__ = [
     "DEFAULT_EXEMPT_PATHS",
     "RATE_LIMITED_CODE",
     "ResilienceMiddleware",
-    "TENANT_HEADERS",
     "build_resilience_middleware",
 ]

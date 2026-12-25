@@ -34,7 +34,10 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-_SECRET_QUERY_RE = re.compile(r"([?&](?:access_token|token|app_secret|client_secret)=)[^&\s'\"]+", re.IGNORECASE)
+_SECRET_QUERY_RE = re.compile(
+    r"([?&](?:access_token|token|app_?secret|client_?secret|corp_?secret|secret|password|encrypt_key|verification_token)=)[^&\s'\"]+",
+    re.IGNORECASE,
+)
 
 
 def redact_secrets(message: str) -> str:

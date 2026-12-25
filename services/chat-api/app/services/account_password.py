@@ -47,7 +47,7 @@ async def change_account_password(db, user: dict, old_password: str, new_passwor
         await db['end_users'].update_many({'_id': {'$in': ids}, **old_credentials}, update)
         if user.get('login_name'):
             await db['admin_accounts'].update_many({
-                'username': user['login_name'], 'main_id': {'$in': [row.get('main_id') for row in linked]}, **old_credentials,
+                'username': user['login_name'], 'tenant_id': {'$in': [row.get('tenant_id') for row in linked]}, **old_credentials,
             }, update)
     finally:
         # Revoke sessions even if a downstream synchronization fails after rotation.

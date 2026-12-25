@@ -163,12 +163,35 @@ def test_middleware_records_rejections_via_hook():
     assert seen == ["backpressure_exceeded"]
 
 
-def test_middleware_uses_tenant_header_as_limit_key():
+def test_middleware_ignores_client_tenant_headers_for_limit_key():
+    """Caller-supplied tenant headers must not hand out fresh token buckets."""
     app = _FakeApp()
     limiter = RateLimiter(qps=1.0, burst=1, max_concurrent=10, clock=lambda: 1000.0)
     mw = ResilienceMiddleware(app, service_name="svc", rate_limiter=limiter)
-    ok = _scope(headers=[(b"x-tenant-id", b"tenant-a")])
-    other = _scope(headers=[(b"x-tenant-id", b"tenant-b")])
-    assert _status(_run(mw, ok)) == 200
-    assert _status(_run(mw, ok)) == 429
-    assert _status(_run(mw, other)) == 200
+    first = _scope(headers=[(b"x-tenant-id", b"tenant-a")])
+    spoofed = _scope(headers=[(b"x-tenant-id", b"tenant-b"), (b"x-org-id", b"tenant-c")])
+    assert _status(_run(mw, first)) == 200
+    assert _status(_run(mw, spoofed)) == 429
+
+
+def test_middleware_trusts_real_ip_only_from_loopback_proxy():
+    app = _FakeApp()
+    limiter = RateLimiter(qps=1.0, burst=1, max_concurrent=10, clock=lambda: 1000.0)
+    mw = ResilienceMiddleware(app, service_name="svc", rate_limiter=limiter)
+    first = _scope(headers=[(b"x-real-ip", b"203.0.113.1")])
+    second = _scope(headers=[(b"x-real-ip", b"203.0.113.2")])
+    assert _status(_run(mw, first)) == 200
+    assert _status(_run(mw, second)) == 200
+    assert _status(_run(mw, first)) == 429
+
+
+def test_middleware_ignores_real_ip_from_untrusted_peer():
+    app = _FakeApp()
+    limiter = RateLimiter(qps=1.0, burst=1, max_concurrent=10, clock=lambda: 1000.0)
+    mw = ResilienceMiddleware(app, service_name="svc", rate_limiter=limiter)
+    first = _scope(headers=[(b"x-real-ip", b"203.0.113.1")])
+    first["client"] = ("198.51.100.7", 1234)
+    second = _scope(headers=[(b"x-real-ip", b"203.0.113.2")])
+    second["client"] = ("198.51.100.7", 1234)
+    assert _status(_run(mw, first)) == 200
+    assert _status(_run(mw, second)) == 429

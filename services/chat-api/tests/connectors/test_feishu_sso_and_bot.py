@@ -151,18 +151,18 @@ async def test_identity_broker_merges_existing_employee_and_jit_provisions_new_u
     monkeypatch.setattr(identity_broker, "get_db", lambda: db)
     monkeypatch.setattr(store, "get_db", lambda: db)
 
-    async def _fake_root(_main_id: str) -> str:
-        res = db.raw.org_units.insert_one({"main_id": _main_id, "code": "root", "name": "Root", "status": "active"})
+    async def _fake_root(_tenant_id: str) -> str:
+        res = db.raw.org_units.insert_one({"tenant_id": _tenant_id, "code": "root", "name": "Root", "status": "active"})
         return str(res.inserted_id)
 
     monkeypatch.setattr(identity_broker, "_ensure_root_department", _fake_root)
-    db.raw.organizations.insert_one({"main_id": "movo_t1", "org_name": "Xinghai Corp", "edition": "community"})
+    db.raw.organizations.insert_one({"tenant_id": "movo_t1", "org_name": "Xinghai Corp", "edition": "community"})
     synced_dept = db.raw.org_units.insert_one(
-        {"main_id": "movo_t1", "connector_id": "conn_fs", "source_dept_id": "od_ai", "name": "AI Dept", "status": "active"}
+        {"tenant_id": "movo_t1", "connector_id": "conn_fs", "source_dept_id": "od_ai", "name": "AI Dept", "status": "active"}
     )
     preexisting = db.raw.end_users.insert_one(
         {
-            "main_id": "movo_t1",
+            "tenant_id": "movo_t1",
             "name": "Li Ming",
             "mobile": "13800138000",
             "email": "liming@xinghai.com",
@@ -174,7 +174,7 @@ async def test_identity_broker_merges_existing_employee_and_jit_provisions_new_u
 
     connector = {
         "_id": "conn_fs",
-        "main_id": "movo_t1",
+        "tenant_id": "movo_t1",
         "provider": "feishu",
         "name": "Feishu HQ",
         "sso": {"enabled": True, "auto_provision": True, "sync_profile_on_login": True},
@@ -192,7 +192,7 @@ async def test_identity_broker_merges_existing_employee_and_jit_provisions_new_u
         ),
     )
     assert str(merged_user["_id"]) == str(preexisting.inserted_id)
-    assert db.raw.end_users.count_documents({"main_id": "movo_t1"}) == 1
+    assert db.raw.end_users.count_documents({"tenant_id": "movo_t1"}) == 1
 
     jit_user = await identity_broker.resolve_or_provision_user(
         connector,
@@ -207,8 +207,8 @@ async def test_identity_broker_merges_existing_employee_and_jit_provisions_new_u
     )
     assert jit_user["name"] == "Alice Wang"
     assert jit_user["primary_org_id"] == str(synced_dept.inserted_id)
-    assert db.raw.end_users.count_documents({"main_id": "movo_t1"}) == 2
-    assert db.raw.employee_position_roles.count_documents({"main_id": "movo_t1", "user_id": str(jit_user["_id"])}) == 1
+    assert db.raw.end_users.count_documents({"tenant_id": "movo_t1"}) == 2
+    assert db.raw.end_user_position_roles.count_documents({"tenant_id": "movo_t1", "user_id": str(jit_user["_id"])}) == 1
 
 
 @pytest.mark.anyio

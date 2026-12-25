@@ -36,7 +36,7 @@ from app.connectors.store import (
     get_enabled_connector,
     list_public_sso_connectors,
     load_tenant_policy,
-    resolve_effective_main_id,
+    resolve_effective_tenant_id,
     update_bot_runtime_status,
 )
 from app.core.db import get_db
@@ -82,11 +82,11 @@ async def get_sso_providers(
     mainId: str = Query(default="", max_length=64),
     connectorId: str = Query(default="", max_length=64),
 ) -> ApiResponse:
-    effective_main, items, policy = await list_public_sso_connectors(mainId, connectorId)
+    effective_tenant, items, policy = await list_public_sso_connectors(mainId, connectorId)
     return ApiResponse(
         code=0,
         data={
-            "mainId": effective_main,
+            "mainId": effective_tenant,
             "connectors": items,
             "allowPasswordLogin": bool(policy.get("allow_password_login", True)),
             "autoRedirectSso": bool(policy.get("auto_redirect_sso", False)),
@@ -111,13 +111,13 @@ async def authorize_sso(
     if not bool(sso_cfg.get("enabled", True)):
         return ApiResponse(code=1, message=sso_error_text("sso_disabled", accept_language))
 
-    main_id = str(connector.get("main_id") or "")
-    policy = await load_tenant_policy(main_id)
+    tenant_id = str(connector.get("tenant_id") or "")
+    policy = await load_tenant_policy(tenant_id)
     redirect_uri = _safe_portal_redirect_uri(request, str(policy.get("portal_base_url") or ""))
     safe_path = redirectPath if redirectPath.startswith("/") and not redirectPath.startswith("//") else ""
     code_verifier = secrets.token_urlsafe(48)
     state = await create_oauth_state(
-        main_id=main_id,
+        tenant_id=tenant_id,
         connector_id=connector_id,
         redirect_uri=redirect_uri,
         redirect_session_id=sessionId.strip(),
@@ -160,7 +160,7 @@ async def exchange_sso_code(
     redirect_session_id = payload.sessionId.strip()
     redirect_path = ""
     connector_id = payload.connectorId.strip()
-    main_id = payload.mainId.strip()
+    tenant_id = payload.mainId.strip()
     state_doc: dict[str, Any] | None = None
 
     if payload.state.strip():
@@ -168,16 +168,16 @@ async def exchange_sso_code(
         if state_doc is None:
             return ApiResponse(code=1, message=sso_error_text("sso_state_invalid", accept_language))
         connector_id = str(state_doc.get("connector_id") or "")
-        main_id = str(state_doc.get("main_id") or "")
+        tenant_id = str(state_doc.get("tenant_id") or "")
         redirect_session_id = redirect_session_id or str(state_doc.get("redirect_session_id") or "")
         redirect_path = str(state_doc.get("redirect_path") or "")
     else:
         if not connector_id:
-            effective_main = await resolve_effective_main_id(main_id)
-            if effective_main:
+            effective_tenant = await resolve_effective_tenant_id(tenant_id)
+            if effective_tenant:
                 first_conn = await db["identity_connectors"].find_one(
                     {
-                        "main_id": effective_main,
+                        "tenant_id": effective_tenant,
                         "enabled": True,
                         "sso.enabled": True,
                         "sso.workbench_auto_login": True,
@@ -185,12 +185,12 @@ async def exchange_sso_code(
                 )
                 if first_conn:
                     connector_id = str(first_conn["_id"])
-                    main_id = effective_main
+                    tenant_id = effective_tenant
 
     if not connector_id:
         return ApiResponse(code=1, message=sso_error_text("sso_connector_not_found", accept_language))
 
-    connector = await get_enabled_connector(connector_id, main_id)
+    connector = await get_enabled_connector(connector_id, tenant_id)
     if connector is None:
         return ApiResponse(code=1, message=sso_error_text("sso_connector_not_found", accept_language))
     sso_cfg = dict(connector.get("sso") or {})

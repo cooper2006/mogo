@@ -66,7 +66,7 @@ class WeComBotHandler:
     def __init__(self, connector: dict[str, Any], client: WeComRuntimeClient) -> None:
         self.connector = connector
         self.connector_id = str(connector["_id"])
-        self.main_id = resolve_tenant_id(connector.get("main_id"))
+        self.tenant_id = resolve_tenant_id(connector.get("tenant_id"))
         self.client = client
 
     def _deep_link(self, portal_base: str, session_id: str) -> str:
@@ -75,7 +75,7 @@ class WeComBotHandler:
             return ""
         return (
             f"{base}/?sso_connector={quote(self.connector_id, safe='')}"
-            f"&tenant={quote(self.main_id, safe='')}"
+            f"&tenant={quote(self.tenant_id, safe='')}"
             f"&session_id={quote(session_id, safe='')}"
         )
 
@@ -189,24 +189,24 @@ class WeComBotHandler:
 
         if prompt.lower() in ("/new", "/reset"):
             await db[BOT_CONVERSATION_COLLECTION].delete_one(
-                {"main_id": self.main_id, "connector_id": self.connector_id, "scope_key": scope_key}
+                {"tenant_id": self.tenant_id, "connector_id": self.connector_id, "scope_key": scope_key}
             )
             await streamer.finish(bot_text("session_reset", lang))
             return
 
         try:
-            await assert_quota_available(self.main_id, user_doc)
+            await assert_quota_available(self.tenant_id, user_doc)
         except QuotaExceededError:
             await streamer.finish(bot_text("quota_exceeded", lang))
             return
 
         conv_mapping = await db[BOT_CONVERSATION_COLLECTION].find_one(
-            {"main_id": self.main_id, "connector_id": self.connector_id, "scope_key": scope_key}
+            {"tenant_id": self.tenant_id, "connector_id": self.connector_id, "scope_key": scope_key}
         )
         conversation_id = str((conv_mapping or {}).get("movo_session_id") or "") or None
 
         await streamer.start(bot_text("thinking", lang))
-        policy = await load_tenant_policy(self.main_id)
+        policy = await load_tenant_policy(self.tenant_id)
         portal_base = str(policy.get("portal_base_url") or "")
 
         from app.dsh_runtime.application import dsh_runtime_application
@@ -217,7 +217,7 @@ class WeComBotHandler:
             chat_svc = dsh_runtime_application.require_chat()
             safe_msg_id = re.sub(r"[^A-Za-z0-9_-]", "_", f"wc_{msg_id}")[:64] if msg_id else None
             turn = await chat_svc.prepare_turn(
-                tenant_id=self.main_id,
+                tenant_id=self.tenant_id,
                 user_id=movo_user_id,
                 conversation_id=conversation_id,
                 text=prompt,
@@ -239,7 +239,7 @@ class WeComBotHandler:
             return
 
         await db[BOT_CONVERSATION_COLLECTION].update_one(
-            {"main_id": self.main_id, "connector_id": self.connector_id, "scope_key": scope_key},
+            {"tenant_id": self.tenant_id, "connector_id": self.connector_id, "scope_key": scope_key},
             {
                 "$set": {
                     "movo_session_id": turn.conversation_id,
@@ -257,7 +257,7 @@ class WeComBotHandler:
         stream_artifacts: list[dict[str, Any]] = []
         final_answer = ""
         try:
-            async for line in chat_svc.stream(turn, tenant_id=self.main_id, user_id=movo_user_id):
+            async for line in chat_svc.stream(turn, tenant_id=self.tenant_id, user_id=movo_user_id):
                 stripped = line.strip()
                 if not stripped:
                     continue
@@ -301,7 +301,7 @@ class WeComBotHandler:
             logger.warning("WeCom bot turn stream error: %s", exc)
 
         saved_msg = await ConversationRepository(db).message(
-            turn.message_id, tenant_id=self.main_id, user_id=movo_user_id
+            turn.message_id, tenant_id=self.tenant_id, user_id=movo_user_id
         )
         if not final_answer:
             if item_buffers:

@@ -38,7 +38,7 @@ async def ensure_runtime_connector_indexes() -> None:
             [("expires_at", 1)], expireAfterSeconds=0, name="oauth_state_ttl"
         )
         await db[BOT_CONVERSATION_COLLECTION].create_index(
-            [("main_id", 1), ("connector_id", 1), ("scope_key", 1)],
+            [("tenant_id", 1), ("connector_id", 1), ("scope_key", 1)],
             unique=True,
             name="bot_conversation_scope_unique",
         )
@@ -54,7 +54,7 @@ async def ensure_runtime_connector_indexes() -> None:
             [("expires_at", 1)], expireAfterSeconds=0, name="connector_bot_lease_ttl"
         )
         await db[USER_IDENTITY_COLLECTION].create_index(
-            [("main_id", 1), ("connector_id", 1), ("provider", 1), ("provider_user_id", 1)],
+            [("tenant_id", 1), ("connector_id", 1), ("provider", 1), ("provider_user_id", 1)],
             unique=True,
             name="identity_connector_provider_user_unique",
         )
@@ -101,30 +101,30 @@ def decrypt_connector_secrets(doc: dict[str, Any]) -> dict[str, str]:
     return result
 
 
-async def resolve_effective_main_id(requested_main_id: str = "", connector_id: str = "") -> str:
+async def resolve_effective_tenant_id(requested_tenant_id: str = "", connector_id: str = "") -> str:
     db = get_db()
     if connector_id:
-        conn = await db[CONNECTOR_COLLECTION].find_one({"_id": connector_id}, {"main_id": 1})
-        if conn and conn.get("main_id"):
-            return resolve_tenant_id(conn["main_id"])
-    cleaned = str(requested_main_id or "").strip()
+        conn = await db[CONNECTOR_COLLECTION].find_one({"_id": connector_id}, {"tenant_id": 1})
+        if conn and conn.get("tenant_id"):
+            return resolve_tenant_id(conn["tenant_id"])
+    cleaned = str(requested_tenant_id or "").strip()
     if cleaned and cleaned != DEFAULT_TENANT_ID:
         return resolve_tenant_id(cleaned)
-    rows = await db[CONNECTOR_COLLECTION].distinct("main_id", {"enabled": True})
+    rows = await db[CONNECTOR_COLLECTION].distinct("tenant_id", {"enabled": True})
     valid = [resolve_tenant_id(item) for item in rows if item and resolve_tenant_id(item) != DEFAULT_TENANT_ID]
     if len(valid) == 1:
         return valid[0]
     orgs = await db["organizations"].find(
-        {"main_id": {"$nin": ["", DEFAULT_TENANT_ID]}, "space_type": {"$ne": "personal"}},
-        {"main_id": 1},
+        {"tenant_id": {"$nin": ["", DEFAULT_TENANT_ID]}, "space_type": {"$ne": "personal"}},
+        {"tenant_id": 1},
     ).limit(2).to_list(length=2)
     if len(orgs) == 1:
-        return resolve_tenant_id(orgs[0].get("main_id"))
+        return resolve_tenant_id(orgs[0].get("tenant_id"))
     return cleaned
 
 
-async def load_tenant_policy(main_id: str) -> dict[str, Any]:
-    doc = await get_db()[POLICY_COLLECTION].find_one({"_id": main_id}) if main_id else None
+async def load_tenant_policy(tenant_id: str) -> dict[str, Any]:
+    doc = await get_db()[POLICY_COLLECTION].find_one({"_id": tenant_id}) if tenant_id else None
     portal_base = str((doc or {}).get("portal_base_url") or "").strip()
     if not portal_base:
         portal_base = str(getattr(get_settings(), "USER_PORTAL_BASE_URL", "") or "").strip()
@@ -138,19 +138,19 @@ async def load_tenant_policy(main_id: str) -> dict[str, Any]:
     }
 
 
-async def get_enabled_connector(connector_id: str, main_id: str = "") -> dict[str, Any] | None:
+async def get_enabled_connector(connector_id: str, tenant_id: str = "") -> dict[str, Any] | None:
     query: dict[str, Any] = {"_id": connector_id, "enabled": True}
-    if main_id:
-        query["main_id"] = main_id
+    if tenant_id:
+        query["tenant_id"] = tenant_id
     return await get_db()[CONNECTOR_COLLECTION].find_one(query)
 
 
-async def list_public_sso_connectors(main_id: str = "", connector_id: str = "") -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
-    effective_main = await resolve_effective_main_id(main_id, connector_id)
-    policy = await load_tenant_policy(effective_main)
-    if not effective_main:
+async def list_public_sso_connectors(tenant_id: str = "", connector_id: str = "") -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    effective_tenant = await resolve_effective_tenant_id(tenant_id, connector_id)
+    policy = await load_tenant_policy(effective_tenant)
+    if not effective_tenant:
         return "", [], policy
-    query: dict[str, Any] = {"main_id": effective_main, "enabled": True, "sso.enabled": True}
+    query: dict[str, Any] = {"tenant_id": effective_tenant, "enabled": True, "sso.enabled": True}
     rows = await get_db()[CONNECTOR_COLLECTION].find(query).sort("created_at", 1).to_list(length=100)
     items = []
     for row in rows:
@@ -159,7 +159,7 @@ async def list_public_sso_connectors(main_id: str = "", connector_id: str = "") 
         items.append(
             {
                 "id": str(row["_id"]),
-                "mainId": effective_main,
+                "mainId": effective_tenant,
                 "provider": str(row.get("provider") or ""),
                 "name": str(row.get("name") or ""),
                 "appId": str(cfg.get("app_id") or cfg.get("client_id") or cfg.get("corp_id") or ""),
@@ -172,12 +172,12 @@ async def list_public_sso_connectors(main_id: str = "", connector_id: str = "") 
                 "showOnLoginPage": bool(sso.get("show_on_login_page", True)),
             }
         )
-    return effective_main, items, policy
+    return effective_tenant, items, policy
 
 
 async def create_oauth_state(
     *,
-    main_id: str,
+    tenant_id: str,
     connector_id: str,
     redirect_uri: str,
     redirect_session_id: str = "",
@@ -189,7 +189,7 @@ async def create_oauth_state(
     await get_db()[OAUTH_STATE_COLLECTION].insert_one(
         {
             "state": state,
-            "main_id": main_id,
+            "tenant_id": tenant_id,
             "connector_id": connector_id,
             "redirect_uri": redirect_uri,
             "redirect_session_id": redirect_session_id,
