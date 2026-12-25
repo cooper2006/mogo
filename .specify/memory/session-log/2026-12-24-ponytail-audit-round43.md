@@ -9,8 +9,12 @@
 - 同类第二条路径：对账 first_insert 首次落库并结算成功后，223-226 的 DLQ processed=true 更新失败/进程崩溃 → 下一轮 first_insert=False、billing_status 仍 pending → 再次结算 → 再次双倍扣点。
 - 修法：token_usage_logs 增加 `billing_settled` 原子认领，只在 CAS 成功时扣点。
   - dispatcher.py 新增 `TokenUsageDispatcher._settle_billing_once(record)`：`logs.update_one({request_id, billing_settled: {$ne: True}}, {$set: {billing_settled: True, billing_settled_at: now}})`，matched_count==0 直接 return False；成功后 `_settle_billing(record, first_insert=True)`；结算抛错时用 `$set billing_settled=False` 回滚认领并 re-raise（留待 DLQ 对账重试）。
-  - `_run`：upsert 后无条件调用 `_settle_billing_once(record)`（不再依赖 first_insert 决定），结算异常则把记录写 DLQ（认领已回滚，对账可补结算）。
+  - `_run`：仅当 `upsert_for_billing(record)` 返回 first_insert=True（本进程首次落库）时才调用 `_settle_billing_once(record)`；保留原 first_insert 语义，避免升级前无 billing_settled 字段的旧日志被重复提交时再次扣点；结算异常则把记录写 DLQ（认领已回滚，对账可补结算）。
   - `_reconcile_token_usage`：`if first_insert or record.get("billing_status") == "pending"` 时调用 `_settle_billing_once(record_model)`（认领保证已结算过的 request_id 不再扣点），随后统一把 DLQ 标记 processed/billing_status=settled。
+
+## 同轮收尾
+
+- 首次提交 2847ca53 的 `_run` 曾无条件调用 `_settle_billing_once`；收尾时收窄为仅 first_insert=True 时认领，防止旧日志重复提交再次扣点。重跑 tests/test_token_usage_dlq.py：15 passed，exit 0。
 
 ## 测试
 

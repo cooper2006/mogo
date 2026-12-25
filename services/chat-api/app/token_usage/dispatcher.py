@@ -170,11 +170,12 @@ class TokenUsageDispatcher:
             record = await self._queue.get()  # type: ignore[union-attr]
             try:
                 repo = TokenUsageRepository(get_db())
-                await repo.upsert_for_billing(record)
+                first_insert = await repo.upsert_for_billing(record)
 
                 # 同一 request_id 只结算一次；already_logged 时若账已结清仍按幂等跳过
                 try:
-                    await self._settle_billing_once(record)
+                    if first_insert:
+                        await self._settle_billing_once(record)
                 except Exception as b_err:
                     logger.error(f"Failed to process billing for record {record.request_id}: {b_err}")
                     # 认领已回滚：转 DLQ，等对账按"补结算"状态重放，避免漏账。
