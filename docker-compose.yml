@@ -103,6 +103,11 @@ x-dsh-runtime-host-template: &dsh-runtime-host-template
     NARB_DISABLE_NATIVE_CACHE: "1"
     # 062：pnpm-offline-config.mjs 检测此目录存在后把 store/cache 指向卷内。
     MOGO_OFFLINE_PACKAGE_ROOT: /offline-packages
+    # sandbox（P1 移植）：与 chat-api 同源；启用 sandbox 后插件运行时经
+    # sandbox-manager 走容器隔离，并支持 deferred 插件工具。token 由
+    # bootstrap 写入 runtime.env，entrypoint 启动时 source。
+    MOGO_SANDBOX_MANAGER_URL: ${MOGO_SANDBOX_MANAGER_URL:-}
+    MOGO_SANDBOX_PLUGIN_IDLE_SECONDS: ${MOGO_SANDBOX_PLUGIN_IDLE_SECONDS:-900}
   volumes:
     - deployment-secrets:/run/askai-secrets:ro
     - dsh-runtime-data:/data/dsh-runtime
