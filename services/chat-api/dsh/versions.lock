@@ -1,11 +1,11 @@
-# Updated for the admitted DSH 0.4.0-alpha.1 train on 2026-12-24.
+# Updated for the admitted DSH 0.4.0-rc.1 train on 2026-12-27.
 # This file records approved direct artifacts; pnpm-lock.yaml and the SBOM pin
 # the resolved graph, and the release gate rejects a mixed DSH release train.
 
 [upstream]
 repository = "https://github.com/deepseek-ai/deepseek-harness"
 # 0a15e36e... 是 0.2.1-rc.5 列车时审查过的源码 commit。上游至今未发布
-# 「可安装列车 -> 源码 commit」映射，0.4.0-alpha.1 没有新的 reviewed commit，
+# 「可安装列车 -> 源码 commit」映射，0.4.0-rc.1 没有新的 reviewed commit，
 # 故此处保留历史值仅作溯源记录，source_mapping 继续标记为 unverified。
 reviewed_commit = "0a15e36e7f82b6ed45af6fa9759f29b40dcd965d"
 reviewed_commit_root_version = "0.2.1-rc.5"
@@ -17,10 +17,10 @@ allow_floating_versions = false
 # installable release train, so source-to-package provenance remains explicitly
 # unverified until DeepSeek publishes that mapping.
 [release_train]
-version = "0.4.0-alpha.1"
+version = "0.4.0-rc.1"
 source_mapping = "unverified-by-upstream"
-policy = "all @deepseek-ai/dsh and @deepseek-ai/dsh-* packages must resolve exactly to 0.4.0-alpha.1"
-# 0.4.0-alpha.1 的依赖图里不再出现 @deepseek-ai/dsh-invariants（上游顶版仍是
+policy = "all @deepseek-ai/dsh and @deepseek-ai/dsh-* packages must resolve exactly to 0.4.0-rc.1"
+# 0.4.0-rc.1 的依赖图里不再出现 @deepseek-ai/dsh-invariants（上游顶版仍是
 # 0.2.0-rc.2，但该 peer 已不再被解析进图），原 0.2.1-rc.5 列车的混用白名单
 # 因此清空。机器可读白名单：release gate 只认这一行，格式为
 # "<包名>@<版本>"，逐字匹配；条目一旦不再被依赖图或 SBOM 观测到就必须删除，
@@ -30,43 +30,43 @@ allowed_mixed_exceptions = []
 
 [[artifact]]
 name = "@deepseek-ai/dsh"
-version = "0.4.0-alpha.1"
+version = "0.4.0-rc.1"
 registry = "https://registry.npmjs.org"
-tarball = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-alpha.1.tgz"
-integrity = "sha512-eKYEVAZzrTwGUa2dxWD6Gwc3jWJPj0zrnuyYVIjfkUFg+Cb6dxSsrHDDGhFjTuOzq6ZK/Y/YB+ldmkU0mr+tjw=="
-shasum = "894e46bbaeebb296d47c5626a083251f1c914590"
+tarball = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.1.tgz"
+integrity = "sha512-Z255EeeCHrUA7b/4Wp2nR0NvlpqN/rG2Yd3Axci4/7ddnvGd/gsjLcnGjVSIEDp07eav5ZRci3g16hSOmHbJfQ=="
+shasum = "2475e5f02b71d56bdaa28451397114878433368e"
 
-# 0.4.0-alpha.1 train：cordis 对齐到 4.2.2-alpha.3（pnpm-workspace.yaml 的
+# 0.4.0-rc.1 train：cordis 对齐到 4.3.0（pnpm-workspace.yaml 的
 # override 必须同步，否则带 cordis peer 的 dsh 包会被 fork 成多份），
 # plugin-loader / include / timer 解析到该列车依赖图中实际钉死版本（见
 # pnpm-lock.yaml）。cordis-plugin-hmr 在依赖图中仍未被引用。
 [[artifact]]
 name = "@deepseek-ai/cordis"
-version = "4.2.2-alpha.3"
+version = "4.3.0"
 registry = "https://registry.npmjs.org"
-integrity = "sha512-SryXF0BQ68EF/E91G4jtIHoBIxFRlO9vWxbDw3R74P4Qy361yxK0QCeR9j3d6W2sRYuV934oEc8r1aRRsVyBA=="
-shasum = "c23b5c7dc51a5b0d8b212d4dea4054d38c57dbb0"
+integrity = "sha512-oVKaSWrYDQ3W/KBWOXI7cdr4fBOODBP1liIwLc7QsXP1iJ4otXBGinqWgq/dHy5FmaTqkiZ2XjNYNBzg/fivNw=="
+shasum = "cde3687a9e47a242ee7d974cde6c0237d432617e"
 
 [[artifact]]
 name = "@deepseek-ai/cordis-plugin-loader"
-version = "1.2.2-alpha.3"
+version = "1.3.0"
 registry = "https://registry.npmjs.org"
-integrity = "sha512-wWScRsb+yqiXQBY9s/FVQ+l3V/Uwo7bapuO0kQWgOOT0/Z5hGUhjgF2mspJgYcQ7cFlA0r9Hd+zfm8dTebJkQ=="
-shasum = "98d23b4a38e5c39a044df43cd5e3fb18f64f9b76"
+integrity = "sha512-nuzY3Td6Lx8zSKci2/M7/BTqux+M8PTP1zhVTFpkSTWHcdXsSwl2iaVRu+4UzqKITf8mDbu2Cmrq1rlwyOCoiA=="
+shasum = "8af1236e6c85a9c6f96b524c555623b0184dc2be"
 
 [[artifact]]
 name = "@deepseek-ai/cordis-plugin-include"
-version = "1.2.2-alpha.3"
+version = "1.3.0"
 registry = "https://registry.npmjs.org"
-integrity = "sha512-h7cIg4jKYem3jN+1AL1Q+dUxKi2HvvhLMxKH2QimHu8HUV3p6J0Jf2IFsT1q9iLpl+nA7kUvT7M3kdXxQ3wow=="
-shasum = "b0f9cb09f0eab7a85c44c1aad418b1c3e85e76cd"
+integrity = "sha512-hDqpFKYACr4r6FOPUUCFUIBJiGlT3nohlwRap9tGg3R8NDqSF93oXmCLrgWo6HaF+LZu6upaiidjnLLZK72Lyg=="
+shasum = "d70d5a830110fd520f16edb463ec885a1f5fc970"
 
 [[artifact]]
 name = "@deepseek-ai/cordis-plugin-timer"
-version = "1.3.2-alpha.3"
+version = "1.4.0"
 registry = "https://registry.npmjs.org"
-integrity = "sha512-pCOGIciC2DgDw/Q6ftnr4lMZ9lVqaPil6W9wFDBs2v8q/j2tUEKHdN2lhC3goa2mTLS9Mue7u6jF+Hnu2kQyg=="
-shasum = "93f6eaeaf87137bb98f1d499f676fbe41d55d3cb"
+integrity = "sha512-jbjBDY1qt7w+pe5r0X02fTtF9XAZVaGo7LgCufcS3BBNdv3EiRrlwTaVJTjgm81myElnM1gCPuQSmnPkjz/tRQ=="
+shasum = "32252400d41fa8e7e9c62203c4e801afcb31907b"
 
 [license_evidence]
 license = "MIT"

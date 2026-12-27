@@ -304,7 +304,6 @@ export function buildAskaiHostOverlay({
     {
       id: 'ptc-runtime',
       config: {
-        executionMode: 'persistent-in-memory',
         ...(ptcLaunch ? { launch: ptcLaunch } : {}),
       },
     },
