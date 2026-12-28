@@ -66,6 +66,14 @@ def _dotted_name(node: ast.AST | None) -> str | None:
     return None
 
 
+def _returns_true(body: list) -> bool:
+    """if 体顶层是否直接 ``return True``（fail-open 的放行动作本身）。"""
+    for stmt in body:
+        if isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Constant) and stmt.value.value is True:
+            return True
+    return False
+
+
 def is_exempt(node: ast.AST, source: str) -> bool:
     """检查节点是否被 ``# fail-open-exempt:`` 注释豁免。
 
@@ -202,12 +210,17 @@ def find_fail_open_patterns(root_dir: str, *, staged: bool = False) -> list[dict
                     comparators = test.comparators
                     if len(comparators) == 1:
                         comparator = comparators[0]
-                        # db is None
+                        # db is None / connection is None。比较形态是
+                        # `<name> is None`：ast.Is 出现在 test.ops[0]，None
+                        # 常量出现在 test.comparators[0]；且 if 体顶层必须
+                        # 直接 return True（放行动作）才算 fail-open。
                         if (
                             isinstance(test.left, ast.Name)
                             and test.left.id in ("db", "connection")
-                            and isinstance(comparator, ast.Is)
-                            and comparator.comparators[0] is None
+                            and isinstance(test.ops[0], ast.Is)
+                            and isinstance(comparator, ast.Constant)
+                            and comparator.value is None
+                            and _returns_true(node.body)
                         ):
                             if not is_exempt(node, source):
                                 violations.append({
@@ -220,8 +233,10 @@ def find_fail_open_patterns(root_dir: str, *, staged: bool = False) -> list[dict
                         if (
                             isinstance(test.left, ast.Name)
                             and test.left.id == "row"
-                            and isinstance(comparator, ast.Is)
-                            and comparator.comparators[0] is None
+                            and isinstance(test.ops[0], ast.Is)
+                            and isinstance(comparator, ast.Constant)
+                            and comparator.value is None
+                            and _returns_true(node.body)
                         ):
                             if not is_exempt(node, source):
                                 violations.append({

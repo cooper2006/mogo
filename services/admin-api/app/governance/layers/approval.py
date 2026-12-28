@@ -134,18 +134,48 @@ class ApprovalRegistry:
         else:
             status = "denied"
             resolved_at = utc_now()
-        result = await collection.update_one(
-            {"_id": document["_id"], "status": "pending"},
-            {
-                "$set": {
-                    "status": status,
-                    "resolved_at": resolved_at,
-                    "decided_by": actor_id,
-                    "approvals": approvals,
-                }
-            },
-        )
-        return result.modified_count == 1
+        # CAS：把读到的 approvals 快照放进过滤条件（Mongo 数组逐元素相等
+        # 匹配），并发投票若先改了 approvals 则 modified_count == 0，重读
+        # 重判而不是把内存副本写回（原实现会把并发的另一票整个覆盖丢票，
+        # 且拒绝与批准并发时可复活 approved）。
+        snapshot = approvals
+        for _ in range(3):
+            cas_filter: dict = {"_id": document["_id"], "status": "pending"}
+            # approvals 快照精确匹配。键始终写入 $set，因此快照比较必须覆盖
+            # 三种形态：已有值（数组逐元素相等）、键缺失（老文档）。
+            if snapshot:
+                cas_filter["approvals"] = snapshot
+            else:
+                cas_filter["$or"] = [{"approvals": []}, {"approvals": {"$exists": False}}]
+            set_fields: dict = {
+                "status": status,
+                "resolved_at": resolved_at,
+                "decided_by": actor_id,
+                "approvals": approvals,
+            }
+            result = await collection.update_one(
+                cas_filter,
+                {"$set": set_fields,
+            })
+            if result.modified_count == 1:
+                return True
+            document = await collection.find_one({"_id": document["_id"]})
+            if document is None:
+                return False
+            if document.get("status") != "pending":
+                return False
+            snapshot = list(document.get("approvals") or [])
+            if approved:
+                if any(item.get("decided_by") == actor_id for item in snapshot):
+                    return False  # 并发中同投票人已投过
+                approvals = snapshot + [{"decided_by": actor_id, "decided_at": utc_now()}]
+                required = max(1, int(document.get("required_approvals") or 1))
+                status = "approved" if len(approvals) >= required else "pending"
+                resolved_at = utc_now() if status == "approved" else None
+            else:
+                status = "denied"
+                resolved_at = utc_now()
+        return False
 
     async def consume(self, *, action_id: str, token: str, actor: str = "") -> bool:
         """**Requester** resume: only an already-**approved** ticket may be consumed.

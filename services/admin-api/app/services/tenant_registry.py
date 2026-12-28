@@ -44,6 +44,7 @@ async def is_tenant_active(tenant_id: str) -> bool:
         return False
     db = get_db()
     row = await db[TENANT_COLLECTION].find_one({"tenant_id": value}, {"status": 1})
+    # fail-open-exempt: 020 迁移前 tenants 集合为空的存量部署必须放行（docstring），与 chat-api 侧语义一致
     if row is None:
         return True
     return str(row.get("status") or "") == "active"

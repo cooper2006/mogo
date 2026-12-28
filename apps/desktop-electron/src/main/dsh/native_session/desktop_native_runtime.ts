@@ -86,12 +86,17 @@ export class DesktopNativeRuntime {
       runtime_id: runtime.runtimeId, kernel_session_id: sessionId, preset_id: 'askai-desktop-native' as const,
       profile_version: runtime.profile.profile_version, model_instance_id: runtime.profile.model_instance_id, sandbox_dir: sandboxDir,
     }
-    this.sessions.set(sessionId, { runtimeId: runtime.runtimeId, profileVersion: runtime.profile.profile_version, modelId, sandboxDir })
-
-    if (!this.nativeBindings) return { ...local, conversation_id: '', binding_id: '' }
+    if (!this.nativeBindings) {
+      // 无 native 绑定时没有持久化步骤，直接登记本地映射。
+      this.sessions.set(sessionId, { runtimeId: runtime.runtimeId, profileVersion: runtime.profile.profile_version, modelId, sandboxDir })
+      return { ...local, conversation_id: '', binding_id: '' }
+    }
+    // commit（native 落库）与账号 epoch 复核都成功后才登记 sessions map：
+    // 原实现在 commit 前就 set，失败/切号后留下没有 conversationId 的半成品，
+    // 后续 requireSession 会绑定到残缺状态（audit50 desktop-native Nice 7）。
     const committed = await this.nativeBindings.commit(local, title)
     this.assertEpoch(epoch)
-    this.sessions.get(sessionId)!.conversationId = committed.conversation_id
+    this.sessions.set(sessionId, { runtimeId: runtime.runtimeId, profileVersion: runtime.profile.profile_version, modelId, sandboxDir, conversationId: committed.conversation_id })
     this.sandboxes.bindConversation(sessionId, committed.conversation_id)
     this.onSessionBound?.(committed.conversation_id, sessionId)
     return { ...local, ...committed }
@@ -109,11 +114,11 @@ export class DesktopNativeRuntime {
     selectedSkillId?: string,
     reasoningLevel?: string,
   ): Promise<{ accepted: boolean; messageId: string }> {
-    return this.pendingTurns.run(sessionId, (signal, dispatch) =>
-      this.prepareSend(signal, dispatch, sessionId, text, permissionMode, selectedSkillId, reasoningLevel))
+    return this.pendingTurns.run(sessionId, (signal, release) =>
+      this.prepareSend(signal, release, sessionId, text, permissionMode, selectedSkillId, reasoningLevel))
   }
 
-  private async prepareSend(signal: AbortSignal, dispatch: () => void,
+  private async prepareSend(signal: AbortSignal, release: () => boolean,
     sessionId: string,
     text: string,
     permissionMode: CodePermissionMode = 'ask',
@@ -152,9 +157,12 @@ export class DesktopNativeRuntime {
       if (epoch !== this.identityEpoch) throw new Error('Desktop account changed during preparation')
       if (signal.aborted) {
         await this.turns.settleCancel(sessionId, bound.conversationId, 'user_cancelled')
+        release()
         return { accepted: false, messageId }
       }
-      dispatch()
+      // 先发出 native /send，成功后才把 pending 移交常规取消路径（release）。
+      // 期间 cancel() 仍能命中 pending 条目并等待 /send 返回，避免迟到的
+      // /send 绕过 cancel 继续执行（原实现在发出前就移除 pending，形成竞态）。
       const accepted = await this.api.request<{ accepted: boolean }>(
         `/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/send`,
         {

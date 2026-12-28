@@ -28,15 +28,28 @@ class _Collection:
         row.setdefault("_id", f"id-{len(self.rows)}")  # Mongo assigns an _id
         self.rows.append(row)
 
+    @staticmethod
+    def _matches(row, flt):
+        # 与 Mongo 子集匹配对齐：$or 任一分支整体命中即可（decide() 的 CAS
+        # 过滤条件对老文档可能缺 approvals 键，会带 $or）。
+        for k, v in flt.items():
+            if k == "$or":
+                if not any(all(row.get(a) == b for a, b in sub.items()) for sub in v):
+                    return False
+                continue
+            if row.get(k) != v:
+                return False
+        return True
+
     async def find_one(self, flt):
         for row in self.rows:
-            if all(row.get(k) == v for k, v in flt.items()):
+            if self._matches(row, flt):
                 return dict(row)
         return None
 
     async def update_one(self, flt, update):
         for row in self.rows:
-            if all(row.get(k) == v for k, v in flt.items()):
+            if self._matches(row, flt):
                 row.update(update.get("$set", {}))
                 return _Result(1)
         return _Result(0)

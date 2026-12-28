@@ -68,7 +68,18 @@ export class NativeTurnCoordinator {
       params.after,
       projection,
     )
-    this.projections.get(params.sessionId)?.stop()
+    const entry = this.projections.get(params.sessionId)
+    if (entry && entry.cursor > params.after) {
+      // 期间已有更新的 turn 推进了该会话的 cursor：撤掉刚发出的 startTurn，
+      // 不覆盖在跑的 projection。
+      stop()
+      void this.turnBindings.cancelTurn(params.sessionId, 'superseded_by_newer_turn').catch(() => undefined)
+      this.browserReveals.end(params.sessionId)
+      this.liveTurnAfter.delete(params.sessionId)
+      await projection.fail('Superseded by a newer turn', params.after + 1).catch(() => undefined)
+      return null
+    }
+    entry?.stop()
     this.projections.set(params.sessionId, { stop, turn: projection, cursor: params.after })
     return projection
   }
@@ -78,8 +89,11 @@ export class NativeTurnCoordinator {
     this.liveTurnAfter.delete(sessionId)
     this.stopLease(sessionId)
     await projection?.fail(reason, seq)
-    this.projections.get(sessionId)?.stop()
-    this.projections.delete(sessionId)
+    const entry = this.projections.get(sessionId)
+    if (entry && (projection === null || entry.turn === projection)) {
+      entry.stop()
+      this.projections.delete(sessionId)
+    }
   }
 
   async settleCancel(sessionId: string, conversationId: string | undefined, cause: string): Promise<void> {
@@ -113,7 +127,13 @@ export class NativeTurnCoordinator {
         for (const projected of projector.accept(native)) listener(projected)
       },
       controller.signal,
-    ).catch(() => undefined)
+    ).catch((error: unknown) => {
+      // 主动关闭（abort）是正常路径；意外断流则上报并给 UI 一条终态事件，
+      // 避免投影永久停更（原实现把两种情况都静默吞掉）。
+      if (controller.signal.aborted) return
+      console.warn(`[native-turn-coordinator] renderer stream lost for ${sessionId}:`, error)
+      listener({ type: 'run.failed', cursor: after + 1, data: { message: 'Local event stream disconnected' } } as unknown as DshExecutionEvent)
+    })
     return () => controller.abort()
   }
 
@@ -198,7 +218,22 @@ export class NativeTurnCoordinator {
         }
       },
       controller.signal,
-    ).catch(() => undefined)
+    ).catch((error: unknown) => {
+      // 流意外结束（EOF / 网络错误 / 5xx）时原实现只打日志：credential
+      // lease 永不停、projection 永不 flush → UI 永久停在中间态。现在若
+      // 本 projection 仍是该会话当前投影，按失败收尾（幂等）。
+      if (controller.signal.aborted) return
+      console.warn(`[native-turn-coordinator] projection stream lost for ${sessionId}:`, error)
+      const active = this.projections.get(sessionId)
+      if (active?.turn !== projection) return
+      this.stopLease(sessionId)
+      void projection.flush(true).catch(() => undefined).finally(() => {
+        if (this.projections.get(sessionId)?.turn === projection) {
+          controller.abort()
+          this.projections.delete(sessionId)
+        }
+      })
+    })
     return () => controller.abort()
   }
 

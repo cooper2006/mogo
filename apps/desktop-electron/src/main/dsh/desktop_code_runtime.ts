@@ -441,6 +441,11 @@ export class DesktopCodeRuntime {
         this.stopCredentialLease(sessionId)
         if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
         await this.settleCancelledTurn(sessionId, 'user_cancelled')
+        if (this.bindings) {
+          const stop = () => { this.projections.get(sessionId)?.stop(); this.projections.delete(sessionId) }
+          if (projection) void projection.flush(true).catch(() => undefined).then(stop, stop)
+          else stop()
+        }
         return { accepted: false, messageId }
       }
       dispatch()
@@ -738,7 +743,20 @@ export class DesktopCodeRuntime {
       },
       controller.signal,
     ).catch(error => {
-      if (!controller.signal.aborted) console.error('[desktop] Code history projection failed', { sessionId, error })
+      // 流意外结束（EOF / 网络错误 / 5xx）时原实现只打日志：credential lease
+      // 永不停、projection 永不 flush → UI 停在中间态且 stuck-turn 恢复
+      // 也判不了终态（audit50 desktop-dsh Must 1）。
+      if (controller.signal.aborted) return
+      console.error('[desktop] Code history projection failed', { sessionId, error })
+      const active = this.projections.get(sessionId)
+      if (active?.turn !== projection) return
+      this.stopCredentialLease(sessionId)
+      void projection.flush(true).catch(() => undefined).finally(() => {
+        if (this.projections.get(sessionId)?.turn === projection) {
+          controller.abort()
+          this.projections.delete(sessionId)
+        }
+      })
     })
     return () => controller.abort()
   }

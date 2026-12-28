@@ -41,6 +41,12 @@ class _Result:
 
 def _matches(doc: dict, query: dict) -> bool:
     for key, cond in query.items():
+        if key == "$or":
+            # Mongo $or：任一分支整体命中即可（decide() 的 CAS 过滤条件
+            # 对老文档可能缺 approvals 键，会带 $or）。
+            if not any(_matches(doc, sub) for sub in cond):
+                return False
+            continue
         value = doc.get(key)
         if isinstance(cond, dict):
             if "$in" in cond and value not in cond["$in"]:
