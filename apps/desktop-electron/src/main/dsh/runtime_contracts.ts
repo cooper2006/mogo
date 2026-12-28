@@ -1,5 +1,5 @@
 export const DSH_HOST_PROTOCOL_VERSION = 'askai.dsh-host.v1'
-export const DSH_KERNEL_VERSION = '0.4.0-alpha.1'
+export const DSH_KERNEL_VERSION = '0.4.0-rc.1'
 export const DSH_READY_EVENT = 'askai-dsh-runtime-ready'
 
 export type { DshRuntimePhase, DshRuntimeStatus } from '../../shared/contracts'

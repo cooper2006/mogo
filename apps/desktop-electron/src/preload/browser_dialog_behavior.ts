@@ -8,7 +8,11 @@ export function installBrowserDialogBehavior(): void {
     | undefined
   const notifyPrint = win.__MOGO_PRINT_REQUEST__ as (() => unknown) | undefined
 
-  if (typeof request === 'function') {
+  // Sandboxed frames block modal dialogs (HTML "allow-modals" permission). Do not
+  // override prompt() or beforeunload there, so sandboxed iframes keep Chromium semantics.
+  const modalDialogsAllowed = !win.__MOGO_FRAME_SANDBOXED__
+
+  if (typeof request === 'function' && modalDialogsAllowed) {
     window.prompt = (message = '', value = '') => {
       const result = request('prompt', String(message), String(value))
       return result?.accepted ? result.text : null
@@ -32,7 +36,7 @@ export function installBrowserDialogBehavior(): void {
     emitPrintEvent('afterprint')
   }
 
-  if (typeof request !== 'function') return
+  if (typeof request !== 'function' || !modalDialogsAllowed) return
 
   // Resolve cancellation intent before it reaches Electron's irreversible,
   // synchronous will-prevent-unload default. The original navigation stays
