@@ -199,7 +199,9 @@ export function registerNativeSessionIpc(
   ipcMain.handle('desktop:cua-relaunch-app', (event) => {
     assertSender(event)
     app.relaunch()
-    setTimeout(() => app.exit(0), 120)
+    // Route through the shutdown coordinator so DSH runtime and credential
+    // leases are released before the relaunched instance starts.
+    app.quit()
     return { relaunching: true }
   })
 
