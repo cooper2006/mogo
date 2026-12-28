@@ -1,6 +1,7 @@
 import type { EnterpriseConnectionResult } from '../../shared/contracts'
 import { enterpriseEndpoints } from '../../shared/server_address'
 import type { SettingsStore } from './store'
+import { publicSettings } from './public_settings'
 
 interface SetupStatus {
   completed?: boolean
@@ -51,7 +52,7 @@ export async function connectEnterpriseServer(
     auth_token: '',
   })
   return {
-    settings: saved,
+    settings: publicSettings(saved),
     org_name: String(status.orgName || ''),
     main_id: tenantId,
     tenant_id: tenantId,

@@ -9,6 +9,7 @@ import type { SettingsStore } from '../settings/store'
 import { connectEnterpriseServer } from '../settings/enterprise_connection'
 import { registerWindowsTitlebarMenu } from '../window/windows_titlebar_menu'
 import { accountBoundaryChanged } from '../settings/account_boundary'
+import { mergeTrustedSettings, publicSettings } from '../settings/public_settings'
 import type { DesktopCompatibilityService } from '../compatibility/desktop_compatibility_service'
 import { trustedHandle } from '../security/trusted_sender'
 
@@ -38,16 +39,18 @@ export function registerIpc(
   registerWindowsTitlebarMenu(window, showAbout, aboutLabel)
   const handle = trustedHandle(ipcMain, window, uiUrl)
 
-  handle('desktop:settings-get', () => settings.get())
+  handle('desktop:settings-get', () => publicSettings(settings.get()))
   handle('desktop:settings-update', async (_event, next: Settings) => {
-    const boundaryChanged = accountBoundaryChanged(settings.get(), next)
+    const current = settings.get()
+    const merged = mergeTrustedSettings(current, next)
+    const boundaryChanged = accountBoundaryChanged(current, merged)
     if (boundaryChanged) {
       clearProjectAccountState()
       await dshRuntime.stop()
     }
-    const saved = await settings.update(next)
+    const saved = await settings.update(merged)
     if (boundaryChanged) void compatibility?.refresh()
-    return saved
+    return publicSettings(saved)
   })
   handle('desktop:enterprise-connect', async (_event, address: string) => {
     clearProjectAccountState()
