@@ -7,7 +7,9 @@ import re
 import threading
 from pathlib import Path
 
-from .docker_engine import DockerEngine, split_docker_logs
+import httpx
+
+from .docker_engine import DockerEngine, ScriptExecutionTimeout, split_docker_logs
 from .settings_store import SettingsStore
 from .skill_environments import SkillEnvironments
 from .storage_paths import legacy_runtime_root, manager_state_root
@@ -16,6 +18,7 @@ from app.sandbox_env import sandbox_env
 
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")
 SKILL_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+SCRIPT_WAIT_TIMEOUT_SECONDS = 70
 
 
 class ScriptJobs:
@@ -136,7 +139,10 @@ class ScriptJobs:
             container_id = self.engine.create(f"mogo-script-{job_id}", payload)
             self.engine.start(container_id)
             try:
-                exit_code = self.engine.wait(container_id, 70)
+                exit_code = self.engine.wait(container_id, SCRIPT_WAIT_TIMEOUT_SECONDS)
+            except httpx.TimeoutException as exc:
+                self.engine.kill(container_id)
+                raise ScriptExecutionTimeout(SCRIPT_WAIT_TIMEOUT_SECONDS) from exc
             except Exception:
                 self.engine.kill(container_id)
                 raise

@@ -13,7 +13,7 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from .docker_engine import DockerEngine
+from .docker_engine import DockerEngine, ScriptExecutionTimeout
 from .jobs import ScriptJobs
 
 LOG = logging.getLogger(__name__)
@@ -140,6 +140,11 @@ def run_script(payload: ExecuteScriptRequest, authorization: str | None = Header
     _authorize(authorization)
     try:
         return jobs().execute(payload.job_id)
+    except ScriptExecutionTimeout as exc:
+        raise HTTPException(
+            status_code=504,
+            detail={"code": "SCRIPT_EXECUTION_TIMEOUT", "timeout_seconds": exc.seconds},
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except DependencyPreparationError as exc:
@@ -153,6 +158,11 @@ def run_task_call(payload: ExecuteTaskCallRequest, authorization: str | None = H
     _authorize(authorization)
     try:
         return tasks().execute(payload.task_id, payload.call_id)
+    except ScriptExecutionTimeout as exc:
+        raise HTTPException(
+            status_code=504,
+            detail={"code": "SCRIPT_EXECUTION_TIMEOUT", "timeout_seconds": exc.seconds},
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except DependencyPreparationError as exc:

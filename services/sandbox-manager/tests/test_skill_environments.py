@@ -131,7 +131,7 @@ def test_status_restarts_preparation_after_manager_restart(tmp_path: Path, monke
     monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "base:latest")
     environments = SkillEnvironments(ImageEngine())
     assert environments.status(digest) in {"preparing", "ready"}
-    assert environments.ready_image(digest).startswith("mogo-skill-deps:")
+    assert environments.ready_image(digest).startswith("movo-skill-deps:")
 
 
 def test_pending_build_returns_bounded_retry_error(tmp_path: Path, monkeypatch):
@@ -202,7 +202,7 @@ def test_network_failure_retries_in_fresh_container(tmp_path: Path, monkeypatch)
     monkeypatch.setenv("MOGO_DEPENDENCY_MIRROR", "cn")
     engine = RetryingEngine("pip timed out")
     image = SkillEnvironments(engine).ready_image(digest)
-    assert image.startswith("mogo-skill-deps:")
+    assert image.startswith("movo-skill-deps:")
     assert len(engine.environments) == 2
     assert "MOGO_DEPENDENCY_SOURCE=cn" in engine.environments[0]
     assert "MOGO_DEPENDENCY_SOURCE=global" in engine.environments[1]
@@ -221,7 +221,7 @@ def test_network_failure_after_both_sources_gets_one_bounded_extra_attempt(tmp_p
     monkeypatch.setenv("MOGO_DEPENDENCY_MIRROR", "cn")
     monkeypatch.setenv("MOGO_SKILL_DEPENDENCY_RETRIES", "1")
     engine = RetryingEngine("pip timed out", failures=2)
-    assert SkillEnvironments(engine).ready_image(digest).startswith("mogo-skill-deps:")
+    assert SkillEnvironments(engine).ready_image(digest).startswith("movo-skill-deps:")
     assert len(engine.environments) == 3
     assert [next(value for value in env if value.startswith("MOGO_DEPENDENCY_SOURCE=")) for env in engine.environments] == [
         "MOGO_DEPENDENCY_SOURCE=cn", "MOGO_DEPENDENCY_SOURCE=global", "MOGO_DEPENDENCY_SOURCE=cn",

@@ -39,7 +39,7 @@ class SkillEnvironments:
         self.offline_root = Path(sandbox_env("OFFLINE_PACKAGE_ROOT", "/offline-packages"))
         self.base_image = sandbox_env("SANDBOX_SCRIPT_IMAGE", required=True)
         self.project = sandbox_env("SANDBOX_COMPOSE_PROJECT", "mogo")
-        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mogo-skill-deps")
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="movo-skill-deps")
         self.lock = threading.Lock()
         self.builds = 0
         self.pending: dict[str, Future[str]] = {}
@@ -65,7 +65,7 @@ class SkillEnvironments:
         if not base_id:
             raise ValueError("Sandbox script base image is missing")
         key = hashlib.sha256(f"{base_id}:{digest}".encode()).hexdigest()[:40]
-        return f"mogo-skill-deps:{key}"
+        return f"movo-skill-deps:{key}"
 
     def start(self, digest: str, *, retry_failed: bool = False) -> str:
         image = self._image_name(digest)
@@ -247,7 +247,7 @@ class SkillEnvironments:
                     )
                     output_captured = True
                     if exit_code == 0:
-                        self.engine.commit(container_id, "mogo-skill-deps", image.rsplit(":", 1)[1])
+                        self.engine.commit(container_id, "movo-skill-deps", image.rsplit(":", 1)[1])
                         # 062 FR-004：成功写 kind=skill 离线包记录（旁路，失败不影响
                         # 已成功的准备）。baseImageId 用基础脚本镜像 ID（与导出
                         # manifest/import 身份校验同口径），而非派生 skill-deps 镜像。

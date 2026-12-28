@@ -167,7 +167,7 @@ def test_failed_skill_build_removes_network_when_disconnect_raises(tmp_path: Pat
     engine.fail_disconnect_network = True
     environments = SkillEnvironments(engine)
     with pytest.raises(RuntimeError, match="docker disconnect 500"):
-        environments._build(digest, "mogo-skill-deps:test")
+        environments._build(digest, "movo-skill-deps:test")
     assert engine.networks_removed == ["network"]
 
 
