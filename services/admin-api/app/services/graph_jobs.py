@@ -1,5 +1,6 @@
 """Submit graph jobs without changing document indexing outcomes."""
 
+import asyncio
 import json
 import urllib.request
 from datetime import datetime, timezone
@@ -47,7 +48,7 @@ async def enqueue_graph(document: dict[str, Any], config: dict[str, Any], *, aut
     if not claimed.matched_count:
         return ""
     try:
-        job_id = _submit(document, config)
+        job_id = await asyncio.to_thread(_submit, document, config)
     except Exception as exc:
         await get_db().knowledge_documents.update_one(selector, {"$set": {
             "graph_status": "failed", "graph_stage": "failed", "graph_error": str(exc)[:1200],

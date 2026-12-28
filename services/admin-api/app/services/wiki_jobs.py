@@ -1,5 +1,6 @@
 """Submit Wiki generation without changing RAG indexing outcomes."""
 
+import asyncio
 import json
 import urllib.request
 from datetime import datetime, timezone
@@ -36,7 +37,7 @@ async def enqueue_wiki(document: dict[str, Any], config: dict[str, Any], *, auto
     if not claimed.matched_count:
         return ""
     try:
-        job_id = _submit(document, config)
+        job_id = await asyncio.to_thread(_submit, document, config)
     except Exception as exc:
         await get_db()["knowledge_documents"].update_one(
             {"_id": document["_id"], "$or": [{"tenant_id": document.get("tenant_id") or document.get("main_id")}, {"main_id": document.get("tenant_id") or document.get("main_id")}], "deleted_at": None},
