@@ -176,6 +176,16 @@ export class DesktopNativeRuntime {
           },
         },
       )
+      // /send 在途时 cancel() 命中 pending 并等待本方法结束；/send 可能已经
+      // 被后端接受，因此返回后必须补发 /cancel 并写终态，避免取消被吞。
+      if (signal.aborted) {
+        await this.api.request(
+          `/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/cancel`,
+          { method: 'POST', body: { cause: 'user_cancelled' } },
+        ).catch(() => undefined)
+        await this.turns.settleCancel(sessionId, bound.conversationId, 'user_cancelled')
+        return { accepted: false, messageId }
+      }
       if (!accepted.accepted) this.turns.stopLease(sessionId)
       return { accepted: accepted.accepted, messageId }
     } catch (error) {

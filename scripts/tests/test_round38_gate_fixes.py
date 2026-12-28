@@ -87,6 +87,32 @@ def test_verify_rollback_baseline_none_json_main_exits_cleanly(monkeypatch, caps
     assert verdict["metrics"]["error_rate"] == {"ok": False, "reason": "baseline unavailable"}
 
 
+def test_verify_rollback_baseline_rejects_empty_and_non_numeric():
+    assert vrb.check({}, {}, 10.0)["ok"] is False
+    verdict = vrb.check({"error_rate": "0.01"}, {"error_rate": 0.02}, 10.0)
+    assert verdict["ok"] is False
+    assert verdict["metrics"]["error_rate"]["reason"] == "non-numeric baseline"
+    verdict = vrb.check({"error_rate": 0.01}, {"error_rate": "0.02"}, 10.0)
+    assert verdict["ok"] is False
+    assert verdict["metrics"]["error_rate"]["reason"] == "non-numeric post"
+
+
+def test_verify_rollback_baseline_url_requires_distinct_eval_timestamps(monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(vrb, "_fetch_prom", lambda url, metric, window, eval_time=None: seen.append((window, eval_time)) or 0.5)
+    monkeypatch.setattr(sys, "argv", ["verify_rollback_baseline.py", "--url", "http://prom", "--metric", "error_rate"])
+    with pytest.raises(SystemExit) as exc:
+        vrb.main()
+    assert exc.value.code == 2
+    seen.clear()
+    monkeypatch.setattr(sys, "argv", [
+        "verify_rollback_baseline.py", "--url", "http://prom", "--metric", "error_rate",
+        "--before-at", "1000", "--after-at", "2000", "--json",
+    ])
+    assert vrb.main() == 0
+    assert seen == [("5m", 1000), ("5m", 2000)]
+
+
 def test_pg_compat_extracts_mixed_case_unsupported_stages():
     pipeline = '[{"$replaceRoot": {}}, {"$bulkWrite": []}]'
     assert any(s["stage"] == "replaceroot" for s in pg.extract_stages(pipeline))

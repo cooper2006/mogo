@@ -20,6 +20,7 @@ export class CdpTargetAdapter {
   private disposeDebuggerListeners: Array<() => void> = []
   private readonly disposeDialogListener: (() => void) | undefined
   private readonly disposeCrashListener: (() => void) | undefined
+  private disposeDestroyedListener: (() => void) | undefined
   private attaching: Promise<void> | null = null
   private closed = false
   // Cancellation belongs to this target, resetting per crash epoch so reloaded tabs recover.
@@ -37,6 +38,10 @@ export class CdpTargetAdapter {
 
   get targetId(): string { return this.driver.targetId }
   hasSubscribers(): boolean { return this.sinks.size > 0 }
+
+  setDestroyedDisposer(disposer: () => void): void {
+    this.disposeDestroyedListener = disposer
+  }
 
   ownsSession(sessionId: string): boolean {
     return this.sinks.has(sessionId) || this.childSessionToParent.has(sessionId)
@@ -111,6 +116,8 @@ export class CdpTargetAdapter {
 
   dispose(): void {
     this.closed = true
+    this.disposeDestroyedListener?.()
+    this.disposeDestroyedListener = undefined
     this.driver.cancelPendingDialogs?.()
     this.disposeDialogListener?.()
     this.disposeCrashListener?.()
@@ -189,6 +196,8 @@ export class CdpTargetAdapter {
 
   private handleDestroyed(): void {
     this.closed = true
+    this.disposeDestroyedListener?.()
+    this.disposeDestroyedListener = undefined
     this.disposeDialogListener?.()
     this.disposeCrashListener?.()
     this.inFlight.abort(new Error('Browser target closed'))

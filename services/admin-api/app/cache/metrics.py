@@ -62,7 +62,7 @@ class CacheMetricsReporter:
             "backend": stats.get("backend"),
             "hit_rate": hit_rate,
             "hit_rate_min": self.hit_rate_min,
-            "breached": hit_rate < self.hit_rate_min,
+            "breached": int(stats.get("requests") or 0) > 0 and hit_rate < self.hit_rate_min,
             "hits": int(stats.get("hits") or 0),
             "misses": int(stats.get("misses") or 0),
             "requests": int(stats.get("requests") or 0),
@@ -83,7 +83,7 @@ class CacheMetricsReporter:
                     result = set_value(KPI_CACHE_HIT_RATE_KEY, snapshot["hit_rate"])
                     if hasattr(result, "__await__"):
                         await result
-                set_stats = self._kpi_store.set_value
+                set_stats = getattr(self._kpi_store, "set_json", set_value)
                 if hasattr(set_stats, "__call__"):
                     result = set_stats(KPI_CACHE_STATS_KEY, snapshot)
                     if hasattr(result, "__await__"):
@@ -92,6 +92,7 @@ class CacheMetricsReporter:
                 logger.warning(
                     "cache metrics persist failed",
                     extra={"event": "cache.metrics_persist_failed"},
+                    exc_info=True,
                 )
         # 阈值告警
         if snapshot["breached"]:

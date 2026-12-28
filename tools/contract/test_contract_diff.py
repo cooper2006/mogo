@@ -114,6 +114,15 @@ def test_removed_error_status_is_breaking() -> None:
     assert any(p["type"] == "removed_error_status" and p["status"] == 401 for p in problems)
 
 
+def test_new_error_status_is_breaking() -> None:
+    problems = diff_interaction(
+        _item(responses=[_r200({"x": {"type": "int"}})]),
+        _item(responses=[_r200({"x": {"type": "int"}}), {"status": 500, "error_codes": ["api.internal"]}]),
+    )
+    assert any(p["type"] == "new_error_status" and p["status"] == 500 for p in problems)
+    assert any(p["type"] == "new_error_status" for p in problems if p["type"] in BREAKING_TYPES)
+
+
 def test_removed_error_code_is_breaking() -> None:
     problems = diff_interaction(
         _item(responses=[{"status": 400, "error_codes": ["api.bad_request", "api.validation_error"]}]),
@@ -124,8 +133,8 @@ def test_removed_error_code_is_breaking() -> None:
 
 def test_deprecated_removal_after_observation_period() -> None:
     problems = diff_contracts(
-        {"interactions": [_item(iid="old", deprecated=True, deprecated_since="2020-01-01")]},
-        {"interactions": []},
+        {"version": "1.0.0", "interactions": [_item(iid="old", deprecated=True, deprecated_since="1.0.0")]},
+        {"version": "1.3.0", "interactions": []},
     )
     assert any(p["type"] == "removed_interaction_deprecated" for p in problems)
     assert all(p["type"] in COMPAT_TYPES for p in problems)
@@ -133,8 +142,8 @@ def test_deprecated_removal_after_observation_period() -> None:
 
 def test_deprecated_removal_within_observation_period_is_breaking() -> None:
     problems = diff_contracts(
-        {"interactions": [_item(iid="old", deprecated=True, deprecated_since="2026-10-01")]},
-        {"interactions": []},
+        {"version": "1.0.0", "interactions": [_item(iid="old", deprecated=True, deprecated_since="1.0.0")]},
+        {"version": "1.1.0", "interactions": []},
     )
     assert any(p["type"] == "removed_interaction" for p in problems)
 
@@ -143,6 +152,8 @@ def test_is_deprecated_past_observation_window() -> None:
     assert is_deprecated_past_observation({"deprecated_since": "2020-01-01"}, now="2024-06-01") is True
     assert is_deprecated_past_observation({"deprecated_since": "2024-06-01"}, now="2024-06-01") is False
     assert is_deprecated_past_observation({}) is False
+    assert is_deprecated_past_observation({"deprecated_since": "1.0.0"}, current_version="1.3.0") is True
+    assert is_deprecated_past_observation({"deprecated_since": "1.0.0"}, current_version="1.1.0") is False
 
 
 def test_index_and_responses_by_status() -> None:

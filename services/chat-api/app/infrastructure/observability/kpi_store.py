@@ -5,7 +5,7 @@ import time
 from collections import deque
 from copy import deepcopy
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Tuple
 
 
 # 026 性能采集参数（可按部署调优；对齐 spec.md Clarify：P95 回归判定窗口）
@@ -43,6 +43,7 @@ class RuntimeKPIStore:
             "_retry_total": 0.0,
             "_retry_steps": 0.0,
         }
+        self._json_values: Dict[str, Any] = {}
         self._updated_at = datetime.now(tz=timezone.utc)
         # ── 026 性能采集状态（延迟分位数 / 并发 / 吞吐）────────────────────────────
         # key: f"{endpoint}|{method}"；inner: {bucket_ts: [latency_ms, ...]}
@@ -64,9 +65,16 @@ class RuntimeKPIStore:
             self._counters[key] = float(value)
             self._recompute()
 
-    async def snapshot(self) -> Dict[str, float]:
+    async def set_json(self, key: str, value: Any) -> None:
+        """Store a structured KPI snapshot (e.g. cache_stats) without float coercion."""
+        async with self._lock:
+            self._json_values[key] = deepcopy(value)
+            self._recompute()
+
+    async def snapshot(self) -> Dict[str, Any]:
         async with self._lock:
             data = deepcopy(self._counters)
+            data.update(deepcopy(self._json_values))
             data["updated_at"] = self._updated_at.timestamp()
             return data
 

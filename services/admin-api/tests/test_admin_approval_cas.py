@@ -43,7 +43,10 @@ class _CasCollection:
     def _matches(doc, query):
         for key, value in query.items():
             if key == "$or":
-                if not any(all(doc.get(k, v2) == v2 for k, v2 in sub.items()) for sub in value):
+                if not any(_CasCollection._matches(doc, sub) for sub in value):
+                    return False
+            elif isinstance(value, dict) and "$exists" in value:
+                if bool(value["$exists"]) != (key in doc):
                     return False
             elif doc.get(key) != value:
                 return False
@@ -55,53 +58,61 @@ class _Result:
         self.modified_count = modified_count
 
 
-def _layer(doc, **overrides):
-    base = {
-        "_id": "t1",
-        "action_id": "act-1",
-        "tenant_id": "t1",
-        "user_id": "u1",
-        "tool": "x",
-        "token_hash": _token_hash("tok"),
-        "status": "pending",
-        "required_approvals": doc.get("required_approvals", 1),
-        "approvals": doc.get("approvals", []),
-        "created_at": utc_now(),
-        "expires_at": utc_now() + timedelta(hours=1),
-    }
-    base.update(overrides)
-    layer = ApprovalLayer.__new__(ApprovalLayer)
-    import app.governance.layers.approval as m
-    layer._db = type("_DB", (), {"__getitem__": staticmethod(lambda s: _CasCollection(base))})()
-    return layer, m
+class _YieldingCollection(_CasCollection):
+    """在每个 find_one/update_one 前让出一次事件循环以制造确定性交错。"""
+
+    async def find_one(self, query):
+        await asyncio.sleep(0)
+        return await super().find_one(query)
+
+    async def update_one(self, query, update):
+        await asyncio.sleep(0)
+        return await super().update_one(query, update)
+
+
+def _registry(collection):
+    layer = ApprovalRegistry.__new__(ApprovalRegistry)
+    layer._db = type("_DB", (), {"__getitem__": staticmethod(lambda s: collection)})()
+    return layer
+
+
+def _doc(required=1):
+    return {"_id": "t1", "action_id": "a", "token_hash": _token_hash("t"),
+            "status": "pending", "required_approvals": required, "approvals": [],
+            "expires_at": utc_now() + timedelta(hours=1)}
 
 
 def test_concurrent_deny_then_approve_does_not_resurrect():
     async def run():
-        doc = {"_id": "t1", "action_id": "a", "token_hash": _token_hash("t"), "status": "pending",
-               "required_approvals": 1, "approvals": [], "expires_at": utc_now() + timedelta(hours=1)}
-        collection = _CasCollection(doc)
-        layer = ApprovalRegistry.__new__(ApprovalRegistry)
-        layer._db = type("_DB", (), {"__getitem__": staticmethod(lambda s: collection)})()
-        # 两票并发：批准与拒绝同时读 pending。先让拒绝落库。
-        deny_task = asyncio.create_task(layer.decide(action_id="a", token="t", approved=False, actor="d1"))
-        await asyncio.sleep(0)
-        # 手动把拒绝写进去（模拟 deny_task 的 update 先执行）
-        await collection.update_one({"_id": "t1", "status": "pending"}, {"$set": {"status": "denied", "resolved_at": utc_now()}})
-        approved = await deny_task
-        assert approved is True
+        collection = _YieldingCollection(_doc())
+        layer = _registry(collection)
+        results = await asyncio.gather(
+            layer.decide(action_id="a", token="t", approved=False, actor="d1"),
+            layer.decide(action_id="a", token="t", approved=True, actor="a1"),
+        )
+        assert sum(results) == 1  # 仅先落库者成功
         assert collection.docs[0]["status"] == "denied"
-        return layer
+        assert collection.docs[0]["approvals"] == []
     asyncio.run(run())
 
 
 def test_double_vote_same_actor_rejected():
     async def run():
-        doc = {"_id": "t1", "action_id": "a", "token_hash": _token_hash("t"), "status": "pending",
-               "required_approvals": 1, "approvals": [], "expires_at": utc_now() + timedelta(hours=1)}
-        collection = _CasCollection(doc)
-        layer = ApprovalRegistry.__new__(ApprovalRegistry)
-        layer._db = type("_DB", (), {"__getitem__": staticmethod(lambda s: collection)})()
+        layer = _registry(_CasCollection(_doc()))
         assert await layer.decide(action_id="a", token="t", approved=True, actor="x") is True
         assert await layer.decide(action_id="a", token="t", approved=True, actor="x") is False
+    asyncio.run(run())
+
+
+def test_three_concurrent_approvals_required_three_all_succeed():
+    async def run():
+        collection = _YieldingCollection(_doc(required=3))
+        layer = _registry(collection)
+        results = await asyncio.gather(*(
+            layer.decide(action_id="a", token="t", approved=True, actor=f"a{i}")
+            for i in range(3)
+        ))
+        assert results == [True, True, True]
+        assert collection.docs[0]["status"] == "approved"
+        assert {v["decided_by"] for v in collection.docs[0]["approvals"]} == {"a0", "a1", "a2"}
     asyncio.run(run())

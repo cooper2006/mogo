@@ -7,28 +7,38 @@ import pytest
 from app.services.personal_knowledge import document_selection as selection
 
 
-class AggregateCursor:
-    def __init__(self, result):
-        self.result = result
+class FindCursor:
+    def __init__(self, rows, collection):
+        self.rows = rows
+        self.collection = collection
+        self.sort_spec = None
+
+    def sort(self, spec):
+        self.sort_spec = spec
+        return self
 
     async def to_list(self, *, length):
-        assert length == 1
-        return self.result
+        assert length is None
+        return self.rows[:length] if length is not None else self.rows
 
 
-class Grants:
-    def __init__(self, result):
-        self.result = result
-        self.pipeline = None
+class Collection:
+    def __init__(self, rows):
+        self.rows = rows
+        self.find_query = None
+        self.sort_spec = None
 
-    def aggregate(self, pipeline):
-        self.pipeline = pipeline
-        return AggregateCursor(self.result)
+    def find(self, query):
+        self.find_query = query
+        cursor = FindCursor(self.rows, self)
+        self.last_cursor = cursor
+        return cursor
 
 
 class Db:
-    def __init__(self, result):
-        self.resource_grants = Grants(result)
+    def __init__(self, grants, resources):
+        self.resource_grants = Collection(grants)
+        self.knowledge_resources = Collection(resources)
 
     def __getitem__(self, name):
         return getattr(self, name)
@@ -40,7 +50,15 @@ def test_shared_selection_pages_without_a_grant_count_cap(monkeypatch):
         "name": "审核规则", "status": "indexed", "active_document_id": "parsed-1001",
         "deleted_at": None,
     }
-    db = Db([{"items": [{"resource": resource, "status": "active"}], "count": [{"total": 1501}]}])
+    extra = [
+        {"_id": f"document-{i}", "tenant_id": "tenant", "name": f"item-{i}",
+         "status": "indexed", "active_document_id": f"parsed-{i}", "deleted_at": None}
+        for i in range(2, 1502)
+    ]
+    db = Db(
+        [{"resource_id": "document-1001", "status": "active"}],
+        [resource, *extra],
+    )
     monkeypatch.setattr(selection, "get_db", lambda: db)
 
     async def attach_people(self, tenant_id, items):
@@ -53,13 +71,43 @@ def test_shared_selection_pages_without_a_grant_count_cap(monkeypatch):
     ))
 
     assert result["total"] == 1501
-    assert result["items"][0]["id"] == "document-1001"
-    assert result["items"][0]["activeDocumentId"] == "parsed-1001"
-    assert db.resource_grants.pipeline[0]["$match"]["recipient_user_id"] == "recipient"
-    assert db.resource_grants.pipeline[0]["$match"]["tenant_id"] == "tenant"
-    keyword_match = db.resource_grants.pipeline[3]["$match"]["$or"]
-    assert keyword_match[0]["resource.name"]["$regex"] == r"合同\.\*"
-    assert db.resource_grants.pipeline[-1]["$facet"]["items"] == [{"$skip": 1000}, {"$limit": 20}]
+    assert len(result["items"]) == 20
+    assert db.resource_grants.find_query["recipient_user_id"] == "recipient"
+    assert db.resource_grants.find_query["tenant_id"] == "tenant"
+    assert db.knowledge_resources.find_query["_id"]["$in"] == ["document-1001"]
+    keyword_match = db.knowledge_resources.find_query["$or"]
+    assert keyword_match[0]["name"]["$regex"] == r"合同\.\*"
+    assert db.knowledge_resources.last_cursor.sort_spec == [("updated_at", -1), ("_id", -1)]
+
+
+def test_shared_selection_projects_grant_and_returns_empty_without_grants(monkeypatch):
+    resource = {
+        "_id": "document-2001", "tenant_id": "tenant", "owner_user_id": "owner",
+        "name": "审核规则", "status": "indexed", "active_document_id": "parsed-2001",
+        "deleted_at": None,
+    }
+    db = Db([{"resource_id": "document-2001", "status": "active"}], [resource])
+    monkeypatch.setattr(selection, "get_db", lambda: db)
+
+    async def attach_people(self, tenant_id, items):
+        assert tenant_id == "tenant"
+
+    monkeypatch.setattr(selection.PersonalKnowledgeService, "_attach_people", attach_people)
+    result = asyncio.run(selection.search_selectable_documents(
+        tenant_id="tenant", user_id="recipient", view="shared", directory_id="all",
+        keyword="", page=1, page_size=20,
+    ))
+    assert result["total"] == 1
+    assert result["items"][0]["id"] == "document-2001"
+    assert result["items"][0]["activeDocumentId"] == "parsed-2001"
+    assert result["items"][0]["accessStatus"] == "active"
+
+    db.resource_grants.rows = []
+    empty = asyncio.run(selection.search_selectable_documents(
+        tenant_id="tenant", user_id="recipient", view="shared", directory_id="all",
+        keyword="", page=1, page_size=20,
+    ))
+    assert empty == {"items": [], "total": 0, "page": 1, "pageSize": 20}
 
 
 def test_selection_rejects_unparsed_document(monkeypatch):

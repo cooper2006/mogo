@@ -34,7 +34,11 @@ class _Collection:
         # 过滤条件对老文档可能缺 approvals 键，会带 $or）。
         for k, v in flt.items():
             if k == "$or":
-                if not any(all(row.get(a) == b for a, b in sub.items()) for sub in v):
+                if not any(_Collection._matches(row, sub) for sub in v):
+                    return False
+                continue
+            if isinstance(v, dict) and "$exists" in v:
+                if bool(v["$exists"]) != (k in row):
                     return False
                 continue
             if row.get(k) != v:

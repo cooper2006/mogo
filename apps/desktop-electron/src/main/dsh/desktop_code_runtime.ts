@@ -459,6 +459,26 @@ export class DesktopCodeRuntime {
           ...policy,
         },
       })
+      if (signal.aborted) {
+        await this.api.request(`/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/cancel`, {
+          method: 'POST', body: { cause: 'user_cancelled' },
+        }).catch(() => undefined)
+        this.stopCredentialLease(sessionId)
+        if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
+        await this.settleCancelledTurn(sessionId, 'user_cancelled')
+        if (this.bindings && projection) {
+          const activeProjection = projection
+          const stop = () => {
+            const current = this.projections.get(sessionId)
+            if (current?.turn === activeProjection) {
+              current.stop()
+              this.projections.delete(sessionId)
+            }
+          }
+          void activeProjection.fail('User cancelled', after + 1).catch(() => undefined).then(stop, stop)
+        }
+        return { accepted: false, messageId }
+      }
       this.assertCurrentIdentity(epoch)
       if (!accepted.accepted) throw new Error('Code task was not accepted')
       return { accepted: accepted.accepted, messageId }
@@ -467,8 +487,11 @@ export class DesktopCodeRuntime {
       if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
       if (epoch === this.identityEpoch) {
         await projection?.fail(String(error), after + 1)
-        this.projections.get(sessionId)?.stop()
-        this.projections.delete(sessionId)
+        const current = this.projections.get(sessionId)
+        if (current?.turn === projection) {
+          current.stop()
+          this.projections.delete(sessionId)
+        }
       }
       throw error
     }
@@ -751,7 +774,8 @@ export class DesktopCodeRuntime {
       const active = this.projections.get(sessionId)
       if (active?.turn !== projection) return
       this.stopCredentialLease(sessionId)
-      void projection.flush(true).catch(() => undefined).finally(() => {
+      // flush() 不会产生终态事件；显式写 run.failed 让后端结束 active_turn。
+      void projection.fail('Event stream disconnected', active.cursor + 1).catch(() => undefined).finally(() => {
         if (this.projections.get(sessionId)?.turn === projection) {
           controller.abort()
           this.projections.delete(sessionId)

@@ -3,7 +3,7 @@
 
 用法：
   verify_rollback_baseline.py --baseline-file <json> --post-file <json> [--tolerance 10]
-  verify_rollback_baseline.py --url <prometheus> --metric <name> --before-window 5m --after-window 5m [--tolerance 10] [--json]
+  verify_rollback_baseline.py --url <prometheus> --metric <name> --before-at <ts> --after-at <ts> [--before-window 5m --after-window 5m] [--tolerance 10] [--json]
 
 基线/回滚后指标文件形如：
   {"error_rate": 0.01, "p95_latency_ms": 320, "5xx_rate": 0.0005, "timeout_rate": 0.001, "availability": 0.999}
@@ -27,10 +27,10 @@ def _load_metrics(path: str) -> dict:
         return json.load(f)
 
 
-def _fetch_prom(url: str, metric: str, window: str) -> dict | None:
+def _fetch_prom(url: str, metric: str, window: str, eval_time: float | None = None) -> float | None:
     """对 Prometheus 一个指标取最近窗口内的平均值（avg_over_time 语义近似）。"""
     query = f"avg_over_time({metric}[{window}])"
-    params = urllib.parse.urlencode({"query": query, "time": int(time.time())})
+    params = urllib.parse.urlencode({"query": query, "time": int(time.time() if eval_time is None else eval_time)})
     req = urllib.request.Request(f"{url.rstrip('/')}/api/v1/query?{params}", method="GET")
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -49,6 +49,8 @@ def _fetch_prom(url: str, metric: str, window: str) -> dict | None:
 def check(baseline: dict, post: dict, tolerance: float) -> dict:
     results = {}
     all_ok = True
+    if not baseline:
+        return {"ok": False, "tolerance_pct": tolerance, "reason": "empty baseline", "metrics": {}}
     for key, base_val in baseline.items():
         if key not in post:
             results[key] = {"baseline": base_val, "post": None, "delta_pct": None, "ok": False, "reason": "missing in post"}
@@ -59,15 +61,23 @@ def check(baseline: dict, post: dict, tolerance: float) -> dict:
             results[key] = {"ok": False, "reason": "baseline unavailable"}
             all_ok = False
             continue
+        if not isinstance(base_val, (int, float)) or isinstance(base_val, bool) or not math.isfinite(base_val):
+            results[key] = {"baseline": base_val, "post": post_val, "ok": False, "reason": "non-numeric baseline"}
+            all_ok = False
+            continue
+        if post_val is None:
+            results[key] = {"baseline": base_val, "post": None, "delta_pct": None, "ok": False, "reason": "post is null"}
+            all_ok = False
+            continue
+        if not isinstance(post_val, (int, float)) or isinstance(post_val, bool) or not math.isfinite(post_val):
+            results[key] = {"baseline": base_val, "post": post_val, "ok": False, "reason": "non-numeric post"}
+            all_ok = False
+            continue
         if base_val == 0 or math.isclose(base_val, 0.0):
             delta = None if post_val is None else abs(post_val)
             ok = delta is not None and delta <= tolerance / 100.0
             results[key] = {"baseline": base_val, "post": post_val, "delta_pct": None if post_val is None else round(delta * 100, 4), "ok": ok, "reason": "zero-baseline"}
             all_ok = all_ok and ok
-            continue
-        if post_val is None:
-            results[key] = {"baseline": base_val, "post": None, "delta_pct": None, "ok": False, "reason": "post is null"}
-            all_ok = False
             continue
         delta_pct = abs(post_val - base_val) / abs(base_val) * 100.0
         ok = delta_pct <= tolerance
@@ -84,6 +94,8 @@ def main() -> int:
     ap.add_argument("--metric", help="--url 模式下要查询的单个指标名（PromQL 表达式）")
     ap.add_argument("--before-window", default="5m", help="回滚前窗口（--url 模式）")
     ap.add_argument("--after-window", default="5m", help="回滚后窗口（--url 模式）")
+    ap.add_argument("--before-at", type=float, help="回滚前评估时刻 Unix 秒（--url 模式必填，避免与回滚后同窗同刻）")
+    ap.add_argument("--after-at", type=float, help="回滚后评估时刻 Unix 秒（--url 模式必填）")
     ap.add_argument("--tolerance", type=float, default=10.0, help="允许的相对偏差百分比（默认 10）")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     args = ap.parse_args()
@@ -92,8 +104,10 @@ def main() -> int:
         baseline = _load_metrics(args.baseline_file)
         post = _load_metrics(args.post_file)
     elif args.url and args.metric:
-        baseline = {args.metric: _fetch_prom(args.url, args.metric, args.before_window)}
-        post = {args.metric: _fetch_prom(args.url, args.metric, args.after_window)}
+        if args.before_at is None or args.after_at is None:
+            ap.error("--url 模式必须提供 --before-at 与 --after-at（回滚前后评估时刻），避免窗口重叠导致假 PASS")
+        baseline = {args.metric: _fetch_prom(args.url, args.metric, args.before_window, args.before_at)}
+        post = {args.metric: _fetch_prom(args.url, args.metric, args.after_window, args.after_at)}
     else:
         ap.error("需要 --baseline-file/--post-file，或 --url/--metric")
 

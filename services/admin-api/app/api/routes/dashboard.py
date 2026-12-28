@@ -353,7 +353,7 @@ async def _quality_metrics(db: Any, tenant_id: str) -> dict[str, Any]:
     p95_ms: int | None = None
     try:
         percentile_rows = await usage_coll.aggregate(
-            [{"$match": match}, {"$match": {"end_time": {"$gt": 0}}}, percentile_stage("duration_ms")]
+            [{"$match": match}, {"$match": {"end_time": {"$gt": 0}}}, percentile_stage("duration_ms")],  # pg-compat-exempt: percentile_stage() builds a supported $project stage
         ).to_list(length=1)
         p50_ms, p95_ms = extract_percentiles(percentile_rows[0] if percentile_rows else None)
     except Exception:

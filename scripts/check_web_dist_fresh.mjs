@@ -45,6 +45,13 @@ const SOURCE_INPUTS = [
   'tsconfig.json',
 ]
 
+/** 跨端共享输入，相对 repoRoot（双端 vite alias 指向 packages/shared-ui/src）。 */
+const ROOT_SOURCE_INPUTS = [
+  'packages/shared-ui/src',
+  'packages/shared-ui/package.json',
+  'pnpm-workspace.yaml',
+]
+
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage'])
 
 function walk(target, sink) {
@@ -76,13 +83,14 @@ for (const app of APPS) {
   const distIndex = path.join(appRoot, 'dist', 'index.html')
   const inputs = []
   for (const rel of SOURCE_INPUTS) walk(path.join(appRoot, rel), inputs)
+  for (const rel of ROOT_SOURCE_INPUTS) walk(path.join(repoRoot, rel), inputs)
 
   if (!inputs.length) {
     findings.push({
       app,
       level: 'error',
       message: `${app} 找不到任何源码输入（app 目录是否改名？）`,
-      detail: `期望存在：${SOURCE_INPUTS.join(' / ')}`,
+        detail: `期望存在：${[...SOURCE_INPUTS, ...ROOT_SOURCE_INPUTS].join(' / ')}`,
     })
     continue
   }

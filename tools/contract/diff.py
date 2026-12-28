@@ -14,7 +14,6 @@
 
 用法：
     python3 tools/contract/diff.py --old old.yaml --new new.yaml
-    python3 tools/contract/diff.py --old-contracts-dir A --new-contracts-dir B
 
 退出码：0 无破坏性变更；1 存在破坏性变更（CI 阻断，FR-18/FR-20）。
 """
@@ -31,7 +30,7 @@ from validate import FIELD_TYPES, load_contract  # 复用契约加载与类型�
 
 BREAKING_TYPES = {"removed_interaction", "changed_method", "changed_path",
                   "removed_field", "changed_field_type", "field_turned_required",
-                  "new_required_field", "removed_error_status", "removed_error_code",
+                  "new_required_field", "new_error_status", "removed_error_status", "removed_error_code",
                   "changed_status_semantics"}
 COMPAT_TYPES = {"added_interaction", "new_optional_field", "new_success_status",
                 "removed_interaction_deprecated"}
@@ -60,11 +59,20 @@ def responses_by_status(item: dict) -> dict[int, dict]:
     return out
 
 
-def is_deprecated_past_observation(item: dict, now: str | None = None, minors: int = 2) -> bool:
+def is_deprecated_past_observation(
+    item: dict, now: str | None = None, minors: int = 2, current_version: str | None = None
+) -> bool:
     """FR-22：deprecated interaction 在观察期（默认 2 个 minor 版本）后可安全移除。"""
     since = item.get("deprecated_since")
     if not since:
         return False
+    version_anchor = current_version or (now if now and re.match(r"^\d+\.\d+", str(now)) else None)
+    if version_anchor:
+        try:
+            from deprecation_check import bump_minor, parse_version
+            return parse_version(version_anchor) >= parse_version(bump_minor(str(since), minors))
+        except ValueError:
+            pass
     try:
         anchor = datetime.strptime(now or datetime.utcnow().strftime("%Y-%m-%d"), "%Y-%m-%d")
         ref = datetime.strptime(str(since)[:10], "%Y-%m-%d")
@@ -94,6 +102,9 @@ def diff_interaction(old: dict, new: dict) -> list[dict]:
         if status < 400:
             # 新增 2xx 分支属兼容扩展（FR-21）
             problems.append({"type": "new_success_status", "id": new["id"], "status": status})
+        else:
+            # 新增非 2xx 分支意味着消费方新依赖错误响应，服务端必须实现（FR-20）
+            problems.append({"type": "new_error_status", "id": new["id"], "status": status})
 
     for status in sorted(set(old_resp) & set(new_resp)):
         old_fields = norm_fields(old_resp[status].get("fields"))
@@ -130,7 +141,9 @@ def diff_contracts(old: dict, new: dict) -> list[dict]:
     problems: list[dict] = []
     for iid in sorted(set(old_items) - set(new_items)):
         item = old_items[iid]
-        if item.get("deprecated") and is_deprecated_past_observation(item):
+        if item.get("deprecated") and is_deprecated_past_observation(
+            item, current_version=str(new.get("version") or "")
+        ):
             problems.append({"type": "removed_interaction_deprecated", "id": iid,
                              "detail": "deprecated 观察期已过，允许移除（FR-22）"})
         else:

@@ -129,3 +129,38 @@ test('CdpBrowserServer close finishes while clients are still connected', async 
   await clientClosed
   assert.equal(endpoint.port > 0, true)
 })
+
+test('CdpBrowserServer does not leak an adapter when a client closes during attach', async () => {
+  const provider = new FakeSessionProvider()
+  const originalGetTarget = provider.getTarget.bind(provider)
+  let releaseTarget: (() => void) | undefined
+  let requestedResolve: (() => void) | undefined
+  const requested = new Promise<void>((resolve) => { requestedResolve = resolve })
+  provider.getTarget = async (sessionId, targetId) => {
+    requestedResolve?.()
+    await new Promise<void>((resolve) => { releaseTarget = resolve })
+    return originalGetTarget(sessionId, targetId)
+  }
+  const server = new CdpBrowserServer(provider)
+  await server.start()
+  try {
+    const ws = await openWs(server.sessionWsEndpoint('alpha'))
+    const client = new RpcWsClient(ws)
+    const attachPending = client.call('Target.attachToTarget', { targetId: 'alpha-tab-1', flatten: true })
+    void attachPending.catch(() => {})
+    await requested
+    ws.close()
+    releaseTarget?.()
+    const adapters = (server as unknown as { adapters: Map<string, unknown> }).adapters
+    const deadline = Date.now() + 1_500
+    while ((adapters.size > 0 || !provider.sessions.get('alpha')?.[0]) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    assert.ok(provider.sessions.get('alpha')?.[0], 'expected target resolution to finish')
+    assert.equal(adapters.size, 0, 'expected abandoned adapter to be pruned')
+    assert.equal(provider.sessions.get('alpha')?.[0]?.isDebuggerAttached(), false)
+  } finally {
+    releaseTarget?.()
+    await server.close()
+  }
+})

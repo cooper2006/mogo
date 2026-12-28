@@ -64,6 +64,8 @@ def _matches(doc: dict, query: dict) -> bool:
             continue
         value = doc.get(key)
         if isinstance(cond, dict):
+            if "$exists" in cond and bool(cond["$exists"]) != (key in doc):
+                return False
             if "$in" in cond and value not in cond["$in"]:
                 return False
             if "$ne" in cond and value == cond["$ne"]:

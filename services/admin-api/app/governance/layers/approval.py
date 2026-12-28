@@ -124,6 +124,7 @@ class ApprovalRegistry:
             return False
         actor_id = str(actor or "")
         approvals = list(document.get("approvals") or [])
+        snapshot = list(approvals)  # DB 当前快照，CAS 过滤条件必须基于追加本票之前的值
         if approved:
             if any(item.get("decided_by") == actor_id for item in approvals):
                 return False  # this approver already voted
@@ -138,7 +139,6 @@ class ApprovalRegistry:
         # 匹配），并发投票若先改了 approvals 则 modified_count == 0，重读
         # 重判而不是把内存副本写回（原实现会把并发的另一票整个覆盖丢票，
         # 且拒绝与批准并发时可复活 approved）。
-        snapshot = approvals
         for _ in range(3):
             cas_filter: dict = {"_id": document["_id"], "status": "pending"}
             # approvals 快照精确匹配。键始终写入 $set，因此快照比较必须覆盖
@@ -164,6 +164,8 @@ class ApprovalRegistry:
                 return False
             if document.get("status") != "pending":
                 return False
+            if document.get("expires_at") and document["expires_at"] < utc_now():
+                return False
             snapshot = list(document.get("approvals") or [])
             if approved:
                 if any(item.get("decided_by") == actor_id for item in snapshot):
@@ -173,6 +175,7 @@ class ApprovalRegistry:
                 status = "approved" if len(approvals) >= required else "pending"
                 resolved_at = utc_now() if status == "approved" else None
             else:
+                approvals = list(snapshot)
                 status = "denied"
                 resolved_at = utc_now()
         return False

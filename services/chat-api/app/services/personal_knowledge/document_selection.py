@@ -53,30 +53,29 @@ async def search_selectable_documents(
             "recipient_user_id": str(user_id),
             "status": "active",
         }
-        resource_query = {f"resource.{key}": value for key, value in ready.items()}
-        resource_query.update(_keyword_match(keyword, "resource."))
-        pipeline = [
-            {"$match": grant_query},
-            {"$lookup": {
-                "from": RESOURCE_COLLECTION,
-                "localField": "resource_id",
-                "foreignField": "_id",
-                "as": "resource",
-            }},
-            {"$unwind": "$resource"},
-            {"$match": resource_query},
-            {"$sort": {"resource.updated_at": -1, "_id": -1}},
-            {"$facet": {
-                "items": [{"$skip": offset}, {"$limit": page_size}],
-                "count": [{"$count": "total"}],
-            }},
-        ]
-        result = await db[GRANT_COLLECTION].aggregate(pipeline).to_list(length=1)
-        batch = result[0] if result else {}
-        total = int((batch.get("count") or [{}])[0].get("total") or 0)
+        # PanWeiDB only supports a limited set of aggregation stages ($lookup /
+        # $unwind / $facet are unsupported). Resolve active grants and their
+        # resources through two bounded find queries instead of one pipeline.
+        grants = await db[GRANT_COLLECTION].find(grant_query).to_list(length=None)
+        grant_by_resource = {
+            str(grant.get("resource_id") or ""): grant
+            for grant in grants
+            if grant.get("resource_id")
+        }
+        if not grant_by_resource:
+            return {"items": [], "total": 0, "page": page, "pageSize": page_size}
+        resource_query = {
+            **ready,
+            "_id": {"$in": list(grant_by_resource)},
+            **_keyword_match(keyword),
+        }
+        rows = await db[RESOURCE_COLLECTION].find(resource_query).sort(
+            [("updated_at", -1), ("_id", -1)]
+        ).to_list(length=None)
+        total = len(rows)
         items = [
-            service.resource_view(row.get("resource"), grant=row)
-            for row in batch.get("items") or []
+            service.resource_view(row, grant=grant_by_resource.get(str(row.get("_id") or "")))
+            for row in rows[offset:offset + page_size]
         ]
         await service._attach_people(tenant_id, items)
     return {"items": items, "total": total, "page": page, "pageSize": page_size}

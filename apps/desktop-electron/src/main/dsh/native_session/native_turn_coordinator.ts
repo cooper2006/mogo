@@ -70,13 +70,10 @@ export class NativeTurnCoordinator {
     )
     const entry = this.projections.get(params.sessionId)
     if (entry && entry.cursor > params.after) {
-      // 期间已有更新的 turn 推进了该会话的 cursor：撤掉刚发出的 startTurn，
-      // 不覆盖在跑的 projection。
+      // 期间已有更新的 turn 成为当前投影：不能调用无 messageId 的 cancelTurn，
+      // 否则会取消新 turn 的 active_turn；也不能结束/删除新 turn 的
+      // browserReveals / liveTurnAfter。只停掉本轮刚打开的旧投影流。
       stop()
-      void this.turnBindings.cancelTurn(params.sessionId, 'superseded_by_newer_turn').catch(() => undefined)
-      this.browserReveals.end(params.sessionId)
-      this.liveTurnAfter.delete(params.sessionId)
-      await projection.fail('Superseded by a newer turn', params.after + 1).catch(() => undefined)
       return null
     }
     entry?.stop()
@@ -132,7 +129,18 @@ export class NativeTurnCoordinator {
       // 避免投影永久停更（原实现把两种情况都静默吞掉）。
       if (controller.signal.aborted) return
       console.warn(`[native-turn-coordinator] renderer stream lost for ${sessionId}:`, error)
-      listener({ type: 'run.failed', cursor: after + 1, data: { message: 'Local event stream disconnected' } } as unknown as DshExecutionEvent)
+      const seq = after + 1
+      listener({
+        v: 3,
+        event_id: `desktop:renderer:${sessionId}:${seq}`,
+        id: `desktop:renderer:${sessionId}:${seq}`,
+        ts: Date.now(),
+        type: 'run.failed',
+        revision: Math.max(1, seq),
+        stream_seq: seq,
+        stream_seq_end: seq,
+        payload: { reason: 'desktop_runtime_error', message: 'Local event stream disconnected' },
+      })
     })
     return () => controller.abort()
   }
@@ -227,7 +235,9 @@ export class NativeTurnCoordinator {
       const active = this.projections.get(sessionId)
       if (active?.turn !== projection) return
       this.stopLease(sessionId)
-      void projection.flush(true).catch(() => undefined).finally(() => {
+      // flush() 只排空 pending 事件，不生成终态事件：后端 active_turn 会保持
+      // running、UI 停在中间态。显式写 run.failed 终态后再收尾。
+      void projection.fail('Event stream disconnected', active.cursor + 1).catch(() => undefined).finally(() => {
         if (this.projections.get(sessionId)?.turn === projection) {
           controller.abort()
           this.projections.delete(sessionId)

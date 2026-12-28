@@ -25,6 +25,7 @@ export class CdpBrowserConnection {
     private readonly provider: EmbeddedBrowserCdpProvider,
     private readonly resolveAdapter: (sessionId: string, targetId: string) => Promise<CdpTargetAdapter | null>,
     private readonly findAdapterByFlatSession: (flatSessionId: string) => CdpTargetAdapter | null,
+    private readonly pruneIdleAdapters: () => void = () => {},
   ) {
     this.unsubscribeTargets = this.provider.subscribeSessionTargets(this.sessionId, {
       onTargetCreated: (info) => void this.handleTargetCreated(info),
@@ -172,13 +173,33 @@ export class CdpBrowserConnection {
     const existing = this.targetToPageSession.get(targetId)
     if (existing) return existing
     const adapter = await this.resolveAdapter(this.sessionId, targetId)
+    if (this.closed) {
+      this.pruneIdleAdapters()
+      throw new Error('CDP connection closed while resolving target')
+    }
     if (!adapter) throw new Error(`Target not found in session: ${targetId}`)
     const pageSessionId = `cdp-${randomUUID()}`
     this.targetToPageSession.set(targetId, pageSessionId)
     this.pageSessionToTarget.set(pageSessionId, targetId)
-    const targetInfo = await adapter.attachSession(pageSessionId, (sid, method, eventParams) => {
-      this.send({ sessionId: sid, method, params: eventParams })
-    })
+    let targetInfo
+    try {
+      targetInfo = await adapter.attachSession(pageSessionId, (sid, method, eventParams) => {
+        this.send({ sessionId: sid, method, params: eventParams })
+      })
+    } catch (error) {
+      adapter.detachSession(pageSessionId)
+      this.targetToPageSession.delete(targetId)
+      this.pageSessionToTarget.delete(pageSessionId)
+      this.pruneIdleAdapters()
+      throw error
+    }
+    if (this.closed) {
+      adapter.detachSession(pageSessionId)
+      this.targetToPageSession.delete(targetId)
+      this.pageSessionToTarget.delete(pageSessionId)
+      this.pruneIdleAdapters()
+      throw new Error('CDP connection closed while attaching target')
+    }
     this.sendEvent('Target.attachedToTarget', {
       sessionId: pageSessionId,
       targetInfo,

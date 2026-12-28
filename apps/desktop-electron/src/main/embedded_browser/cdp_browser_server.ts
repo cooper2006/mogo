@@ -108,6 +108,7 @@ export class CdpBrowserServer {
         this.provider,
         (sid, targetId) => this.resolveAdapter(sid, targetId),
         (flatSessionId) => this.findAdapterByFlatSession(flatSessionId),
+        () => this.pruneIdleAdapters(),
       )
       this.connections.add(connection)
       ws.on('message', (data) => {
@@ -132,11 +133,16 @@ export class CdpBrowserServer {
     const key = `${sessionId}::${targetId}`
     let adapter = this.adapters.get(key)
     if (!adapter) {
-      adapter = new CdpTargetAdapter(driver)
-      this.adapters.set(key, adapter)
-      driver.onDestroyed(() => {
+      const created = new CdpTargetAdapter(driver)
+      this.adapters.set(key, created)
+      let disposeDestroyed: (() => void) | undefined
+      disposeDestroyed = driver.onDestroyed(() => {
+        disposeDestroyed?.()
+        created.dispose()
         this.adapters.delete(key)
       })
+      created.setDestroyedDisposer(() => disposeDestroyed?.())
+      adapter = created
     }
     return adapter
   }
