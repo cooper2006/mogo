@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer } from 'ws'
@@ -6,11 +6,15 @@ import { CdpBrowserConnection } from './cdp_browser_connection'
 import { CdpTargetAdapter } from './cdp_target_adapter'
 import type { EmbeddedBrowserCdpEndpoint, EmbeddedBrowserCdpProvider } from './types'
 
+type CdpTargetDriver = NonNullable<Awaited<ReturnType<EmbeddedBrowserCdpProvider['getTarget']>>>
+
 const SESSION_ROUTE_PATTERN = /^\/cdp\/session\/([^/?#]+)$/
 
 export class CdpBrowserServer {
   private readonly token = randomBytes(24).toString('base64url')
-  private readonly adapters = new Map<string, CdpTargetAdapter>()
+  // Keyed by driver identity: alias and canonical sessionIds resolving to the same
+  // tab must share one adapter, otherwise two adapters detach each other's debugger.
+  private readonly adapters = new Map<CdpTargetDriver, CdpTargetAdapter>()
   private readonly connections = new Set<CdpBrowserConnection>()
   private httpServer: Server | null = null
   private wsServer: WebSocketServer | null = null
@@ -22,12 +26,22 @@ export class CdpBrowserServer {
     return this.endpointValue ? { ...this.endpointValue } : null
   }
 
+  // Each session receives an HMAC-derived token bound to its sessionId. A leaked
+  // wsEndpoint for session A cannot be rewritten to address session B, even when
+  // multiple sessions share the same backend Desktop Native Runtime.
+  private sessionToken(sessionId: string): string {
+    if (!this.endpointValue) return ''
+    return createHmac('sha256', this.endpointValue.token)
+      .update(`cdp-session:${sessionId}`)
+      .digest('base64url')
+  }
+
   sessionWsEndpoint(sessionId: string): string {
     if (!this.endpointValue) {
       throw new Error('Embedded Browser CDP server has not started')
     }
     const encodedSession = encodeURIComponent(sessionId)
-    const encodedToken = encodeURIComponent(this.endpointValue.token)
+    const encodedToken = encodeURIComponent(this.sessionToken(sessionId))
     return `${this.endpointValue.baseUrl}/cdp/session/${encodedSession}?token=${encodedToken}`
   }
 
@@ -96,7 +110,14 @@ export class CdpBrowserServer {
       socket.destroy()
       return
     }
-    if (!tokensMatch(parsed.token, this.token)) {
+    const expectedHost = `127.0.0.1:${this.endpointValue?.port}`
+    if (request.headers.host !== expectedHost || !this.isAllowedOrigin(request.headers.origin)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+      socket.destroy()
+      return
+    }
+    const expectedToken = this.sessionToken(parsed.sessionId)
+    if (!expectedToken || !tokensMatch(parsed.token, expectedToken)) {
       socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
       socket.destroy()
       return
@@ -124,22 +145,32 @@ export class CdpBrowserServer {
     })
   }
 
+  private isAllowedOrigin(origin: string | undefined): boolean {
+    if (!origin) return true
+    try {
+      const parsed = new URL(origin)
+      const port = String(this.endpointValue?.port ?? '')
+      return (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') && parsed.port === port
+    } catch {
+      return false
+    }
+  }
+
   private async resolveAdapter(
     sessionId: string,
     targetId: string,
   ): Promise<CdpTargetAdapter | null> {
     const driver = await this.provider.getTarget(sessionId, targetId)
     if (!driver || driver.isDestroyed()) return null
-    const key = `${sessionId}::${targetId}`
-    let adapter = this.adapters.get(key)
+    let adapter = this.adapters.get(driver)
     if (!adapter) {
       const created = new CdpTargetAdapter(driver)
-      this.adapters.set(key, created)
+      this.adapters.set(driver, created)
       let disposeDestroyed: (() => void) | undefined
       disposeDestroyed = driver.onDestroyed(() => {
         disposeDestroyed?.()
         created.dispose()
-        this.adapters.delete(key)
+        this.adapters.delete(driver)
       })
       created.setDestroyedDisposer(() => disposeDestroyed?.())
       adapter = created
@@ -155,10 +186,10 @@ export class CdpBrowserServer {
   }
 
   private pruneIdleAdapters(): void {
-    for (const [key, adapter] of this.adapters.entries()) {
+    for (const [driver, adapter] of this.adapters.entries()) {
       if (!adapter.hasSubscribers()) {
         adapter.dispose()
-        this.adapters.delete(key)
+        this.adapters.delete(driver)
       }
     }
   }

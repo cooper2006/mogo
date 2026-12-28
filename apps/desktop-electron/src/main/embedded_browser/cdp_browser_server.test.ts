@@ -164,3 +164,67 @@ test('CdpBrowserServer does not leak an adapter when a client closes during atta
     await server.close()
   }
 })
+test('CdpBrowserServer binds tokens to sessionId and rejects cross-session or foreign-origin upgrades', async () => {
+  const provider = new FakeSessionProvider()
+  const server = new CdpBrowserServer(provider)
+  const endpoint = await server.start()
+  try {
+    const alphaUrl = server.sessionWsEndpoint('alpha')
+    const alphaToken = new URL(alphaUrl).searchParams.get('token')!
+    assert.notEqual(alphaToken, endpoint.token)
+    // Master endpoint token must not unlock any specific session route.
+    await assert.rejects(() => openWs(`${endpoint.baseUrl}/cdp/session/alpha?token=${endpoint.token}`))
+    // A token issued for alpha must not unlock beta.
+    await assert.rejects(() => openWs(`${endpoint.baseUrl}/cdp/session/beta?token=${encodeURIComponent(alphaToken)}`))
+    await assert.rejects(() => new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(alphaUrl, { headers: { Host: 'evil.example.test:443' } })
+      ws.once('open', () => { ws.close(); resolve() })
+      ws.once('error', reject)
+    }))
+    await assert.rejects(() => new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(alphaUrl, { headers: { Origin: 'https://evil.example.test' } })
+      ws.once('open', () => { ws.close(); resolve() })
+      ws.once('error', reject)
+    }))
+    const valid = await openWs(alphaUrl)
+    valid.close()
+  } finally {
+    await server.close()
+  }
+})
+test('CdpBrowserServer shares one adapter when alias and canonical sessions resolve to the same tab', async () => {
+  const provider = new FakeSessionProvider()
+  const originalGetTarget = provider.getTarget.bind(provider)
+  provider.getTarget = async (sessionId, targetId) => {
+    const canonical = sessionId === 'alias' ? 'alpha' : sessionId
+    return originalGetTarget(canonical, targetId)
+  }
+  const server = new CdpBrowserServer(provider)
+  const endpoint = await server.start()
+  try {
+    const wsAlias = await openWs(server.sessionWsEndpoint('alias'))
+    const wsCanonical = await openWs(server.sessionWsEndpoint('alpha'))
+    const alias = new RpcWsClient(wsAlias)
+    const canonical = new RpcWsClient(wsCanonical)
+    const attached = await alias.call<{ sessionId: string }>('Target.attachToTarget', { targetId: 'alpha-tab-1', flatten: true })
+    const flatSessionId = attached.sessionId
+    const attached2 = await canonical.call<{ sessionId: string }>('Target.attachToTarget', { targetId: 'alpha-tab-1', flatten: true })
+    const flatSessionId2 = attached2.sessionId
+    assert.notEqual(flatSessionId, flatSessionId2)
+    const driver = provider.sessions.get('alpha')![0]!
+    try {
+      await canonical.call('Runtime.evaluate', { expression: '1+1', returnByValue: true }, flatSessionId2)
+      await alias.call('Runtime.evaluate', { expression: '1+1', returnByValue: true }, flatSessionId)
+    } catch {
+      // The fake driver may reject evaluate; the debugger must remain attached regardless.
+    }
+    assert.equal(driver.isDebuggerAttached(), true)
+    const adapters = (server as unknown as { adapters: Map<unknown, unknown> }).adapters
+    assert.equal(adapters.size, 1)
+    wsAlias.close()
+    wsCanonical.close()
+  } finally {
+    await server.close()
+  }
+})
+

@@ -1,5 +1,6 @@
 import { checkBrowserTarget } from "./browser-artifact-guard.mjs"
 import { capabilityTools } from '../official-host/ptc-registry.mjs'
+import { createHmac } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { SessionResources } from '@deepseek-ai/dsh-experimental-browser-use-runtime'
 import * as McpClient from '@deepseek-ai/dsh-mcp-client'
@@ -31,7 +32,10 @@ const EMBEDDED_BROWSER_GUIDANCE = [
 
 function buildSessionWsEndpoint(endpointBaseUrl, token, sessionId) {
   const base = String(endpointBaseUrl || '').replace(/\/+$/, '')
-  return `${base}/cdp/session/${encodeURIComponent(sessionId)}?token=${encodeURIComponent(token)}`
+  const sessionToken = createHmac('sha256', token)
+    .update(`cdp-session:${sessionId}`)
+    .digest('base64url')
+  return `${base}/cdp/session/${encodeURIComponent(sessionId)}?token=${encodeURIComponent(sessionToken)}`
 }
 
 function shouldAttachEmbeddedBrowser(agent, config) {

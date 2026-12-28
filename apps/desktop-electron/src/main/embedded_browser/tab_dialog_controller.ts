@@ -70,8 +70,10 @@ export class TabDialogController {
         this.closeDialogWindow?.()
         this.closeDialogWindow = null
       })
-      this.closeDialogWindow = showManagedDialog(request, (accepted, text) =>
-        this.managedDialog.respond(accepted, text),
+      this.closeDialogWindow = showManagedDialog(
+        request,
+        (accepted, text) => this.managedDialog.respond(accepted, text),
+        safeFrameOrigin(frameUrl),
       )
     })
   }
@@ -82,5 +84,14 @@ function safeFrameUrl(frame: { url?: string } | null | undefined): string {
     return frame?.url || 'about:blank'
   } catch {
     return 'about:blank'
+  }
+}
+
+function safeFrameOrigin(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    return parsed.origin === 'null' ? '' : parsed.origin
+  } catch {
+    return ''
   }
 }
