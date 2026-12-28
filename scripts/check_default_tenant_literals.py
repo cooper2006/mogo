@@ -44,7 +44,7 @@ def scan() -> list[dict[str, object]]:
         except ValueError:
             pass
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if '"default"' not in line:
+            if '"default"' not in line and "'default'" not in line:
                 continue
             if not any(hint in line for hint in TENANT_HINTS):
                 continue

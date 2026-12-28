@@ -41,7 +41,7 @@ export class DesktopUpdateService {
     this.prepareForInstall = options.prepareForInstall || (async () => {})
     this.compatibility = options.compatibility
     autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.autoInstallOnAppQuit = false
     if (!this.feedUrl()) {
       this.patch({ phase: 'disabled', message: 'No update source was configured for this build.' })
       return

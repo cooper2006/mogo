@@ -4,6 +4,7 @@
  * workspace views, task change sets, and commits.
  */
 const RUNTIME_ARTIFACT_ROOTS = new Set(['.screens'])
+const RUNTIME_ARTIFACT_PREFIXES = ['.mogo-attachments-']
 const STAGE_BATCH_SIZE = 256
 
 export const SOURCE_CHANGE_PATHSPECS = [
@@ -12,16 +13,20 @@ export const SOURCE_CHANGE_PATHSPECS = [
     `:(exclude)${path}`,
     `:(exclude)${path}/**`,
   ]),
+  ...RUNTIME_ARTIFACT_PREFIXES.flatMap(prefix => [
+    `:(exclude)${prefix}*`,
+    `:(exclude)${prefix}*/**`,
+  ]),
 ]
 
 export function isRuntimeArtifactPath(value: string): boolean {
   const normalized = value.replaceAll('\\', '/').replace(/^\.\//, '')
   const root = normalized.split('/', 1)[0]
-  return RUNTIME_ARTIFACT_ROOTS.has(root)
+  return RUNTIME_ARTIFACT_ROOTS.has(root) || RUNTIME_ARTIFACT_PREFIXES.some(prefix => root.startsWith(prefix))
 }
 
 export function isRuntimeArtifactDirectory(name: string): boolean {
-  return RUNTIME_ARTIFACT_ROOTS.has(name)
+  return RUNTIME_ARTIFACT_ROOTS.has(name) || RUNTIME_ARTIFACT_PREFIXES.some(prefix => name.startsWith(prefix))
 }
 
 /**

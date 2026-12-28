@@ -1,25 +1,9 @@
 """Prepare immutable dependencies before submitting a script to the execution queue."""
 import logging
-import os
 import time
 from pathlib import Path
 
 import httpx
-
-
-def reserve_clean_task(root: Path, digest: str):
-    if os.getenv("MOGO_SANDBOX_CLEAN_SLOTS", "0") == "0":
-        return
-    url = os.environ["MOGO_SANDBOX_MANAGER_URL"].rstrip("/")
-    token = os.environ.get("MOGO_SANDBOX_MANAGER_TOKEN", "")
-    if len(token) < 32:
-        return
-    try:
-        with httpx.Client(timeout=2, trust_env=False) as client:
-            client.post(f"{url}/v1/clean-slots/reserve", json={"task_id": root.name, "digest": digest},
-                        headers={"Authorization": f"Bearer {token}"}).raise_for_status()
-    except httpx.HTTPError:
-        logging.getLogger(__name__).warning("Clean slot unavailable, using standard admission")
 
 
 def await_environment(client, url, token, digest, timeout=90, *, cancelled=None):

@@ -1,6 +1,8 @@
 name: Optional desktop checks
 on:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   desktop:
     strategy:

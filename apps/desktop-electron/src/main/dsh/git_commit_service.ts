@@ -4,6 +4,7 @@ import { relative } from 'node:path'
 import { promisify } from 'node:util'
 import type { DshGitCommitResult, DshGitPushResult } from '../../shared/contracts'
 import { sourceChangePathsFromStatus, sourceStageBatches } from './workspace_artifacts'
+import { withWorkspaceGitLock } from './git_workspace_lock'
 
 const runFile = promisify(execFile)
 const COMMIT_TIMEOUT_MS = 120_000
@@ -43,13 +44,9 @@ function validateMessage(value: string): string {
 
 /** Commits all changes in one session-bound Git workspace. */
 export class GitCommitService {
-  private readonly activeRoots = new Set<string>()
-
   async commitAll(root: string, rawMessage: string, push = false, rawBranchName?: string): Promise<DshGitCommitResult> {
     const message = validateMessage(rawMessage)
-    if (this.activeRoots.has(root)) throw new Error('A Git commit is already in progress for this workspace')
-    this.activeRoots.add(root)
-    try {
+    return await withWorkspaceGitLock(root, async () => {
       await git(root, ['rev-parse', '--is-inside-work-tree'])
       const normalizedRoot = await realpath(root)
       const topRoot = await realpath((await git(normalizedRoot, ['rev-parse', '--show-toplevel'])).trim())
@@ -89,16 +86,11 @@ export class GitCommitService {
         catch (error) { result.push_error = commandError(error).message }
       }
       return result
-    } finally {
-      this.activeRoots.delete(root)
-    }
+    })
   }
 
   async push(root: string, expectedCommitHash?: string): Promise<DshGitPushResult> {
-    if (this.activeRoots.has(root)) throw new Error('A Git operation is already in progress for this workspace')
-    this.activeRoots.add(root)
-    try { return await this.pushUnlocked(root, expectedCommitHash) }
-    finally { this.activeRoots.delete(root) }
+    return await withWorkspaceGitLock(root, () => this.pushUnlocked(root, expectedCommitHash))
   }
 
   private async pushUnlocked(root: string, expectedCommitHash?: string): Promise<DshGitPushResult> {

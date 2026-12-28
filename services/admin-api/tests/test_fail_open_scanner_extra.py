@@ -166,3 +166,33 @@ def test_gatekeeper_directory_in_scan_scope(scan_tmp) -> None:
     _write(scan_tmp / "app" / "gatekeeper" / "checks.py", _SWALLOW)
     hits = _scanner().find_fail_open_patterns(str(scan_tmp))
     assert any("Pattern 5" in p for p in _patterns(hits))
+
+_PATTERN2_WRAPPED = """
+def check(db):
+    missing = db is None
+    if missing:
+        return True
+    return False
+"""
+
+_PATTERN2_VAR_ALLOW = """
+def check(row):
+    if row is None:
+        allowed = True
+        return allowed
+    return False
+"""
+
+
+def test_pattern2_wrapped_none_check_flagged(scan_tmp) -> None:
+    """Pattern 2 also catches a cached `db is None` comparison."""
+    _write(scan_tmp / "app" / "cache" / "probe.py", _PATTERN2_WRAPPED)
+    hits = _scanner().find_fail_open_patterns(str(scan_tmp))
+    assert any("Pattern 2" in p for p in _patterns(hits))
+
+
+def test_pattern2_variable_allow_flagged(scan_tmp) -> None:
+    """Pattern 2 also catches `if row is None: allowed = True; return allowed`."""
+    _write(scan_tmp / "app" / "cache" / "probe.py", _PATTERN2_VAR_ALLOW)
+    hits = _scanner().find_fail_open_patterns(str(scan_tmp))
+    assert any("Pattern 2" in p for p in _patterns(hits))

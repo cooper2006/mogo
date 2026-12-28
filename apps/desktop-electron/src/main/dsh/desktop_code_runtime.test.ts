@@ -124,9 +124,14 @@ test('desktop refreshes leased credentials before every native Code turn', async
   t.after(() => rm(root, { recursive: true, force: true }))
   const requests: Array<{ path: string; options?: any }> = []
   let lease = 0
+  let attachmentContent = ''
   const api = {
     request: async (path: string, options?: any) => {
       requests.push({ path, options })
+      if (path.endsWith('/send') && options?.body?.content?.[0]?.data?.text?.includes('.mogo-attachments-')) {
+        const record = JSON.parse(options.body.content[0].data.text.split('\n').find((line: string) => line.startsWith('{')))
+        attachmentContent = await readFile(record.path, 'utf8')
+      }
       if (path.startsWith('/v1/runtimes?')) return { runtime: null }
       if (path === '/v1/runtimes') return { runtimeId: 'runtime-a', profileVersion: 'rp-a' }
       if (path.endsWith('/sessions')) return {
@@ -172,7 +177,8 @@ test('desktop refreshes leased credentials before every native Code turn', async
   ])
   const content = requests.filter(item => item.path.endsWith('/send')).at(-1)?.options.body.content
   const record = JSON.parse(content[0].data.text.split('\n').find((line: string) => line.startsWith('{')))
-  assert.equal(await readFile(record.path, 'utf8'), 'report')
+  assert.equal(attachmentContent, 'report')
+  await assert.rejects(readFile(record.path, 'utf8'), /ENOENT/)
   assert.equal(content[1].type, 'image')
   assert.equal(content[1].data.data, Buffer.from('image').toString('base64'))
 })

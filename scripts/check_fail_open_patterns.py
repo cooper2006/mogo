@@ -66,11 +66,36 @@ def _dotted_name(node: ast.AST | None) -> str | None:
     return None
 
 
+def _is_none_check(test: ast.AST, names: tuple[str, ...]) -> bool:
+    """识别 `<db|connection|row> is None` 比较（含字面与变量封装形态）。"""
+    return (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], ast.Is)
+        and isinstance(test.left, ast.Name)
+        and test.left.id in names
+        and isinstance(test.comparators[0], ast.Constant)
+        and test.comparators[0].value is None
+    )
+
+
 def _returns_true(body: list) -> bool:
-    """if 体顶层是否直接 ``return True``（fail-open 的放行动作本身）。"""
+    """if 体顶层是否直接 return True 或返回同体赋值为 True 的局部变量。"""
+    assigned_true: set[str] = set()
     for stmt in body:
-        if isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Constant) and stmt.value.value is True:
-            return True
+        if (
+            isinstance(stmt, ast.Assign)
+            and isinstance(stmt.value, ast.Constant)
+            and stmt.value.value is True
+        ):
+            for target in stmt.targets:
+                if isinstance(target, ast.Name):
+                    assigned_true.add(target.id)
+        elif isinstance(stmt, ast.Return) and stmt.value is not None:
+            if isinstance(stmt.value, ast.Constant) and stmt.value.value is True:
+                return True
+            if isinstance(stmt.value, ast.Name) and stmt.value.id in assigned_true:
+                return True
     return False
 
 
@@ -203,48 +228,36 @@ def find_fail_open_patterns(root_dir: str, *, staged: bool = False) -> list[dict
                                     })
 
             # 模式 2: if db is None: return True / if row is None: return True
+            # 同时识别同函数内把比较结果缓存到局部变量的封装形态，以及
+            # `if <check>: allowed = True; return allowed` 的变量型放行。
             if isinstance(node, ast.If):
-                # 检查条件是 `db is None` 或 `row is None`
+                names = ("db", "connection", "row")
                 test = node.test
-                if isinstance(test, ast.Compare):
-                    comparators = test.comparators
-                    if len(comparators) == 1:
-                        comparator = comparators[0]
-                        # db is None / connection is None。比较形态是
-                        # `<name> is None`：ast.Is 出现在 test.ops[0]，None
-                        # 常量出现在 test.comparators[0]；且 if 体顶层必须
-                        # 直接 return True（放行动作）才算 fail-open。
+                wrapped = False
+                for fn in ast.walk(tree):
+                    if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        continue
+                    if not (fn.lineno <= node.lineno <= getattr(fn, "end_lineno", fn.lineno)):
+                        continue
+                    for stmt in ast.walk(fn):
                         if (
-                            isinstance(test.left, ast.Name)
-                            and test.left.id in ("db", "connection")
-                            and isinstance(test.ops[0], ast.Is)
-                            and isinstance(comparator, ast.Constant)
-                            and comparator.value is None
-                            and _returns_true(node.body)
+                            isinstance(stmt, ast.Assign)
+                            and isinstance(stmt.value, ast.Compare)
+                            and _is_none_check(stmt.value, names)
+                            and any(isinstance(t, ast.Name) and t.id == getattr(test, "id", None) for t in stmt.targets)
                         ):
-                            if not is_exempt(node, source):
-                                violations.append({
-                                    "file": str(py_file),
-                                    "line": node.lineno,
-                                    "pattern": "Pattern 2: if db is None: return True",
-                                    "context": "database connection check allows",
-                                })
-                        # row is None
-                        if (
-                            isinstance(test.left, ast.Name)
-                            and test.left.id == "row"
-                            and isinstance(test.ops[0], ast.Is)
-                            and isinstance(comparator, ast.Constant)
-                            and comparator.value is None
-                            and _returns_true(node.body)
-                        ):
-                            if not is_exempt(node, source):
-                                violations.append({
-                                    "file": str(py_file),
-                                    "line": node.lineno,
-                                    "pattern": "Pattern 2: if row is None: return True",
-                                    "context": "row check allows",
-                                })
+                            wrapped = True
+                            break
+                    if wrapped:
+                        break
+                if (_is_none_check(test, names) or wrapped) and _returns_true(node.body):
+                    if not is_exempt(node, source):
+                        violations.append({
+                            "file": str(py_file),
+                            "line": node.lineno,
+                            "pattern": "Pattern 2: if db is None: return True",
+                            "context": "database/row check allows",
+                        })
 
             # 模式 3: default="allow" 或 effectiveDefault="allow"
             if isinstance(node, ast.keyword):

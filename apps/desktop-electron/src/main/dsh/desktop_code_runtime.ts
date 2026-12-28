@@ -391,109 +391,124 @@ export class DesktopCodeRuntime {
       }
     }
     const prepared = await prepareCodeAttachments(attachments.length ? await this.workspaceRoot(sessionId) : '', text, attachments)
-    // Keep workspace paths and file bytes inside the local execution request.
-    const localFiles = attachments.map(file => ({ name: file.name, size: file.data.byteLength }))
-    await this.refreshCredentials(runtime.runtimeId, runtime.profile)
-    const previous = await this.events(sessionId)
-    const policy = await resolveCodePermissionMode(permissionMode)
-    if (signal.aborted) return { accepted: false, messageId: '' }
-    const after = previous.reduce<number>((cursor, value: any) => Math.max(cursor, Number(value?.cursor ?? -1)), -1)
-    this.stopCredentialLease(sessionId)
-    const lease = new DesktopCredentialLease(async () => {
-      const profile = await this.profiles.prepare(bound?.modelId, bound?.profileVersion, true)
-      this.assertCurrentIdentity(epoch)
-      if (profile.profile_version !== bound?.profileVersion) return
-      if (this.sessions.get(sessionId)?.runtimeId !== runtime.runtimeId) return
-      await this.refreshCredentials(runtime.runtimeId, profile)
-    }, this.credentialRefreshIntervalMs)
-    this.credentialLeases.set(sessionId, lease)
-    lease.start()
-    const messageId = `desktop-msg-${randomUUID()}`
-    let projection: DesktopTurnProjection | null = null
-    let taskTrackingStarted = false
     try {
-      const admission = this.bindings?.startTurn(sessionId, messageId, text, reasoningLevel, localFiles) ?? Promise.resolve()
-      const admitted = admission.then(() => true, () => false)
-      if (this.taskChanges) {
-        try {
-          await this.taskChanges.begin(sessionId, messageId, await this.workspaceRoot(sessionId),
-            async () => await admitted && epoch === this.identityEpoch)
-          taskTrackingStarted = true
-        } catch (error) {
-          console.warn('[desktop-code] task change tracking unavailable for this turn', error)
-        }
-      }
-      await admission
-      this.assertCurrentIdentity(epoch)
-      if (this.bindings) {
-        projection = new DesktopTurnProjection(
-          this.bindings,
-          sessionId,
-          messageId,
-          async () => { await this.cancel(sessionId, 'position_role_revoked') },
-        )
-        const stop = this.openProjectedStream(bound.runtimeId, sessionId, after, projection)
-        this.projections.get(sessionId)?.stop()
-        this.projections.set(sessionId, { stop, turn: projection, cursor: after })
-      }
-      if (epoch !== this.identityEpoch) throw new Error('Desktop account changed during preparation')
-      if (signal.aborted) {
-        this.stopCredentialLease(sessionId)
-        if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
-        await this.settleCancelledTurn(sessionId, 'user_cancelled')
-        if (this.bindings) {
-          const stop = () => { this.projections.get(sessionId)?.stop(); this.projections.delete(sessionId) }
-          if (projection) void projection.flush(true).catch(() => undefined).then(stop, stop)
-          else stop()
-        }
-        return { accepted: false, messageId }
-      }
-      dispatch()
-      const accepted = await this.api.request<{ accepted: boolean; messageId: string }>(`/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/send`, {
-        method: 'POST',
-        body: {
-          mode: 'prompt',
-          content: [{ type: 'text', data: { text: prepared.text } }, ...prepared.images],
-          ...(selectedSkillId ? { turnContext: { selected_skill_id: selectedSkillId } } : {}),
-          temporalContext: captureTemporalContext(this.timezone()),
-          ...policy,
-        },
-      })
-      if (signal.aborted) {
-        await this.api.request(`/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/cancel`, {
-          method: 'POST', body: { cause: 'user_cancelled' },
-        }).catch(() => undefined)
-        this.stopCredentialLease(sessionId)
-        if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
-        await this.settleCancelledTurn(sessionId, 'user_cancelled')
-        if (this.bindings && projection) {
-          const activeProjection = projection
-          const stop = () => {
-            const current = this.projections.get(sessionId)
-            if (current?.turn === activeProjection) {
-              current.stop()
-              this.projections.delete(sessionId)
-            }
-          }
-          void activeProjection.fail('User cancelled', after + 1).catch(() => undefined).then(stop, stop)
-        }
-        return { accepted: false, messageId }
-      }
-      this.assertCurrentIdentity(epoch)
-      if (!accepted.accepted) throw new Error('Code task was not accepted')
-      return { accepted: accepted.accepted, messageId }
-    } catch (error) {
+      // Keep workspace paths and file bytes inside the local execution request.
+      const localFiles = attachments.map(file => ({ name: file.name, size: file.data.byteLength }))
+      await this.refreshCredentials(runtime.runtimeId, runtime.profile)
+      const previous = await this.events(sessionId)
+      const policy = await resolveCodePermissionMode(permissionMode)
+      if (signal.aborted) return { accepted: false, messageId: '' }
+      const after = previous.reduce<number>((cursor, value: any) => Math.max(cursor, Number(value?.cursor ?? -1)), -1)
       this.stopCredentialLease(sessionId)
-      if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
-      if (epoch === this.identityEpoch) {
-        await projection?.fail(String(error), after + 1)
-        const current = this.projections.get(sessionId)
-        if (current?.turn === projection) {
-          current.stop()
-          this.projections.delete(sessionId)
+      const lease = new DesktopCredentialLease(async () => {
+        const profile = await this.profiles.prepare(bound?.modelId, bound?.profileVersion, true)
+        this.assertCurrentIdentity(epoch)
+        if (profile.profile_version !== bound?.profileVersion) return
+        if (this.sessions.get(sessionId)?.runtimeId !== runtime.runtimeId) return
+        await this.refreshCredentials(runtime.runtimeId, profile)
+      }, this.credentialRefreshIntervalMs)
+      this.credentialLeases.set(sessionId, lease)
+      lease.start()
+      const messageId = `desktop-msg-${randomUUID()}`
+      let projection: DesktopTurnProjection | null = null
+      let taskTrackingStarted = false
+      let startBindings: DesktopBindingClient | undefined
+      let cancelledForAccountChange = false
+      try {
+        this.assertCurrentIdentity(epoch)
+        startBindings = this.bindings
+        const admission = this.bindings?.startTurn(sessionId, messageId, text, reasoningLevel, localFiles) ?? Promise.resolve()
+        const admitted = admission.then(() => true, () => false)
+        if (this.taskChanges) {
+          try {
+            await this.taskChanges.begin(sessionId, messageId, await this.workspaceRoot(sessionId),
+              async () => await admitted && epoch === this.identityEpoch)
+            taskTrackingStarted = true
+          } catch (error) {
+            console.warn('[desktop-code] task change tracking unavailable for this turn', error)
+          }
         }
+        await admission
+        if (epoch !== this.identityEpoch) {
+          cancelledForAccountChange = true
+          await startBindings?.cancelTurn(sessionId, 'account_changed').catch(() => undefined)
+          throw new Error('Desktop account changed during turn start')
+        }
+        this.assertCurrentIdentity(epoch)
+        if (this.bindings) {
+          projection = new DesktopTurnProjection(
+            this.bindings,
+            sessionId,
+            messageId,
+            async () => { await this.cancel(sessionId, 'position_role_revoked') },
+          )
+          const stop = this.openProjectedStream(bound.runtimeId, sessionId, after, projection)
+          this.projections.get(sessionId)?.stop()
+          this.projections.set(sessionId, { stop, turn: projection, cursor: after })
+        }
+        if (epoch !== this.identityEpoch) throw new Error('Desktop account changed during preparation')
+        if (signal.aborted) {
+          this.stopCredentialLease(sessionId)
+          if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
+          await this.settleCancelledTurn(sessionId, 'user_cancelled')
+          if (this.bindings) {
+            const stop = () => { this.projections.get(sessionId)?.stop(); this.projections.delete(sessionId) }
+            if (projection) void projection.flush(true).catch(() => undefined).then(stop, stop)
+            else stop()
+          }
+          return { accepted: false, messageId }
+        }
+        const accepted = await this.api.request<{ accepted: boolean; messageId: string }>(`/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/send`, {
+          method: 'POST',
+          body: {
+            mode: 'prompt',
+            content: [{ type: 'text', data: { text: prepared.text } }, ...prepared.images],
+            ...(selectedSkillId ? { turnContext: { selected_skill_id: selectedSkillId } } : {}),
+            temporalContext: captureTemporalContext(this.timezone()),
+            ...policy,
+          },
+        })
+        dispatch()
+        if (signal.aborted) {
+          await this.api.request(`/v1/runtimes/${runtime.runtimeId}/sessions/${encodeURIComponent(sessionId)}/cancel`, {
+            method: 'POST', body: { cause: 'user_cancelled' },
+          }).catch(() => undefined)
+          this.stopCredentialLease(sessionId)
+          if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
+          await this.settleCancelledTurn(sessionId, 'user_cancelled')
+          if (this.bindings && projection) {
+            const activeProjection = projection
+            const stop = () => {
+              const current = this.projections.get(sessionId)
+              if (current?.turn === activeProjection) {
+                current.stop()
+                this.projections.delete(sessionId)
+              }
+            }
+            void activeProjection.fail('User cancelled', after + 1).catch(() => undefined).then(stop, stop)
+          }
+          return { accepted: false, messageId }
+        }
+        this.assertCurrentIdentity(epoch)
+        if (!accepted.accepted) throw new Error('Code task was not accepted')
+        return { accepted: accepted.accepted, messageId }
+      } catch (error) {
+        this.stopCredentialLease(sessionId)
+        if (taskTrackingStarted) this.taskChanges?.discard(sessionId, messageId)
+        if (epoch !== this.identityEpoch) {
+          if (!cancelledForAccountChange) await startBindings?.cancelTurn(sessionId, 'account_changed').catch(() => undefined)
+        } else {
+          await projection?.fail(String(error), after + 1)
+          const current = this.projections.get(sessionId)
+          if (current?.turn === projection) {
+            current.stop()
+            this.projections.delete(sessionId)
+          }
+        }
+        throw error
       }
-      throw error
+    } finally {
+      await prepared.cleanup()
     }
   }
 

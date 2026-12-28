@@ -31,8 +31,17 @@ module.exports = async function writeUpdateConfig(context) {
     'provider: generic',
     `url: ${JSON.stringify(`${baseUrl}/${platform}/${arch}`)}`,
     `updaterCacheDirName: ${JSON.stringify(context.packager.appInfo.updaterCacheDirName)}`,
-    '',
-  ].join('\n')
+  ]
+  if (platform === 'win32') {
+    // electron-updater skips Authenticode verification when publisherName is absent.
+    // Require the full certificate subject DN so NSIS updates cannot be downgraded.
+    const publisherName = (process.env.MOGO_UPDATE_PUBLISHER_NAME || '').trim()
+    if (!publisherName || !publisherName.includes('CN=') || !/^[^=]+=[^,]+(?:,[^=]+=[^,]+)+$/.test(publisherName)) {
+      throw new Error('MOGO_UPDATE_PUBLISHER_NAME must contain the full Windows code-signing certificate subject (CN=...)')
+    }
+    content.push(`publisherName: ${JSON.stringify(publisherName)}`)
+  }
+  content.push('')
 
-  await writeFile(configPath, content, 'utf8')
+  await writeFile(configPath, content.join('\n'), 'utf8')
 }

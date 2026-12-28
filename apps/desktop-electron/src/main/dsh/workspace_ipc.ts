@@ -135,10 +135,12 @@ export function registerDshWorkspaceIpc(window: BrowserWindow, runtime: DesktopC
     await runtime.assertSessionAccess(terminals.sessionId(input.terminal_id))
     terminals.write(input.terminal_id, input.data); return { written: true }
   })
-  handle('desktop:dsh-project-terminal-resize', (_event, input: { terminal_id: string; cols: number; rows: number }) => {
+  handle('desktop:dsh-project-terminal-resize', async (_event, input: { terminal_id: string; cols: number; rows: number }) => {
+    await runtime.assertSessionAccess(terminals.sessionId(input.terminal_id))
     terminals.resize(input.terminal_id, input.cols, input.rows); return { resized: true }
   })
-  handle('desktop:dsh-project-terminal-close', (_event, input: { terminal_id: string }) => {
+  handle('desktop:dsh-project-terminal-close', async (_event, input: { terminal_id: string }) => {
+    await runtime.assertSessionAccess(terminals.sessionId(input.terminal_id))
     terminals.close(input.terminal_id); return { closed: true }
   })
   handle('desktop:dsh-code-session-approval-decide', (

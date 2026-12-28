@@ -13,6 +13,7 @@ import {
   sourceStageBatches,
 } from './workspace_artifacts'
 import { disposeTaskSnapshotContext, taskSnapshotContext, type TaskSnapshotContext } from './task_snapshot_context'
+import { withWorkspaceGitLock } from './git_workspace_lock'
 
 const runFile = promisify(execFile)
 const MAX_PATCH_BYTES = 50_000_000
@@ -145,22 +146,24 @@ export class TaskChangeTracker {
   }
 
   async undo(sessionId: string, taskId: string, root: string): Promise<DshTaskChangeSet> {
-    const stored = await this.loadStoredTask(sessionId, taskId)
-    if (stored.undone) return this.publicResult(stored)
-    const context = await taskSnapshotContext(root, stored.non_git === true)
-    let current: Snapshot
-    try { current = await this.snapshot(context) }
-    finally { await disposeTaskSnapshotContext(context) }
-    if (current.tree !== stored.after_tree) throw new Error('Workspace changed after this task; review the latest changes before undoing')
-    const patch = await readFile(join(this.sessionDir(sessionId), stored.patch_file), 'utf8')
-    await applyReversePatch(current.topRoot, patch, true, stored.non_git === true)
-    await applyReversePatch(current.topRoot, patch, false, stored.non_git === true)
-    stored.undone = true; stored.undo_available = false
-    await writeFile(this.taskMetadataPath(sessionId, taskId), JSON.stringify(stored, null, 2), 'utf8')
-    return this.publicResult(stored)
-  }
-
-  async fileDiff(sessionId: string, taskId: string, path: string, root: string): Promise<DshTaskFileDiff> {
+    return await withWorkspaceGitLock(root, async () => {
+      const stored = await this.loadStoredTask(sessionId, taskId)
+      if (stored.undone) return this.publicResult(stored)
+      const context = await taskSnapshotContext(root, stored.non_git === true)
+      let current: Snapshot
+      try { current = await this.snapshot(context) }
+      finally { await disposeTaskSnapshotContext(context) }
+      if (current.tree !== stored.after_tree) throw new Error('Workspace changed after this task; review the latest changes before undoing')
+      const patch = await readFile(join(this.sessionDir(sessionId), stored.patch_file), 'utf8')
+      await applyReversePatch(current.topRoot, patch, true, stored.non_git === true)
+      await applyReversePatch(current.topRoot, patch, false, stored.non_git === true)
+      stored.undone = true; stored.undo_available = false
+      await writeFile(this.taskMetadataPath(sessionId, taskId), JSON.stringify(stored, null, 2), 'utf8')
+      return this.publicResult(stored)
+    })
+    }
+  
+    async fileDiff(sessionId: string, taskId: string, path: string, root: string): Promise<DshTaskFileDiff> {
     const stored = await this.loadStoredTask(sessionId, taskId)
     if (!stored.files.some(item => item.path === path)) throw new Error('File is not part of this task change set')
     const diffFile = stored.file_diffs?.[path]

@@ -14,7 +14,7 @@
         <div><strong>{{ status.pending }}</strong><span>{{ t('sandbox.pending') }}</span></div>
         <div><strong>{{ status.capacity }}</strong><span>{{ t('sandbox.capacity') }}</span></div>
         <div><strong>{{ status.plugin_runtimes }}</strong><span>{{ t('sandbox.plugins') }}</span></div>
-        <div><strong>{{ status.resident_containers ?? 0 }}/{{ status.task_capacity ?? 10 }}</strong><span>{{ t('sandbox.resident') }}</span></div>
+        <div><strong>{{ status.skill_builds ?? 0 }}</strong><span>{{ t('sandbox.skillBuilds') }}</span></div>
         <div><strong>{{ status.skill_preparing ?? 0 }} / {{ status.skill_failed ?? 0 }}</strong><span>{{ t('sandbox.skillBuilds') }}</span></div>
       </div>
       <div class="queue-setting">
@@ -22,7 +22,6 @@
         <n-input-number v-model:value="maxPending" :min="0" :max="100" :precision="0" />
         <n-button type="primary" :loading="saving" :disabled="maxPending === null || maxPending === status.max_pending" @click="save">{{ t('sandbox.save') }}</n-button>
       </div>
-      <p>{{ t('sandbox.idle') }}: {{ t('sandbox.seconds', { count: status.plugin_idle_seconds ?? 900 }) }}</p>
       <p>{{ t('sandbox.configure') }}</p>
     </template>
   </section>

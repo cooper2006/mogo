@@ -161,14 +161,19 @@ def check_duplicate_dict_keys(tree: ast.AST, path: str) -> list[str]:
             if key is None:                       # **unpacking
                 continue
             if isinstance(key, ast.Constant):
-                literal = repr(key.value)
+                # bool 是 int 子类，1 == True == 1.0、0 == False == 0.0 在
+                # Python dict 中都是同一键；按数值归一，其余按 repr 区分类型。
+                if isinstance(key.value, (int, float)):
+                    literal = ("number", key.value)
+                else:
+                    literal = ("const", repr(key.value))
             elif isinstance(key, ast.Name):
-                literal = key.id
+                literal = ("name", key.id)
             else:
                 continue                          # computed key -> skip
             if literal in seen:
                 out.append(
-                    f"{path}:{key.lineno}: duplicate dict key {literal} "
+                    f"{path}:{key.lineno}: duplicate dict key {repr(key.value)} "
                     f"(already defined at line {seen[literal]})"
                 )
             else:

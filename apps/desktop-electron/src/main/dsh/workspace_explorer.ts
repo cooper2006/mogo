@@ -1,4 +1,4 @@
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { open, readFile, readdir, stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { resolveWorkspacePath } from './workspace_path'
 
@@ -68,11 +68,22 @@ export async function previewWorkspaceFile(root: string, path: string): Promise<
     const buffer = await readFile(absolute)
     return { path, name: basename(path), kind: 'image', language: '', content: `data:${imageMime};base64,${buffer.toString('base64')}`, mime_type: imageMime, size: info.size, truncated: false }
   }
-  const handle = await readFile(absolute)
-  if (looksBinary(handle)) return { path, name: basename(path), kind: 'binary', language: '', content: '', mime_type: 'application/octet-stream', size: info.size, truncated: false }
-  const slice = handle.subarray(0, MAX_TEXT_BYTES)
+  const handle = await open(absolute, 'r')
+  let buffer: Buffer
+  try {
+    buffer = Buffer.alloc(Math.min(info.size, MAX_TEXT_BYTES + 1))
+    let offset = 0
+    while (offset < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset)
+      if (bytesRead <= 0) break
+      offset += bytesRead
+    }
+    buffer = buffer.subarray(0, offset)
+  } finally { await handle.close() }
+  if (looksBinary(buffer)) return { path, name: basename(path), kind: 'binary', language: '', content: '', mime_type: 'application/octet-stream', size: info.size, truncated: false }
+  const slice = buffer.subarray(0, MAX_TEXT_BYTES)
   return {
     path, name: basename(path), kind: 'text', language: languageByExtension[extension] || 'text',
-    content: slice.toString('utf8'), mime_type: 'text/plain', size: info.size, truncated: handle.length > slice.length,
+    content: slice.toString('utf8'), mime_type: 'text/plain', size: info.size, truncated: info.size > slice.length,
   }
 }

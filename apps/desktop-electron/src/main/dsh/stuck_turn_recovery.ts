@@ -44,15 +44,21 @@ export async function recoverStuckDesktopTurns(options: RecoveryOptions): Promis
 
   await options.restartRuntime()
   for (const [sessionId, bound] of options.sessions) {
-    const runtime = await options.resolveRuntime(bound.modelId, bound.profileVersion)
-    const native = await options.resume(runtime.runtimeId, sessionId)
-    if (native.sessionId !== sessionId || native.workspaceId !== bound.workspaceId || native.presetId !== 'code') {
-      throw new Error('recovered Code Session identity does not match DSH')
+    try {
+        const runtime = await options.resolveRuntime(bound.modelId, bound.profileVersion)
+      const native = await options.resume(runtime.runtimeId, sessionId)
+      if (native.sessionId !== sessionId || native.workspaceId !== bound.workspaceId || native.presetId !== 'code') {
+        throw new Error('recovered Code Session identity does not match DSH')
+      }
+      bound.runtimeId = runtime.runtimeId
+      if (bound.conversationId) {
+        await options.rebind?.(bound.conversationId, runtime.runtimeId, bound.profileVersion)
+      }
+      await options.finishCancelled?.(sessionId)
+    } catch (error) {
+      console.error('[desktop] failed to recover stuck Code Session', { sessionId, error })
+      options.sessions.delete(sessionId)
+      options.projections.delete(sessionId)
     }
-    bound.runtimeId = runtime.runtimeId
-    if (bound.conversationId) {
-      await options.rebind?.(bound.conversationId, runtime.runtimeId, bound.profileVersion)
-    }
-    await options.finishCancelled?.(sessionId)
   }
 }

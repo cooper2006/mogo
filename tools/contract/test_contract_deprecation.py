@@ -8,6 +8,7 @@ import pytest
 
 from tools.contract.deprecation_check import (
     DEFAULT_OBSERVATION_MINORS,
+    DeprecatedItem,
     bump_minor,
     check_contract,
     collect_deprecated,
@@ -203,3 +204,18 @@ def test_main_bad_contract_exits_one(tmp_path) -> None:
 def test_main_missing_contract_file_exits_one() -> None:
     rc = main(["--contract", str(REPO / "nope.yaml")])
     assert rc == 1
+
+def test_describe_uses_semver_order_not_lexicographic() -> None:
+    """0.10.0 is past the 0.9.0 observation window, unlike string comparison."""
+    item = DeprecatedItem(
+        service="admin-api",
+        kind="field",
+        interaction_id="demo",
+        path="/v1/demo",
+        field="legacy",
+        deprecated_since="0.7.0",
+        current_version="0.10.0",
+    )
+    assert "已过观察期（可移除）" in item.describe("0.9.0")
+    item.current_version = "0.8.0"
+    assert "观察中（不可移除）" in item.describe("0.9.0")

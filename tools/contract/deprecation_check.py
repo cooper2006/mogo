@@ -69,7 +69,7 @@ class DeprecatedItem:
         return f"{self.service}: interaction {self.interaction_id} 字段 {self.field!r}"
 
     def describe(self, allowed_version: str) -> str:
-        state = "观察中（不可移除）" if self.current_version < allowed_version else "已过观察期（可移除）"
+        state = "观察中（不可移除）" if parse_version(self.current_version) < parse_version(allowed_version) else "已过观察期（可移除）"
         return (
             f"{self.location} 弃用于 {self.deprecated_since}，当前 {self.current_version}，"
             f"最早 {allowed_version} 可移除 → {state}"

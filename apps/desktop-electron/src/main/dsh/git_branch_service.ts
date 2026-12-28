@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { SOURCE_CHANGE_PATHSPECS } from './workspace_artifacts'
+import { withWorkspaceGitLock } from './git_workspace_lock'
 
 const execFileAsync = promisify(execFile)
 
@@ -84,6 +85,10 @@ export class GitBranchService {
   }
 
   async switchTo(root: string, fullRef: string): Promise<GitBranchSnapshot> {
+    return await withWorkspaceGitLock(root, () => this.switchToUnlocked(root, fullRef), this.runner)
+  }
+
+  private async switchToUnlocked(root: string, fullRef: string): Promise<GitBranchSnapshot> {
     const ref = validateFullRef(fullRef)
     if (ref === 'HEAD') return await this.inspect(root)
     await this.assertClean(root, 'switch branches')
@@ -100,6 +105,10 @@ export class GitBranchService {
   }
 
   async create(root: string, rawName: string, sourceRef = 'HEAD'): Promise<GitBranchSnapshot> {
+    return await withWorkspaceGitLock(root, () => this.createUnlocked(root, rawName, sourceRef), this.runner)
+  }
+
+  private async createUnlocked(root: string, rawName: string, sourceRef = 'HEAD'): Promise<GitBranchSnapshot> {
     const name = rawName.trim()
     if (!name) throw new Error('Branch name is required')
     await this.runner(root, ['check-ref-format', '--branch', name])
@@ -110,6 +119,10 @@ export class GitBranchService {
   }
 
   async createAtHead(root: string, rawName: string): Promise<GitBranchSnapshot> {
+    return await withWorkspaceGitLock(root, () => this.createAtHeadUnlocked(root, rawName), this.runner)
+  }
+
+  private async createAtHeadUnlocked(root: string, rawName: string): Promise<GitBranchSnapshot> {
     const name = rawName.trim()
     if (!name) throw new Error('Branch name is required')
     await this.runner(root, ['check-ref-format', '--branch', name])

@@ -53,3 +53,29 @@ test('packaging embeds only an explicitly selected update service', async () => 
     await rm(root, { recursive: true, force: true })
   }
 })
+test('windows update config requires the signing publisher name', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'desktop-win-policy-'))
+  const previous = process.env.MOGO_UPDATE_BASE_URL
+  const previousPublisher = process.env.MOGO_UPDATE_PUBLISHER_NAME
+  const context = {
+    electronPlatformName: 'win32', arch: 1,
+    packager: { getResourcesDir: () => root, appInfo: { updaterCacheDirName: 'test-cache' } },
+  }
+  try {
+    process.env.MOGO_UPDATE_BASE_URL = 'https://updates.example.test/desktop/'
+    delete process.env.MOGO_UPDATE_PUBLISHER_NAME
+    await assert.rejects(writeUpdateConfig(context), /MOGO_UPDATE_PUBLISHER_NAME/)
+    process.env.MOGO_UPDATE_PUBLISHER_NAME = 'CN=Mogo'
+    await assert.rejects(writeUpdateConfig(context), /MOGO_UPDATE_PUBLISHER_NAME/)
+    process.env.MOGO_UPDATE_PUBLISHER_NAME = 'CN=Mogo, O=Example Co.'
+    await writeUpdateConfig(context)
+    const config = await readFile(join(root, 'app-update.yml'), 'utf8')
+    assert.match(config, /^publisherName: "CN=Mogo, O=Example Co\."$/m)
+  } finally {
+    if (previous === undefined) delete process.env.MOGO_UPDATE_BASE_URL
+    else process.env.MOGO_UPDATE_BASE_URL = previous
+    if (previousPublisher === undefined) delete process.env.MOGO_UPDATE_PUBLISHER_NAME
+    else process.env.MOGO_UPDATE_PUBLISHER_NAME = previousPublisher
+    await rm(root, { recursive: true, force: true })
+  }
+})

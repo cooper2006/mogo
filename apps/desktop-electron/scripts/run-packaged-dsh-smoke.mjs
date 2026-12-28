@@ -1,4 +1,4 @@
-import { access, readdir, readFile } from 'node:fs/promises'
+import { access, readdir, readFile, stat } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +11,7 @@ async function exists(path) {
 
 async function macExecutable(release) {
   const directories = await readdir(release)
+  const candidates = []
   for (const directory of directories.filter(name => name.startsWith('mac'))) {
     const base = resolve(release, directory)
     let entries
@@ -25,10 +26,13 @@ async function macExecutable(release) {
         if (match?.[1]) executableName = match[1].trim()
       } catch {}
       const candidate = resolve(contents, 'MacOS', executableName)
-      if (await exists(candidate)) return candidate
+      if (await exists(candidate)) candidates.push(candidate)
     }
   }
-  return null
+  // readdir 顺序在不同文件系统上不保证稳定；多个 mac* 构建目录并存时选最新产物。
+  const dated = await Promise.all(candidates.map(async path => ({ path, mtime: (await stat(path)).mtimeMs })))
+  dated.sort((a, b) => b.mtime - a.mtime)
+  return dated[0]?.path ?? null
 }
 
 async function executable() {
