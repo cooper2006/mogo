@@ -31,7 +31,7 @@ from validate import FIELD_TYPES, load_contract  # 复用契约加载与类型�
 BREAKING_TYPES = {"removed_interaction", "changed_method", "changed_path",
                   "removed_field", "changed_field_type", "field_turned_required",
                   "new_required_field", "new_error_status", "removed_error_status", "removed_error_code",
-                  "changed_status_semantics"}
+                  "new_error_code", "changed_status_semantics"}
 COMPAT_TYPES = {"added_interaction", "new_optional_field", "new_success_status",
                 "removed_interaction_deprecated"}
 SERVICE_NAME_RE = re.compile(r"[a-z-]+")
@@ -96,10 +96,10 @@ def diff_interaction(old: dict, new: dict) -> list[dict]:
 
     old_resp, new_resp = responses_by_status(old), responses_by_status(new)
     for status in sorted(set(old_resp) - set(new_resp)):
-        problems.append({"type": "removed_error_status" if status >= 400 else "removed_success_status",
+        problems.append({"type": "removed_error_status" if not 200 <= status < 300 else "removed_success_status",
                          "id": new["id"], "status": status})
     for status in sorted(set(new_resp) - set(old_resp)):
-        if status < 400:
+        if 200 <= status < 300:
             # 新增 2xx 分支属兼容扩展（FR-21）
             problems.append({"type": "new_success_status", "id": new["id"], "status": status})
         else:
@@ -132,6 +132,9 @@ def diff_interaction(old: dict, new: dict) -> list[dict]:
         new_codes = set(new_resp[status].get("error_codes") or [])
         for code in sorted(old_codes - new_codes):
             problems.append({"type": "removed_error_code", "id": new["id"], "status": status,
+                             "code": code})
+        for code in sorted(new_codes - old_codes):
+            problems.append({"type": "new_error_code", "id": new["id"], "status": status,
                              "code": code})
     return problems
 

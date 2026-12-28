@@ -20,6 +20,7 @@ that ``cleanup_expired_tombstones`` reaps after 30 days).
 from __future__ import annotations
 
 import logging
+import asyncio
 from datetime import datetime, timezone, timedelta
 from typing import Any
 
@@ -653,9 +654,8 @@ async def _phase_vectors(tenant_id: str) -> None:
         )
 
     base_url = settings.document_processing_base_url.rstrip("/")
-    failures: list[str] = []
-    for document_id in document_ids:
-        url = f"{base_url}/vectors/documents/delete"
+    def _delete_one(document_id: str) -> None:
+        url = f"{base_url}/api/v1/vectors/documents/deletion"
         body = _json.dumps({"tenantId": tenant_id, "documentId": document_id}).encode("utf-8")
         request = urllib.request.Request(
             url,
@@ -666,18 +666,29 @@ async def _phase_vectors(tenant_id: str) -> None:
             },
             method="POST",
         )
-        try:
-            with open_no_redirect_url(request, timeout=30.0) as response:
-                read_bounded(response)
-        except Exception as exc:
-            logger.warning(
-                "purge %s: vector delete failed for document %s: %s",
-                tenant_id,
-                document_id,
-                exc,
-            )
-            failures.append(f"{document_id}: {exc}")
+        with open_no_redirect_url(request, timeout=30.0) as response:
+            read_bounded(response)
 
+    semaphore = asyncio.Semaphore(4)
+    async def _delete_bounded(document_id: str) -> str | None:
+        async with semaphore:
+            try:
+                await asyncio.to_thread(_delete_one, document_id)
+            except Exception as exc:
+                logger.warning(
+                    "purge %s: vector delete failed for document %s: %s",
+                    tenant_id,
+                    document_id,
+                    exc,
+                )
+                return f"{document_id}: {exc}"
+            return None
+
+    failures = [
+        failure
+        for failure in await asyncio.gather(*(_delete_bounded(doc_id) for doc_id in document_ids))
+        if failure is not None
+    ]
     if failures:
         raise RuntimeError(f"vector delete failed for {len(failures)}/{len(document_ids)} document(s)")
 

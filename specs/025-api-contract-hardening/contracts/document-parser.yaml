@@ -317,7 +317,7 @@ interactions:
           vector_deleted_count / vector_store_type / vector_collection_name；见
           services/admin-api/app/api/routes/knowledge_documents.py:_request_document_vector_delete 的调用处
           （删除接口内 vector_result.get("deleted"|"vectorStoreType"|"collectionName")）。
-          ⚠️ 当前消费方实际 POST 的是旧别名路径（见 delete_document_vectors_legacy），尚未迁移到本路径。
+          两个消费方已显式 POST 本路径（/api/v1/vectors/documents/deletion）。
       - status: 401
         error_codes: [api.unauthorized]
       - status: 403
@@ -326,7 +326,7 @@ interactions:
         error_codes: [api.validation_error]
     notes: |
       025 T010 已将动词化旧路径改为资源化新路径。本交互按消费方实际读取的响应形状立约，
-      但无消费方当前命中本路径，迁移状态见下方 gaps。
+      两个消费方均直接命中本路径。
   - id: delete_document_vectors_legacy
     method: POST
     path: /vectors/documents/delete
@@ -346,12 +346,8 @@ interactions:
         notes: 仅测试断言使用 location 头指向 /vectors/documents/deletion；见 services/document-parser/tests/test_compat_alias_redirect_010.py
     notes: |
       兼容别名，保留 POST 方法（308 而非 301，避免客户端改为 GET）。
-      实际仍调用本旧路径的两个消费方：
-      services/admin-api/app/api/routes/knowledge_documents.py:_request_document_vector_delete（line 635）
-      与 services/admin-api/app/services/tenant_purge.py（line 513）。
-      二者均使用 urllib.request；Python 3.11+ 的 HTTPRedirectHandler 已支持 308
-      （http_error_308 → 保留 POST 重发），故调用实际可达并落到 /vectors/documents/deletion，
-      迁移必要性见下方 gaps.vector-delete-consumer-still-on-deprecated-alias。
+      零消费方（两个消费方已迁移至 /api/v1/vectors/documents/deletion），保留登记与测试断言，
+      观察期（FR-22）满后移除。
   - id: service_health
     method: GET
     path: /health
@@ -427,10 +423,10 @@ gaps:
       超限 422、全成功 200 / 全失败 4xx-5xx / 部分失败 200+partial=true），并在 003 spec.md 补 batch 接口定义。
       在本契约（T032）阶段未新增，仅记录现状。
   - id: vector-delete-consumer-still-on-deprecated-alias
-    severity: high
+    severity: resolved
     description: >-
-      admin-api 的向量删除调用仍指向 025 T010 已标为 deprecated 的旧别名 /vectors/documents/delete，
-      未迁移到新路径 /vectors/documents/deletion；新路径目前无消费方直接命中。
+      第59轮已将 admin-api 的两处向量删除调用迁移至 /api/v1/vectors/documents/deletion，
+      不再依赖 308 隐式重定向；旧别名现为零消费方。
     evidence: >-
       services/admin-api/app/api/routes/knowledge_documents.py:635（_request_document_vector_delete，
       f"{base_url}/api/vectors/documents/delete"）；services/admin-api/app/services/tenant_purge.py:513

@@ -104,9 +104,10 @@ def main() -> None:
     else:
         findings.append({
             "check": "runtime-image-matches-running",
-            "note": "未找到运行中的 dsh-runtime-host，跳过比对",
-            "ok": True,
+            "note": "未找到运行中的 dsh-runtime-host，无法确认镜像 tag 与运行栈一致",
+            "ok": False,
         })
+        drifted = True
 
     script_container = _find_container(ctx, "sandbox-script")
     if script_container:

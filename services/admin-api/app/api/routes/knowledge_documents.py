@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import codecs
+import asyncio
 import hashlib
 import json
 import mimetypes
@@ -660,7 +661,7 @@ def _request_document_vector_delete(doc: dict[str, Any], config: dict[str, Any])
     }
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
-        f"{base_url}/api/vectors/documents/delete",
+        f"{base_url}/api/v1/vectors/documents/deletion",
         data=data,
         headers={
             "Authorization": f"Bearer {settings.document_processing_service_token}",
@@ -926,7 +927,7 @@ async def upload_document(
                 )
         if needs_preview_conversion:
             try:
-                job_id = _request_preview_conversion(doc)
+                job_id = await asyncio.to_thread(_request_preview_conversion, doc)
                 await get_db()[COLLECTION].update_one(
                     {"_id": document_id, "tenant_id": tenant_id},
                     {
@@ -960,7 +961,7 @@ async def upload_document(
                 doc["preview_updated_at"] = _now()
         try:
             parse_settings = await get_effective_parse_settings(tenant_id)
-            parse_job_id = _request_document_parse(
+            parse_job_id = await asyncio.to_thread(_request_document_parse,
                 doc,
                 min_chunk_size=parse_settings["minChunkSize"],
                 chunk_size=parse_settings["chunkSize"],
@@ -1036,7 +1037,7 @@ async def retry_document_parse(document_id: str, current_user: dict = Depends(ge
     now = _now()
     try:
         parse_settings = await get_effective_parse_settings(tenant_id)
-        parse_job_id = _request_document_parse(
+        parse_job_id = await asyncio.to_thread(_request_document_parse,
             doc,
             min_chunk_size=parse_settings["minChunkSize"],
             chunk_size=parse_settings["chunkSize"],
@@ -1098,7 +1099,7 @@ async def retry_document_preview(document_id: str, current_user: dict = Depends(
 
     now = _now()
     try:
-        preview_job_id = _request_preview_conversion(doc)
+        preview_job_id = await asyncio.to_thread(_request_preview_conversion, doc)
     except Exception as exc:
         message = str(exc)[:2000]
         await db[COLLECTION].update_one(
@@ -1264,7 +1265,7 @@ async def _soft_delete_document(doc: dict[str, Any], *, tenant_id: str, updated_
     )
     try:
         config = await _knowledge_settings_snapshot(tenant_id)
-        vector_result = _request_document_vector_delete(doc, config)
+        vector_result = await asyncio.to_thread(_request_document_vector_delete, doc, config)
         await db[COLLECTION].update_one(
             {"_id": document_id, "tenant_id": tenant_id},
             {
@@ -1526,7 +1527,7 @@ async def document_parse_callback(
             "chunk_count": rag_count,
         }
         try:
-            index_job_id = _request_document_index(index_doc, config)
+            index_job_id = await asyncio.to_thread(_request_document_index, index_doc, config)
         except Exception as exc:
             await db[COLLECTION].update_one(
                 {"_id": document_id, "deleted_at": None},
@@ -1656,7 +1657,7 @@ async def retry_document_index(document_id: str, current_user: dict = Depends(ge
 
     config = await _knowledge_settings_snapshot(tenant_id)
     try:
-        index_job_id = _request_document_index(doc, config)
+        index_job_id = await asyncio.to_thread(_request_document_index, doc, config)
     except Exception as exc:
         message = str(exc)[:2000]
         await db[COLLECTION].update_one(

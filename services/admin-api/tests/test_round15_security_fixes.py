@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.api.routes import directory
+from app.api.routes import knowledge_documents
 from app.core.http_limits import MAX_RESPONSE_BYTES
 from app.services import tenant_purge
 from app.services.templates import publish as publish_mod
@@ -73,8 +74,37 @@ def test_tenant_purge_vector_delete_uses_bounded_no_redirect_request(monkeypatch
     monkeypatch.setattr(tenant_purge.settings, "document_processing_base_url", "http://parser.internal", raising=False)
 
     asyncio.run(tenant_purge._phase_vectors("tenant-a"))
-    assert opened == ["http://parser.internal/vectors/documents/delete"]
+    assert opened == ["http://parser.internal/api/v1/vectors/documents/deletion"]
     assert reads == [MAX_RESPONSE_BYTES + 1]
+
+
+def test_document_soft_delete_vector_request_uses_live_endpoint(monkeypatch) -> None:
+    opened: list[str] = []
+
+    class _Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size=-1):
+            return b'{"deleted": 3}'
+
+    def _open(request, *, timeout):
+        opened.append(request.full_url)
+        assert request.get_header("Authorization") == "Bearer tok"
+        return _Response()
+
+    monkeypatch.setattr(knowledge_documents, "open_no_redirect_url", _open)
+    monkeypatch.setattr(knowledge_documents.settings, "document_processing_service_token", "tok", raising=False)
+    monkeypatch.setattr(knowledge_documents.settings, "document_processing_base_url", "http://parser.internal", raising=False)
+
+    result = knowledge_documents._request_document_vector_delete(
+        {"_id": "doc-1", "tenant_id": "tenant-a"}, {}
+    )
+    assert opened == ["http://parser.internal/api/v1/vectors/documents/deletion"]
+    assert result == {"deleted": 3}
 
 
 def test_directory_enable_user_update_is_tenant_scoped(monkeypatch) -> None:

@@ -131,6 +131,23 @@ def test_removed_error_code_is_breaking() -> None:
     assert any(p["type"] == "removed_error_code" and p["code"] == "api.validation_error" for p in problems)
 
 
+def test_new_error_code_is_breaking() -> None:
+    problems = diff_interaction(
+        _item(responses=[{"status": 400, "error_codes": ["api.bad_request"]}]),
+        _item(responses=[{"status": 400, "error_codes": ["api.bad_request", "api.document_too_large"]}]),
+    )
+    assert any(p["type"] == "new_error_code" and p["code"] == "api.document_too_large" for p in problems)
+    assert any(p["type"] == "new_error_code" for p in problems if p["type"] in BREAKING_TYPES)
+
+
+def test_3xx_response_is_treated_as_error_status() -> None:
+    problems = diff_interaction(
+        _item(responses=[_r200({})]),
+        _item(responses=[_r200({}), {"status": 308, "error_codes": ["api.redirect"]}]),
+    )
+    assert any(p["type"] == "new_error_status" and p["status"] == 308 for p in problems)
+
+
 def test_deprecated_removal_after_observation_period() -> None:
     problems = diff_contracts(
         {"version": "1.0.0", "interactions": [_item(iid="old", deprecated=True, deprecated_since="1.0.0")]},

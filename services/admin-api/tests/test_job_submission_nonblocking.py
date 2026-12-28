@@ -1,10 +1,11 @@
 """Blocking job submission helpers must not stall the async event loop."""
 
 import threading
+from types import SimpleNamespace
 
 import pytest
 
-from app.services import graph_jobs, wiki_jobs
+from app.services import graph_jobs, tenant_purge, wiki_jobs
 
 
 class _UpdateResult:
@@ -77,3 +78,45 @@ async def test_wiki_and_graph_submissions_run_off_event_loop(monkeypatch):
     assert await graph_jobs.enqueue_graph(document, {"graph": {"enabled": True}}, automatic=False) == "graph-job"
     assert len(threads) == 2
     assert all(thread is not threading.main_thread() for thread in threads)
+
+
+@pytest.mark.anyio
+async def test_tenant_purge_vector_deletes_run_off_event_loop(monkeypatch):
+    calls: list[tuple[str, threading.Thread]] = []
+
+    def _find(selector, projection):
+        async def _iter():
+            yield {"document_id": "doc-1"}
+            yield {"document_id": "doc-2"}
+        return _iter()
+
+    class _DB:
+        def __getitem__(self, name):
+            return SimpleNamespace(find=_find)
+
+    class _Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size=-1):
+            return b"{}"
+
+    def _open(request, *, timeout):
+        calls.append((request.full_url, threading.current_thread()))
+        return _Response()
+
+    monkeypatch.setattr(tenant_purge, "get_db", lambda: _DB())
+    monkeypatch.setattr(tenant_purge, "open_no_redirect_url", _open)
+    monkeypatch.setattr(tenant_purge.settings, "document_processing_service_token", "tok", raising=False)
+    monkeypatch.setattr(tenant_purge.settings, "document_processing_base_url", "http://parser.internal", raising=False)
+
+    await tenant_purge._phase_vectors("tenant-1")
+
+    assert [url for url, _ in calls] == [
+        "http://parser.internal/api/v1/vectors/documents/deletion",
+        "http://parser.internal/api/v1/vectors/documents/deletion",
+    ]
+    assert all(thread is not threading.main_thread() for _, thread in calls)

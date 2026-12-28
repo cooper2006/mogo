@@ -1,6 +1,7 @@
 """Queue bounded batches of existing documents for index upgrades."""
 
 from __future__ import annotations
+import asyncio
 from app.core.ids import generate_hex32_id
 
 from typing import Any
@@ -54,7 +55,7 @@ async def rebuild_knowledge_batch(
         if not claimed.matched_count:
             continue
         try:
-            job_id = _request_document_parse(
+            job_id = await asyncio.to_thread(_request_document_parse,
                 {**document, "pending_generation_id": generation_id},
                 min_chunk_size=parse_settings["minChunkSize"],
                 chunk_size=parse_settings["chunkSize"],
