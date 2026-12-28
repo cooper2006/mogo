@@ -1,0 +1,24 @@
+{
+  "zh": {
+    "about": "关于墨攻",
+    "desktop": "桌面端版本",
+    "frontend": "前端版本",
+    "backend": "连接的后端版本",
+    "released": "构建于",
+    "unavailable": "暂时无法获取",
+    "unconfigured": "尚未连接",
+    "untagged": "源码提交",
+    "copyright": "© boncmogo"
+  },
+  "en": {
+    "about": "About MOGO",
+    "desktop": "Desktop version",
+    "frontend": "Frontend version",
+    "backend": "Connected backend version",
+    "released": "Built on",
+    "unavailable": "Unavailable",
+    "unconfigured": "Not connected",
+    "untagged": "Source revision",
+    "copyright": "© boncmogo"
+  }
+}
