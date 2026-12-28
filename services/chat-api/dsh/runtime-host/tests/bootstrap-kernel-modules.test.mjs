@@ -51,6 +51,20 @@ test('exposes virtual-store kernel packages to isolate profiles', async t => {
   assert.match(await readlink(join(target, 'schemastery')), /schemastery@3\.19\.0/)
 })
 
+test('redirects kernel module links to a writable profile home', async t => {
+  const root = await makeAppRoot({ hoisted: { 'dsh-llm': TRAIN }, virtual: VIRTUAL })
+  const profileHome = await mkdtemp(join(tmpdir(), 'dsh-profile-home-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(profileHome, { recursive: true, force: true }))
+
+  const summary = await bootstrapKernelModules({ appRoot: root, profileHome })
+  assert.equal(summary.created, 3)
+  const target = join(profileHome, 'node_modules', '@deepseek-ai')
+  const linked = await readlink(join(target, 'dsh-home-paths'))
+  assert.ok(linked.includes(`@deepseek-ai+dsh-home-paths@${TRAIN}`))
+  await assert.rejects(readlink(join(root, 'host-profile-home', 'node_modules', '@deepseek-ai', 'dsh-home-paths')))
+})
+
 test('leaves already hoisted packages to the top-level node_modules', async t => {
   const root = await makeAppRoot({ hoisted: { 'dsh-llm': TRAIN }, virtual: VIRTUAL })
   t.after(() => rm(root, { recursive: true, force: true }))

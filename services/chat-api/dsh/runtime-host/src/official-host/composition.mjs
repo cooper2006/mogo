@@ -82,7 +82,13 @@ export class OfficialDshHostComposition {
     // node_modules，会导致 preset 行 never started（ERR_MODULE_NOT_FOUND）。故
     // 放到运行时安装根目录；会话/工作区持久化仍用 storageRoot。用 storageRoot 的
     // basename 作子目录，保证同进程多实例（测试）互不覆盖。
-    const moduleHome = resolve(RUNTIME_HOST_ROOT, 'host-profile-home', basename(this.storageRoot))
+    // Packaged/read-only installs cannot write profile state under the runtime
+    // host resources directory; allow the desktop host to redirect it to a
+    // writable per-user directory while keeping the default for containers/tests.
+    const profileHomeRoot = process.env.MOGO_DSH_PROFILE_HOME?.trim()
+    const moduleHome = profileHomeRoot
+      ? resolve(profileHomeRoot, basename(this.storageRoot))
+      : resolve(RUNTIME_HOST_ROOT, 'host-profile-home', basename(this.storageRoot))
     await mkdir(moduleHome, { recursive: true })
     await recoverWindowsStaleModuleLock(moduleHome)
     await recoverWindowsEmptyModuleFallbacks(moduleHome)

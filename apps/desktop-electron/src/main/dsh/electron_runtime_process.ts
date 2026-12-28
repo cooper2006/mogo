@@ -24,8 +24,9 @@ class NodeRuntimeChild implements DshRuntimeChild {
 }
 
 export class ElectronDshRuntimeProcessFactory implements DshRuntimeProcessFactory {
-  spawn(options: { storageRoot: string; authTokenFile: string }): DshRuntimeChild {
+  spawn(options: { storageRoot: string; authTokenFile: string; profileHome?: string }): DshRuntimeChild {
     const runtimeEntry = this.entry()
+    const profileHome = options.profileHome || resolve(app.getPath('userData'), 'dsh-runtime', 'profile-home')
     const args = [
       '--host', '127.0.0.1',
       '--port', '0',
@@ -44,6 +45,7 @@ export class ElectronDshRuntimeProcessFactory implements DshRuntimeProcessFactor
           delete env[name]
         }
       }
+      env.MOGO_DSH_PROFILE_HOME = profileHome
       if (process.env.MOGO_DSH_ELECTRON_AS_NODE === '1') env.ELECTRON_RUN_AS_NODE = '1'
       return new NodeRuntimeChild(spawn(developmentNode, [runtimeEntry, ...args], {
         cwd: app.getAppPath(), stdio: 'pipe', windowsHide: true,
@@ -54,7 +56,7 @@ export class ElectronDshRuntimeProcessFactory implements DshRuntimeProcessFactor
     const child = utilityProcess.fork(windowsBootstrap ? this.windowsBootstrap() : runtimeEntry, args, {
       serviceName: '墨攻 DSH Runtime',
       stdio: 'pipe',
-      ...(windowsBootstrap ? { env: { ...process.env, MOGO_DSH_RUNTIME_ENTRY: runtimeEntry } } : {}),
+      env: { ...process.env, MOGO_DSH_PROFILE_HOME: profileHome, ...(windowsBootstrap ? { MOGO_DSH_RUNTIME_ENTRY: runtimeEntry } : {}) },
     })
     return new ElectronRuntimeChild(child)
   }

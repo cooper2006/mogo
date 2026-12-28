@@ -65,10 +65,11 @@ export function selectCandidate(list, preferredVersion) {
   return scored[0].candidate
 }
 
-export async function bootstrapKernelModules({ appRoot = DEFAULT_APP_ROOT } = {}) {
+export async function bootstrapKernelModules({ appRoot = DEFAULT_APP_ROOT, profileHome } = {}) {
   const pnpmDir = join(appRoot, 'node_modules', '.pnpm')
   const hoistedDir = join(appRoot, 'node_modules', '@deepseek-ai')
-  const targetDir = join(appRoot, 'host-profile-home', 'node_modules', '@deepseek-ai')
+  const profileHomeRoot = profileHome?.trim() || process.env.MOGO_DSH_PROFILE_HOME?.trim() || join(appRoot, 'host-profile-home')
+  const targetDir = join(profileHomeRoot, 'node_modules', '@deepseek-ai')
 
   let preferredVersion
   try {

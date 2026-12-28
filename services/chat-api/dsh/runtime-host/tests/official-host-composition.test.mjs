@@ -428,3 +428,26 @@ test('configured external search keeps the native web_search tool in the capabil
     }
   })
 })
+
+test('official Host writes mutable profile state to MOGO_DSH_PROFILE_HOME when set', async () => {
+  const previous = process.env.MOGO_DSH_PROFILE_HOME
+  await withTempRoot(async root => {
+    const profileHome = await mkdtemp(join(tmpdir(), 'dsh-profile-home-'))
+    process.env.MOGO_DSH_PROFILE_HOME = profileHome
+    try {
+      const host = new OfficialDshHostComposition({ storageRoot: root })
+      try {
+        await host.start()
+        const expected = join(profileHome, root.split(/[\\/]/).pop(), 'profiles', 'askai-host', 'cordis.yml')
+        assert.ok((await readFile(expected, 'utf8')).length > 0)
+      } finally {
+        await host.dispose()
+      }
+    } finally {
+      if (previous === undefined) delete process.env.MOGO_DSH_PROFILE_HOME
+      else process.env.MOGO_DSH_PROFILE_HOME = previous
+      await rm(profileHome, { recursive: true, force: true })
+    }
+  })
+})
+
