@@ -2,7 +2,51 @@ import WebSocket, { WebSocketServer } from 'ws'
 
 const MAX_FRAME_BYTES = 8 * 1024 * 1024
 const server = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES })
-const READ_ONLY_STREAMS = new Set(['$events', 'session/control', 'session/follow', 'workspace/follow'])
+// Streams the embedded native DSH surface may subscribe to. Every entry is
+// read-only: client frames cannot write into these streams (the proxy only
+// accepts open/cancel), so keeping the list broad avoids breaking the official
+// web client's background subscriptions without granting mutation rights.
+const READ_ONLY_STREAMS = new Set([
+  '$events',
+  'account/watch',
+  'account/watchExpiry',
+  'appCast/events',
+  'connectorAccounts/watch',
+  'connectors/watchServers',
+  'cuaAccess/sessionApps',
+  'deviceHub/presence',
+  'execHostOption/watchHosts',
+  'forgePanel/changeRequestStates',
+  'forgePanel/changesLens',
+  'forgePanel/extensions',
+  'forgePanel/follow',
+  'forgePanel/providerHosts',
+  'forgePanel/reviewCount',
+  'forgePanel/reviewLists',
+  'frameForwarding/events',
+  'job/follow',
+  'job/list',
+  'mcpManager/watch',
+  'officePreview/events',
+  'pluginEvents/follow',
+  'productAnalytics/watchPolicy',
+  'readAloud/follow',
+  'remoteAccess/follow',
+  'session/control',
+  'session/follow',
+  'session/observeEvent',
+  'session/observeProjections',
+  'session/observeState',
+  'session/searchStream',
+  'sessionAutoResume/watch',
+  'sessionStatus/follow',
+  'speech/follow',
+  'terminal/watch',
+  'toolResults/watch',
+  'workspace/follow',
+  'workspaceFiles/changes',
+  'worktreeUi/follow',
+])
 
 export function rejectUpgrade(socket, status = 403) {
   socket.end(`HTTP/1.1 ${status} Forbidden\r\nConnection: close\r\n\r\n`)

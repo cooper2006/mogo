@@ -88,6 +88,13 @@ export async function launchDshPluginUi(id: string, conversationId?: string): Pr
   return data.data
 }
 
+export async function launchDshNativeTrajectory(conversationId: string): Promise<{ url: string; kernelSessionId?: string }> {
+  const { data } = await api.post<Response<{ url: string; kernelSessionId?: string }>>(
+    `${path}/native-trajectory/launch`, { conversationId },
+  )
+  return data.data
+}
+
 export async function resolveDshPluginUiSession(kernelSessionId: string): Promise<string> {
   const { data } = await api.get<Response<{ conversationId: string }>>(
     `${path}/ui-sessions/${encodeURIComponent(kernelSessionId)}`,

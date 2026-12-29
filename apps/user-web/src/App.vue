@@ -56,6 +56,7 @@ import { clearDesktopAuthSession, restoreDesktopAuthToken } from './composables/
 import { useNetworkStatus } from './composables/useNetworkStatus'
 import { AppsOutline, SettingsOutline } from '@vicons/ionicons5'
 import ChatViewTabs from './components/chat/ChatViewTabs.vue'
+import DshTrajectoryView from './components/DshTrajectoryView.vue'
 import AppChatPanes from './components/AppChatPanes.vue'
 import SessionShareDialog from './components/session/SessionShareDialog.vue'
 import type { AppChatPaneActions } from './components/chat/appChatPaneActions'
@@ -70,9 +71,8 @@ import SkillFormModal from './components/SkillFormModal.vue'
 import PersonalizationModal from './components/PersonalizationModal.vue'
 
 const ChatWindow = defineAsyncComponent(() => import('./components/ChatWindow.vue'))
-// Session-level trajectory view (028): lazily loaded, only needed when the user
-// switches a pane to the trajectory tab.
-const SessionTrajectoryView = defineAsyncComponent(() => import('./features/execution-v3/components/SessionTrajectoryView.vue'))
+// Native DSH trajectory is mounted lazily on the trajectory tab; the legacy Vue
+// trajectory remains available as a fallback inside DshTrajectoryView.
 const SkillsPage = defineAsyncComponent(() => import('./components/MySkillsPage.vue'))
 const ToolsPage = defineAsyncComponent(() => import('./components/MyToolsPage.vue'))
 const PluginsPage = defineAsyncComponent(() => import('./components/MyPluginsPage.vue'))
@@ -3465,8 +3465,8 @@ const chatPaneActions: AppChatPaneActions = {
             </ChatViewTabs>
             <div class="relative min-h-0 flex-1">
             <div
+              v-show="pane.activeView !== 'trajectory'"
               class="h-full w-full"
-              :class="{ 'lg:w-[calc(100%-320px)]': pane.activeView === 'trajectory' }"
             >
             <ChatWindow
               :initial-messages="pane.messages"
@@ -3532,29 +3532,13 @@ const chatPaneActions: AppChatPaneActions = {
               @open-code-file="openCodeFile"
             />
             </div>
-            <!-- Live trajectory pane: side-by-side on the right at >=1024px; overlay on narrow screens so it never squeezes the chat area. -->
-            <div
-              v-show="pane.activeView === 'trajectory'"
-              class="mg-trajectory-sidecar absolute inset-0 z-10 flex flex-col lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[320px]"
-            >
-              <div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-2">
-                <span class="text-sm font-semibold text-gray-900">{{ t('chat.view.trajectory') }}</span>
-                <button
-                  type="button"
-                  class="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-blue-600"
-                  :aria-label="t('chat.view.trajectory_close')"
-                  :title="t('chat.view.trajectory_close')"
-                  @click="chatRuntime.setPaneView(pane.key, 'chat')"
-                >
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                </button>
-              </div>
-              <div class="min-h-0 flex-1">
-                <SessionTrajectoryView
-                  :messages="pane.messages"
-                />
-              </div>
-            </div>
+            <!-- Native DSH trajectory replaces the conversation in the main content area. -->
+            <DshTrajectoryView
+              v-if="pane.activeView === 'trajectory'"
+              :conversation-id="pane.sessionId ?? ''"
+              :messages="pane.messages"
+              class="mg-native-trajectory absolute inset-0 z-10"
+            />
             </div>
             </div>
             </template>
@@ -3693,31 +3677,6 @@ const chatPaneActions: AppChatPaneActions = {
 </template>
 
 <style>
-/* ===== 实时轨迹侧栏（028 增量：从互斥 tab 改为常驻并排）=====
- * 颜色/阴影全部走 mg-* 令牌，深浅主题自动跟随；不写硬编码色值。 */
-.mg-trajectory-sidecar {
-  background: var(--mg-bg-surface);
-  border-left: 1px solid var(--mg-border);
-  box-shadow: var(--mg-shadow-panel-left);
-}
-.mg-trajectory-sidecar .custom-scrollbar {
-  scrollbar-color: var(--mg-scrollbar-thumb) transparent;
-}
-/* 轨迹原本为整屏设计（max-w-4xl / p-6），侧栏内收紧留白避免内容被压窄。
-   Tailwind 的 md:p-6 写在元素 class 上、特异性更高，必须 !important 才盖得住；
-   否则 24px padding 会撑出横向滚动条。allowlist: important */
-.mg-trajectory-sidecar .max-w-4xl {
-  max-width: none !important;
-  padding: var(--mg-space-3) !important;
-}
-/* 侧栏内禁止任何横向滚动：窄列里步骤/工具 chip 换行即可，不该出现底部横条 */
-.mg-trajectory-sidecar .custom-scrollbar {
-  overflow-x: hidden !important;
-}
-/* 侧栏滚动条常驻但更轻 */
-.mg-trajectory-sidecar .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: var(--mg-scrollbar-thumb);
-}
 /* 主对话区滚动条默认隐去、hover 才显现：并排时不再两条竖条同时抢眼 */
 .mg-thread-scroll::-webkit-scrollbar-thumb {
   background-color: transparent;

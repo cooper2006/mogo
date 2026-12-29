@@ -26,9 +26,16 @@ async def launch(request: Request, ticket: str):
     except ValueError as exc:
         raise HTTPException(status_code=403, detail="plugin_ui_ticket_invalid") from exc
     locale = request.query_params.get("locale")
-    params = {"surface": "conversation", "session": grant.kernel_session_id}
-    if request.query_params.get("probe") == "conversation-view":
-        params["probe"] = "conversation-view"
+    if grant.native_view is not None:
+        params = {"surface": "native", "view": grant.native_view,
+                  "session": grant.kernel_session_id}
+        theme = request.query_params.get("theme")
+        if theme in {"light", "dark"}:
+            params["theme"] = theme
+    else:
+        params = {"surface": "conversation", "session": grant.kernel_session_id}
+        if request.query_params.get("probe") == "conversation-view":
+            params["probe"] = "conversation-view"
     if locale in {"zh", "en"}:
         params["locale"] = locale
     destination = f"/?{urlencode(params)}" if grant.kernel_session_id else "/"
@@ -77,7 +84,10 @@ async def proxy_plugin_page(request: Request, path: str):
         host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
         if request.headers.get("origin") != f"{scheme}://{host}":
             raise HTTPException(status_code=403, detail="plugin_ui_origin_denied")
-    response = await _service().proxy(ticket, request, path)
+    if ticket.native_view is not None:
+        response = await _service().proxy_native(ticket, request, path)
+    else:
+        response = await _service().proxy(ticket, request, path)
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Cache-Control"] = "no-store"

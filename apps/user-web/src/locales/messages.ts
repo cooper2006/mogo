@@ -698,6 +698,11 @@ export const messages = {
   'chat.view.trajectory_empty': { zh: '本次会话暂无处理过程', en: 'No process steps in this session yet' },
   'chat.view.trajectory_sparse': { zh: '轮次已就绪，展开可查看详细步骤', en: 'Rounds ready — expand to view detailed steps' },
   'chat.view.trajectory_round': { zh: '第 {index} 轮', en: 'Round {index}' },
+  'chat.trajectory.loading': { zh: '正在加载原生轨迹…', en: 'Loading native trajectory…' },
+  'chat.trajectory.unavailable': { zh: '原生轨迹暂不可用', en: 'Native trajectory is unavailable' },
+  'chat.trajectory.retry': { zh: '重试', en: 'Retry' },
+  'chat.trajectory.use_legacy': { zh: '查看旧版轨迹', en: 'View legacy trajectory' },
+  'chat.trajectory.use_native': { zh: '切换回原生轨迹', en: 'Switch back to native trajectory' },
   // Session replay (043): timeline, focus and step drill-down.
   'chat.view.replay_timeline': { zh: '时间轴', en: 'Timeline' },
   'chat.view.replay_go_latest': { zh: '最新', en: 'Latest' },

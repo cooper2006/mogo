@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import ChatViewTabs from './chat/ChatViewTabs.vue'
+import DshTrajectoryView from './DshTrajectoryView.vue'
 import ChatWindowLoadError from './ChatWindowLoadError.vue'
 import type { ChatRuntimePane } from '../composables/useChatRuntimeStore'
 import type { CodePaneState } from '../composables/code/useDshCodeRuntime'
@@ -19,8 +20,6 @@ const ChatWindow = defineAsyncComponent({
     else fail()
   },
 })
-
-const SessionTrajectoryView = defineAsyncComponent(() => import('../features/execution-v3/components/SessionTrajectoryView.vue'))
 
 const props = defineProps<{
   pane: ChatRuntimePane
@@ -71,8 +70,8 @@ const emit = defineEmits<{
     </ChatViewTabs>
     <div class="relative min-h-0 flex-1">
       <div
+        v-show="props.pane.activeView !== 'trajectory'"
         class="h-full w-full"
-        :class="{ 'lg:w-[calc(100%-320px)]': props.pane.activeView === 'trajectory' }"
       >
         <ChatWindow
           v-bind="$attrs"
@@ -112,27 +111,13 @@ const emit = defineEmits<{
           :agent-policy="props.agentPolicy"
         />
       </div>
-      <!-- Live trajectory pane: side-by-side on the right at >=1024px; overlay on narrow screens. -->
-      <div
-        v-show="props.pane.activeView === 'trajectory'"
-        class="mg-trajectory-sidecar absolute inset-0 z-10 flex flex-col lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[320px]"
-      >
-        <div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-2">
-          <span class="text-sm font-semibold text-gray-900">{{ t('chat.view.trajectory') }}</span>
-          <button
-            type="button"
-            class="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-blue-600"
-            :aria-label="t('chat.view.trajectory_close')"
-            :title="t('chat.view.trajectory_close')"
-            @click="emit('update:view', 'chat')"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-          </button>
-        </div>
-        <div class="min-h-0 flex-1">
-          <SessionTrajectoryView :messages="props.pane.messages" />
-        </div>
-      </div>
+      <!-- Native DSH trajectory replaces the conversation in the main content area. -->
+      <DshTrajectoryView
+        v-if="props.pane.activeView === 'trajectory'"
+        :conversation-id="props.pane.sessionId ?? ''"
+        :messages="props.pane.messages"
+        class="mg-native-trajectory absolute inset-0 z-10"
+      />
     </div>
   </div>
 </template>

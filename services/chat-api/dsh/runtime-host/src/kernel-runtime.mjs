@@ -237,6 +237,16 @@ export class KernelRuntime {
     await this.#nativePluginWeb.proxyUpgrade(pluginId, request, socket, head)
   }
 
+  async proxyNative(path, request, response) {
+    this.#assertStarted()
+    await this.#nativePluginWeb.proxyNative(path, request, response)
+  }
+
+  async proxyNativeUpgrade(request, socket, head) {
+    this.#assertStarted()
+    await this.#nativePluginWeb.proxyNativeUpgrade(request, socket, head)
+  }
+
   async createSession({
     sessionId, cwd, workspaceId, personalConversationKey, presetId = ASKAI_ENTERPRISE_PRESET_ID,
     permissionPreset, approvalReviewer, approvalPolicy, seed, parentSessionId, side, executionHost,
@@ -264,8 +274,16 @@ export class KernelRuntime {
     requireLocalHistory(seed)
     const remote = executionHost === undefined ? undefined : validateSelection(this.sshTarget, executionHost, presetId)
     const lineage = sessionCreationLineage(seed, parentSessionId)
+    // The official UI's history reader rejects a session whose header has no cwd
+    // (`session/not-found`). Enterprise server sessions deliberately have no
+    // workspace selection, but they still need a recorded default working
+    // directory so native history/trajectory views can load them.
+    const defaultEnterpriseCwd = presetId === ASKAI_ENTERPRISE_PRESET_ID &&
+      workspace === undefined && cwd === undefined ? resolve('.') : undefined
     const meta = {
-      ...(workspace === undefined && cwd === undefined ? {} : { cwd: workspace !== undefined ? this.#workspaces.directory(workspace) : resolve(cwd) }),
+      ...(workspace === undefined && cwd === undefined && defaultEnterpriseCwd === undefined
+        ? {}
+        : { cwd: workspace !== undefined ? this.#workspaces.directory(workspace) : resolve(cwd ?? defaultEnterpriseCwd) }),
       agentPreset: composition.presetId,
       ...(personalConversationKey ? { personalConversationKey } : {}),
       ...lineage.meta,

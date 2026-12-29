@@ -36,6 +36,10 @@ class EnabledRequest(BaseModel):
     enabled: bool
 
 
+class NativeTrajectoryLaunchRequest(BaseModel):
+    conversationId: str = Field(min_length=1, max_length=128)
+
+
 def _owner(principal: ApiPrincipal, scope: str) -> str:
     if scope == "organization":
         if principal.kind != "admin_service":
@@ -167,6 +171,22 @@ async def launch_plugin_ui(
     ticket, kernel_session_id = await dsh_runtime_application.require_plugin_ui().launch(
         tenant_id=principal.tenant_id, user_id=principal.user_id, plugin_id=plugin_id,
         conversation_id=conversation_id,
+    )
+    return _result({"url": f"{plugin_ui_public_origin(request)}/launch?ticket={ticket}",
+                    "kernelSessionId": kernel_session_id})
+
+
+@router.post("/personal/native-trajectory/launch")
+async def launch_native_trajectory(
+    body: NativeTrajectoryLaunchRequest, request: Request,
+    principal: ApiPrincipal = Depends(require_api_principal),
+):
+    if principal.kind != "end_user":
+        raise HTTPException(status_code=403, detail="personal_plugin_user_required")
+    await _require_personal_execution(principal, principal.user_id)
+    ticket, kernel_session_id = await dsh_runtime_application.require_plugin_ui().launch_native(
+        tenant_id=principal.tenant_id, user_id=principal.user_id,
+        conversation_id=body.conversationId, view="trajectory",
     )
     return _result({"url": f"{plugin_ui_public_origin(request)}/launch?ticket={ticket}",
                     "kernelSessionId": kernel_session_id})

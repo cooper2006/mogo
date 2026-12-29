@@ -30,6 +30,11 @@ test('plugin UI socket forwards only declared and read-only streams', async () =
     const workspace = new Promise(resolve => client.once('message', data => resolve(JSON.parse(String(data)))))
     client.send(JSON.stringify({ type: 'open', streamId: 'workspace', endpoint: 'workspace/follow', payload: {} }))
     assert.equal((await workspace).endpoint, 'workspace/follow')
+    for (const endpoint of ['session/observeState', 'session/observeProjections', 'session/observeEvent', 'remoteAccess/follow', 'terminal/watch', 'toolResults/watch']) {
+      const observed = new Promise(resolve => client.once('message', data => resolve(JSON.parse(String(data)))))
+      client.send(JSON.stringify({ type: 'open', streamId: endpoint, endpoint, payload: {} }))
+      assert.equal((await observed).endpoint, endpoint)
+    }
     const closed = new Promise(resolve => client.once('close', resolve))
     client.send(JSON.stringify({ type: 'open', streamId: 'two', endpoint: 'session/create', payload: {} }))
     await closed

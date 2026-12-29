@@ -109,6 +109,17 @@ export class RuntimeHttpServer {
       const match = /^\/v1\/runtimes\/([^/]+)\/plugin-ui\/([^/]+)\/api\/remote\.mux$/.exec(
         new URL(request.url, 'http://runtime-host.local').pathname,
       )
+      const nativeMatch = /^\/v1\/runtimes\/([^/]+)\/native-ui\/api\/remote\.mux$/.exec(
+        new URL(request.url, 'http://runtime-host.local').pathname,
+      )
+      if (nativeMatch) {
+        const runtime = this.#manager.findByRuntimeId(nativeMatch[1])
+        if (runtime === undefined) { rejectUpgrade(socket); return }
+        request.url = '/api/remote.mux'
+        runtime.proxyNativeUpgrade(request, socket, head)
+          .catch(() => { if (!socket.destroyed && !socket.writableEnded) rejectUpgrade(socket) })
+        return
+      }
       if (!match) { rejectUpgrade(socket); return }
       const [, runtimeId, pluginId] = match
       const isolated = this.#isolated.get(runtimeId)
@@ -495,6 +506,14 @@ export class RuntimeHttpServer {
       const prefix = `/v1/runtimes/${parts[2]}/plugin-ui/${parts[4]}`
       const path = `${url.pathname.slice(prefix.length) || '/'}${url.search}`
       return await runtime.proxyPluginUi(decodeURIComponent(parts[4]), path, request, response)
+    }
+    // 原生轨迹内嵌面：/v1/runtimes/{runtimeId}/native-ui/{path}，
+    // 保留完整官方前端，代理层只放行只读接口。
+    if (parts[3] === 'native-ui') {
+      const url = new URL(request.url, 'http://runtime-host.local')
+      const prefix = `/v1/runtimes/${parts[2]}/native-ui`
+      const path = `${url.pathname.slice(prefix.length) || '/'}${url.search}`
+      return await runtime.proxyNative(path, request, response)
     }
     // 插件面板需要看到该用户在同一租户下的历史会话：把旧 profile 的会话目录
     // 迁移到当前 profile，再尝试恢复。

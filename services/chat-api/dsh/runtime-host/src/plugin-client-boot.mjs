@@ -4,6 +4,8 @@ import { PLUGIN_CLIENT_SERVICES } from './plugin-client-services.mjs'
 
 const SHELL_ID = 'movo-plugin-client-shell'
 const SHELL_PATH = '/movo-client-shell.js'
+const NATIVE_SHELL_ID = 'movo-native-trajectory-shell'
+const NATIVE_SHELL_PATH = '/movo-native-trajectory.js'
 const BOOT_SCRIPT = /(<script>globalThis\["__DSH_BOOT__"\] = )(.*?)(<\/script>)/s
 
 // 面板页的 root 槽由 MOGO shell 独占。官方 ui-layout 在同一个 slot registry 里
@@ -31,6 +33,46 @@ const shellParts = await Promise.all([
 export const clientShellSource = Buffer.concat(shellParts.flatMap(part => [part, Buffer.from('\n')]))
 const shellRevision = createHash('sha256').update(clientShellSource).digest('hex').slice(0, 12)
 const shellUrl = `${SHELL_PATH}?rev=${shellRevision}`
+
+const nativeShellSource = await readFile(new URL('./plugin-client-shell/native-trajectory.js', import.meta.url))
+export { nativeShellSource }
+const nativeShellRevision = createHash('sha256').update(nativeShellSource).digest('hex').slice(0, 12)
+const nativeShellUrl = `${NATIVE_SHELL_PATH}?rev=${nativeShellRevision}`
+
+// 原生内嵌面保留 DSH 官方完整 boot 图（layout / workspace / conversation / trajectory
+// 全部按官方清单加载），只在末尾追加 MOGO 的会话定位与 chrome 隐藏适配器。
+export function injectNativeClientShell(html) {
+  if (!BOOT_SCRIPT.test(html)) throw new Error('DSH client boot manifest is unavailable')
+  return html.replace(BOOT_SCRIPT, (_match, start, raw, end) => {
+    const boot = JSON.parse(raw)
+    if (!Array.isArray(boot.entries) || !Array.isArray(boot.batches)) {
+      throw new Error('DSH client boot manifest is invalid')
+    }
+    if (!boot.entries.some(entry => entry.id === NATIVE_SHELL_ID)) {
+      boot.entries.push({
+        id: NATIVE_SHELL_ID,
+        url: nativeShellUrl,
+        rev: nativeShellRevision,
+        inject: [
+          '@deepseek-ai/dsh-client-ui-renderer',
+          '@deepseek-ai/dsh-client-ui-session',
+          '@deepseek-ai/dsh-client-ui-layout',
+          '@deepseek-ai/dsh-client-ui-conversation',
+          '@deepseek-ai/dsh-client-ui-workspace',
+          '@deepseek-ai/dsh-client-ui-trajectory',
+        ],
+        immediately: true,
+      })
+      boot.batches.push({
+        phase: 'application',
+        url: nativeShellUrl,
+        rev: nativeShellRevision,
+        entries: [NATIVE_SHELL_ID],
+      })
+    }
+    return `${start}${JSON.stringify(boot).replaceAll('<', '\\u003c')}${end}`
+  })
+}
 
 export function injectPluginClientShell(html, plugin, { conversation = false } = {}) {
   if (!BOOT_SCRIPT.test(html)) throw new Error('DSH client boot manifest is unavailable')
@@ -83,4 +125,8 @@ export function injectPluginClientShell(html, plugin, { conversation = false } =
 
 export function isClientShellRequest(path, method) {
   return method === 'GET' && path === SHELL_PATH
+}
+
+export function isNativeShellRequest(path, method) {
+  return method === 'GET' && path === NATIVE_SHELL_PATH
 }

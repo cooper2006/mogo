@@ -13,6 +13,9 @@ import json
 import time
 
 
+NATIVE_VIEWS = frozenset({"trajectory"})
+
+
 def _encode(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
@@ -30,6 +33,7 @@ class PluginUiTicket:
     profile_version: str
     expires_at: int
     kernel_session_id: str | None = None
+    native_view: str | None = None
 
 
 class PluginUiTickets:
@@ -41,12 +45,20 @@ class PluginUiTickets:
 
     def issue(self, *, tenant_id: str, user_id: str, plugin_id: str,
               plugin_version: str, profile_version: str,
-              kernel_session_id: str | None = None) -> str:
-        payload = {"t": tenant_id, "u": user_id, "p": plugin_id,
-                   "v": plugin_version, "r": profile_version,
-                   "e": int(time.time()) + self.lifetime_seconds}
-        if kernel_session_id:
-            payload["s"] = kernel_session_id
+              kernel_session_id: str | None = None,
+              native_view: str | None = None) -> str:
+        if native_view is not None:
+            if native_view not in NATIVE_VIEWS or not kernel_session_id or not profile_version:
+                raise ValueError("invalid native trajectory ticket")
+            payload = {"t": tenant_id, "u": user_id, "k": "native", "w": native_view,
+                       "s": kernel_session_id, "r": profile_version,
+                       "e": int(time.time()) + self.lifetime_seconds}
+        else:
+            payload = {"t": tenant_id, "u": user_id, "p": plugin_id,
+                       "v": plugin_version, "r": profile_version,
+                       "e": int(time.time()) + self.lifetime_seconds}
+            if kernel_session_id:
+                payload["s"] = kernel_session_id
         encoded = _encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
         signature = _encode(hmac.digest(self._secret, encoded.encode("ascii"), hashlib.sha256))
         return f"{encoded}.{signature}"
@@ -60,6 +72,16 @@ class PluginUiTickets:
             payload = json.loads(_decode(encoded))
             if not isinstance(payload, dict) or int(payload["e"]) <= time.time():
                 raise ValueError("expired plugin UI ticket")
+            if payload.get("k") == "native":
+                view = payload.get("w")
+                if view not in NATIVE_VIEWS or not isinstance(payload.get("s"), str) or not payload["s"]:
+                    raise ValueError("invalid native trajectory ticket")
+                if not isinstance(payload.get("t"), str) or not payload["t"] or not isinstance(payload.get("u"), str) or not payload["u"]:
+                    raise ValueError("invalid native trajectory ticket")
+                profile_version = payload.get("r")
+                if not isinstance(profile_version, str) or not profile_version:
+                    raise ValueError("invalid native trajectory ticket")
+                return PluginUiTicket(payload["t"], payload["u"], "", "", profile_version, int(payload["e"]), payload["s"], view)
             values = [payload[key] for key in ("t", "u", "p", "v", "r")]
             if not all(isinstance(value, str) and value for value in values):
                 raise ValueError("invalid plugin UI ticket")

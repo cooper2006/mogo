@@ -13,9 +13,13 @@ from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 
 async def proxy_plugin_stream(service, grant, browser: WebSocket) -> None:
     try:
-        await service._authorized_plugin(grant.tenant_id, grant.user_id,
-                                         grant.plugin_id, grant.plugin_version,
-                                         require_surface=False)
+        native_view = getattr(grant, "native_view", None)
+        if native_view is None:
+            await service._authorized_plugin(grant.tenant_id, grant.user_id,
+                                             grant.plugin_id, grant.plugin_version,
+                                             require_surface=False)
+        elif native_view != "trajectory" or not getattr(grant, "kernel_session_id", None):
+            raise HTTPException(status_code=403, detail="plugin_ui_ticket_invalid")
         runtime = await service._coordinator.ensure_runtime(
             tenant_id=grant.tenant_id, profile_version=grant.profile_version,
         )
@@ -24,6 +28,8 @@ async def proxy_plugin_stream(service, grant, browser: WebSocket) -> None:
         return
     base = service._runtime_host_url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
     target = (f"{base}/v1/runtimes/{quote(runtime.runtime_id, safe='')}/"
+              f"native-ui/api/remote.mux" if native_view == "trajectory" else
+              f"{base}/v1/runtimes/{quote(runtime.runtime_id, safe='')}/"
               f"plugin-ui/{quote(grant.plugin_id, safe='')}/api/remote.mux")
     try:
         async with connect(target, additional_headers=service._host_headers(),

@@ -1,7 +1,10 @@
 import { request as httpRequest } from 'node:http'
 
-import { allowedPluginUiRequest, safePluginRoutes } from './plugin-ui-route-policy.mjs'
-import { clientShellSource, injectPluginClientShell, isClientShellRequest } from './plugin-client-boot.mjs'
+import { allowedNativeSurfaceRequest, allowedPluginUiRequest, safePluginRoutes } from './plugin-ui-route-policy.mjs'
+import {
+  clientShellSource, injectNativeClientShell, injectPluginClientShell,
+  isClientShellRequest, isNativeShellRequest, nativeShellSource,
+} from './plugin-client-boot.mjs'
 import { proxyPluginUiSocket, rejectUpgrade } from './plugin-ui-websocket.mjs'
 import { respondPluginSettings } from './plugin-ui-settings.mjs'
 
@@ -60,6 +63,72 @@ export class NativePluginWeb {
       url: `ws://127.0.0.1:${webServer.port}/api/remote.mux`,
       headers: { cookie: this.#cookie },
     }, { endpoints: plugin.remote_endpoints ?? [] })
+  }
+
+  async proxyNativeUpgrade(request, socket, head) {
+    const webServer = this.ctx.get('webServer')
+    const connection = this.ctx.get('connection')
+    if (!webServer?.port || !connection ||
+        new URL(request.url, 'http://native-ui.invalid').pathname !== '/api/remote.mux') {
+      rejectUpgrade(socket)
+      return
+    }
+    this.#cookie ??= await browserCookie(this.ctx, connection, webServer.port)
+    proxyPluginUiSocket(request, socket, head, {
+      url: `ws://127.0.0.1:${webServer.port}/api/remote.mux`,
+      headers: { cookie: this.#cookie },
+    }, { endpoints: ['toolResults/watch'] })
+  }
+
+  async proxyNative(path, request, response) {
+    const webServer = this.ctx.get('webServer')
+    const connection = this.ctx.get('connection')
+    const pathname = new URL(path, 'http://native-ui.invalid').pathname
+    const shellRequest = isNativeShellRequest(pathname, request.method)
+    if (!webServer?.port || !connection ||
+        (!shellRequest && !allowedNativeSurfaceRequest({ method: request.method, path: pathname }))) {
+      response.writeHead(403)
+      response.end()
+      return
+    }
+    if (shellRequest) {
+      response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' })
+      response.end(nativeShellSource)
+      return
+    }
+    this.#cookie ??= await browserCookie(this.ctx, connection, webServer.port)
+    const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
+      REQUEST_HEADERS.has(name) || (name.startsWith('x-') && !name.startsWith('x-forwarded-') && name !== 'x-real-ip')))
+    headers.cookie = this.#cookie
+    await new Promise((resolve, reject) => {
+      const upstream = requestLocal(webServer.port, path, headers, request.method)
+      upstream.on('response', result => {
+        const responseHeaders = Object.fromEntries(Object.entries(result.headers).filter(([name]) => RESPONSE_HEADERS.has(name)))
+        if (pathname === '/' && result.statusCode === 200 && request.method === 'GET') {
+          const chunks = []
+          result.on('data', chunk => chunks.push(chunk))
+          result.once('end', () => {
+            try {
+              const body = Buffer.from(injectNativeClientShell(Buffer.concat(chunks).toString('utf8')))
+              delete responseHeaders['content-length']
+              delete responseHeaders.etag
+              response.writeHead(200, responseHeaders)
+              response.end(body)
+              resolve()
+            } catch (error) { reject(error) }
+          })
+          result.once('error', reject)
+          return
+        }
+        response.writeHead(result.statusCode ?? 502, responseHeaders)
+        result.pipe(response)
+        result.once('end', resolve)
+        result.once('error', reject)
+      })
+      upstream.once('error', reject)
+      request.once('aborted', () => upstream.destroy())
+      request.pipe(upstream)
+    })
   }
 
   async proxy(pluginId, path, request, response) {

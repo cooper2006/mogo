@@ -118,7 +118,9 @@ export class OfficialDshHostComposition {
     // client-modules / connection 三行只能提供插件声明所需服务，`/` 仍是 404，
     // NativePluginWeb 的 browserCookie 握手必然失败。web-app 的补丁清单
     // （含 presets/ 子补丁）作为 overlay 层追加在官方 base 之后。
-    const browserSurface = (this.plugins?.length ?? 0) > 0
+    // 原生轨迹内嵌面需要完整官方 Web 客户端（layout / workspace / conversation /
+    // trajectory 及对应 host 服务），即使没有任何插件也必须装配浏览器平面。
+    const browserSurface = true
     const askaiOverlay = await buildAskaiHostOverlay({
       storageRoot: this.storageRoot,
       durableStorageRoot: this.durableStorageRoot,

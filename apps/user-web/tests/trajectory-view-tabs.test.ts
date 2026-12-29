@@ -55,36 +55,28 @@ test('runtime store owns the per-pane view tab', () => {
   assert.match(runtime, /activeView: 'chat',/, 'a new pane must default to the conversation tab')
 })
 
-// ---- contract: App mounts the switcher and keeps ChatWindow mounted ----
-// 2026-12-09 incremental: the conversation stays mounted while the trajectory
-// is a sidecar beside it (was: mutually exclusive full-screen views). The
-// `activeView` contract itself is unchanged — 'trajectory' now means "sidecar
-// expanded" instead of "conversation replaced".
-test('App mounts the tab switcher and a sidecar trajectory', () => {
+// ---- contract: App mounts the switcher and the native DSH trajectory ----
+// 2026-12-29: the trajectory tab replaces the conversation in the main content
+// area with the native DSH trajectory iframe (DshTrajectoryView). ChatWindow
+// stays mounted (plain wrapper v-show) so the conversation keeps its state.
+test('App mounts the tab switcher and the native trajectory view', () => {
   assert.match(app, /<ChatViewTabs/, 'the tab switcher must be mounted per pane')
   assert.match(app, /chatRuntime\.setPaneView\(pane\.key, view\)/, 'the switcher must drive pane state')
-  assert.match(app, /<SessionTrajectoryView/, 'the trajectory view must be mounted')
-  assert.match(app, /v-show="pane\.activeView === 'trajectory'"/, 'the sidecar toggles by pane state')
-  assert.doesNotMatch(app, /v-if="pane\.activeView/, 'views must toggle with v-show, never v-if (FR-007)')
-  assert.match(app, /mg-trajectory-sidecar/, 'the sidecar must carry the token-based semantic class')
-  assert.match(app, /lg:w-\[320px\]/, 'the sidecar must be side-by-side at desktop width')
-  assert.match(app, /lg:w-\[calc\(100%-320px\)\]/, 'the conversation must yield width to the sidecar')
+  assert.match(app, /<DshTrajectoryView/, 'the native trajectory view must be mounted')
+  assert.match(app, /:conversation-id="pane\.sessionId(\s*\?\?\s*'')?"/, 'the native view launches for the current conversation')
+  assert.doesNotMatch(app, /<SessionTrajectoryView/, 'App must no longer mount the legacy Vue trajectory directly')
+  assert.doesNotMatch(app, /mg-trajectory-sidecar/, 'the legacy 320px sidecar must be gone from App')
+  assert.doesNotMatch(app, /lg:w-\[320px\]/, 'the sidecar layout must be gone')
+  assert.doesNotMatch(app, /lg:w-\[calc\(100%-320px\)\]/, 'the conversation must no longer yield width to a sidecar')
 
   // Regression guard (found by the 2026-10-15 visual check): `v-show` placed on
   // an async component (defineAsyncComponent) is silently dropped once the
-  // component resolves, because the async placeholder vnode gets replaced and the
-  // directive lives on the outer vnode. The trajectory must therefore be wrapped
-  // in a plain div carrying the v-show. ChatWindow is now always mounted, so it
-  // must carry no v-show at all.
+  // component resolves. ChatWindow is still always mounted (hidden via a plain
+  // wrapper div on the trajectory tab), so keep that structure.
   const chatWindowBlock = app.slice(app.indexOf('<ChatWindow'), app.indexOf('/>', app.indexOf('<ChatWindow')) + 2)
-  const trajectoryBlock = app.slice(
-    app.indexOf('<SessionTrajectoryView'),
-    app.indexOf('/>', app.indexOf('<SessionTrajectoryView')) + 2,
-  )
   assert.doesNotMatch(chatWindowBlock, /v-show=/, 'the always-mounted ChatWindow must not carry v-show')
-  assert.doesNotMatch(trajectoryBlock, /v-show=/, 'v-show must not sit on the async trajectory component')
-  const sidecarBlock = app.slice(app.indexOf('<div\n              v-show="pane.activeView'), app.indexOf('<SessionTrajectoryView'))
-  assert.match(sidecarBlock, /v-show="pane\.activeView === 'trajectory'"/, 'a plain wrapper div must carry the v-show')
+  assert.match(app, /v-show="pane\.activeView !== 'trajectory'"/, 'a plain wrapper div hides the conversation on the trajectory tab')
+  assert.match(app, /v-if="pane\.activeView === 'trajectory'"/, 'the native trajectory iframe is mounted lazily on the trajectory tab')
 })
 
 // ---- contract: the trajectory view reuses the shared store, read-only ----
