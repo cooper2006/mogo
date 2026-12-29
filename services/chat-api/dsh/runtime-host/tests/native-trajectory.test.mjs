@@ -134,7 +134,9 @@ test('native adapter applies theme and locale without writing host settings', as
 })
 
 async function startBridge() {
+  const requests = []
   const native = createServer((request, response) => {
+    requests.push({ url: request.url, method: request.method })
     if (request.url === '/?token=internal') {
       response.writeHead(303, { location: './', 'set-cookie': 'dsh_session=internal-cookie; path=/' })
       response.end()
@@ -169,11 +171,11 @@ async function startBridge() {
     })
   })
   await new Promise(resolve => outer.listen(0, '127.0.0.1', resolve))
-  return { native, outer, bridge }
+  return { native, outer, bridge, requests }
 }
 
 test('native surface serves the adapter, injects the shell and keeps cookies internal', async () => {
-  const { native, outer } = await startBridge()
+  const { native, outer, requests } = await startBridge()
   try {
     const base = `http://127.0.0.1:${outer.address().port}`
     const shell = await fetch(`${base}/movo-native-trajectory.js`)
@@ -197,6 +199,29 @@ test('native surface serves the adapter, injects the shell and keeps cookies int
     assert.equal(write.status, 403)
     assert.equal((await fetch(`${base}/api/pluginManager/installBundle`, { method: 'POST' })).status, 403)
     assert.equal((await fetch(`${base}/other`)).status, 403)
+
+    const beforeIgnored = requests.length
+    for (const endpoint of [
+      'dynamicCordisRunner/syncInspectManifest',
+      'deviceHub/reportBrowserDetails',
+      'deviceHub/reportRecognition',
+    ]) {
+      const rpcId = `rpc-${endpoint.replace('/', '-')}`
+      const ignored = await fetch(`${base}/api/${endpoint}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', rpcId, method: endpoint, payload: {} }),
+      })
+      assert.equal(ignored.status, 200)
+      assert.deepEqual(await ignored.json(), {
+        type: 'server-response',
+        rpcId,
+        result: { ok: true, value: null },
+      })
+    }
+    assert.equal(requests.length, beforeIgnored, 'ignored side-channel RPCs are not forwarded to DSH')
+    const invalidIgnored = await fetch(`${base}/api/deviceHub/reportBrowserDetails`, { method: 'POST', body: '{}' })
+    assert.equal(invalidIgnored.status, 400)
   } finally {
     await new Promise(resolve => outer.close(resolve))
     await new Promise(resolve => native.close(resolve))

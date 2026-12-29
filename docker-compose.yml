@@ -836,6 +836,11 @@ services:
       PANWEIDB_DB: ${PANWEIDB_DB:-mogo_dev}
       PANWEIDB_SCHEMA: ${PANWEIDB_SCHEMA:-public}
       ALLOWED_ORIGINS: http://localhost:${MOGO_PORT:-3000}
+      # DSH 原生轨迹 iframe（plugin-ui）必须使用与主站不同的 browser origin。
+      # HTTP 下未配置 PUBLIC_ORIGIN 时由 chat-api 按请求主机 + 端口推导；
+      # HTTPS 下必须显式设置 MOGO_PLUGIN_UI_PUBLIC_ORIGIN=https://<host>:<port>。
+      MOGO_PLUGIN_UI_PORT: ${MOGO_PLUGIN_UI_PORT:-3100}
+      MOGO_PLUGIN_UI_PUBLIC_ORIGIN: ${MOGO_PLUGIN_UI_PUBLIC_ORIGIN:-}
       STORAGE_BACKEND: local
       LOCAL_STORAGE_PATH: /app/storage
       FILE_PUBLIC_PATH_PREFIX: /askai-api/api/files
@@ -1420,6 +1425,9 @@ services:
       # （见 deploy/docker/nginx-https.conf），生产端口固定为 443。
       # 未切换 TLS 配置时 443 只是空闲监听，不影响 HTTP 访问。
       - "${MOGO_HTTPS_PORT:-443}:443"
+      # DSH 原生轨迹的 plugin-ui 独立 origin（见 chat-api plugin_ui/public_origin.py）；
+      # 由同一 nginx 的 3100 监听器反代到 chat-api 的 /plugin-ui/。
+      - "${MOGO_PLUGIN_UI_PORT:-3100}:3100"
     volumes:
       # 022 FR-17 / T037：网关默认启用 TLS（gateway 容器 read_only，无法运行时
       # 生成配置，必须在挂载层切换）。TLS 三步：

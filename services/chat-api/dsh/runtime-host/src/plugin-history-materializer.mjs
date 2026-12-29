@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { cp, lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { cp, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -157,6 +157,116 @@ async function locateSession(root, sessionId) {
   return candidates.find(candidate => candidate.canonical) ?? candidates[0]
 }
 
+async function readJournal(directory, logName) {
+  const file = join(directory, logName)
+  const text = await readFile(file, 'utf8')
+  const lines = text.split('\n')
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
+  if (lines.length === 0) return undefined
+  return { file, headerLine: lines[0], body: lines.slice(1) }
+}
+
+function eventSequence(line) {
+  try {
+    const parsed = JSON.parse(line)
+    return typeof parsed?.seq === 'number' ? parsed.seq : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function tailIsContinuation(body, extension) {
+  if (extension.length === 0) return false
+  let lastSequence
+  for (const line of body) {
+    const seq = eventSequence(line)
+    if (seq !== undefined) lastSequence = seq
+  }
+  for (const line of extension) {
+    const seq = eventSequence(line)
+    if (seq === undefined) return false
+    if (lastSequence !== undefined && seq <= lastSequence) return false
+    lastSequence = seq
+  }
+  return true
+}
+
+async function mergeJournalTail(canonical, other) {
+  if (other.body.length <= canonical.body.length) return false
+  for (let index = 0; index < canonical.body.length; index++) {
+    if (canonical.body[index] !== other.body[index]) return false
+  }
+  const extension = other.body.slice(canonical.body.length)
+  if (!tailIsContinuation(canonical.body, extension)) return false
+  const temporary = `${canonical.file}.merge-${randomUUID()}`
+  try {
+    await writeFile(temporary, `${canonical.headerLine}\n${[...canonical.body, ...extension].join('\n')}\n`, { mode: 0o600 })
+    await rename(temporary, canonical.file)
+  } catch (error) {
+    await rm(temporary, { force: true })
+    throw error
+  }
+  return true
+}
+
+async function deduplicateProfileRoot(root, storageRoot) {
+  let projectEntries
+  try {
+    projectEntries = await readdir(root, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT') return 0
+    throw error
+  }
+  const bySession = new Map()
+  for (const projectEntry of projectEntries) {
+    if (!projectEntry.isDirectory() || (projectEntry.name !== '_no-cwd' && !projectEntry.name.startsWith('--'))) continue
+    const projectDir = join(root, projectEntry.name)
+    let sessionEntries
+    try {
+      sessionEntries = await readdir(projectDir, { withFileTypes: true })
+    } catch (error) {
+      if (error.code === 'ENOENT') continue
+      throw error
+    }
+    for (const sessionEntry of sessionEntries) {
+      if (!sessionEntry.isDirectory() || !SESSION.test(sessionEntry.name)) continue
+      const candidates = bySession.get(sessionEntry.name) ?? []
+      candidates.push({ project: projectEntry.name, directory: join(projectDir, sessionEntry.name) })
+      bySession.set(sessionEntry.name, candidates)
+    }
+  }
+  let quarantined = 0
+  for (const [sessionId, candidates] of bySession) {
+    if (candidates.length < 2) continue
+    const enriched = await Promise.all(candidates.map(async candidate => ({
+      ...candidate, log: await inspectSessionLog(candidate.directory),
+    })))
+    const canonicalCandidates = enriched.filter(candidate => {
+      const expected = candidate.log?.cwd === undefined ? '_no-cwd' : projectKey(candidate.log.cwd)
+      return candidate.project === expected
+    })
+    const keep = canonicalCandidates[0] ?? enriched[0]
+    if (keep.log?.headerCwd === undefined && keep.log?.derivedCwd !== undefined) {
+      await rewriteSessionHeader(join(keep.directory, keep.log.logName), keep.log.derivedCwd)
+      keep.log = { ...keep.log, headerCwd: keep.log.derivedCwd }
+    }
+    for (const candidate of enriched) {
+      if (candidate === keep) continue
+      if (keep.log?.logName && candidate.log?.logName) {
+        const keepJournal = await readJournal(keep.directory, keep.log.logName)
+        const otherJournal = await readJournal(candidate.directory, candidate.log.logName)
+        if (keepJournal && otherJournal) await mergeJournalTail(keepJournal, otherJournal)
+      }
+      const quarantineRoot = join(storageRoot, '.duplicate-sessions', basename(root), candidate.project)
+      await mkdir(quarantineRoot, { recursive: true })
+      const target = join(quarantineRoot, `${sessionId}-${Date.now()}-${randomUUID().slice(0, 8)}`)
+      await rename(candidate.directory, target)
+      quarantined++
+    }
+  }
+  return quarantined
+}
+
 async function rewriteSessionHeader(file, cwd) {
   const temporary = `${file}.header-${randomUUID()}`
   let pending = ''
@@ -240,7 +350,8 @@ export class PluginHistoryMaterializer {
         if (error.code === 'ENOENT') return undefined
         throw error
       })
-      const sameJournal = existing?.isDirectory() && await sessionJournalState(source, { ignoreHeaderCwd: needsHeaderRewrite }) ===
+      const sameJournal = existing?.isDirectory() && !(source === destination && needsHeaderRewrite) &&
+        await sessionJournalState(source, { ignoreHeaderCwd: needsHeaderRewrite }) ===
         await sessionJournalState(destination, { ignoreHeaderCwd: needsHeaderRewrite })
       if (sameJournal) {
         availableSessionIds.push(sessionId)
@@ -271,6 +382,7 @@ export class PluginHistoryMaterializer {
         await rm(staging, { recursive: true, force: true })
       }
     }
+    await deduplicateProfileRoot(destinationRoot, this.storageRoot)
     return { copied, refreshed, unavailable, availableSessionIds }
   }
 }
