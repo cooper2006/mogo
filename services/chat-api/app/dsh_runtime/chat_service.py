@@ -151,6 +151,7 @@ class DshChatService:
         documents: list[dict[str, Any]],
         knowledge_qa_enabled: bool = False,
         knowledge_base_ids: list[str] | None = None,
+        knowledge_document_ids: list[str] | None = None,
         trusted_turn_context: dict[str, Any] | None = None,
         language_name: str | None = None,
         selected_writing_skill_id: str | None = None,
@@ -172,6 +173,7 @@ class DshChatService:
         turn_context = {
             "knowledge_qa_enabled": bool(knowledge_qa_enabled),
             "knowledge_base_ids": list(dict.fromkeys(str(item) for item in list(knowledge_base_ids or []) if str(item))),
+            "knowledge_document_ids": list(dict.fromkeys(str(item) for item in list(knowledge_document_ids or []) if str(item))),
             "images": self._safe_attachments(images),
             "documents": self._safe_attachments(documents),
             # Server-only original request used to exclude the active user row

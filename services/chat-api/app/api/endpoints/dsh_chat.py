@@ -121,6 +121,7 @@ class ChatRequest(BaseModel):
         description="Strict internal-knowledge-only mode. False keeps DSH automatic retrieval enabled.",
     )
     knowledge_base_ids: list[str] | None = Field(default=None, alias="knowledgeBaseIds")
+    knowledge_document_ids: list[str] | None = Field(default=None, alias="knowledgeDocumentIds")
     selected_plugin_ids: list[str] | None = Field(default=None, alias="selectedPluginIds")
     ontology: OntologySelection | None = None
     memory_scope: str | None = Field(default=None, alias="memoryScope")
@@ -374,11 +375,14 @@ async def _start_chat_completions(
             if overrides["agent_id"]:
                 output_spec.setdefault("agent_id", str(overrides["agent_id"]))
     baseline_knowledge = knowledge_defaults(capability_defaults)
-    if not employee_kb_ids and not request.knowledge_base_ids and baseline_knowledge["base_ids"]:
+    if not employee_kb_ids and request.knowledge_base_ids is None and baseline_knowledge["base_ids"]:
         # 066 FR-012：本轮与员工都没指定知识库时，用"我的默认知识库范围"。
         employee_kb_ids = [str(x) for x in baseline_knowledge["base_ids"] if str(x)]
     effective_kb_ids = list(dict.fromkeys(
         [str(x) for x in (request.knowledge_base_ids or []) if str(x)] + employee_kb_ids
+    ))
+    knowledge_document_ids = list(dict.fromkeys(
+        [str(x) for x in (request.knowledge_document_ids or []) if str(x)]
     ))
     effective_model_id = employee_model_id or str(request.model_id or output_spec.get("model_id") or "").strip() or None
     if effective_model_id is None:
@@ -420,6 +424,7 @@ async def _start_chat_completions(
             documents=[item.model_dump(mode="json") for item in list(latest.documents or [])],
             knowledge_qa_enabled=knowledge_qa_enabled,
             knowledge_base_ids=effective_kb_ids,
+            knowledge_document_ids=knowledge_document_ids,
             trusted_turn_context=trusted_turn_context,
             claim_token=claim_token,
             user_message_id=user_message_id,

@@ -29,7 +29,7 @@ import {
 } from '../api/capabilityPreferences'
 import { listDshPlugins } from '../api/dshPlugins'
 import { fetchMyOntologyGrants } from '../api/ontologyGrants'
-import { fetchPersonalKnowledge } from '../api/personalKnowledge'
+import { fetchOrganizationKnowledge, fetchPersonalKnowledge } from '../api/personalKnowledge'
 import { fetchSelectableSkills } from '../api/skills'
 import { getLocale } from './i18n'
 
@@ -84,6 +84,7 @@ export interface ComposerCapabilityPayload {
   ontology?: { scope: ComposerOntologyScope; ids: string[] }
   memoryScope?: string
   knowledgeBaseIds?: string[]
+  knowledgeDocumentIds?: string[]
   knowledgeQaEnabled: boolean
   selectedSkillId?: string
 }
@@ -97,6 +98,7 @@ export interface ComposerCapabilityContext {
 const PANEL_NAMES: ComposerCapabilityPanelName[] = ['plugins', 'knowledge', 'skill', 'ontology', 'memory']
 const MEMORY_SCOPES: Array<'personal' | 'project' | 'department'> = ['personal', 'project', 'department']
 const LIMITS = { knowledgePageSize: 50, skillLimit: 50 }
+const ORGANIZATION_DOC_PREFIX = 'organization:'
 
 const text = (zh: string, en: string) => (getLocale() === 'zh' ? zh : en)
 
@@ -223,19 +225,28 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
   }
 
   async function loadKnowledgeBases(isCurrent: () => boolean): Promise<void> {
-    try {
-      const page = await fetchPersonalKnowledge('mine', 'all', '', 1, LIMITS.knowledgePageSize)
-      if (!isCurrent()) return
-      options.knowledgeBases = (page.items || []).map<CapabilityOption>((item) => ({
+    const [personalResult, organizationResult] = await Promise.allSettled([
+      fetchPersonalKnowledge('mine', 'all', '', 1, LIMITS.knowledgePageSize),
+      fetchOrganizationKnowledge('', 1, LIMITS.knowledgePageSize),
+    ])
+    if (!isCurrent()) return
+    const next: CapabilityOption[] = []
+    if (personalResult.status === 'fulfilled') {
+      next.push(...(personalResult.value.items || []).map<CapabilityOption>((item) => ({
         label: item.name || item.id,
         value: item.id,
-      }))
-      degraded.knowledge = false
-    } catch {
-      if (!isCurrent()) return
-      options.knowledgeBases = []
-      degraded.knowledge = true
+        hint: text('我的', 'Mine'),
+      })))
     }
+    if (organizationResult.status === 'fulfilled') {
+      next.push(...(organizationResult.value.items || []).map<CapabilityOption>((item) => ({
+        label: item.name || item.id,
+        value: `${ORGANIZATION_DOC_PREFIX}${item.id}`,
+        hint: text('组织', 'Organization'),
+      })))
+    }
+    options.knowledgeBases = next
+    degraded.knowledge = personalResult.status === 'rejected' && organizationResult.status === 'rejected'
   }
 
   async function loadSkills(ctx: ComposerCapabilityContext, isCurrent: () => boolean): Promise<void> {
@@ -406,8 +417,16 @@ export function useComposerCapabilities(initialContext: ComposerCapabilityContex
     if (selection.pluginIds.length > 0 && !sameList(selection.pluginIds, baseline.pluginIds)) {
       payload.selectedPluginIds = [...selection.pluginIds]
     }
-    if (selection.knowledgeBaseIds.length > 0 && !sameList(selection.knowledgeBaseIds, baseline.knowledgeBaseIds)) {
-      payload.knowledgeBaseIds = [...selection.knowledgeBaseIds]
+    const selectedBaseIds = selection.knowledgeBaseIds.filter((id) => !id.startsWith(ORGANIZATION_DOC_PREFIX))
+    const selectedDocumentIds = selection.knowledgeBaseIds
+      .filter((id) => id.startsWith(ORGANIZATION_DOC_PREFIX))
+      .map((id) => id.slice(ORGANIZATION_DOC_PREFIX.length))
+      .filter(Boolean)
+    if (selectedDocumentIds.length > 0 || !sameList(selectedBaseIds, baseline.knowledgeBaseIds)) {
+      payload.knowledgeBaseIds = [...selectedBaseIds]
+    }
+    if (selectedDocumentIds.length > 0) {
+      payload.knowledgeDocumentIds = selectedDocumentIds
     }
     if (selection.skillId && selection.skillId !== baseline.skillId) {
       payload.selectedSkillId = selection.skillId

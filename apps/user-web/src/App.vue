@@ -2483,6 +2483,7 @@ async function handlePaneSend(
     ontology?: { scope: 'all' | 'selected'; ids: string[] }
     memoryScope?: string
     knowledgeBaseIds?: string[]
+    knowledgeDocumentIds?: string[]
     selectedSkillId?: string
     modelId?: string
     employeeId?: string

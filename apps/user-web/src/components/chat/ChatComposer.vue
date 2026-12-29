@@ -40,7 +40,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[] }): void
+  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[]; knowledgeDocumentIds?: string[] }): void
   (e: 'stop'): void
   (e: 'select-model', modelId: string): void
   (e: 'image-preview', payload: { src: string; alt: string }): void
@@ -650,6 +650,7 @@ async function sendMessage() {
     ontology: capabilityPayload.ontology,
     memoryScope: capabilityPayload.memoryScope,
     knowledgeBaseIds: capabilityPayload.knowledgeBaseIds,
+    knowledgeDocumentIds: capabilityPayload.knowledgeDocumentIds,
   })
   restoreCapabilityBaseline()
   selectedEmployeeId.value = null

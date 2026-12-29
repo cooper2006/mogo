@@ -41,6 +41,7 @@ class KnowledgeQAAgent:
             tenant_id=request.tenant_id,
             user_id=request.user_id,
             knowledge_base_ids=request.knowledge_base_ids,
+            document_ids=request.knowledge_document_ids or None,
             top_n=request.top_n,
             rerank=None,
         )

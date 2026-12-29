@@ -151,6 +151,7 @@ class InternalKnowledgeQAService:
         tenant_id: str = "",
         session_id: str = "",
         knowledge_ids: Any = None,
+        document_ids: Any = None,
         top_k: int = 8,
         language: str = "zh",
     ) -> Dict[str, Any]:
@@ -177,6 +178,7 @@ class InternalKnowledgeQAService:
             }
 
         requested_ids = _coerce_list(knowledge_ids)
+        requested_document_ids = _coerce_list(document_ids)
 
         request = KnowledgeQARequest(
             query=q,
@@ -184,6 +186,7 @@ class InternalKnowledgeQAService:
             tenant_id=resolve_tenant_id(tenant_id),
             session_id=str(session_id or "").strip(),
             knowledge_base_ids=requested_ids,
+            knowledge_document_ids=requested_document_ids,
             top_n=max(1, min(50, int(top_k or 8))),
         )
         from app.knowledge.agents.knowledge_qa_agent import knowledge_qa_agent
@@ -201,6 +204,7 @@ class InternalKnowledgeQAService:
             "tenant_id": request.tenant_id,
             "session_id": request.session_id,
             "knowledge_ids": list(request.knowledge_base_ids or []),
+            "knowledge_document_ids": list(request.knowledge_document_ids or []),
             "answer": result.answer,
             "documentStatus": result.document_status,
             "usedChunks": used_chunks,

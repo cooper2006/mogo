@@ -34,7 +34,7 @@ from app.enterprise_capabilities.evidence import ExecutionEvidenceRepository
 logger = logging.getLogger(__name__)
 
 _KERNEL_TURN_CONTEXT_KEYS = frozenset({
-    "knowledge_qa_enabled", "knowledge_base_ids", "images", "documents", "browser_resume",
+    "knowledge_qa_enabled", "knowledge_base_ids", "knowledge_document_ids", "images", "documents", "browser_resume",
     "selected_writing_skill_id", "selected_skill_id", "approval_ticket_id",
 })
 

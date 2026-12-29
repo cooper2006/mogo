@@ -138,7 +138,7 @@ const emit = defineEmits<{
   (e: 'open-tools'): void
   (e: 'open-knowledge'): void
   (e: 'open-recent-session', sessionId: string): void
-  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[] }): void
+  (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[]; knowledgeDocumentIds?: string[] }): void
   (e: 'stop'): void
   (e: 'clear-intervention'): void
   (e: 'approval-decided'): void

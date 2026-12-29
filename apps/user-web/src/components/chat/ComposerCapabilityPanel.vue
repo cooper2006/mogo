@@ -191,7 +191,7 @@ function onMemoryChange(value: string | number | boolean) {
         </div>
       </NCheckboxGroup>
       <p class="px-2 pb-1 text-[11px] text-slate-400">
-        {{ text('不勾选知识库 = 沿用默认范围；模式关闭 = 本轮不检索知识。', 'No base selected = default scope; mode off = no knowledge retrieval this turn.') }}
+        {{ text('不勾选知识库 = 沿用默认范围；组织文档仅本轮生效；模式关闭 = 本轮不检索知识。', 'No base selected = default scope; organization documents apply to this turn only; mode off = no knowledge retrieval this turn.') }}
       </p>
     </div>
 

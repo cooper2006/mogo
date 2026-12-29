@@ -41,6 +41,7 @@ export interface ChatStreamRequest {
   ontology?: { scope: 'all' | 'selected'; ids: string[] }
   memoryScope?: string
   knowledgeBaseIds?: string[]
+  knowledgeDocumentIds?: string[]
   timezone?: string
 }
 

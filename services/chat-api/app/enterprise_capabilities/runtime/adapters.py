@@ -85,6 +85,7 @@ def _artifact_output_spec(arguments: dict[str, Any], key: str) -> dict[str, Any]
 async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecutionContext) -> dict[str, Any]:
     language = str(context.turn_context.get("language") or "zh")
     selected = [str(item) for item in list(context.turn_context.get("knowledge_base_ids") or []) if str(item)]
+    selected_documents = [str(item) for item in list(context.turn_context.get("knowledge_document_ids") or []) if str(item)]
     query = str(arguments.get("query") or "")
     source = await get_knowledge_source(context.tenant_id)
     if source.get("mode") == "external":
@@ -163,6 +164,7 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
             user_id=context.user_id,
             session_id=context.conversation_id,
             knowledge_ids=selected,
+            document_ids=selected_documents,
             top_k=int(arguments.get("top_n") or 8),
             language=language,
         )

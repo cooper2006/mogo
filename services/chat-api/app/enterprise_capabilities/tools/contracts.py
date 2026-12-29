@@ -12,6 +12,7 @@ def utc_now() -> datetime:
 
 class ToolExecuteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    executionPermit: str = ""
     profileVersion: str
     sessionId: str
     toolName: str

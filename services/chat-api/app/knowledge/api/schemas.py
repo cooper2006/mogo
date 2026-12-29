@@ -11,6 +11,7 @@ class KnowledgeQARequest(BaseModel):
     tenant_id: str = DEFAULT_TENANT_ID
     session_id: str = ""
     knowledge_base_ids: List[str] = Field(default_factory=list)
+    knowledge_document_ids: List[str] = Field(default_factory=list)
     top_n: int = Field(default=8, ge=1, le=50)
 
 

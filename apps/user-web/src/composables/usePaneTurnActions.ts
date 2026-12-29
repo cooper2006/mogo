@@ -14,6 +14,8 @@ export type PaneSendPayload = {
   documents: PendingRuntimeDocument[]
   knowledgeQaEnabled: boolean
   knowledgeReferences?: KnowledgeReference[]
+  knowledgeBaseIds?: string[]
+  knowledgeDocumentIds?: string[]
   selectedSkillId?: string
   modelId?: string
   onRejected?: () => void

@@ -27,6 +27,7 @@ class KnowledgeRetrievalClient:
         tenant_id: str,
         user_id: str = "",
         knowledge_base_ids: List[str] | None = None,
+        document_ids: List[str] | None = None,
         top_n: int = 8,
         rerank: bool | None = None,
     ) -> RetrievalSearchResult:
@@ -34,18 +35,26 @@ class KnowledgeRetrievalClient:
             return RetrievalSearchResult(query=query, items=[], total=0)
         raw_ids = list(knowledge_base_ids or [])
         ids = [str(item).strip() for item in raw_ids if str(item).strip()]
-        if not raw_ids or any(not str(item).strip() for item in raw_ids):
+        doc_ids = [str(item).strip() for item in (document_ids or []) if str(item).strip()]
+        # Explicit blank entries and an empty selection both mean the tenant-wide
+        # default scope. When organization documents are selected without any
+        # knowledge-base id, keep the default query out so retrieval stays scoped.
+        if (raw_ids and any(not str(item).strip() for item in raw_ids)) or (not ids and not doc_ids):
             ids.insert(0, "")
+        searches: list[tuple[str, list[str]]] = [(knowledge_base_id, []) for knowledge_base_id in ids]
+        if doc_ids:
+            searches.append(("", doc_ids))
 
         all_items: list[RetrievalChunkItem] = []
         mode = "vector"
         async with httpx.AsyncClient(timeout=self.timeout) as client:
-            for knowledge_base_id in ids:
+            for knowledge_base_id, scoped_document_ids in searches:
                 payload = RetrievalSearchPayload(
                     query=query,
                     tenantId=tenant_id,
                     userId=user_id,
                     knowledgeBaseId=knowledge_base_id,
+                    filters={"documentIds": scoped_document_ids} if scoped_document_ids else {},
                     topN=top_n,
                     rerank=rerank,
                 )
@@ -67,6 +76,15 @@ class KnowledgeRetrievalClient:
                 mode = result.retrievalMode or mode
                 all_items.extend(result.items)
 
+        deduped: list[RetrievalChunkItem] = []
+        seen: set[tuple[str, str]] = set()
+        for item in all_items:
+            key = (str(item.documentId), str(item.chunkId))
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(item)
+        all_items = deduped
         all_items.sort(
             key=lambda item: float(
                 item.rerankScore if item.rerankScore is not None else

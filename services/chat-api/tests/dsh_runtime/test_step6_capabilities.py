@@ -217,11 +217,12 @@ def test_knowledge_scope_comes_only_from_trusted_turn_context(monkeypatch) -> No
 
     monkeypatch.setattr("app.enterprise_capabilities.runtime.adapters.internal_knowledge_qa_service.answer", fake_answer)
     result = asyncio.run(knowledge_search(
-        {"query": "q", "knowledge_base_ids": ["model-forged"]},
-        _context(knowledge_qa_enabled=True, knowledge_base_ids=["server-selected"]),
+        {"query": "q", "knowledge_base_ids": ["model-forged"], "knowledge_document_ids": ["model-forged-doc"]},
+        _context(knowledge_qa_enabled=True, knowledge_base_ids=["server-selected"], knowledge_document_ids=["server-doc"]),
     ))
     assert result["success"] is True
     assert calls[0]["knowledge_ids"] == ["server-selected"]
+    assert calls[0]["document_ids"] == ["server-doc"]
     assert calls[0]["tenant_id"] == "tenant-a"
     assert calls[0]["user_id"] == "user-a"
 

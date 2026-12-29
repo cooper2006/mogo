@@ -191,6 +191,7 @@ type SendInput = {
   ontology?: { scope: 'all' | 'selected'; ids: string[] }
   memoryScope?: string
   knowledgeBaseIds?: string[]
+  knowledgeDocumentIds?: string[]
   selectedSkillId?: string
   modelId?: string
   /** 会话归属的项目 ID；新建会话时由后端写入 session.project_id。 */
@@ -892,7 +893,8 @@ function buildChatStreamRequest(pane: ChatRuntimePane, input: SendInput) {
     selectedPluginIds: input.selectedPluginIds?.length ? input.selectedPluginIds : undefined,
     ontology: input.ontology,
     memoryScope: input.memoryScope || undefined,
-    knowledgeBaseIds: input.knowledgeBaseIds?.length ? input.knowledgeBaseIds : undefined,
+    knowledgeBaseIds: input.knowledgeBaseIds,
+    knowledgeDocumentIds: input.knowledgeDocumentIds?.length ? input.knowledgeDocumentIds : undefined,
     timezone: input.timezone,
     messages: pane.messages.slice(0, -1).map(toApiChatMessage),
     output_spec: {
