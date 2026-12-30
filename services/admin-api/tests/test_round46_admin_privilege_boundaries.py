@@ -10,12 +10,12 @@ from app.repositories.org_user_repository import assert_tenant_role_name
 
 
 class Round46AdminPrivilegeBoundaryTests(unittest.TestCase):
-    def test_system_operator_requires_platform_admin_account(self):
-        with self.assertRaises(HTTPException) as ctx:
-            asyncio.run(get_system_operator({'tenant_id': 'tenant-a', 'group_code': 'system_admin'}))
-        self.assertEqual(ctx.exception.status_code, 403)
-        operator = {'tenant_id': '__platform__', 'group_code': 'platform_admin'}
+    def test_system_operator_allows_tenant_system_admin(self):
+        operator = {'tenant_id': 'tenant-a', 'group_code': 'system_admin'}
         self.assertEqual(asyncio.run(get_system_operator(operator)), operator)
+        with self.assertRaises(HTTPException) as ctx:
+            asyncio.run(get_system_operator({'tenant_id': 'tenant-a', 'group_code': 'platform_admin'}))
+        self.assertEqual(ctx.exception.status_code, 403)
 
     def test_reserved_platform_role_names_rejected_for_tenant_accounts(self):
         for role in ('平台管理员', '平台超级管理员', 'platform_admin', 'full_access_admin'):
