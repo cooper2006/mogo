@@ -61,8 +61,8 @@
               </template>
               {{ t('刷新') }}
             </n-button>
-            <n-button secondary @click="openGroupCreate">{{ t('modelGroup.create') }}</n-button>
-            <n-button type="primary" strong @click="openCreate">
+            <n-button v-if="can('models','create')" secondary @click="openGroupCreate">{{ t('modelGroup.create') }}</n-button>
+            <n-button v-if="can('models','create')" type="primary" strong @click="openCreate">
               <template #icon>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14" />
@@ -75,7 +75,7 @@
       </div>
 
       <div ref="listBodyRef" class="list-body">
-        <n-spin :show="loading">
+        <n-spin class="admin-state-spin" :show="loading">
           <div v-if="filteredInstances.length || filteredGroups.length" class="model-grid">
             <ModelGroupCard
               v-for="group in filteredGroups"
@@ -85,6 +85,7 @@
               :providers="providers"
               @edit="openGroupEdit(group)"
               @add="openGroupEdit(group)"
+              @access="openGroupAccess(group)"
               @edit-model="openGroupModelEdit"
             />
             <button
@@ -92,7 +93,7 @@
               :key="model.id"
               class="model-config-card mg-grid-card"
               type="button"
-              @click="openEdit(model)"
+              @click="can('instances','edit',model.id) && openEdit(model)"
             >
               <div class="card-head">
                 <span class="provider-badge">{{ providerLabel({ code: model.providerCode, name: model.providerName, providerType: model.providerType }) }}</span>
@@ -126,13 +127,19 @@
 
               <div class="card-bottom">
                 <div class="card-actions">
-                  <n-button size="small" tertiary @click.stop="runTest(model)">{{ t('测试') }}</n-button>
-                  <n-button size="small" tertiary type="error" @click.stop="confirmDelete(model)">{{ t('删除') }}</n-button>
+                  <UsageAccessButton
+                    v-if="modelAccessExtension && can('instances','grant',model.id) && isModelUserSelectable(model)"
+                    :title="t('legacy.access')"
+                    @click="openModelAccess(model)"
+                  />
+                  <component v-if="accessLink('instances',model.id)" :is="manageLink('instances',model.id)"/>
+                  <n-button v-if="can('instances','test',model.id)" size="small" tertiary @click.stop="runTest(model)">{{ t('测试') }}</n-button>
+                  <n-button v-if="can('instances','delete',model.id)" size="small" tertiary type="error" @click.stop="confirmDelete(model)">{{ t('删除') }}</n-button>
                 </div>
               </div>
             </button>
 
-            <button class="model-config-card add-model-card mg-grid-card" type="button" @click="openCreate">
+            <button v-if="can('models','create')" class="model-config-card add-model-card mg-grid-card" type="button" @click="openCreate">
               <div class="add-symbol">+</div>
               <div class="add-title">{{ t('新增模型') }}</div>
               <div class="add-copy">{{ t('配置 OpenAI、Azure OpenAI、通义千问、DeepSeek 或自定义兼容接口。') }}</div>
@@ -142,9 +149,9 @@
             </div>
           </div>
 
-          <n-empty v-else :description="t('暂无模型配置')">
+          <n-empty v-else-if="!loading" :description="t('暂无模型配置')">
             <template #extra>
-              <n-button type="primary" @click="openCreate">{{ t('新增第一个模型') }}</n-button>
+              <n-button v-if="can('models','create')" type="primary" @click="openCreate">{{ t('新增第一个模型') }}</n-button>
             </template>
           </n-empty>
         </n-spin>
@@ -219,6 +226,9 @@
               <n-select v-model:value="form.capabilities" multiple :options="capabilityOptions" />
             </n-form-item>
           </n-grid-item>
+          <n-grid-item v-if="form.capabilities.some(c => c.endsWith('_generation'))" :span="2">
+            <MediaFields v-model="form.media" :caps="form.capabilities" :provider="currentProvider?.code"/>
+          </n-grid-item>
           <n-grid-item v-if="hasImageCapability" :span="2">
             <ImageModelRuntimeFields
               v-model:runtimeKind="form.runtimeKind"
@@ -254,13 +264,15 @@
           </div>
         </div>
 
+        <VideoTest v-if="modelTestKind==='video' && can('instances','test',form.id)" :id="form.id" :key="form.id"/>
+        <template v-if="modelTestKind!=='video'">
         <n-input
           v-model:value="testPrompt"
           type="textarea"
           :rows="4"
           :placeholder="t('测试提示词，后续接入 runtime 后用于发起一次轻量调用')"
         />
-        <n-button block type="primary" secondary :loading="testing" :disabled="!form.id" @click="runEditorTest">
+        <n-button v-if="can('instances','test',form.id)" block type="primary" secondary :loading="testing" :disabled="!form.id" @click="runEditorTest">
           {{ t('测试当前配置') }}
         </n-button>
         <div class="test-result" :class="{ success: testResultType === 'success', failed: testResultType === 'failed' }">
@@ -272,12 +284,13 @@
           :src="testImageUrl"
           :alt="t('图片模型测试结果')"
         />
+        </template>
       </aside>
     </div>
 
     <template #footer>
       <n-space justify="space-between" align="center">
-        <n-button v-if="editorMode === 'edit'" tertiary type="error" @click="confirmDeleteFromEditor">{{ t('删除模型') }}</n-button>
+        <n-button v-if="can('instances','delete',form.id) && editorMode === 'edit'" tertiary type="error" @click="confirmDeleteFromEditor">{{ t('删除模型') }}</n-button>
         <span v-else />
         <n-space>
           <n-button @click="editorVisible = false">{{ t('取消') }}</n-button>
@@ -322,9 +335,26 @@
       </n-space>
     </template>
   </n-modal>
+
+  <n-modal
+    v-if="accessTarget"
+    v-model:show="accessVisible"
+    preset="card"
+    :title="t('legacy.access_44b8122', { name: accessTarget.name })"
+    style="width: min(760px, calc(100vw - 32px))"
+  >
+    <ResourceAccessExtensionPanel
+      v-if="accessVisible && accessTarget"
+      :resource-id="accessTarget.id"
+      :extension="accessTarget.extension"
+    />
+  </n-modal>
 </template>
 
 <script setup lang="ts">
+import {manageLink} from '@/access/links'
+import {accessLink} from '@/access/session'
+import { can } from '@/access/session'
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
@@ -335,6 +365,9 @@ import { t } from '@/composables/i18n';
 import { useLazyReveal } from '@/composables/useLazyReveal';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import ImageModelRuntimeFields from '@/components/models/ImageModelRuntimeFields.vue';
+import { type Media } from '@/components/models/media'
+import MediaFields from '@/components/models/MediaFields.vue'
+import VideoTest from '@/components/models/VideoTest.vue'
 import {
   createModelInstance,
   deleteModelInstance,
@@ -359,6 +392,11 @@ import { capabilityLabel } from '@/components/models/capabilityLabels';
 import { providerLabel } from '@/components/models/providerLabels';
 import ModelGroupCard from '@/components/models/ModelGroupCard.vue';
 import ModelGroupEditor from '@/components/models/ModelGroupEditor.vue';
+import { resolveModelTestKind } from '@/components/models/modelTestKind';
+import adminProductUiExtension from '@mogo-admin-product-extension';
+import ResourceAccessExtensionPanel from '@/components/resources/ResourceAccessExtensionPanel.vue';
+import UsageAccessButton from '@/components/resources/UsageAccessButton.vue';
+import type { ResourceAccessUiExtension } from '@/product/contracts';
 
 
 interface ModelForm extends ModelInstancePayload {
@@ -366,6 +404,7 @@ interface ModelForm extends ModelInstancePayload {
   apiKeyMasked: string;
   runtimeKind: ImageRuntimeKind | '';
   imageSettings: ImageModelSettings;
+  media: Media;
 }
 
 const loading = ref(false);
@@ -394,6 +433,26 @@ const modelPickerVisible = ref(false);
 /** 「选择模型」弹窗内勾选的模型 ID（支持多选） */
 const pickedModelIds = ref<string[]>([]);
 const bulkSaving = ref(false);
+const modelAccessExtension = adminProductUiExtension.modelAccess;
+const modelGroupAccessExtension = adminProductUiExtension.modelGroupAccess;
+const accessVisible = ref(false);
+const accessTarget = ref<{ id: string; name: string; extension: ResourceAccessUiExtension } | null>(null);
+
+function isModelUserSelectable(model: ModelInstanceItem) {
+  return model.capabilities.some((item) => ['chat', 'text', 'image_generation', 'video_generation'].includes(item));
+}
+
+function openModelAccess(model: ModelInstanceItem) {
+  if (!modelAccessExtension) return;
+  accessTarget.value = { id: model.id, name: model.displayName || model.modelName, extension: modelAccessExtension };
+  accessVisible.value = true;
+}
+
+function openGroupAccess(group: ModelGroupItem) {
+  if (!modelGroupAccessExtension) return;
+  accessTarget.value = { id: group.id, name: group.name, extension: modelGroupAccessExtension };
+  accessVisible.value = true;
+}
 
 const filters = ref({
   keyword: '',
@@ -413,6 +472,7 @@ const defaultForm = (): ModelForm => ({
   apiKeyMasked: '',
   capabilities: ['chat'],
   runtimeKind: '',
+  media: {},
   imageSettings: {},
   status: 'active',
   isDefault: false,
@@ -433,6 +493,7 @@ const capabilityOptions = computed(() => [
   { label: capabilityLabel('vision'), value: 'vision' },
   { label: capabilityLabel('embedding'), value: 'embedding' },
   { label: capabilityLabel('rerank'), value: 'rerank' },
+  { label: capabilityLabel('video_generation'), value: 'video_generation' },
   { label: capabilityLabel('image_generation'), value: 'image_generation' },
 ]);
 
@@ -449,6 +510,7 @@ const providerMap = computed(() => new Map(providers.value.map((item) => [item.i
 const currentProvider = computed(() => providerMap.value.get(form.value.providerId));
 const isAzureProvider = computed(() => currentProvider.value?.providerType === 'azure_openai');
 const hasImageCapability = computed(() => form.value.capabilities.includes('image_generation'));
+const modelTestKind = computed(() => resolveModelTestKind(form.value.capabilities));
 const editorTitle = computed(() => (editorMode.value === 'create' ? t('新增模型配置') : t('模型配置详情')));
 const apiKeyPlaceholder = computed(() =>
   editorMode.value === 'create' ? t('请输入 API Key') : t('留空则保留当前 Key'),
@@ -456,6 +518,7 @@ const apiKeyPlaceholder = computed(() =>
 const providerType = computed(() => currentProvider.value?.providerType || '');
 const modelFieldLabel = computed(() => (isAzureProvider.value ? t('Deployment 名称') : t('模型 ID')));
 const modelFieldPlaceholder = computed(() => {
+  if (form.value.capabilities.includes('video_generation')) return t('media.model');
   if (hasImageCapability.value) {
     return providerType.value === 'azure_openai'
       ? t('如: gpt-image-2-prod（Azure 部署名）')
@@ -523,7 +586,7 @@ const filteredInstances = computed(() => {
     return hitKeyword && hitProvider && hitStatus;
   });
 });
-const filteredStandaloneInstances = computed(() => filteredInstances.value.filter((item) => !item.groupId));
+const filteredStandaloneInstances = computed(() => filteredInstances.value.filter((item) => !item.groupId || !groups.value.some(group => group.id === item.groupId)));
 /** 模型分组数量一般很少，整组展示；独立模型卡片走滚动延迟加载。 */
 const listBodyRef = ref<HTMLElement | null>(null);
 const { visible: visibleStandalone, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredStandaloneInstances, { root: listBodyRef });
@@ -754,6 +817,7 @@ function openEdit(row: ModelInstanceItem) {
     apiKeyMasked: row.apiKeyMasked,
     capabilities: [...row.capabilities],
     runtimeKind: row.runtimeKind || recommendedImageRuntime(providerMap.value.get(row.providerId)),
+    media: JSON.parse(JSON.stringify(row.media || {})),
     imageSettings: { ...(row.imageSettings || {}) },
     status: row.status,
     isDefault: false,
@@ -800,6 +864,7 @@ function buildModelPayload(): ModelInstancePayload {
     capabilities: form.value.capabilities.length ? form.value.capabilities : ['chat'],
     runtimeKind: hasImageCapability.value ? form.value.runtimeKind || recommendedImageRuntime(currentProvider.value) : '',
     imageSettings: hasImageCapability.value ? { ...form.value.imageSettings } : {},
+    media: form.value.media,
     maxContextTokens: 0,
     status: form.value.status,
     isDefault: false,
@@ -849,6 +914,7 @@ function showFirstModelTrafficAllocationPrompt() {
 
 async function runTest(row: ModelInstanceItem) {
   openEdit(row);
+  if (row.capabilities.includes("video_generation")) return;
   window.setTimeout(() => {
     void runEditorTest();
   }, 100);
@@ -945,7 +1011,7 @@ async function reload() {
       fetchModelProviders(),
       fetchModelInstances(),
       fetchModelGroups(),
-      fetchTrafficAllocationOverview().catch(() => null),
+      can('organizations/traffic') ? fetchTrafficAllocationOverview().catch(() => null) : null,
     ]);
     providers.value = providerRows;
     instances.value = instanceRows;
@@ -1423,6 +1489,16 @@ onMounted(reload);
 .mp-owner {
   color: var(--mg-text-3);
   font-size: 12px;
+}
+
+.icon-only-btn :deep(svg) {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 </style>

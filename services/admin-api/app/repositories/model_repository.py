@@ -167,6 +167,7 @@ async def create_instance(payload: dict[str, Any]) -> str:
     doc = {
         "tenant_id": payload["tenant_id"],
         "provider_id": to_backend_id(payload["provider_id"]),
+        "admin_owner_id": payload.get("admin_owner_id", ""),
         # 模型组共享连接：group_id 必须落库，否则组内成员虽然创建成功，
         # 前端按 instance.groupId 过滤看不到成员，chat-api 的
         # load_model_group(instance) 也找不到组里的 base_url / api_key。
@@ -188,6 +189,8 @@ async def create_instance(payload: dict[str, Any]) -> str:
         "last_error": "",
         "is_default": bool(payload.get("is_default", False)),
         "priority": int(payload.get("priority") or 100),
+        "media": payload.get("media") or {},
+        "pricing": payload.get("pricing"),
         "created_at": now,
         "updated_at": now,
     }
@@ -225,6 +228,8 @@ async def update_instance(instance_id: str, payload: dict[str, Any]) -> bool:
         "max_context_tokens": int(payload.get("max_context_tokens") or 0),
         "status": payload.get("status") or "active",
         "priority": int(payload.get("priority") or 100),
+        "media": payload.get("media") or {},
+        "pricing": payload.get("pricing"),
         "updated_at": utcnow(),
     }
     # Only the dedicated default action may promote a model. An editor may

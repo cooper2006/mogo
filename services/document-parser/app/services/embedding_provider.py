@@ -11,6 +11,7 @@ from typing import Any
 from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
 from app.common.numeric_limits import bounded_int
 from app.core.config import settings
+from app.services.knowledge_usage import record_usage
 from app.services.model_center_runtime import ModelCenterConfigError, resolve_model_instance
 
 
@@ -83,6 +84,8 @@ def embed_texts(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
             batch_size=batch_size,
             timeout=timeout,
             max_batch_chars=max_batch_chars,
+            main_id=str(config.get("_tenantId") or config.get("_mainId") or ""),
+            model_id=str(embedding_config.get("modelInstanceId") or ""),
         )
     if provider != "default_azure":
         raise EmbeddingProviderError(f"不支持的 embedding provider: {provider}")
@@ -91,6 +94,7 @@ def embed_texts(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
         batch_size=batch_size,
         timeout=timeout,
         max_batch_chars=max_batch_chars,
+        main_id=str(config.get("_tenantId") or config.get("_mainId") or ""),
     )
 
 
@@ -124,7 +128,7 @@ def _post_embedding_batches(
     timeout: int,
     max_batch_chars: int,
     build_request: Callable[[list[str]], urllib.request.Request],
-    parse_response: Callable[[dict[str, Any]], list[list[float]]],
+    parse_response: Callable[[dict[str, Any], float], list[list[float]]],
 ) -> list[list[float]]:
     results: list[list[float]] = []
     batch = max(1, min(batch_size, 256))
@@ -132,6 +136,7 @@ def _post_embedding_batches(
     while start < len(texts):
         current = _next_batch(texts, start, batch, max_batch_chars)
         try:
+            started = time.time()
             body = _open_json_with_retry(build_request(current), timeout=timeout)
         except EmbeddingTimeoutError as exc:
             # The endpoint is reachable but needs more time than one request is
@@ -152,13 +157,18 @@ def _post_embedding_batches(
                 raise
             batch = min(batch, reported_limit)
             continue
-        results.extend(parse_response(body))
+        results.extend(parse_response(body, started))
         start += len(current)
     return results
 
 
 def _azure_embed_texts(
-    texts: list[str], *, batch_size: int, timeout: int, max_batch_chars: int | None = None
+    texts: list[str],
+    *,
+    batch_size: int,
+    timeout: int,
+    max_batch_chars: int | None = None,
+    main_id: str = "",
 ) -> list[list[float]]:
     endpoint = settings.azure_embedding_endpoint.rstrip("/")
     deployment = settings.azure_embedding_deployment_name.strip()
@@ -180,7 +190,7 @@ def _azure_embed_texts(
             method="POST",
         )
 
-    def parse_response(body: dict[str, Any]) -> list[list[float]]:
+    def parse_response(body: dict[str, Any], started: float) -> list[list[float]]:
         data = body.get("data")
         if not isinstance(data, list):
             raise EmbeddingProviderError("Azure embedding 返回格式不正确")
@@ -190,6 +200,7 @@ def _azure_embed_texts(
             if not isinstance(embedding, list):
                 raise EmbeddingProviderError("Azure embedding 缺少 embedding 字段")
             vectors.append([float(value) for value in embedding])
+        record_usage(main_id, "knowledge_embedding", "", deployment, started, body)
         return vectors
 
     return _post_embedding_batches(
@@ -209,6 +220,8 @@ def _model_center_embed_texts(
     batch_size: int,
     timeout: int,
     max_batch_chars: int | None = None,
+    main_id: str = "",
+    model_id: str = "",
 ) -> list[list[float]]:
     base_url = runtime["baseUrl"]
     model_name = runtime["modelName"]
@@ -239,7 +252,7 @@ def _model_center_embed_texts(
             method="POST",
         )
 
-    def parse_response(body: dict[str, Any]) -> list[list[float]]:
+    def parse_response(body: dict[str, Any], started: float) -> list[list[float]]:
         data = body.get("data")
         if not isinstance(data, list):
             raise EmbeddingProviderError("模型中心 embedding 返回格式不正确")
@@ -249,6 +262,7 @@ def _model_center_embed_texts(
             if not isinstance(embedding, list):
                 raise EmbeddingProviderError("模型中心 embedding 缺少 embedding 字段")
             vectors.append([float(value) for value in embedding])
+        record_usage(main_id, "knowledge_embedding", model_id, model_name, started, body)
         return vectors
 
     return _post_embedding_batches(

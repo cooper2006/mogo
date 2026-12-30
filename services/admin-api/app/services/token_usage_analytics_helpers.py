@@ -33,6 +33,8 @@ async def load_user_request_texts(rows: list[dict[str, Any]], tenant_id: str) ->
         return {}
 
     db = get_db()
+    # PanWeiDB（pg_compat）不支持 chat_messages 上的 $lookup 聚合，
+    # 这里保留逐条 find 的兼容实现（mogo 适配）；上游的聚合写法会被拒绝。
     assistant_rows = await db.chat_messages.find(
         {"tenant_id": tenant_id, "message_id": {"$in": request_ids}, "message_type": {"$ne": "context_summary"}},
         {"message_id": 1, "session_id": 1, "seq": 1},

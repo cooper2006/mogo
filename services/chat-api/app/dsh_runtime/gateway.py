@@ -42,6 +42,7 @@ class _SessionBinding:
     # restart: after restore() rebuilds _sessions (but before _runtimes may be
     # lazily repopulated), send()/subscribe() can still resolve the stable key.
     isolation_key: str = ""
+    cursor_floor: int = 0
 
 
 @dataclass(frozen=True)
@@ -275,6 +276,7 @@ class DshAgentKernelGateway(AgentKernelContract):
         model_instance_id: str | None,
         preset_id: str = "askai-enterprise",
         workspace_id: str | None = None,
+        cursor_floor: int = 0,
     ) -> None:
         runtime = self._runtime_binding(runtime_id)
         if runtime.profile_version != profile_version or runtime.model_instance_id != model_instance_id:
@@ -287,6 +289,7 @@ class DshAgentKernelGateway(AgentKernelContract):
             preset_id=preset_id,
             workspace_id=workspace_id,
             isolation_key=runtime.isolation_key,
+            cursor_floor=max(0, int(cursor_floor)),
         )
 
     async def describe_session(self, session_id: str) -> SessionHandle:
@@ -327,11 +330,15 @@ class DshAgentKernelGateway(AgentKernelContract):
             json={
                 "sessionId": session_id,
                 "presetId": spec.preset_id,
+                **({"personalConversationKey": conversation_space_key(spec.conversation_id)}
+                   if spec.execution_location == "server" and spec.user_id else {}),
                 **({"workspaceId": spec.workspace_id} if spec.workspace_id else {}),
                 **({
                     "seedRuntimeId": spec.seed_runtime_id,
                     "seedSessionId": spec.seed_session_id,
                 } if spec.seed_runtime_id and spec.seed_session_id else {}),
+                **({"side": True} if spec.side else {}),
+                **({"recoverSide": True} if spec.recover_side else {}),
                 **seed_payload,
             },
         )
@@ -355,6 +362,7 @@ class DshAgentKernelGateway(AgentKernelContract):
             "POST",
             f"/v1/runtimes/{binding.runtime_id}/sessions/{session_id}/resume",
             sticky_key=self._isolation_key(binding.runtime_id),
+            json={"cursorFloor": binding.cursor_floor},
         )
         return self._session_handle(session_id, response)
 
@@ -362,9 +370,14 @@ class DshAgentKernelGateway(AgentKernelContract):
         binding = self._binding(request.session_id)
         await self._refresh_model_credential(binding.runtime_id)
         temporal_context = request.temporal_context or build_temporal_context("UTC")
+        native_compact = (
+            len(request.content) == 1 and request.content[0].type == "text"
+            and str(request.content[0].data.get("text") or "").strip() == "/compact"
+        )
+        operation = "compact" if native_compact else "send"
         response = await self._transport.request(
             "POST",
-            f"/v1/runtimes/{binding.runtime_id}/sessions/{request.session_id}/send",
+            f"/v1/runtimes/{binding.runtime_id}/sessions/{request.session_id}/{operation}",
             sticky_key=self._isolation_key(binding.runtime_id),
             json={
                 "requestId": request.request_id,
@@ -374,9 +387,38 @@ class DshAgentKernelGateway(AgentKernelContract):
                     temporal_context.model_dump(mode="json")
                 ),
                 "turnContext": request.turn_context,
+                **({"steering": request.steering} if request.steering and not native_compact else {}),
             },
         )
         return self._required_text(response, "messageId")
+
+    async def context_usage(self, session_id: str) -> dict[str, Any]:
+        binding = self._binding(session_id)
+        return await self._transport.request(
+            "GET", f"/v1/runtimes/{binding.runtime_id}/sessions/{session_id}/context",
+        )
+
+    async def steering(self, session_id, runtime_id, method, body, steering_id=None):
+        binding = self._binding(session_id)
+        if binding.runtime_id != runtime_id:
+            raise DshProtocolError("Steering runtime changed")
+        path = f"/v1/runtimes/{runtime_id}/sessions/{session_id}/steering"
+        if steering_id:
+            path += "/" + steering_id
+        if method == "GET":
+            return await self._transport.request(method, path, params=body)
+        return await self._transport.request(method, path, json=body)
+
+    async def execute_plugin_command(
+        self, session_id: str, selected_id: str, line: str,
+    ) -> dict[str, Any]:
+        binding = self._binding(session_id)
+        await self._refresh_model_credential(binding.runtime_id)
+        return await self._transport.request(
+            "POST",
+            f"/v1/runtimes/{binding.runtime_id}/sessions/{session_id}/plugin-command",
+            json={"selectedId": selected_id, "line": line},
+        )
 
     async def refresh_session_credentials(self, session_id: str) -> None:
         """Refresh scoped gateway credentials without starting another turn."""
@@ -394,6 +436,9 @@ class DshAgentKernelGateway(AgentKernelContract):
         if response.get("accepted") is not True:
             raise DshProtocolError("DSH Runtime Host did not accept Session cancellation")
         return response
+
+    def is_attached(self, session_id: str) -> bool:
+        return session_id in self._sessions
 
     async def dispose_session(self, session_id: str) -> None:
         binding = self._binding(session_id)
@@ -444,12 +489,15 @@ class DshAgentKernelGateway(AgentKernelContract):
             )
 
     async def events_once(self, session_id: str, after_cursor: int = 0) -> list[KernelEventEnvelope]:
+        from .steering.recovery import snapshot_scope
+        scope = snapshot_scope.get()
+        recovery = scope[1:] if scope and scope[0] == session_id else None
         binding = self._binding(session_id)
         response = await self._transport.request(
             "GET",
             f"/v1/runtimes/{binding.runtime_id}/sessions/{session_id}/events",
             sticky_key=self._isolation_key(binding.runtime_id),
-            params={"after": after_cursor},
+            params={"after": after_cursor, **({"steering_run": recovery[0]} if recovery else {})},
         )
         native_events = response.get("events")
         if not isinstance(native_events, list):
@@ -469,6 +517,9 @@ class DshAgentKernelGateway(AgentKernelContract):
                 continue
             cursor = event.cursor
             mapped.append(event)
+        if recovery and response.get("snapshot") is True:
+            run, tenant, repo = recovery
+            return await repo.unpersisted_turn(mapped, session_id, run, tenant)
         return mapped
 
     async def head_cursor(self, session_id: str) -> int:

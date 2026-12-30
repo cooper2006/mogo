@@ -39,6 +39,11 @@ async def _authorized_file(session_id: str, object_path: str, authorization: str
     resolved = await _resolve_session_user(authorization)
     tenant_id = _identity_tenant(resolved)
     user_id = str(resolved["user"].get("_id") or "")
+    if object_path.lower().endswith(".mp4") and await get_db().video_tasks.find_one(
+        {"tenant_id": tenant_id, "user_id": user_id, "session": session_id,
+         "object_path": object_path, "status": "completed", "admin": {"$exists": False}}, {"_id": 1}
+    ):
+        return {"filename": Path(object_path).name}, tenant_id
     document = await require_session_file(session_id, object_path, tenant_id, user_id)
     return document, tenant_id
 
@@ -63,6 +68,8 @@ async def prepare_draft_preview(payload: DraftPreviewRequest, authorization: str
     )
     if result["status"] == "ready":
         result["url"] = f"/askai-api/api/chat/file-previews/drafts/content?object_path={quote(payload.object_path, safe='')}"
+        if result["kind"] == "video":
+            result["url"] = AliyunOSSUploader().sign_url(payload.object_path)
         if result["kind"] == "html":
             result["render_url"] = AliyunOSSUploader().sign_url(payload.object_path)
     result["filename"] = filename
@@ -85,6 +92,8 @@ async def prepare_preview(payload: PreviewRequest, authorization: str | None = H
     )
     if result["status"] == "ready":
         result["url"] = f"/askai-api/api/chat/file-previews/{payload.session_id}/content?object_path={quote(payload.object_path, safe='')}"
+        if result["kind"] == "video":
+            result["url"] = AliyunOSSUploader().sign_url(payload.object_path)
         if result["kind"] == "html":
             result["render_url"] = AliyunOSSUploader().sign_url(payload.object_path)
     result["filename"] = filename
@@ -111,6 +120,8 @@ async def _serve_content(document: dict, tenant_id: str, object_path: str, reque
     if kind in {"text", "code"}:
         suffix = Path(filename).suffix.lower()
         return _text_content(object_path, suffix if suffix in TEXT_SUFFIXES | CODE_SUFFIXES else Path(object_path).suffix.lower())
+    if kind == "svg":
+        return _text_content(object_path, ".svg")
     if kind == "html":
         return _text_content(object_path, ".html")
     if kind == "office":
@@ -167,7 +178,7 @@ _TEXT_PREVIEW_MAX_BYTES = 5 * 1024 * 1024
 
 
 def _text_content(object_path: str, suffix: str):
-    if suffix not in TEXT_SUFFIXES | HTML_SUFFIXES | CODE_SUFFIXES:
+    if suffix not in TEXT_SUFFIXES | HTML_SUFFIXES | CODE_SUFFIXES | {".svg"}:
         raise HTTPException(status_code=415, detail="Unsupported preview format")
     storage = ObjectStorageClient()
     if storage.storage_backend == "local":
@@ -185,7 +196,8 @@ def _text_content(object_path: str, suffix: str):
         raise HTTPException(status_code=413, detail="Text preview is too large") from exc
     if len(content) > _TEXT_PREVIEW_MAX_BYTES:
         raise HTTPException(status_code=413, detail="Text preview is too large")
-    return Response(content=content.decode("utf-8", errors="replace"), media_type="text/plain; charset=utf-8")
+    return Response(content=content.decode("utf-8", errors="replace"), media_type="text/plain; charset=utf-8",
+                    headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/chat/file-previews/{identifier}/callback")

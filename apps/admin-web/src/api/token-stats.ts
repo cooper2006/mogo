@@ -11,12 +11,17 @@ export interface TokenStatsSummary {
   last24hTokens: number;
   activeUsers: number;
   activeDepartments: number;
-  totalCost: number;
-  avgCost: number;
-  last24hCost: number;
+  costsByCurrency: Record<'CNY' | 'USD', number>;
+  pricedCallsByCurrency: Record<'CNY' | 'USD', number>;
+  avgCostsByCurrency: Record<'CNY' | 'USD', number>;
+  last24hCostsByCurrency: Record<'CNY' | 'USD', number>;
+  unpricedCalls: number;
 }
 
 export interface TokenStatsItem {
+  tools?: string[];
+  callKind?: string;
+  caption?: string;
   requestId: string;
   userRequestId?: string;
   tenantId: string;
@@ -25,6 +30,7 @@ export interface TokenStatsItem {
   departmentName: string;
   modelName: string;
   stage: string;
+  category: 'conversation' | 'other';
   status: string;
   requestTitle: string;
   promptPreview: string;
@@ -45,12 +51,16 @@ export interface TokenStatsOption {
 export interface TokenStatsFilterOptions {
   enterprises: TokenStatsOption[];
   departments: TokenStatsOption[];
+  users: TokenStatsOption[];
   models: TokenStatsOption[];
   stages: TokenStatsOption[];
   statuses: TokenStatsOption[];
 }
 
+export type AuditAccess = Record<'statistics' | 'cost' | 'content' | 'execution' | 'calls' | 'preview' | 'download', boolean>;
+
 export interface TokenStatsPage {
+  permissions: AuditAccess;
   summary: TokenStatsSummary;
   items: TokenStatsItem[];
   offset: number;
@@ -61,10 +71,13 @@ export interface TokenStatsPage {
 }
 
 export interface TokenStatsQuery {
+  callId?: string;
   q?: string;
   departmentId?: string;
+  userId?: string;
   modelName?: string;
   stage?: string;
+  category?: 'all' | 'conversation' | 'other';
   status?: string;
   offset?: number;
   limit?: number;
@@ -84,24 +97,41 @@ const defaultSummary: TokenStatsSummary = {
   last24hTokens: 0,
   activeUsers: 0,
   activeDepartments: 0,
-  totalCost: 0,
-  avgCost: 0,
-  last24hCost: 0,
+  costsByCurrency: { CNY: 0, USD: 0 },
+  pricedCallsByCurrency: { CNY: 0, USD: 0 },
+  avgCostsByCurrency: { CNY: 0, USD: 0 },
+  last24hCostsByCurrency: { CNY: 0, USD: 0 },
+  unpricedCalls: 0,
 };
 
 const defaultOptions: TokenStatsFilterOptions = {
   enterprises: [],
   departments: [],
+  users: [],
   models: [],
   stages: [],
   statuses: [],
 };
 
-/** /api/analytics/token-usage 的查询参数：空字符串表示不过滤该维度。 */
+/** 审计权限默认全部关闭，服务端未返回时按最小权限处理。 */
+const defaultPermissions: AuditAccess = {
+  statistics: false,
+  cost: false,
+  content: false,
+  execution: false,
+  calls: false,
+  preview: false,
+  download: false,
+};
+
+/** /api/v1/analytics/token-usage 的查询参数：空字符串表示不过滤该维度。 */
 interface TokenStatsParams {
+  callId: string;
   q: string;
   departmentId: string;
+  userId: string;
   modelName: string;
+  category: string;
   stage: string;
   status: string;
   offset: number;
@@ -113,6 +143,7 @@ interface TokenStatsParams {
 
 /** 服务端 token 用量响应：字段均可缺省，由本地补齐默认值。 */
 interface TokenStatsResponsePayload {
+  permissions?: Partial<AuditAccess>;
   summary?: Partial<TokenStatsSummary>;
   items?: TokenStatsItem[];
   offset?: number;
@@ -125,9 +156,12 @@ interface TokenStatsResponsePayload {
 /** 组装 token 用量查询参数：缺省项回退为不过滤 / 默认分页与分组口径。 */
 function buildTokenStatsParams(query: TokenStatsQuery): TokenStatsParams {
   return {
+    callId: query.callId || '',
     q: query.q || '',
     departmentId: query.departmentId || '',
+    userId: query.userId || '',
     modelName: query.modelName || '',
+    category: query.category || 'all',
     stage: query.stage || '',
     status: query.status || '',
     offset: query.offset || 0,
@@ -146,6 +180,7 @@ function readNumber(value: unknown, fallback: number): number {
 /** 归一化 token 用量响应：补齐默认汇总与筛选选项，并保证字段类型。 */
 function normalizeTokenStatsResponse(data: TokenStatsResponsePayload, params: TokenStatsParams): TokenStatsPage {
   return {
+    permissions: { ...defaultPermissions, ...(data?.permissions || {}) },
     summary: {
       ...defaultSummary,
       ...(data?.summary || {}),
@@ -164,7 +199,7 @@ function normalizeTokenStatsResponse(data: TokenStatsResponsePayload, params: To
 
 export async function fetchTokenStats(query: TokenStatsQuery = {}): Promise<TokenStatsPage> {
   const params = buildTokenStatsParams(query);
-  const { data } = await apiClient.get('/api/v1/analytics/token-usage', { params });
+  const { data } = await apiClient.get('/api/v1/analytics/token-usage', { params, timeout: 30000 });
   return normalizeTokenStatsResponse(data, params);
 }
 
@@ -176,7 +211,7 @@ export interface TokenStatsDetail {
 }
 
 export async function fetchTokenStatsDetail(requestId: string): Promise<TokenStatsDetail> {
-  const { data } = await apiClient.get(`/api/v1/analytics/token-usage/${requestId}`);
+  const { data } = await apiClient.get(`/api/v1/analytics/token-usage/${encodeURIComponent(requestId)}`);
   return data;
 }
 
@@ -202,6 +237,22 @@ export async function fetchSessionChatHistory(requestId: string, sessionId?: str
     sessionId: sessionId || '',
     userRequestId: userRequestId || '',
   };
-  const { data } = await apiClient.get(`/api/v1/analytics/token-usage/${requestId}/chat-history`, { params });
+  const { data } = await apiClient.get(`/api/v1/analytics/token-usage/${encodeURIComponent(requestId)}/chat-history`, { params });
+  return data;
+}
+
+export interface RequestHistory {
+  match: 'exact' | 'unlinked' | 'unavailable';
+  messages: {
+    id: string;
+    role: string;
+    content: string;
+    attachments: { name: string; kind: string; size?: number }[];
+    createdAt: string | null;
+  }[];
+}
+
+export async function fetchRequestHistory(requestId: string): Promise<RequestHistory> {
+  const { data } = await apiClient.get(`/api/v1/analytics/token-usage/${encodeURIComponent(requestId)}/chat-history`);
   return data;
 }

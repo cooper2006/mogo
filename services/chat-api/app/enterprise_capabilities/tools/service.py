@@ -270,6 +270,12 @@ class EnterpriseToolService:
                 )
                 if grant is None:
                     raise ToolPolicyDenied("one-shot or session MOGO approval is required")
+        active_turn = dict(binding.get("active_turn") or {})
+        message_id = str(active_turn.get("message_id") or "")
+        delivery_scope = {}
+        if request.steeringHandles:
+            from app.dsh_runtime.steering.tool_scope import delivery_version
+            delivery_scope = delivery_version(active_turn, request.steeringHandles, claims)
         receipt = EnterpriseActionReceipt(
             action_id=request.actionId,
             idempotency_key=request.idempotencyKey,
@@ -284,8 +290,6 @@ class EnterpriseToolService:
         receipt = await self._repository.start_receipt(receipt)
         if receipt.status != "running":
             return receipt
-        active_turn = dict(binding.get("active_turn") or {})
-        message_id = str(active_turn.get("message_id") or "")
         if tool.delivery_mode == "authoritative_markdown" and self._authoritative_deliveries is not None:
             reused_result = await reuse_accepted_delivery(
                 self._authoritative_deliveries,
@@ -293,6 +297,7 @@ class EnterpriseToolService:
                 tenant_id=claims.tenant_id,
                 user_id=claims.user_id,
                 message_id=message_id,
+                **delivery_scope,
                 tool_name=tool.name,
             )
             if reused_result is not None:
@@ -337,14 +342,22 @@ class EnterpriseToolService:
                     **dict(active_turn.get("turn_context") or {}),
                     **dict(active_turn.get("turn_metadata") or {}),
                 }
-                if str(tool.capability_ref or "") == "data.run_script@v1" and request.currentSkillName:
-                    profile = await self._profiles.get(request.profileVersion)
-                    try:
-                        capability_turn_context["selected_skill_id"] = invoked_skill_source_id(
-                            profile, request.currentSkillName,
-                        )
-                    except ValueError as exc:
-                        raise ToolPolicyDenied(str(exc)) from exc
+                if request.steeringHandles:
+                    from app.dsh_runtime.steering.tool_scope import extend_context
+                    await extend_context(capability_turn_context, active_turn, request.steeringHandles, claims)
+                capability_turn_context['_execution_permit'] = request.executionPermit
+                if str(tool.capability_ref or "") == "data.run_script@v1":
+                    execution_arguments.pop("environment", None)
+                    capability_turn_context.pop("_expected_bundle_digest", None)
+                    capability_turn_context.pop("_requested_environment", None)
+                    if request.currentSkillName:
+                        profile = await self._profiles.get(request.profileVersion)
+                        try:
+                            capability_turn_context["selected_skill_id"] = invoked_skill_source_id(
+                                profile, request.currentSkillName,
+                            )
+                        except ValueError as exc:
+                            raise ToolPolicyDenied(str(exc)) from exc
                 if str(tool.capability_ref or "") == "content.produce@v1":
                     profile = await self._profiles.get(request.profileVersion)
                     try:
@@ -447,6 +460,7 @@ class EnterpriseToolService:
                     tenant_id=claims.tenant_id,
                     user_id=claims.user_id,
                     message_id=message_id,
+                    **delivery_scope,
                     tool_name=tool.name,
                 )
             bounded = self._bounded_result(result)

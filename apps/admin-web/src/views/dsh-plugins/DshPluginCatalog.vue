@@ -11,7 +11,7 @@
             <template #icon><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5" /></svg></template>
             {{ t('dshPlugins.refresh') }}
           </n-button>
-          <n-button type="primary" strong @click="emit('add')">
+          <n-button v-if="can('dsh-plugins','create')" type="primary" strong @click="emit('add')">
             <template #icon><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg></template>
             {{ t('dshPlugins.add') }}
           </n-button>
@@ -62,6 +62,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { can } from '@/access/session'
 import { NButton, NCard, NInput, NPopconfirm, NSelect, NSpace, NSpin, NSwitch, NTag } from 'naive-ui'
 import type { DshPlugin } from '@/api/dsh-plugins'
 import { t } from '@/composables/i18n'

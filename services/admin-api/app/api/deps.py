@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from fastapi import Header, HTTPException, status
+from app.product.authorization import authorize
+from fastapi import Request, Header, HTTPException, status
 
+from app.api.time_utils import parse_utc_datetime
 from app.core.security import decode_access_token
 from app.middleware import timeout as timeout_middleware
 from app.core.tenant_identity import is_platform_tenant_id, is_reserved_tenant_id
@@ -16,7 +18,7 @@ async def _tenant_is_active(tenant_id: str) -> bool:
     return row is None or str(row.get("status") or "") == "active"
 
 
-async def _load_authenticated_account(authorization: str | None) -> dict:
+async def _load_authenticated_account(authorization: str | None = None, request: Request | None = None) -> dict:
     """Decode the bearer token, verify the session and load the admin account.
 
     The tenant identifier comes **only** from the token subject — there is no
@@ -59,6 +61,22 @@ async def _load_authenticated_account(authorization: str | None) -> dict:
     if not await _tenant_is_active(tenant_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tenant is not active")
 
+    # 会话身份绑定校验（上游新增）：mogo 用 tenant_id 取代 main_id，
+    # 时间比较统一走 time_utils（PanWeiDB 读回时间列可能是字符串）。
+    session_tenant_id = session.get("tenant_id")
+    if session.get("username") != username or (
+        session_tenant_id and str(session_tenant_id) != tenant_id
+    ):
+        raise HTTPException(status_code=401, detail="Session identity mismatch")
+    session_created_at = parse_utc_datetime(session.get("created_at"))
+    account_created_at = parse_utc_datetime(user.get("created_at"))
+    if session_created_at and account_created_at and session_created_at < account_created_at:
+        raise HTTPException(status_code=401, detail="Session predates account")
+    # 上游新增：产品扩展的 admin_authorization 钩子。direct 调用（单测直接 await）
+    # 没有 Request 上下文，跳过即可；生产路径一定带 Request。
+    if request is not None:
+        await authorize(request, user)
+
     role_name = user.get("role_name") or "组织管理员"
     org_name = user.get("org_name") or user.get("group_code") or "组织账户"
     return {
@@ -70,31 +88,37 @@ async def _load_authenticated_account(authorization: str | None) -> dict:
     }
 
 
-async def get_authenticated_admin(authorization: str | None = Header(default=None)) -> dict:
+async def get_authenticated_admin(
+    authorization: str | None = Header(default=None), request: Request = None,
+) -> dict:
     """Any authenticated admin account, including the platform super-admin.
 
     Used by account-self endpoints (``/auth/me`` and friends) so the platform
     admin can manage its own profile.
     """
-    return await _load_authenticated_account(authorization)
+    return await _load_authenticated_account(authorization, request)
 
 
-async def get_current_admin_user(authorization: str | None = Header(default=None)) -> dict:
+async def get_current_admin_user(
+    authorization: str | None = Header(default=None), request: Request = None,
+) -> dict:
     """Tenant-scoped admin dependency for business routes.
 
     Rejects missing / ``default`` / ``__platform__`` identifiers, so every
     business route is automatically guarded against the platform tenant
     (reverse guard, T022).
     """
-    user = await _load_authenticated_account(authorization)
+    user = await _load_authenticated_account(authorization, request)
     if is_reserved_tenant_id(user["tenant_id"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tenant context is required")
     return user
 
 
-async def get_current_platform_admin(authorization: str | None = Header(default=None)) -> dict:
+async def get_current_platform_admin(
+    authorization: str | None = Header(default=None), request: Request = None,
+) -> dict:
     """Platform super-admin dependency: requires the reserved ``__platform__``."""
-    user = await _load_authenticated_account(authorization)
+    user = await _load_authenticated_account(authorization, request)
     if not is_platform_tenant_id(user["tenant_id"]):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

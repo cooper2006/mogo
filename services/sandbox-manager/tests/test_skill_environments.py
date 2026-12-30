@@ -190,7 +190,8 @@ def test_build_error_is_reported_without_exposing_install_logs(tmp_path: Path, m
     assert engine.creates == 2
 
 
-def test_network_failure_retries_in_fresh_container(tmp_path: Path, monkeypatch):
+@pytest.mark.parametrize("failure", ["pip timed out", "npm ERR! code ETIMEDOUT"])
+def test_network_failure_retries_in_fresh_container(tmp_path: Path, monkeypatch, failure):
     digest = "f" * 64
     root = tmp_path / "skill-cache" / digest
     root.mkdir(parents=True)
@@ -200,7 +201,7 @@ def test_network_failure_retries_in_fresh_container(tmp_path: Path, monkeypatch)
     monkeypatch.setenv("MOGO_SANDBOX_WORKSPACE_VOLUME", "test-workspaces")
     monkeypatch.setenv("MOGO_SANDBOX_SCRIPT_IMAGE", "base:latest")
     monkeypatch.setenv("MOGO_DEPENDENCY_MIRROR", "cn")
-    engine = RetryingEngine("pip timed out")
+    engine = RetryingEngine(failure)
     image = SkillEnvironments(engine).ready_image(digest)
     assert image.startswith("movo-skill-deps:")
     assert len(engine.environments) == 2

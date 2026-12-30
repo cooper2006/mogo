@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {can} from '@/access/session'
 import { t } from '@/composables/i18n';
 import { computed, h, onMounted, ref, watch } from 'vue';
 import { NButton, NTag, type DataTableColumns } from 'naive-ui';

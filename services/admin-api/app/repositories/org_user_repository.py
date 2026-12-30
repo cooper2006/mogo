@@ -117,6 +117,15 @@ async def create_account_group(payload: dict) -> dict:
     return doc
 
 
+def _update_filter(identity, payload, fields):
+    # mogo：主键统一 32-hex 字符串、租户字段为 tenant_id。
+    query = {"_id": to_backend_id(identity), "tenant_id": payload["tenant_id"]}
+    if "access_revision" in fields:
+        revision = fields["access_revision"] - 1
+        query["access_revision"] = revision if revision else {"$in": [None, 0]}
+    return query
+
+
 async def update_account_group(group_id: str, payload: dict) -> bool:
     db = get_db()
     result = await db[GROUP_COLLECTION].update_one(
@@ -154,7 +163,9 @@ async def count_accounts_by_group_code(group_code: str, tenant_id: str) -> int:
 async def list_accounts(tenant_id: str) -> list[dict]:
     db = get_db()
     filter_q = sanitize_query_filter({"tenant_id": tenant_id})
-    cursor = db[ACCOUNT_COLLECTION].find(filter_q).sort("updated_at", -1)
+    cursor = db[ACCOUNT_COLLECTION].find(filter_q).sort(
+        [("is_protected", -1), ("created_at", -1), ("updated_at", -1)]
+    )
     return await cursor.to_list(length=1000)
 
 
@@ -207,6 +218,7 @@ async def create_account(payload: dict) -> dict:
     now = utcnow()
     password_hash, password_salt = hash_password(payload.get("password") or "")
     doc = {
+        **payload.get("_product_fields", {}),
         # Phase 1 dual-write: canonical tenant_id + legacy tenant_id (same value).
         "tenant_id": payload["tenant_id"],
         "username": payload["username"],
@@ -231,10 +243,12 @@ async def create_account(payload: dict) -> dict:
 async def update_account(account_id: str, payload: dict) -> bool:
     assert_tenant_role_name(str(payload["role_name"]))
     db = get_db()
+    fields = payload.get("_product_fields", {})
     result = await db[ACCOUNT_COLLECTION].update_one(
-        {"_id": to_backend_id(account_id), "tenant_id": payload["tenant_id"]},
+        _update_filter(account_id, payload, fields),
         {
             "$set": {
+                **fields,
                 "display_name": payload["display_name"],
                 "email": payload.get("email") or "",
                 "phone": payload.get("phone") or "",
@@ -379,6 +393,7 @@ async def ensure_bootstrap_account(
                 "org_name": org_name,
                 "status": "active",
                 "is_protected": True,
+                "is_system_operator": True,
                 "password_hash": password_hash,
                 "password_salt": password_salt,
                 "last_login_at": None,
@@ -394,6 +409,7 @@ async def ensure_bootstrap_account(
         "org_name": org_name,
         "status": "active",
         "is_protected": True,
+        "is_system_operator": True,
         "updated_at": now,
     }
     if not existing.get("password_hash") or not existing.get("password_salt"):

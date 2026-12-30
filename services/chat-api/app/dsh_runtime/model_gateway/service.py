@@ -8,9 +8,12 @@ import logging
 import re
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from app.llm.base import BaseLLMClient
+from app.llm.stream_metrics import StreamMetrics
+from app.memory.context import with_reference
 from app.llm.configured_models import (
     ModelConfigError,
     build_llm_client_from_config,
@@ -19,8 +22,10 @@ from app.llm.configured_models import (
 )
 from app.llm.types import Message, Role
 
-from .message_compat import normalize_tool_history
+from .context_guard import check_tool_budget, input_budget, is_context_overflow
+from .message_compat import collect_tool_images, normalize_tool_history
 from .project_id import ProjectIdResolver
+from .reasoning import resolve_turn_config
 from .stream_guard import EmptyModelStreamError, nonempty_model_stream
 from .token import ModelGatewayClaims
 from .tool_diagnostics import log_tool_error, log_tool_offer, log_tool_result
@@ -49,6 +54,9 @@ class ModelGatewayRequest(BaseModel):
     # chat-api 侧知识检索语义尚未接线，先接受该字段保证旧/新客户端契约兼容
     # （extra="forbid" 会拒绝未知字段导致 422）；语义落地后再消费。
     knowledgeQaEnabled: bool | None = None
+    imageRefs: bool = False
+    _input_budget: int = PrivateAttr(default=0)
+    _project_id: str = PrivateAttr(default="")
 
 
 class ModelGatewayResponse(BaseModel):
@@ -86,6 +94,7 @@ class ModelGatewayService:
         claims: ModelGatewayClaims,
     ) -> ModelGatewayResponse:
         self._validate_scope(request, claims)
+        request._project_id = await self._project_id(request, claims)
         try:
             client = await self._client_factory(
                 claims.model_instance_id, claims.tenant_id, request, claims
@@ -105,6 +114,8 @@ class ModelGatewayService:
             log_tool_offer(session_id=request.sessionId or "", profile_version=request.profileVersion,
                            model_id=request.modelInstanceId, model_name=request.model,
                            incoming=request.tools, visible=tools, knowledge_only=knowledge_only)
+            messages = await with_reference(request, claims, messages)
+            check_tool_budget(messages, kwargs.get("tools"), request._input_budget)
             response = await client.ainvoke(messages, **kwargs)
         except ModelConfigError as exc:
             raise ModelGatewayFailure(
@@ -132,6 +143,19 @@ class ModelGatewayService:
     ) -> AsyncIterator[dict[str, Any]]:
         """Prepare an authenticated provider stream and expose incremental chunks."""
         self._validate_scope(request, claims)
+        metrics = StreamMetrics(request.sessionId, request.model)
+        try:
+            events = await self._prepare_stream(request, claims, metrics)
+        except Exception:
+            metrics.log("prepare_error")
+            raise
+        metrics.mark("prepared_ms")
+        return metrics.observe(events)
+
+    async def _prepare_stream(
+        self, request: ModelGatewayRequest, claims: ModelGatewayClaims, metrics: StreamMetrics,
+    ) -> AsyncIterator[dict[str, Any]]:
+        request._project_id = await self._project_id(request, claims)
         try:
             client = await self._client_factory(
                 claims.model_instance_id, claims.tenant_id, request, claims
@@ -143,6 +167,7 @@ class ModelGatewayService:
         except Exception as exc:
             code, retryable = self._classify_provider_failure(exc)
             raise ModelGatewayFailure(code, self._safe_message(exc), retryable=retryable) from exc
+
 
         messages = self._messages(request)
         kwargs: dict[str, Any] = {}
@@ -159,14 +184,16 @@ class ModelGatewayService:
         log_tool_offer(session_id=request.sessionId or "", profile_version=request.profileVersion,
                        model_id=request.modelInstanceId, model_name=request.model,
                        incoming=request.tools, visible=tools, knowledge_only=knowledge_only)
+        messages = await with_reference(request, claims, messages)
 
         async def iterator() -> AsyncIterator[dict[str, Any]]:
             usage: dict[str, int] = {}
             tool_calls: dict[int, dict[str, str]] = {}
             raw_count = 0
+            saw_text = False
             try:
-                saw_text = False
-                async for chunk in nonempty_model_stream(client, messages, kwargs, model=request.model):
+                check_tool_budget(messages, kwargs.get("tools"), request._input_budget)
+                async for chunk in nonempty_model_stream(client, messages, kwargs, model=request.model, metrics=metrics):
                     content = chunk.content
                     text = content if isinstance(content, str) else str(content or "")
                     if text:
@@ -207,6 +234,9 @@ class ModelGatewayService:
                     if isinstance(exc, EmptyModelStreamError)
                     else self._classify_provider_failure(exc)
                 )
+                # Tool fragments are buffered here, so the Host cannot detect them.
+                if (saw_text or raw_count) and code in {"model_transport", "model_timeout"}:
+                    retryable = False
                 log_tool_error(session_id=request.sessionId or "", model_id=request.modelInstanceId, code=code)
                 yield {
                     "type": "error",
@@ -229,30 +259,56 @@ class ModelGatewayService:
             user_id=claims.user_id,
         )
 
+    @staticmethod
     async def _configured_client(
-        self,
         model_instance_id: str,
         tenant_id: str,
         request: ModelGatewayRequest,
-        claims: ModelGatewayClaims,
+        actor: ModelGatewayClaims | str,
     ) -> BaseLLMClient:
         # 007：走 get_llm_client_by_model_id，自动包含 wrap_resilient 与 fallback；
         # user_id 经 claims 传入（FR-006），由配额层独立校验而非跳过；
         # project_id 由 ProjectIdResolver 按 sessionId 反查权威绑定（FR-006），
-        # 绝不采用请求体上报的 workspace id。
-        project_id = await self._project_id(request, claims)
+        # 绝不采用请求体上报的 workspace id（由 generate/stream 解析后写入 request）。
+        # ``actor`` 兼容 claims 与裸 user_id：上游按 user_id 调用，mogo 需要 claims。
+        user_id = actor.user_id if isinstance(actor, ModelGatewayClaims) else str(actor or "")
+        try:
+            config = await get_model_config(model_instance_id, tenant_id)
+        except ModelConfigError:
+            # 配置解析失败时仍交给 get_llm_client_by_model_id 抛权威错误；
+            # 这里只负责每轮预算与 reasoning 策略，不吞掉真正的配置错误。
+            config = None
+        message_id = ""
+        if config is not None:
+            if config.get("model_name"):
+                request._input_budget = input_budget(config, request.maxTokens)
+            config, message_id = await resolve_turn_config(
+                config, tenant_id, user_id, request.sessionId, model_instance_id,
+            )
         output_spec: dict[str, Any] = {
             "tenant_id": tenant_id,
-            "user_id": claims.user_id,
+            "user_id": user_id,
             "model_instance_id": model_instance_id,
             "session_id": request.sessionId or "",
             "profile_version": request.profileVersion,
         }
-        if project_id:
-            output_spec["project_id"] = project_id
+        if getattr(request, "_project_id", ""):
+            output_spec["project_id"] = request._project_id
+        if message_id:
+            output_spec["message_id"] = message_id
         # One gateway call = one llm_request_id; stream_guard's empty-stream retry reuses it
         # so the token_usage dispatcher settles it once instead of double-charging.
         output_spec["llm_request_id"] = id(request)
+
+        def build(runtime_config: dict[str, Any]) -> BaseLLMClient:
+            return build_llm_client_from_config(
+                runtime_config,
+                streaming=True,
+                intent="chat",
+                stage="dsh_agent_turn",
+                output_spec=output_spec,
+            )
+
         return await get_llm_client_by_model_id(
             model_instance_id,
             tenant_id=tenant_id,
@@ -260,6 +316,8 @@ class ModelGatewayService:
             intent="chat",
             stage="dsh_agent_turn",
             output_spec=output_spec,
+            config=config,
+            builder=build,
         )
 
     @staticmethod
@@ -342,6 +400,7 @@ class ModelGatewayService:
         if request.system:
             result.append(Message(role=Role.SYSTEM, content=request.system))
         history = normalize_tool_history(ModelGatewayService._lift_tool_call_ids(request.messages))
+        tool_images: list[dict[str, Any]] = []
         for raw in history:
             role_value = str(raw.get("role") or "user")
             try:
@@ -354,6 +413,7 @@ class ModelGatewayService:
                 # the same call id inside a user-role tool-result block below.
                 source = raw.get("source") if isinstance(raw.get("source"), dict) else {}
                 call_id = ModelGatewayService._call_id(raw) or str(source.get("callId") or "")
+                collect_tool_images(tool_images, call_id, content)
                 if not call_id:
                     # OpenAI-compatible providers reject a tool-role message
                     # without tool_call_id. Log the raw shape instead of
@@ -373,6 +433,7 @@ class ModelGatewayService:
                 tool_results = [block for block in blocks if block.get("type") == "tool-result"]
                 if tool_results:
                     for block in tool_results:
+                        collect_tool_images(tool_images, ModelGatewayService._call_id(raw, block), block.get("content"))
                         result_text = "\n".join(
                             str(item.get("text") or "")
                             for item in list(block.get("content") or [])
@@ -401,12 +462,18 @@ class ModelGatewayService:
                 text = str(content or "")
                 calls = []
                 image_blocks = []
+            # Keep parallel tool replies contiguous before forwarding their images.
+            if tool_images:
+                result.append(Message(role=Role.USER, content=tool_images))
+                tool_images = []
             message_content: Any = (
                 [{"type": "text", "text": text}, *image_blocks]
                 if image_blocks and role is Role.USER
                 else text
             )
             result.append(Message(role=role, content=message_content, tool_calls=calls or None))
+        if tool_images:
+            result.append(Message(role=Role.USER, content=tool_images))
         return result
 
     @staticmethod
@@ -424,7 +491,13 @@ class ModelGatewayService:
 
     @staticmethod
     def _classify_provider_failure(exc: Exception) -> tuple[str, bool]:
+        if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
+            return "model_timeout", True
+        if isinstance(exc, (httpx.RemoteProtocolError, httpx.ReadError)):
+            return "model_transport", True
         text = str(exc).lower()
+        if is_context_overflow(exc):
+            return "context_window_exceeded", False
         if any(value in text for value in ("401", "403", "unauthorized", "api key", "authentication")):
             return "model_authentication_failed", False
         if any(value in text for value in ("insufficient quota", "balance", "credits exhausted")):

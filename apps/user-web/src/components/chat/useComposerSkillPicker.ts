@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { fetchSelectablePluginCommands, fetchSelectablePluginSkills, fetchSelectableSkills, type SelectableSkillItem } from '../../api/skills'
+import { fetchSelectablePluginCommands, fetchSelectablePluginSkills, fetchSelectableSkills, type SelectableSkillItem, type SkillTag } from '../../api/skills'
 
 type Scope = 'all' | 'user' | 'organization'
 
@@ -20,6 +20,12 @@ export function useComposerSkillPicker(options: Options) {
   const open = ref(false)
   const loading = ref(false)
   const loadingMore = ref(false)
+  const tagId = ref<string[]>([])
+  const businessTags = ref<SkillTag[]>([])
+  function setTag(id: string[]) {
+    tagId.value = id
+    void load(true)
+  }
   const scope = ref<Scope>('all')
   const keyword = ref('')
   const cursor = ref('')
@@ -37,6 +43,8 @@ export function useComposerSkillPicker(options: Options) {
   let searchTimer: ReturnType<typeof setTimeout> | null = null
 
   function close() {
+    tagId.value = []
+    businessTags.value = []
     open.value = false
     activeIndex.value = -1
     triggerRange.value = null
@@ -88,6 +96,14 @@ export function useComposerSkillPicker(options: Options) {
       ])
       if (requestId !== requestSequence) return
       const nativePage = native.status === 'fulfilled' ? native.value : null
+      if (reset && nativePage) {
+        businessTags.value = nativePage.businessTags || []
+        const valid = tagId.value.filter(id => businessTags.value.some(tag => tag.id === id))
+        if (valid.length !== tagId.value.length) {
+          setTag(valid)
+          return
+        }
+      }
       const pluginPage = plugin.status === 'fulfilled' ? plugin.value : null
       const commandPage = commands.status === 'fulfilled' ? commands.value : null
       const incoming = [...(nativePage?.items || []), ...(pluginPage?.items || []), ...(commandPage?.items || [])]
@@ -133,6 +149,7 @@ export function useComposerSkillPicker(options: Options) {
   }
   function setScope(nextScope: Scope) {
     if (scope.value === nextScope) return
+    tagId.value = []
     scope.value = nextScope
     void load(true)
   }
@@ -185,7 +202,7 @@ export function useComposerSkillPicker(options: Options) {
     return true
   }
 
-  watch(options.userId, () => {
+  watch([options.userId, options.mainId], () => {
     requestSequence += 1
     if (searchTimer) clearTimeout(searchTimer)
     close()
@@ -206,7 +223,7 @@ export function useComposerSkillPicker(options: Options) {
   })
 
   return {
-    open, loading, loadingMore, scope, hasMore: combinedHasMore, items, activeIndex,
+    businessTags, tagId, setTag, open, loading, loadingMore, scope, hasMore: combinedHasMore, items, activeIndex,
     selectedSkill, close, openPicker, handleInput, load, setScope, select,
     moveActive, selectActive, onScroll, selectShortcutSkill,
   }

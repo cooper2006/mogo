@@ -6,7 +6,7 @@
           <div class="panel-head">
             <span class="panel-title">{{ t('组织架构') }}</span>
             <n-space :size="6">
-              <n-button size="tiny" @click="() => openCreateDept()">
+              <n-button v-if="canDepartment('create', selectedDeptId)" size="tiny" @click="() => openCreateDept()">
                 <template #icon>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M5 12h14" />
@@ -15,7 +15,7 @@
                 </template>
                 {{ t('新增') }}
               </n-button>
-              <n-button size="tiny" :disabled="!selectedDeptId" @click="() => openEditDept(selectedDeptId)">
+              <n-button v-if="canDepartment('edit',selectedDeptId)" size="tiny" :disabled="!selectedDeptId" @click="() => openEditDept(selectedDeptId)">
                 <template #icon>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 20h9" />
@@ -41,7 +41,7 @@
             />
           </div>
           <n-space :size="8">
-            <n-button size="small" :disabled="!selectedDeptId" @click="openMoveDept">
+            <n-button v-if="canDepartment('edit',selectedDeptId)" size="small" :disabled="!selectedDeptId" @click="openMoveDept">
               <template #icon>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m5 9-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
@@ -49,7 +49,7 @@
               </template>
               {{ t('移动') }}
             </n-button>
-            <n-button size="small" type="error" ghost :disabled="!selectedDeptId" @click="deleteSelectedDept">
+            <n-button v-if="canDepartment('delete',selectedDeptId)" size="small" type="error" ghost :disabled="!selectedDeptId" @click="deleteSelectedDept">
               <template #icon>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="10" />
@@ -69,7 +69,7 @@
               <n-select v-model:value="statusFilter" :options="statusOptions" :placeholder="t('状态')" clearable style="width: 120px" />
             </n-space>
             <n-space :size="10">
-              <n-button @click="fieldManagerVisible = true">
+              <n-button v-if="can('organizations/users','edit')" @click="fieldManagerVisible = true">
                 <template #icon>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="2" y1="14" x2="6" y2="14" /><line x1="10" y1="8" x2="14" y2="8" /><line x1="18" y1="16" x2="22" y2="16" />
@@ -77,7 +77,7 @@
                 </template>
                 {{ t('用户字段配置') }}
               </n-button>
-              <n-button @click="openInviteUser">
+              <n-button v-if="can('organizations/users','invite')" @click="openInviteUser">
                 <template #icon>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
@@ -85,7 +85,7 @@
                 </template>
                 {{ t('邀请用户') }}
               </n-button>
-              <n-button type="primary" @click="openCreateUser">
+              <n-button v-if="can('organizations/users','create')" type="primary" @click="openCreateUser">
                 <template #icon>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" y1="8" x2="19" y2="14" /><line x1="22" y1="11" x2="16" y2="11" />
@@ -407,6 +407,7 @@
 </template>
 
 <script setup lang="ts">
+import { can, canDepartment } from '@/access/session';
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import { NTag, useDialog, useMessage } from 'naive-ui';
 import { actionSpace } from '../../utils/tableActions';
@@ -482,6 +483,7 @@ const capabilityNames: Record<string, string> = {
   code_generation: '代码生成',
   browser_automation: '浏览器自动运行',
   internal_knowledge: '内部知识检索',
+  video_generation: 'media.video',
 };
 const activeUserFields = computed(() => fieldDefs.value.filter((field) => field.enabled));
 
@@ -610,7 +612,7 @@ function renderTreeLabel(info: { option: TreeOption & { rawName?: string; userCo
   return h('div', { class: 'dept-node-label' }, [
     h('span', { class: 'dept-node-title' }, `${name} (${count})`),
     h('span', { class: 'dept-node-actions' }, [
-      h(
+      canDepartment('create',nodeId) && h(
         'button',
         {
           class: 'dept-node-action',
@@ -624,7 +626,7 @@ function renderTreeLabel(info: { option: TreeOption & { rawName?: string; userCo
         },
         '+',
       ),
-      h(
+      canDepartment('edit',nodeId) && h(
         'button',
         {
           class: 'dept-node-action',
@@ -716,13 +718,13 @@ const columns = computed<DataTableColumns<DirectoryUserItem>>(() => {
       key: 'actions',
       width: 360,
       render: (row) => actionSpace([
-        { label: t('编辑'), icon: 'edit', onClick: () => openEditUser(row) },
+        { label: t('编辑'), icon: 'edit', disabled: !can('organizations/users', 'edit', row.id), onClick: () => openEditUser(row) },
         { label: t('临时授权'), icon: 'approve', onClick: () => openCapabilityOverride(row) },
         { label: t('本体数据权限'), icon: 'manage', onClick: () => openOntologyPermission(row) },
         row.status === 'active'
-          ? { label: t('停用'), icon: 'offline', tone: 'warning', onClick: () => disableUserRow(row) }
-          : { label: t('启用'), icon: 'restore', tone: 'success', onClick: () => enableUserRow(row) },
-        { label: t('删除'), icon: 'delete', tone: 'error', onClick: () => deleteUserRow(row) },
+          ? { label: t('停用'), icon: 'offline', tone: 'warning', disabled: !can('organizations/users', 'edit', row.id), onClick: () => disableUserRow(row) }
+          : { label: t('启用'), icon: 'restore', tone: 'success', disabled: !can('organizations/users', 'edit', row.id), onClick: () => enableUserRow(row) },
+        { label: t('删除'), icon: 'delete', tone: 'error', disabled: !can('organizations/users', 'delete', row.id), onClick: () => deleteUserRow(row) },
       ]),
     },
   ];
@@ -1457,9 +1459,9 @@ async function loadDepartments() {
     expandedDeptKeys.value = Array.from(merged);
   }
   if (!selectedDeptKeys.value.length) {
-    selectedDeptKeys.value = [firstDepartmentId(departments.value)];
+    selectedDeptKeys.value = [];
   } else if (selectedDeptKeys.value[0] && !findDepartmentById(departments.value, selectedDeptKeys.value[0])) {
-    selectedDeptKeys.value = [firstDepartmentId(departments.value)];
+    selectedDeptKeys.value = [];
   }
 }
 

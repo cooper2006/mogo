@@ -123,10 +123,14 @@ export interface SelectableEntryMeta {
   pluginName?: string
 }
 
+/** 技能业务标签：用于 Skills 页标签展示与组织筛选。 */
+export interface SkillTag { id: string; name: string; color?: string }
+
 export interface SelectableSkillItem extends SelectableEntryMeta {
   id: string
   /** /skills/selectable 返回 tenantId；插件项以 mainId 标识租户，故此处可缺省。 */
   tenantId?: string
+  businessTags?: SkillTag[]
   name: string
   description: string
   scenario: string
@@ -137,6 +141,7 @@ export interface SelectableSkillItem extends SelectableEntryMeta {
 }
 
 export interface SelectableSkillPage {
+  businessTags?: SkillTag[]
   items: SelectableSkillItem[]
   nextCursor: string
   hasMore: boolean
@@ -288,6 +293,8 @@ export async function listSkills(userId: string, tenantId = 'default'): Promise<
 }
 
 export async function fetchSelectableSkills(payload: {
+  tagId?: string
+  skillType?: string
   userId: string
   tenantId?: string
   scope?: 'all' | 'user' | 'organization'
@@ -299,6 +306,8 @@ export async function fetchSelectableSkills(payload: {
     params: {
       ...params(payload.userId, payload.tenantId),
       scope: payload.scope || 'all',
+      tagId: payload.tagId || undefined,
+      skillType: payload.skillType || undefined,
       keyword: payload.keyword || '',
       cursor: payload.cursor || '',
       limit: payload.limit || 20,
@@ -307,6 +316,7 @@ export async function fetchSelectableSkills(payload: {
   })
   const data = dataOf<SelectableSkillPage>(res) || { items: [], nextCursor: '', hasMore: false }
   return {
+    businessTags: Array.isArray(data.businessTags) ? data.businessTags : [],
     items: Array.isArray(data.items) ? data.items : [],
     nextCursor: String(data.nextCursor || ''),
     hasMore: Boolean(data.hasMore),

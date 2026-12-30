@@ -9,10 +9,10 @@ from app.api.endpoints import projects
 def test_removal_is_account_scoped_and_keeps_a_durable_tombstone(monkeypatch):
     collection = SimpleNamespace(update_one=AsyncMock())
     monkeypatch.setattr(projects, '_identity', AsyncMock(return_value=('tenant-a', 'user-a')))
-    monkeypatch.setattr(projects, 'get_db', lambda: SimpleNamespace(desktop_projects=collection))
+    monkeypatch.setattr(projects, 'get_db', lambda: SimpleNamespace(projects=collection))
     response = asyncio.run(projects.remove_desktop_project('workspace-a', 'Bearer test'))
     query, update = collection.update_one.call_args.args
-    assert query == {'main_id': 'tenant-a', 'user_id': 'user-a', 'workspace_id': 'workspace-a'}
+    assert query == {'tenant_id': 'tenant-a', 'user_id': 'user-a', 'workspace_id': 'workspace-a'}
     assert update['$set']['removed'] is True
     assert collection.update_one.call_args.kwargs['upsert'] is True
     assert response.data == {'removed': True}
@@ -22,7 +22,7 @@ def test_removal_is_account_scoped_and_keeps_a_durable_tombstone(monkeypatch):
 def test_readding_a_project_restores_the_binding(monkeypatch):
     collection = SimpleNamespace(update_one=AsyncMock(), find_one=AsyncMock(return_value=None))
     monkeypatch.setattr(projects, '_identity', AsyncMock(return_value=('tenant-a', 'user-a')))
-    monkeypatch.setattr(projects, 'get_db', lambda: SimpleNamespace(desktop_projects=collection))
+    monkeypatch.setattr(projects, 'get_db', lambda: SimpleNamespace(projects=collection))
     asyncio.run(projects.create_desktop_project(projects.DesktopProjectCreate(workspace_id='workspace-a', title='Original title'), 'Bearer test'))
     assert collection.update_one.call_args.args[1]['$set']['removed'] is False
 

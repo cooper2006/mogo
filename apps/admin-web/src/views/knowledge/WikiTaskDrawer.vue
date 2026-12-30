@@ -1,6 +1,6 @@
 <template>
   <n-drawer :show="show" :width="420" placement="right" @update:show="value => { if (!value) emit('close'); }">
-    <n-drawer-content :title="t('wiki.tasks.title')" closable>
+    <n-drawer-content :body-content-style="!tasks.items.length ? { display: 'flex', flexDirection: 'column' } : undefined" :title="t('wiki.tasks.title')" closable>
       <p class="task-help">{{ t('wiki.tasks.help') }}</p>
       <div class="task-summary"><span>{{ t('wiki.tasks.runningCount').replace('{count}', String(tasks.runningCount)) }}</span><span>{{ t('wiki.tasks.queuedCount').replace('{count}', String(tasks.queuedCount)) }}</span></div>
       <div v-if="!tasks.items.length" class="task-empty">{{ t('wiki.tasks.empty') }}</div>

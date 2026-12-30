@@ -56,9 +56,12 @@ class TurnTerminalRecovery:
         self._coordinator = RuntimeCoordinator(gateway, bindings)
 
     async def ingest_once(self, *, binding: dict[str, Any], message_id: str) -> bool:
-        native_events = await self._gateway.events_once(
-            str(binding["kernel_session_id"]), int(binding.get("event_cursor") or 0)
-        )
+        from .steering.recovery import classify, read_turn
+        from .steering.contracts import enabled
+        steering = enabled()
+        native_events = (await read_turn(self._gateway, self._events, binding, message_id) if steering
+                         else await self._gateway.events_once(
+                             str(binding["kernel_session_id"]), int(binding.get("event_cursor") or 0)))
         writes: list[KernelEventWrite] = []
         profile = await self._profiles.get(str(binding["profile_version"]))
         tool_ui = tool_presentations(profile)
@@ -69,20 +72,29 @@ class TurnTerminalRecovery:
             user_id=str(binding["user_id"]),
             message_id=message_id,
         )
-        # G3 (2026-11-16, 060): classify replies with the SAME classifier the
-        # live turn_runner path uses, so a recovered mid-turn text reply is
-        # stored as ``commentary`` rather than leaking into ``final_answer``
-        # (``_assistant_text`` only collects final answers). Envelopes
-        # persisted before this fix carry no kind; the projector defaults
-        # them to ``final_answer`` (OQ5=A).
-        async for event, assistant_kind in classified_turn_events(
-            _aiter(native_events), 0
-        ):
+        if steering:
+            prior = []
+            if native_events and int(binding.get("event_cursor") or 0) and isinstance(self._events, KernelEventRepository):
+                prior = await self._events.all_for_message(
+                    message_id, tenant_id=str(binding["tenant_id"]), user_id=str(binding["user_id"]),
+                )
+            classified = await classify(native_events, prior, delivery_guard)
+        else:
+            # G3 (2026-11-16, 060): classify replies with the SAME classifier the
+            # live turn_runner path uses, so a recovered mid-turn text reply is
+            # stored as ``commentary`` rather than leaking into ``final_answer``
+            # (``_assistant_text`` only collects final answers). Envelopes
+            # persisted before this fix carry no kind; the projector defaults
+            # them to ``final_answer`` (OQ5=A).
+            classified = [
+                pair async for pair in classified_turn_events(_aiter(native_events), 0)
+            ]
+        for event, kind in classified:
             projected = self._events.project(
-                event,
-                message_id=message_id,
-                tool_presentations=tool_ui,
-                assistant_kind=assistant_kind,
+                event, message_id=message_id, tool_presentations=tool_ui,
+                # mogo: pass the classifier's kind explicitly (even ``None``) so
+                # recovery projects with exactly the live path's assistant_kind.
+                assistant_kind=kind,
             )
             projected = await delivery_guard.apply(event, projected)
             writes.append(KernelEventWrite(event=event, projected=projected))

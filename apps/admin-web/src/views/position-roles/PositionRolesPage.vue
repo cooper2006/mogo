@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {manageLink} from '@/access/links'
+import {can} from '@/access/session'
 import { t } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
 import { computed, h, onMounted, ref, watch } from 'vue';
@@ -27,7 +29,7 @@ const editing = ref<PositionRole | null>(null);
 // 新建时沿用该默认值，编辑时在 openEdit 里原样带回，避免 PATCH 掉已有授权。
 const emptyDraft = (): PositionRoleDraft => ({
   name: '', description: '', status: 'active',
-  capabilities: { content_generation: true, image_generation: false, code_generation: false, browser_automation: false, internal_knowledge: true },
+  capabilities: { content_generation: true, image_generation: false, video_generation: false, code_generation: false, browser_automation: false, internal_knowledge: true },
   toolAccessMode: 'selected', toolIds: [], skillAccessMode: 'selected', skillIds: [],
 });
 const draft = ref<PositionRoleDraft>(emptyDraft());

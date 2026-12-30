@@ -6,6 +6,9 @@ import SettingsPanel from './components/SettingsPanel.vue'
 import ShortcutPreferencesPanel from './components/settings/ShortcutPreferencesPanel.vue'
 import TokenUsagePage from './components/TokenUsagePage.vue'
 import ProfileModal from './components/ProfileModal.vue'
+import PasswordRecoveryDialog from './components/PasswordRecoveryDialog.vue'
+import PasswordSetupPrompt from './components/PasswordSetupPrompt.vue'
+import { getPasswordStatus, type PasswordStatus } from './api/accountPassword'
 import productUiExtension from '@mogo-product-extension'
 import DesktopWindowChrome from './components/desktop/DesktopWindowChrome.vue'
 import DesktopServerSetup from './components/desktop/DesktopServerSetup.vue'
@@ -109,8 +112,10 @@ const portalChallengeToken = ref('')
 const portalTenantCandidates = ref<TenantCandidate[]>([])
 const billingOpen = ref(false)
 const profileOpen = ref(false)
+const passwordSetupLogin = ref<PasswordStatus>()
 const createOrganizationOpen = ref(false)
 const authToken = ref('')
+watch(authToken, () => { passwordSetupLogin.value = undefined }, { flush: 'sync' })
 const currentAccount = ref('')
 const savedUsers = ref<string[]>([])
 const userProfile = ref<UserProfile | null>(null)
@@ -1026,7 +1031,7 @@ async function syncDesktopAgentIdentity(token: string, userId: string | number |
   }
 }
 
-function handleLoginSuccess(payload: { token: string; username: string; profile?: UserProfile }) {
+function handleLoginSuccess(payload: { token: string; username: string; profile?: UserProfile; sso?: boolean }) {
   // 029：登录成功后清掉门户选租户挑战，避免污染下次普通登录。
   portalChallengeToken.value = ''
   portalTenantCandidates.value = []
@@ -1050,6 +1055,12 @@ function handleLoginSuccess(payload: { token: string; username: string; profile?
   billingSummary.value = null
   billingSummaryLoaded.value = false
   persistSavedUsers(payload.username)
+  if (payload.sso) {
+    const token = payload.token
+    void getPasswordStatus(token).then((status) => {
+      if (authToken.value === token && status.mode === 'setup') passwordSetupLogin.value = status
+    }).catch(() => { /* Optional guidance must not interrupt sign-in. */ })
+  }
   // Prefer profile that came back inline with the login response. Falling
   // back to the (sometimes-broken) SSO clientAuth call only when the login
   // didn't give us a userId.
@@ -3583,6 +3594,9 @@ const chatPaneActions: AppChatPaneActions = {
       @close="profileOpen = false"
       @updated="handleProfileUpdated"
     />
+    <PasswordRecoveryDialog :profile-open="profileOpen" @close-profile="profileOpen = false" />
+    <PasswordSetupPrompt v-if="passwordSetupLogin && !profileOpen" :login="passwordSetupLogin"
+      :token="authToken" @dismiss="passwordSetupLogin = undefined" />
     <component
       v-if="ProductCreateOrganizationModal"
       :is="ProductCreateOrganizationModal"

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.core.http_limits import open_no_redirect_url, read_bounded
+from app.product.authorization import scoped
 from app.security.kms import KmsConfigError
 from app.security.service_token import service_token_headers
 from app.security.tool_credentials import encrypt_credentials, merge_credential_preserve, redact_credentials
@@ -238,11 +239,11 @@ class ToolDescriptionGeneratePayload(BaseModel):
 async def list_tools(current_user: dict = Depends(get_current_admin_user)) -> list[dict[str, Any]]:
     tenant_id = str(current_user.get("tenant_id") or "default")
     db = get_db()
-    cursor = db.external_tools.find(organization_tool_query(tenant_id)).sort("updated_at", -1)
+    cursor = db.external_tools.find(scoped(current_user, "tools", organization_tool_query(tenant_id))).sort("updated_at", -1)
     return [_serialize(doc) async for doc in cursor]
 
 
-async def create_tool_record(*, tenant_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+async def create_tool_record(*, tenant_id: str, payload: dict[str, Any], owner_id: str = "") -> dict[str, Any]:
     """Create one external tool row.
 
     041 FR-004（同构硬约束）：连接器市场「从模板创建」必须复用本函数落库，
@@ -264,6 +265,7 @@ async def create_tool_record(*, tenant_id: str, payload: dict[str, Any]) -> dict
         "created_at": now,
         "updated_at": now,
     }
+    doc["admin_owner_id"] = str(owner_id or "")
     await db.external_tools.insert_one(doc)
     return doc
 
@@ -271,7 +273,7 @@ async def create_tool_record(*, tenant_id: str, payload: dict[str, Any]) -> dict
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_tool(payload: ToolPayload, current_user: dict = Depends(get_current_admin_user)) -> dict[str, Any]:
     tenant_id = str(current_user.get("tenant_id") or "default")
-    doc = await create_tool_record(tenant_id=tenant_id, payload=payload.model_dump())
+    doc = await create_tool_record(tenant_id=tenant_id, payload=payload.model_dump(), owner_id=str(current_user.get("_id", "")))
     return _serialize(doc)
 
 

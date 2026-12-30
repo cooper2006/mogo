@@ -99,7 +99,7 @@ def test_authenticated_api_and_gateway_matrix(real_mongo_db, monkeypatch):
     async def auth(token):
         if token not in ("Bearer alice", "Bearer bob"):
             raise HTTPException(401)
-        return {"main_id": "org", "user": {"_id": token.split()[1]}}
+        return {"tenant_id": "org", "user": {"_id": token.split()[1]}}
 
     class External:
         enabled = False

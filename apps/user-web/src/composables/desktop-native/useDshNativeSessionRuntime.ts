@@ -1,3 +1,5 @@
+import { checkSilentTurn, stopDesktopTurn } from '../desktopTurnStop'
+import { desktopSkillError } from '../../locales/skillSelectionErrors'
 import { getLocale } from '../i18n'
 import { codeRuntimeErrorMessage } from '../code/codeRuntimeErrors'
 import { onScopeDispose, reactive } from 'vue'
@@ -23,6 +25,7 @@ export interface NativeSessionPaneState {
   checkingHistory?: boolean
   restoring: boolean
   stopping: boolean
+  cancelPending?: boolean
   error: string
   cursor: number
   events: DshExecutionEvent[]
@@ -58,7 +61,6 @@ function isTerminal(event: DshExecutionEvent): boolean {
 
 export function useDshNativeSessionRuntime(
   chat: ChatRuntimeBoundary,
-  onBrowserToolStarted?: (conversationOrPaneKey: string) => void,
 ) {
   const panes = reactive(new Map<string, NativeSessionPaneState>())
   const turns = new Map<string, ExternalTurnHandle>()
@@ -68,21 +70,16 @@ export function useDshNativeSessionRuntime(
     ? nativeDshSession.onEvent((sessionId, event) => {
         const pair = [...panes.entries()].find(([, item]) => item.session?.kernel_session_id === sessionId)
         if (!pair) return
-        const [paneKey, entry] = pair
+        const [, entry] = pair
         if (event.stream_seq <= entry.cursor) return
         entry.cursor = event.stream_seq
         entry.events.push(event)
         if (entry.events.length > 10_000) entry.events.splice(0, entry.events.length - 10_000)
 
-        const toolName = String(event.payload?.name || '')
-        if (event.item_kind === 'tool' && event.type === 'item.started' && toolName.startsWith('mcp__chrome-devtools-mcp__')) {
-          onBrowserToolStarted?.(entry.session?.conversation_id || paneKey)
-        }
-
         turns.get(sessionId)?.apply(event)
         if (event.item_kind === 'approval') void refreshApprovals(entry)
 
-        if (isTerminal(event)) {
+        if (isTerminal(event) && !entry.stopping && !entry.cancelPending) {
           const turn = turns.get(sessionId)
           turns.delete(sessionId)
           entry.busy = false
@@ -97,7 +94,10 @@ export function useDshNativeSessionRuntime(
   const approvalPoll = hasNativeDesktopAutomation()
     ? setInterval(() => {
         for (const state of panes.values()) {
-          if (state.busy && state.session) void refreshApprovals(state)
+          if (state.busy && state.session) {
+            void refreshApprovals(state)
+            void checkSilentTurn(state, turns, true, subscribed)
+          }
         }
       }, 2_000)
     : null
@@ -178,6 +178,7 @@ export function useDshNativeSessionRuntime(
     onCreated?: (id: string) => void,
   ): Promise<void | false> {
     const state = stateFor(key)
+    if (state.busy) throw new Error('Desktop task is already running')
     state.busy = true
     state.error = ''
     let turn: ExternalTurnHandle | null = null
@@ -208,25 +209,19 @@ export function useDshNativeSessionRuntime(
       turn.bindMessageId(sent.messageId)
       if (state.busy) void refreshApprovals(state)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      state.error = message
+      const skillError = desktopSkillError(error, getLocale())
+      state.error = skillError || (error instanceof Error ? error.message : String(error))
       state.busy = false
       if (state.session) turns.delete(state.session.kernel_session_id)
-      turn?.finish()
+      if (skillError) turn?.discardPending?.()
+      else turn?.finish()
       throw error
     }
   }
 
   async function stop(key: string): Promise<void> {
     const state = stateFor(key)
-    if (!state.session || state.stopping) return
-    state.stopping = true
-    try {
-      await nativeDshSession.cancel(state.session.kernel_session_id)
-    } finally {
-      state.stopping = false
-      state.busy = false
-    }
+    if (state.session) await stopDesktopTurn(state, turns, state.session.kernel_session_id, nativeDshSession.cancel)
   }
 
   async function decideApproval(

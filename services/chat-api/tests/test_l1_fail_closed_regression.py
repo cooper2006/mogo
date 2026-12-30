@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -17,24 +18,21 @@ from app.api.endpoints import skills as skill_api
 @pytest.fixture
 def _stub_endpoints(monkeypatch):
     async def personal(*args, **kwargs):
-        return [
-            {"id": "personal-1", "name": "Mine", "enabled": True},
-            {"id": "org_skill:1", "name": "Org", "enabled": True, "visibility": "organization"},
-        ]
+        return [{"id": "personal-1", "name": "Mine", "enabled": True}]
 
     async def organization(*args, **kwargs):
-        return []
+        return [{"id": "org_skill:1", "name": "Org", "enabled": True, "visibility": "organization"}]
 
     async def no_status(*args, **kwargs):
         return None
 
     async def allowed(*args, **kwargs):
-        return set()
-
+        return set(kwargs.get("resource_ids") or ())
     monkeypatch.setattr(skill_api.user_skill_service, "list_skills", personal)
     monkeypatch.setattr(skill_api.organization_skill_adapter, "list_runtime_skills", organization)
     monkeypatch.setattr(skill_api, "attach_environment_status", no_status)
     monkeypatch.setattr(skill_api, "filter_allowed_resource_ids", allowed)
+    monkeypatch.setattr(skill_api, "visible_tags", AsyncMock(return_value=([], {})))
     monkeypatch.setattr(
         skill_api.MongoEmployeePolicyResolver, "resolve",
         lambda self, *a, **k: asyncio.sleep(0, result=SimpleNamespace(allows_skill=lambda _id: True)),

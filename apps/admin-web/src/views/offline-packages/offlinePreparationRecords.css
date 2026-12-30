@@ -1,4 +1,5 @@
 .records-list { display: grid; align-content: start; gap: 10px; }
+.records-list-empty { min-height: 100%; place-content: center; text-align: center; }
 .record-group { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; border: 1px solid var(--mg-border); border-radius: 12px; padding: 15px 18px; background: var(--mg-bg-surface); text-align: left; cursor: pointer; color: var(--mg-text-1); }
 .record-group:hover { border-color: var(--mg-border-strong); background: var(--mg-bg-surface-hover); }
 .record-group:focus-visible { outline: 2px solid var(--mg-brand); outline-offset: 2px; }

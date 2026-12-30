@@ -12,12 +12,14 @@ from uuid import uuid4
 from app.core.ids import is_valid_backend_id, to_backend_id, to_backend_id_strict
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import AliasChoices, BaseModel, Field
+from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from app.core.db import get_db
 from app.api.endpoints.auth import _resolve_session_user
 from app.api.principal import _identity_tenant
 from app.core.tenant import DEFAULT_TENANT_ID, add_tenant_scope, resolve_tenant_id
 from app.dsh_runtime.conversation import ConversationRepository
+from app.dsh_runtime.conversation.repository import MessageSequenceConflict
 from app.dsh_runtime.conversation.participants_repository import SessionParticipantsRepository
 from app.dsh_runtime.events import KernelEventRepository
 from app.dsh_runtime.session_live import (
@@ -1184,6 +1186,8 @@ async def get_session(
         if stored_events_for_msg and not events_for_msg:
             events_for_msg = stored_events_for_msg
         if events_for_msg:
+            from app.dsh_runtime.steering.projection import initiator, snapshot_rows
+            events_for_msg = snapshot_rows(events_for_msg, initiator(msg, user_id), msg.get("steering_drafts"))
             events_for_msg = normalize_execution_history(events_for_msg)
 
         if events_for_msg:
@@ -1624,7 +1628,7 @@ async def append_messages(
     authorization: str | None = Header(default=None),
 ) -> ApiResponse:
     try:
-        to_backend_id(session_id)
+        backend_session_id = to_backend_id_strict(session_id)
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid session id") from exc
     if not payload.messages:
@@ -1632,13 +1636,61 @@ async def append_messages(
     user_id, tenant_id = await _authorized_scope(
         authorization, claimed_user_id=str(payload.user_id), claimed_tenant_id=payload.tenant_id
     )
+    # Guard (plan todo 10): the legacy max(seq)+1 writer below is
+    # per-(session,user) (sessions.py:_next_seq) — in a shared thread it would
+    # mint sequence numbers that collide with the DSH writer's session-scoped
+    # counter. Block it for ANY session with an active participant, regardless
+    # of runtime_owner; single-member sessions keep today's behaviour.
+    guard_db = get_db()
+    guard_session = await guard_db.chat_sessions.find_one(
+        add_tenant_scope({"_id": to_backend_id(session_id)}, tenant_id)
+    )
+    if guard_session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    active_participants = await SessionParticipantsRepository(guard_db).list(
+        backend_session_id, tenant_id=tenant_id
+    )
+    if active_participants:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "session_shared_legacy_append_blocked",
+                "message": (
+                    "this session has an active participant; the legacy append"
+                    " writer is per-(session,user) and would duplicate sequence"
+                    " numbers - use the DSH chat path"
+                ),
+                "session_id": backend_session_id,
+            },
+        )
     try:
         session_doc = await session_persistence_service.append_messages(
-            session_id=session_id,
+            session_id=backend_session_id,
             user_id=user_id,
             tenant_id=tenant_id,
             messages=payload.messages or [],
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Session not found") from exc
+    except DuplicateKeyError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": MessageSequenceConflict.code,
+                "message": str(exc),
+                "session_id": backend_session_id,
+            },
+        ) from exc
+    except BulkWriteError as exc:
+        write_errors = list(exc.details.get("writeErrors") or [])
+        if not any(int(item.get("code") or 0) == 11000 for item in write_errors):
+            raise
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": MessageSequenceConflict.code,
+                "message": str(exc),
+                "session_id": backend_session_id,
+            },
+        ) from exc
     return ApiResponse(code=0, message="success", data=_serialize_session(session_doc))

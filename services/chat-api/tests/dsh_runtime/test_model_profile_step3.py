@@ -4,6 +4,7 @@ import asyncio
 import json
 from copy import deepcopy
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -12,6 +13,7 @@ from app.dsh_runtime.model_gateway.service import (
     ModelGatewayRequest,
     ModelGatewayService,
 )
+from app.dsh_runtime.model_gateway import reasoning, service as model_gateway_service
 from app.dsh_runtime.model_gateway.token import ModelGatewayTokenService
 from app.dsh_runtime.profile import (
     InMemoryRuntimeProfileStore,
@@ -161,6 +163,44 @@ async def _test_profile_rejects_cross_tenant_and_resolver_scopes_ephemeral_token
 def test_model_gateway_enforces_scope_maps_messages_and_usage() -> None:
     asyncio.run(_test_model_gateway_enforces_scope_maps_messages_and_usage())
 
+
+def test_model_gateway_accounts_usage_to_signed_speaker(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+    bindings = AsyncMock()
+    bindings.find_one.return_value = {"active_turn": {"message_id": "turn-a"}}
+    monkeypatch.setattr(reasoning, "get_db", lambda: {"agent_kernel_bindings": bindings})
+
+    async def get_config(model_id: str, tenant_id: str) -> dict[str, Any]:
+        assert (model_id, tenant_id) == ("model-a", "tenant-a")
+        return {"id": model_id}
+
+    async def get_client(model_id: str, **kwargs: Any) -> BaseLLMClient:
+        captured.update(kwargs["output_spec"])
+        return FakeClient()
+
+    monkeypatch.setattr(model_gateway_service, "get_model_config", get_config)
+    monkeypatch.setattr(model_gateway_service, "get_llm_client_by_model_id", get_client)
+    tokens = ModelGatewayTokenService("step-3-test-signing-secret")
+    claims = tokens.verify(tokens.issue(
+        tenant_id="tenant-a", profile_version="profile-a", model_instance_id="model-a", user_id="speaker-a"
+    ))
+    request = ModelGatewayRequest(
+        profileVersion="profile-a", modelInstanceId="model-a", provider="askai-model-gateway",
+        model="deepseek-chat", messages=[{"role": "user", "content": "hello"}], sessionId="kernel-a",
+    )
+    asyncio.run(ModelGatewayService().generate(request, claims))
+    bindings.find_one.assert_awaited_once()
+    assert bindings.find_one.await_args.args[0] == {
+        "kernel_session_id": "kernel-a",
+        "tenant_id": "tenant-a",
+        "current": True,
+        "model_instance_id": "model-a",
+        "active_turn.status": "running",
+        "active_turn.turn_metadata.initiator_user_id": "speaker-a",
+    }
+    assert captured["message_id"] == "turn-a"
+    assert captured["user_id"] == "speaker-a"
+    assert captured["tenant_id"] == "tenant-a"
 
 async def _test_model_gateway_enforces_scope_maps_messages_and_usage() -> None:
     client = FakeClient()

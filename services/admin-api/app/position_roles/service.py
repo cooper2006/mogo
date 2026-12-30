@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
-import uuid
+from app.core.ids import generate_hex32_id
 
 from fastapi import HTTPException, status
 
@@ -61,7 +61,7 @@ class PositionRoleService:
         doc = self._document(tenant_id, payload)
         await self._ensure_unique_name(tenant_id, doc["name"])
         await self.validate_resource_ids(tenant_id, doc["tool_ids"], doc["skill_ids"])
-        doc.update({"_id": uuid.uuid4().hex, "protected": False, "created_at": utcnow(), "updated_at": utcnow()})
+        doc.update({"_id": generate_hex32_id(), "admin_owner_id": payload.get("admin_owner_id", ""), "protected": False, "created_at": utcnow(), "updated_at": utcnow()})
         await self.db[POSITION_ROLE_COLLECTION].insert_one(doc)
         await self.repository.audit(tenant_id, actor, "create", "position_role", doc["_id"], serialize_role(doc))
         return serialize_role(doc)

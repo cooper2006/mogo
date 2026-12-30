@@ -21,8 +21,10 @@ from app.services.image_generation import generate_image_asset
 from app.services.model_vision_probe import probe_model_vision
 from app.llm.types import Message, Role
 from app.api.principal import ApiPrincipal, require_api_principal
+from .reasoning_preferences import router as preferences_router
 
 router = APIRouter(dependencies=[Depends(require_api_principal)])
+router.include_router(preferences_router)
 
 
 def _scoped_tenant(requested: str, principal: ApiPrincipal) -> str:
@@ -33,6 +35,7 @@ def _scoped_tenant(requested: str, principal: ApiPrincipal) -> str:
 
 
 class ModelTestPayload(BaseModel):
+    preview: dict | None = None
     prompt: str = Field(default="请用一句话回复当前模型连接测试。", max_length=500)
     tenant_id: str = Field(default=DEFAULT_TENANT_ID)
 
@@ -73,18 +76,23 @@ async def stream_model_test(
     payload: Optional[ModelTestPayload] = None,
     principal: ApiPrincipal = Depends(require_api_principal),
 ) -> StreamingResponse:
+    preview = payload.preview if payload else None
+    if preview is not None and (not isinstance(principal, ApiPrincipal) or principal.kind != "admin_service"):
+        raise HTTPException(403, "admin_required")
     tenant_id = _scoped_tenant(payload.tenant_id if payload else "", principal)
     prompt = (payload.prompt if payload else "") or "请用一句话回复当前模型连接测试。"
 
     async def event_stream():
         final_text = ""
         try:
-            await update_model_health(model_id, tenant_id, "unknown", "")
+            if preview is None:
+                await update_model_health(model_id, tenant_id, "unknown", "")
             yield _sse({"type": "start", "message": "正在连接模型..."})
             client = await get_llm_client_by_model_id(
                 model_id,
                 tenant_id=tenant_id,
                 streaming=True,
+                **({"reasoning_preview": preview} if preview is not None else {}),
                 intent="chat",
                 stage="model_connectivity_test",
                 output_spec={"tenant_id": tenant_id, "model_id": model_id},
@@ -98,15 +106,18 @@ async def stream_model_test(
                 if text:
                     final_text += text
                     yield _sse({"type": "delta", "content": text})
-            await update_model_health(model_id, tenant_id, "healthy", "")
+            if preview is None:
+                await update_model_health(model_id, tenant_id, "healthy", "")
             yield _sse({"type": "done", "message": final_text or "模型连接测试成功。"})
         except ModelConfigError as exc:
-            await update_model_health(model_id, tenant_id, "failed", str(exc))
+            if preview is None:
+                await update_model_health(model_id, tenant_id, "failed", str(exc))
             yield _sse({"type": "error", "message": str(exc)})
         except Exception as exc:
             log_print(f"[api.endpoints.models] model stream test failed: {exc}", flush=True)
             message = f"模型连接测试失败: {exc}"
-            await update_model_health(model_id, tenant_id, "failed", message)
+            if preview is None:
+                await update_model_health(model_id, tenant_id, "failed", message)
             yield _sse({"type": "error", "message": message})
 
     return StreamingResponse(

@@ -17,7 +17,7 @@
         <span v-if="hasUnreadInBranch(row.node.id)" class="tree-unread" :title="t('wiki.unread')" :aria-label="t('wiki.unread')"></span>
         <button class="tree-menu" :aria-label="t('wiki.nodeActions')" @click="openEdit(row.node)"><n-icon :size="18"><EllipsisHorizontalOutline /></n-icon></button>
       </div>
-      <p v-if="!loading && !visibleRows.length" class="tree-empty">{{ t(nodes.length ? 'wiki.noSearchResults' : 'wiki.emptySidebar') }}</p>
+      <p v-if="!loading && !visibleRows.length" class="tree-empty admin-centered-state">{{ t(nodes.length ? 'wiki.noSearchResults' : 'wiki.emptySidebar') }}</p>
     </div>
     <n-modal v-model:show="showEditor" preset="card" :title="editorMode === 'create' ? t('wiki.newCategory') : t('wiki.nodeActions')" style="max-width: 520px">
       <n-space vertical size="large">

@@ -97,6 +97,12 @@ export function useAppDesktopTools(options: Options) {
     if (canUseBrowser.value && currentView.value === 'chat') openDesktopTool('browser')
   }
 
+  watch([activeChatKey, canUseBrowser], () => {
+    if ((!capabilities.embeddedBrowser || !canUseBrowser.value) && desktopToolTabsFor(activeChatKey.value).some(tab => tab.kind === 'browser')) {
+      closeDesktopTool('browser')
+    }
+  }, { immediate: true })
+
   return {
     desktopBrowserRequest, activeCodeState,
     desktopCodeReviewPath, desktopCodeReviewChanges, desktopCodeFilePath,
@@ -105,6 +111,6 @@ export function useAppDesktopTools(options: Options) {
     desktopActiveToolKind, desktopToolTabsFor, desktopActiveToolFor,
     openDesktopTool, revealDesktopTool, openDesktopFileTab, openDesktopDiffTab, openDesktopPreviewTab,
     selectDesktopTool, closeDesktopTool, hideDesktopTools,
-    toggleDesktopCodePanel, reviewCodeChanges, openCodeFile, requestDesktopBrowser,
+    toggleDesktopCodePanel, reviewCodeChanges, openCodeFile,
   }
 }

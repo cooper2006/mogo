@@ -84,8 +84,14 @@ class _FakeGateway:
     def attach_session(self, **kwargs: Any) -> None:
         return None
 
+    def is_attached(self, session_id: str) -> bool:
+        return True
+
     async def resume_session(self, session_id: str) -> None:
         return None
+
+    async def probe_session_owner(self, *, runtime_id: str, session_id: str) -> dict[str, Any]:
+        return {"found": True, "instance_id": "runtime-test"}
 
 
 class _FakeProfiles:

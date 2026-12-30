@@ -1,11 +1,11 @@
 <template>
-  <section v-if="shortcuts.length" class="plugin-shortcuts" :class="{ 'plugin-shortcuts-embedded': embedded }">
-    <button type="button" class="shortcut-heading" :aria-expanded="expanded" @click="expanded = !expanded">
+  <section v-if="shortcuts.length" class="plugin-shortcuts" :class="{ 'plugin-shortcuts-embedded': embedded, 'compact-shortcuts': compact }">
+    <button v-if="!compact" type="button" class="shortcut-heading" :aria-expanded="expanded" @click="expanded = !expanded">
       <span>{{ t('plugins.shortcuts') }}</span>
       <svg class="heading-arrow" :class="{ expanded }" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 3 5 5-5 5"/></svg>
     </button>
-    <div v-if="expanded" class="shortcut-items">
-      <button v-for="plugin in shortcuts.slice(0, 3)" :key="plugin.id" type="button" class="shortcut-item" :title="plugin.name" :disabled="openingId === plugin.id" @click="open(plugin)">
+    <div v-if="compact || expanded" class="shortcut-items">
+      <button v-for="plugin in shortcuts.slice(0, 3)" :key="plugin.id" type="button" class="shortcut-item" :title="plugin.name" :aria-label="plugin.name" :disabled="openingId === plugin.id" @click="open(plugin)">
         <n-icon :component="DesktopOutline" /><span>{{ plugin.name }}</span>
       </button>
       <n-popover v-if="shortcuts.length > 3" trigger="hover" placement="right-start" :show-arrow="false">
@@ -36,7 +36,7 @@ import PluginUiDrawer from './PluginUiDrawer.vue'
 import { pluginShortcutsChanged, readPluginShortcuts } from './pluginShortcuts'
 import { hasStandalonePluginUi } from './pluginUiSurface'
 
-const props = defineProps<{ mainId: string; userId: string; loggedIn: boolean; currentView: string; embedded?: boolean }>()
+const props = defineProps<{ mainId: string; userId: string; loggedIn: boolean; currentView: string; embedded?: boolean; compact?: boolean }>()
 const message = useMessage()
 const expanded = ref(true)
 const plugins = ref<DshPlugin[]>([])
@@ -97,4 +97,7 @@ watch(() => [props.mainId, props.userId, props.loggedIn, props.currentView], ref
 <style scoped>
 .plugin-shortcuts{padding:16px 12px 0}.plugin-shortcuts-embedded{padding:16px 0 0}.shortcut-heading{display:flex;width:100%;align-items:center;gap:4px;padding:0 8px 4px;text-align:left;color:var(--mg-text-3);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.heading-arrow{width:14px;height:14px;transition:transform .15s}.heading-arrow.expanded{transform:rotate(90deg)}.shortcut-items{display:grid;gap:2px}.shortcut-item{display:flex;min-height:34px;align-items:center;gap:10px;width:100%;padding:5px 10px;border-radius:9px;text-align:left;color:var(--mg-text-2);font-size:13px}.shortcut-item:hover,.overflow-items button:hover{background:var(--mg-bg-subtle)}.shortcut-item:disabled{opacity:.5}.shortcut-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shortcut-item .n-icon{flex:none;font-size:17px}.shortcut-more{gap:4px}.shortcut-more span{flex:none}.more-arrow{width:14px;height:14px;flex:none}.overflow-items{display:grid;min-width:200px;max-width:300px;max-height:240px;overflow:auto;padding:4px}.overflow-items button{padding:7px 10px;border-radius:7px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+section.compact-shortcuts { padding: 6px 0; border-bottom: 1px solid var(--mg-border); }
+.compact-shortcuts .shortcut-item { width: 36px; height: 36px; justify-content: center; margin: auto; padding: 0; }
+.compact-shortcuts .shortcut-item span { display: none; }
 </style>

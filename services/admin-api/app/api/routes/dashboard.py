@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from app.core.ids import is_valid_backend_id, to_backend_id
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Query
 
+from app.api.dashboard_messages import localize_dashboard_todos
+from app.core.ids import is_valid_backend_id, to_backend_id
+from app.core.report_capacity import report_slot
+from app.services.analytics_cache import cached_compute
+from app.services.dashboard_insights import build_dashboard_insights
+from app.services.token_audit import permissions, visible_summary
 from app.api.deps import get_current_admin_user
 from app.api.dashboard_metrics import (
     DEFAULT_PERIOD_DAYS,
@@ -576,6 +582,7 @@ async def _assets(db: Any, tenant_id: str) -> dict[str, Any]:
         "models": {
             "total": len(model_rows),
             "active": len(active_models),
+            "activeChat": sum(bool({"chat", "text"}.intersection(row.get("capabilities") or ["chat"])) for row in active_models),
             "failedHealth": len(failed_models),
         },
         "skills": {
@@ -1012,27 +1019,53 @@ async def _quota_anomalies(db: Any, tenant_id: str) -> dict[str, Any]:
     return summarize_quota_alerts(rows)
 
 
-@router.get("/overview")
-async def overview(current_user: dict = Depends(get_current_admin_user)) -> dict[str, Any]:
+@router.get("/overview", dependencies=[Depends(report_slot)])
+async def overview(
+    days: int = Query(default=1, ge=1, le=365),
+    current_user: dict = Depends(get_current_admin_user),
+    accept_language: str | None = Header(default=None),
+) -> dict[str, Any]:
     tenant_id = str(current_user.get("tenant_id") or "default")
     db = get_db()
+    access = permissions(current_user)
     billing = await _billing(db, tenant_id, current_user)
-    metrics, recent_activity = await _usage_metrics(db, tenant_id)
-    assets = await _assets(db, tenant_id)
+    metrics, recent_activity = await cached_compute(
+        f"dash_base:{tenant_id}",
+        30.0,
+        lambda: _usage_metrics(db, tenant_id),
+    )
+    assets = await cached_compute(
+        f"dash_assets:{tenant_id}",
+        30.0,
+        lambda: _assets(db, tenant_id),
+    )
     quality = await _quality_metrics(db, tenant_id)
     quota_anomalies = await _quota_anomalies(db, tenant_id)
     trend = await _trend_metrics(db, tenant_id, current_cost=float(metrics.get("cost24h") or 0.0))
     usage = await _usage_tab(db, tenant_id)
     cost = await _cost_section(db, tenant_id)
-    todos = _todos(metrics, assets)
-    status_text = "critical" if any(item["level"] == "error" for item in todos) else "warning" if todos else "healthy"
+    todos = localize_dashboard_todos(_todos(metrics, assets), metrics, assets, accept_language)
+    # 上游新增的聚合洞察依赖 analytics_snapshot 的 aggregate 管线（含 $lookup），
+    # PanWeiDB/pg_compat 不支持；这里做容错降级，避免整页 500。
+    try:
+        insights = await build_dashboard_insights(
+            db, tenant_id, days, assets, accept_language, show_cost=access["cost"]
+        )
+    except Exception as exc:
+        logging.getLogger(__name__).warning("dashboard insights unavailable: %s", exc)
+        insights = {"alertCounts": {"total": 0, "critical": 0, "warning": 0, "notice": 0}}
+    counts = (insights or {}).get("alertCounts") or {}
+    status_text = (
+        "critical" if counts.get("critical") or any(item["level"] == "error" for item in todos)
+        else "warning" if counts.get("warning") or todos else "healthy"
+    )
     return {
-        "billing": billing,
+        "billing": billing if access["cost"] else {},
         "health": {
             "status": status_text,
             "warnings": [item["title"] for item in todos],
         },
-        "metrics": metrics,
+        "metrics": visible_summary(metrics, access),
         "assets": assets,
         "quality": quality,
         # 042 R-12：quota 告警独立分组，与 quality 并列、不并入 ANOMALY_STATUSES。
@@ -1041,5 +1074,6 @@ async def overview(current_user: dict = Depends(get_current_admin_user)) -> dict
         "usage": usage,
         "cost": cost,
         "todos": todos,
-        "recentActivity": recent_activity,
+        "recentActivity": recent_activity if access["calls"] else [],
+        "insights": insights,
     }

@@ -41,7 +41,7 @@
           >
             {{ t('撤回 AI 修改') }}
           </n-button>
-          <n-button size="small" type="primary" :loading="saving" @click="saveWorkflow">
+          <n-button v-if="can('skills','edit',String(route.params.id))" size="small" type="primary" :loading="saving" @click="saveWorkflow">
             <template #icon>
               <span class="button-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
@@ -53,7 +53,7 @@
             </template>
             {{ t('保存草稿') }}
           </n-button>
-          <n-button size="small" type="primary" secondary :loading="saving" @click="prepareWorkflowPublish">
+          <n-button v-if="can('skills','publish',String(route.params.id))" size="small" type="primary" secondary :loading="saving" @click="prepareWorkflowPublish">
             <template #icon><span class="button-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 14v5h14v-5" /></svg></span></template>
             {{ t('发布') }}
           </n-button>
@@ -73,7 +73,7 @@
             </template>
             {{ t('智能补全') }}
           </n-button>
-          <n-button size="small" type="primary" :loading="saving" @click="saveWritingStyle">
+          <n-button v-if="can('skills','edit',String(route.params.id))" size="small" type="primary" :loading="saving" @click="saveWritingStyle">
             <template #icon>
               <span class="button-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
@@ -85,7 +85,7 @@
             </template>
             {{ t('保存草稿') }}
           </n-button>
-          <n-button size="small" type="primary" secondary :loading="saving" @click="prepareStylePublish">
+          <n-button v-if="can('skills','publish',String(route.params.id))" size="small" type="primary" secondary :loading="saving" @click="prepareStylePublish">
             <template #icon><span class="button-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 14v5h14v-5" /></svg></span></template>
             {{ t('发布') }}
           </n-button>
@@ -843,6 +843,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
 import { t, useLocale } from '@/composables/i18n';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
+import { can } from '@/access/session';
 import {
   checkScriptPlugin,
   checkWorkflowNodes,

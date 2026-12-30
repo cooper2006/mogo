@@ -18,7 +18,7 @@ from app.core.tenant_identity import DEFAULT_TENANT_ID, PLATFORM_TENANT_ID
 
 
 def _patch_account(monkeypatch, main_id: str) -> None:
-    async def fake_loader(_authorization: str | None) -> dict:
+    async def fake_loader(_authorization: str | None, _request=None) -> dict:
         return {"username": "someone", "tenant_id": main_id}
 
     monkeypatch.setattr(deps, "_load_authenticated_account", fake_loader)

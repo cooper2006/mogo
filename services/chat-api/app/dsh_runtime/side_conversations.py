@@ -21,7 +21,7 @@ class SideConversations:
 
     async def children(self, parent, tenant_id, user_id):
         cursor = get_db().chat_sessions.find({
-            "main_id": tenant_id, "user_id": user_id, "side_parent_id": parent,
+            "tenant_id": tenant_id, "user_id": user_id, "side_parent_id": parent,
         }, {"title": 1}).sort("created_at", -1)
         return [{"id": str(row["_id"]), "title": row["title"]} async for row in cursor]
 

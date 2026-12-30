@@ -142,7 +142,7 @@ def test_missing_local_source_returns_failed_preview(monkeypatch, tmp_path):
         def local_file_path(self, object_path):
             return tmp_path / "missing.docx"
 
-        def read_bytes(self, object_path):
+        def read_bytes(self, object_path, *, max_bytes=None):
             raise AssertionError("read_bytes must not run for a missing local file")
 
     settings = SimpleNamespace(
@@ -176,7 +176,7 @@ def test_local_source_removed_before_read_returns_failed_preview(monkeypatch, tm
         def local_file_path(self, object_path):
             return tmp_path / "present.docx"
 
-        def read_bytes(self, object_path):
+        def read_bytes(self, object_path, *, max_bytes=None):
             raise FileNotFoundError(object_path)
 
     settings = SimpleNamespace(
@@ -195,3 +195,20 @@ def test_local_source_removed_before_read_returns_failed_preview(monkeypatch, tm
         object_path="owner/present.docx", filename="present.docx",
     ))
     assert result == {"kind": "office", "status": "failed", "error": "File not found"}
+def test_svg_preview_returns_inert_source(monkeypatch):
+    content = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+    class Storage:
+        storage_backend = "oss"
+
+        def read_bytes(self, path, *, max_bytes=None):
+            return content
+
+    monkeypatch.setattr(endpoints, "ObjectStorageClient", Storage)
+    for filename, path in [("chart.SVG", "owner/blob"), ("Result", "owner/chart.svg")]:
+        assert previews.preview_kind(filename, path) == "svg"
+        response = asyncio.run(endpoints._serve_content({"filename": filename}, "tenant", path, None))
+        assert response.headers["content-type"].startswith("text/plain")
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.body == content
+    assert previews.preview_kind("chart.svg.exe", "owner/blob") == "unsupported"

@@ -138,6 +138,9 @@ export async function saveDshPresentedFile(_sessionId: string, _artifactId: stri
 export async function readDshPresentedText(_sessionId: string, _artifactId: string): Promise<{ text: string; filename: string }> { throw new Error('Local artifacts are only available in the desktop app') }
 export async function openDshCodePermissionConfig(): Promise<string> { throw new Error('Code permission config is only available in the desktop app') }
 export async function validateDshCodePermissionConfig(): Promise<string> { throw new Error('Code permission config is only available in the desktop app') }
+/** Web 端没有本地 Code 会话历史，与 electron 的同名导出保持接口一致。 */
+export function codeHistory(_id: string, _tasks: string[]): Promise<{ sessionId: string; changes: DshTaskChangeSet[] } | null> | undefined { return undefined }
+export async function historyPreset(_id: string): Promise<string | null> { return null }
 export async function attachDshCodeConversation(_conversationId: string): Promise<DshCodeSession | null> { return null }
 export async function cancelDshCodeTurn(_sessionId: string): Promise<import('./types').DshTurnCancelResult> { throw new Error('local Code execution is only available in the desktop app') }
 export async function subscribeDshCodeEvents(_sessionId: string, _after?: number): Promise<{ subscribed: boolean }> { throw new Error('local Code execution is only available in the desktop app') }

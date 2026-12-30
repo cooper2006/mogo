@@ -9,6 +9,7 @@ from app.dsh_runtime.profile.tools import ToolProfileDefinition
 from app.enterprise_capabilities.runtime.workflow_mapping import workflow_capability_for_node
 from app.services.org_skill_adapter import _workflow_nodes as normalize_workflow_nodes
 
+from .selection import MissingWorkflowSteps, MissingWritingStyle
 from .workflow_contract import resolved_review_config, validate_external_bindings, validate_node_identity, validate_read_material_source
 from .delivery_semantics import intermediate_artifact_nodes
 from .review_protocol import review_check_guidance
@@ -37,7 +38,7 @@ def compile_workflow_body(
 ) -> tuple[str, tuple[str, ...]]:
     nodes = workflow_nodes(row)
     if not nodes:
-        raise ValueError(f"workflow Skill has no executable nodes: {row.get('name')}")
+        raise MissingWorkflowSteps(f"workflow Skill has no executable nodes: {row.get('name')}")
     validate_node_identity(nodes)
     by_capability = {tool.capability_ref: tool for tool in tools if tool.capability_ref}
     external_tools = [tool for tool in tools if tool.source_type in {"http", "mcp"}]
@@ -95,6 +96,16 @@ def compile_workflow_body(
                 "沙箱提供当前用户消息为 `inputs['user_text']`；"
                 "不要拼接 Skill 路径或从工具数据重建该文本。"
             )
+        if node_type == "browser_automation":
+            line += (
+                "\n   - In Desktop Native sessions, prefer DSH embedded browser tools (`mcp__chrome-devtools-mcp__*`) "
+                "and pause with `ask_user_question` when login, QR verification, CAPTCHA, or irreversible confirmation is needed."
+            )
+        if node_type == "computer_use":
+            line += (
+                "\n   - Use DSH native Computer Use (`cua` inside persistent `run_code`) to inspect application AX state, "
+                "capture screenshots, and verify outcomes after each action."
+            )
         if node_type == "review_check":
             config = resolved_review_config(nodes, index - 1)
             if str(config.get("outputMode") or "report") in {"annotated_docx", "both"}:
@@ -113,7 +124,7 @@ def compile_workflow_body(
                 raise ValueError("writing standard may only bind to a generate_content node")
             style_ref = style_refs.get(bound_style_id)
             if not style_ref:
-                raise PermissionError(f"workflow writing standard is unavailable: {bound_style_id}")
+                raise MissingWritingStyle(f"workflow writing standard is unavailable: {bound_style_id}")
             line += f"\n   - 调用内容生产时传入 `writing_style_ref={style_ref}`"
         public_config = (
             {key: value for key, value in config.items() if key != "sourceRole"}

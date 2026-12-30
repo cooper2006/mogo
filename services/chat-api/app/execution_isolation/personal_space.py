@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from .personal_files import require_personal_parent
 from .script_backend import container_backend_enabled, task_workspace
@@ -44,6 +46,17 @@ def bind_script_task(message_id: str, tenant_id: str, user_id: str,
     if marker.exists() and marker.read_text(encoding="ascii") != key:
         raise ValueError("Script task is bound to another personal space")
     marker.write_text(key, encoding="ascii")
+    # Reconciliation can use the indexed binding identity instead of scanning
+    # every desktop conversation. This metadata is outside the script mount.
+    identity = task_root / ".binding.json"
+    if not identity.exists():
+        with NamedTemporaryFile(dir=task_root, mode="w", delete=False) as pending:
+            try:
+                json.dump(dict(tenant_id=tenant_id, user_id=user_id, conversation_id=conversation_id), pending)
+                pending.flush()
+                os.replace(pending.name, identity)
+            finally:
+                Path(pending.name).unlink(missing_ok=True)
     root = Path(sandbox_env("SANDBOX_WORKSPACE_ROOT", "/workspaces"))
     personal_root = root / "personal" / key
     conversation = personal_root / "conversations" / conversation_key

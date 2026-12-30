@@ -219,6 +219,8 @@ async def request_logging_middleware(request, call_next):
             "http_request_id": http_request_id,
             "method": request.method,
             "path": request.url.path,
+            "user_agent": (request.headers.get("user-agent") or "")[:512],
+            "client_hint": (request.headers.get("x-movo-client") or "")[:64],
         }
     )
     logger.info(
@@ -270,8 +272,11 @@ from app.api.endpoints import (
     capability_baseline,
     capability_preferences,
     context_space,
+    context_usage,
+    image_edits,
     dsh_chat,
     dsh_session_versioning,
+    steering,
     debug,
     directories,
     documents,
@@ -326,7 +331,11 @@ from app.api.endpoints import (
     conversation_groups,
     account_password,
     sso_connectors,
+    videos,
 )
+from app.dsh_runtime.steering.revalidate import router as steering_claim_router
+from app.memory import jobs as memory_jobs
+from app.services.videos import worker as video_worker
 from app.scheduled_tasks import scheduled_task_scheduler
 from app.services.dream_cycle import runtime as dream_cycle_runtime
 from app.governance.suspensions import suspension_service
@@ -342,6 +351,10 @@ app.include_router(desktop_question_answers.router, prefix="/api/v1")
 app.include_router(knowledge_references.router, prefix="/api/v1")
 app.include_router(knowledge_source_config.router, prefix="/api/v1")
 app.include_router(session_snapshots.router, prefix="/api/v1")
+app.include_router(steering.router, prefix="/api/v1")
+app.include_router(videos.router, prefix="/api/v1")
+app.include_router(context_usage.router, prefix="/api/v1")
+app.include_router(image_edits.router, prefix="/api/v1")
 app.include_router(dsh_plugin_ui.router)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(debug.router, prefix="/api/v1")
@@ -378,6 +391,7 @@ app.include_router(capability_preferences.router, prefix="/api/v1")
 app.include_router(capability_baseline.router, prefix="/api/v1")
 app.include_router(browser_ws_endpoint.router, prefix="/api/v1")
 app.include_router(dsh_model_gateway.router)
+app.include_router(steering_claim_router)
 app.include_router(dsh_tool_gateway.internal_router)
 app.include_router(dsh_tool_gateway.public_router, prefix="/api/v1")
 # sandbox 审计内部端点（admin 服务访问，router 自带 /internal/... 前缀）
@@ -576,6 +590,11 @@ async def startup_event() -> None:
     await db.token_usage_logs.create_index([("user_request_id", 1), ("created_at", -1)])
     await db.token_usage_logs.create_index("request_id", unique=True)
     await _ensure_end_user_login_name_index(db)
+    await db.end_users.create_index(
+        [("tenant_id", 1), ("password_login", 1)], unique=True,
+        partialFilterExpression={"password_login": {"$type": "string"}},
+        name="tenant_password_login_unique",
+    )
     await db.end_user_sessions.create_index([("token_id", 1)], unique=True)
     await db.end_user_sessions.create_index([("tenant_id", 1), ("user_id", 1), ("status", 1), ("expires_at", -1)])
     await db.end_user_sessions.create_index([("expires_at", 1)], expireAfterSeconds=0)
@@ -602,6 +621,8 @@ async def startup_event() -> None:
         result = callback()
         if asyncio.iscoroutine(result):
             await result
+    await memory_jobs.start(db)
+    app.state.video_workers = await video_worker.start(db)
     async def _receipt_gc_loop() -> None:
         while True:
             try:
@@ -710,6 +731,11 @@ async def startup_event() -> None:
 
 @app.on_event("shutdown")
 async def shutdown_event() -> None:
+    workers = getattr(app.state, "video_workers", [])
+    for worker in workers:
+        worker.cancel()
+    await asyncio.gather(*workers, return_exceptions=True)
+    await memory_jobs.stop()
     global _receipt_gc_task, _memory_decay_task, _idle_sediment_task, _orchestration_recovery_task, _token_usage_reconcile_task, _approval_audit_flush_task
     for callback in reversed(product_extension.shutdown):
         result = callback()

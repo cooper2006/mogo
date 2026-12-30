@@ -128,4 +128,6 @@ def test_empty_deferred_section_is_not_persisted(monkeypatch):
 
 def test_selected_plugin_scope_requires_dsh_prefix(monkeypatch):
     assert asyncio.run(selected_plugin_scope("t", "u")) == {}
-    assert asyncio.run(selected_plugin_scope("t", "u", skill_id="plain-skill")) == {}
+    assert asyncio.run(selected_plugin_scope("t", "u", skill_id="plain-skill")) == {
+        "required_skill_id": "plain-skill"
+    }

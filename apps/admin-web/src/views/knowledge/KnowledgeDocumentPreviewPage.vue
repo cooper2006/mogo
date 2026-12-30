@@ -46,7 +46,7 @@
           </template>
 
           <template v-else-if="errorText">
-            <n-empty :description="errorText">
+            <n-empty class="admin-centered-state" :description="errorText">
               <template #extra>
                 <n-button type="primary" secondary @click="reload">{{ t('重新加载') }}</n-button>
               </template>

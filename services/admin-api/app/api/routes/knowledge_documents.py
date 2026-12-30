@@ -5,7 +5,6 @@ import asyncio
 import hashlib
 import json
 import mimetypes
-import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +20,8 @@ from pydantic import BaseModel, Field
 from starlette.responses import StreamingResponse
 
 from app.core.http_limits import open_no_redirect_url, read_bounded
+from app.product.authorization import require_target, scoped
+from app.product.knowledge_lifecycle import retains_versions
 from app.api.deps import get_current_admin_user
 from app.api.pagination import PageParams, PageResponse
 from app.api.time_utils import utc_iso
@@ -31,6 +32,9 @@ from app.core.ids import generate_hex32_id
 from app.core.security import constant_time_equals
 from app.api.routes.knowledge_settings import get_effective_knowledge_settings, get_effective_parse_settings
 from app.repositories.org_user_repository import find_account_by_username
+from app.services.knowledge_upload import duplicate_filename_query
+from app.services.knowledge_catalog import catalog_counts, catalog_status_filter
+from app.product.knowledge_projection import document_catalog_pipeline
 from app.services.knowledge_storage import get_storage_service
 from app.services.knowledge_preview_stream import preview_response, safe_inline_type
 from app.services.personal_knowledge_lifecycle import (
@@ -405,7 +409,7 @@ def _build_query(
         extensions = FILE_TYPE_GROUPS.get(normalized_type)
         query["file_ext"] = {"$in": extensions} if extensions else normalized_type
     if status_value.strip():
-        query["status"] = status_value.strip()
+        query.update(catalog_status_filter(status_value.strip()))
     if storage_type.strip():
         query["storage_type"] = storage_type.strip().lower()
     return query
@@ -687,24 +691,15 @@ async def get_document_stats(current_user: dict = Depends(get_current_admin_user
         "tenant_id": tenant_id, "deleted_at": None,
         "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
     }
-    total = await db[COLLECTION].count_documents(base)
-    indexed = await db[COLLECTION].count_documents({**base, "status": "indexed"})
-    failed = await db[COLLECTION].count_documents({**base, "status": "failed"})
-    local = await db[COLLECTION].count_documents({**base, "storage_type": "local"})
-    oss = await db[COLLECTION].count_documents({**base, "storage_type": "oss"})
+    base = scoped(current_user, "knowledge/documents", base)
+    counts = await catalog_counts(db[COLLECTION], base, document_catalog_pipeline(tenant_id))
+    # Storage includes retained versions even when the catalog shows one row.
     size_result = await db[COLLECTION].aggregate([
         {"$match": base},
         {"$group": {"_id": None, "totalSize": {"$sum": {"$ifNull": ["$file_size", 0]}}}},
     ]).to_list(length=1)
     total_size = int(size_result[0].get("totalSize") or 0) if size_result else 0
-    return {
-        "total": total,
-        "indexed": indexed,
-        "failed": failed,
-        "local": local,
-        "oss": oss,
-        "totalSize": total_size,
-    }
+    return {**counts, "totalSize": total_size}
 
 
 @router.get("")
@@ -751,6 +746,25 @@ async def list_documents(
         }, {"_id": 1}).to_list(length=5000)
         scope_ids = [scope_id, *(str(item.get("_id") or "") for item in descendants)]
         query["knowledge_base_id"] = {"$in": [item for item in scope_ids if item]}
+    from app.product.knowledge_projection import decorate_catalog_items
+
+    query = scoped(current_user, "knowledge/documents", query)
+    pipeline = document_catalog_pipeline(tenant_id)
+    if pipeline:
+        rows = await db[COLLECTION].aggregate([  # pg-compat-exempt: document_catalog_pipeline 由产品扩展注入，动态阶段无法静态解析
+            *pipeline, {"$match": query},
+            {"$sort": dict(_sort_spec(sortField, sortOrder))},
+            {"$skip": (page - 1) * page_size},
+            {"$limit": page_size},
+        ], allowDiskUse=True).to_list(length=page_size)
+        count_rows = await db[COLLECTION].aggregate([  # pg-compat-exempt: document_catalog_pipeline 由产品扩展注入，动态阶段无法静态解析
+            *pipeline, {"$match": query}, {"$count": "total"},
+        ]).to_list(length=1)
+        name_cache: dict[tuple[str, str], str] = {}
+        items = [await _serialize_with_account_names(doc, name_cache) for doc in rows]
+        items = await decorate_catalog_items(tenant_id, items)
+        total = count_rows[0]["total"] if count_rows else 0
+        return PageResponse[dict[str, Any]].build(items, total, page, page_size)
     total = await db[COLLECTION].count_documents(query)
     cursor = (
         db[COLLECTION]
@@ -786,19 +800,33 @@ async def upload_document(
 
     actual_dir_id = (directoryId or knowledgeBaseId or "").strip()
     document_scope = "personal" if documentScope == "personal" else "organization"
-    duplicate_query = {
-        "tenant_id": tenant_id,
-        "original_filename": {"$regex": f"^{re.escape(original_filename)}$", "$options": "i"},
-        "deleted_at": None,
-    }
-    if document_scope == "personal":
-        duplicate_query.update({
-            "scope": "personal", "owner_user_id": str(ownerUserId or ""),
-            "resource_id": str(resourceId or ""),
+    if actual_dir_id:
+        require_target(current_user, "directory:write", actual_dir_id)
+    if versionOf:
+        require_target(current_user, "knowledge/documents:write", versionOf)
+        if document_scope != "organization" or not retains_versions():
+            raise HTTPException(status_code=400, detail="knowledge_version_upload_unavailable")
+        target = await get_db()[COLLECTION].find_one({
+            "_id": str(versionOf), "tenant_id": tenant_id, "deleted_at": None,
+            "$or": [{"scope": "organization"}, {"scope": {"$exists": False}}],
         })
-    else:
-        duplicate_query["$or"] = [{"scope": "organization"}, {"scope": {"$exists": False}}]
+        if not target:
+            raise HTTPException(status_code=404, detail="knowledge_version_not_found")
+        actual_dir_id = str(target.get("knowledge_base_id") or "")
+        name = target.get("name") or name
+        replaceExisting = True
+    duplicate_query = duplicate_filename_query(
+        tenant_id, original_filename, actual_dir_id, document_scope, ownerUserId, resourceId,
+    )
     existing_documents = await get_db()[COLLECTION].find(duplicate_query).to_list(length=100)
+    if document_scope == "personal" and "_limits" in current_user:
+        from app.product.authorization import deny
+        deny()
+    if versionOf:
+        existing_documents = [target]
+    if replaceExisting:
+        for existing in existing_documents:
+            require_target(current_user, "replace", existing["_id"])
     if existing_documents and not replaceExisting:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -893,6 +921,7 @@ async def upload_document(
             "preview_error": "",
             "preview_updated_at": now,
             "tags": _normalize_tags(tags),
+            "admin_owner_id": str(current_user.get("_id", "")),
             "created_by": _user_login_name(current_user),
             "created_by_name": _user_display_name(current_user),
             "updated_by": _user_login_name(current_user),

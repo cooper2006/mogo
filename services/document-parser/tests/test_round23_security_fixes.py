@@ -86,7 +86,7 @@ def test_embedding_provider_clamps_batch_size_and_timeout(monkeypatch):
     def fake_resolve(tenant_id, model_id, kind):
         return {"baseUrl": "http://127.0.0.1:1", "model": "test"}
 
-    def fake_model_center(texts, *, runtime, batch_size, timeout, max_batch_chars):
+    def fake_model_center(texts, *, runtime, batch_size, timeout, max_batch_chars, main_id="", model_id=""):
         captured.update(batch_size=batch_size, timeout=timeout)
         return [[0.1] for _ in texts]
 

@@ -37,6 +37,26 @@ class KernelEventRepository:
         await self._projections.create_index(
             [("tenant_id", 1), ("user_id", 1), ("message_id", 1), ("stream_seq", 1)]
         )
+        # T3: the durable execution-replay query filters tenant_id + message_id
+        # and ranges stream_seq, leaving user_id unconstrained — the
+        # pre-existing four-field index above cannot serve it.
+        await self._projections.create_index(
+            [("tenant_id", 1), ("message_id", 1), ("stream_seq", 1)],
+            name="durable_projection_message_stream",
+        )
+
+    async def unpersisted_turn(self, snapshot, session, run, tenant):
+        from app.dsh_runtime.steering.recovery import unpersisted
+        return await unpersisted(snapshot, self._inbox, session, run, tenant)
+
+    async def latest_native_cursor(self, session_id: str) -> int:
+        """Exclude synthetic failures when restoring a Runtime Host cursor."""
+        row = await self._inbox.find_one(
+            {"kernel_session_id": session_id, "kernel_event.type": {"$ne": "runtime.failed"}},
+            {"cursor": 1},
+            sort=[("cursor", -1)],
+        )
+        return int(row["cursor"]) if row is not None else 0
 
     async def ingest(
         self,
@@ -191,6 +211,7 @@ class KernelEventRepository:
         user_id: str,
         after_cursor: int = 0,
         limit: int | None = None,
+        initiator: bool = False,
     ) -> list[dict[str, Any]]:
         # P3 session_live：事件在写入时归因到 run 作者，但会话内任一成员
         # 都可读（session-sharing 语义），故过滤不含 user_id；user_id 保留在
@@ -208,7 +229,8 @@ class KernelEventRepository:
             cursor = cursor.limit(max(0, int(limit)))
         async for row in cursor:
             result.append(row)
-        return result
+        from app.dsh_runtime.steering.projection import snapshot_rows
+        return snapshot_rows(result, initiator)
 
     async def all_for_message(self, message_id: str, *, tenant_id: str, user_id: str) -> list[dict[str, Any]]:
         return await self.list_for_message(message_id, tenant_id=tenant_id, user_id=user_id, after_cursor=0)

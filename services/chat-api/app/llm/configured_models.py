@@ -6,7 +6,7 @@ import hmac
 import os
 from contextvars import ContextVar
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from app.core.ids import is_valid_backend_id, to_backend_id, to_backend_id_strict
 
@@ -233,7 +233,12 @@ async def update_model_health(model_id: str, tenant_id: str, health_status: str,
 
 
 def _to_public_option(instance: dict[str, Any], provider: dict[str, Any]) -> dict[str, Any]:
+    policy = instance.get("reasoning") or {}
+    choices = policy.get("choices")
     return {
+        **({"reasoning": {"levels": list(choices), "defaultLevel": policy.get("level") or "",
+                          **({"labels": policy["labels"]} if policy.get("labels") else {})}}
+           if choices and provider.get("provider_type") != "azure_openai" else {}),
         "id": str(instance.get("_id") or ""),
         "displayName": instance.get("display_name") or instance.get("model_name") or "",
         "modelName": instance.get("model_name") or "",
@@ -242,6 +247,9 @@ def _to_public_option(instance: dict[str, Any], provider: dict[str, Any]) -> dic
         "runtimeKind": str(instance.get("runtime_kind") or provider.get("runtime_kind") or "").strip(),
         "capabilities": _normalize_capabilities(instance.get("capabilities")),
         "isDefault": bool(instance.get("is_default")),
+        **({"video": {k: v for k, v in (instance["media"]["video"]).items()
+                       if k in ("resolution", "ratio", "duration", "maxDuration", "firstFrame", "operations")}}
+           if (instance.get("media") or {}).get("video") else {}),
         "healthStatus": instance.get("health_status") or "unknown",
     }
 
@@ -277,6 +285,9 @@ def _to_runtime_config(
         "is_default": bool(instance.get("is_default")),
         "runtime_kind": str(instance.get("runtime_kind") or provider.get("runtime_kind") or "").strip(),
         "settings": dict(settings or {}),
+        "media": dict(instance.get("media") or {}),
+        "max_context_tokens": instance.get("max_context_tokens"),
+        "reasoning": instance.get("reasoning"),
     }
     config["structured_output_mode"] = infer_structured_output_mode(
         provider_type=provider_type,
@@ -348,7 +359,9 @@ def build_llm_client_from_config(
             streaming=streaming,
         )
     else:
+        reasoning = config.get("reasoning") if stage in {"dsh_agent_turn", "model_connectivity_test"} else None
         client = DefaultOpenAIClient(
+            reasoning_body=reasoning.get("body") if isinstance(reasoning, dict) else None,
             api_key=api_key,
             base_url=str(config.get("base_url") or "").rstrip("/"),
             model=model_name,
@@ -442,11 +455,24 @@ async def get_llm_client_by_model_id(
     stage: str | None = None,
     node_id: str | None = None,
     output_spec: dict[str, Any] | None = None,
+    config: dict[str, Any] | None = None,
+    builder: Callable[[dict[str, Any]], BaseLLMClient] | None = None,
+    reasoning_preview: dict[str, Any] | None = None,
 ) -> BaseLLMClient:
-    config = await get_model_config(model_id, tenant_id) if model_id else await get_default_model_config(tenant_id)
+    """Build the runtime client for a model instance.
+
+    ``config`` / ``builder`` / ``reasoning_preview`` let a caller that already
+    resolved the runtime config (e.g. the DSH model gateway, which needs the
+    reasoning policy per turn) reuse this quota + failover path without a
+    second configuration lookup.
+    """
+    if config is None:
+        config = await get_model_config(model_id, tenant_id) if model_id else await get_default_model_config(tenant_id)
     if config is None:
         raise ModelConfigError("没有可用的模型配置")
-    
+    if stage == "model_connectivity_test" and reasoning_preview is not None:
+        config = {**config, "reasoning": reasoning_preview}
+
     user_id = str((output_spec or {}).get("user_id") or "").strip()
     if user_id and is_valid_backend_id(user_id):
         user_doc = await get_db()["end_users"].find_one({"_id": to_backend_id(user_id), "tenant_id": tenant_id})
@@ -458,29 +484,32 @@ async def get_llm_client_by_model_id(
             except QuotaExceededError as exc:
                 raise ModelConfigError(str(exc)) from exc
 
-    primary = build_llm_client_from_config(
-        config,
-        streaming=streaming,
-        intent=intent,
-        stage=stage,
-        node_id=node_id,
-        output_spec=output_spec,
-    )
-    # 007 FR-1: provider failover on the production path. Backups are the other
-    # active instances of the same tenant_id/capability in priority order. With
-    # none configured this is a no-op (FR-9); 401/403 never fail over (FR-4).
-    backups = [
-        build_llm_client_from_config(
-            backup,
+    def build(runtime_config: dict[str, Any]) -> BaseLLMClient:
+        if builder is not None:
+            return builder(runtime_config)
+        return build_llm_client_from_config(
+            runtime_config,
             streaming=streaming,
             intent=intent,
             stage=stage,
             node_id=node_id,
             output_spec=output_spec,
         )
-        for backup in await get_fallback_runtime_configs(
-            tenant_id,
-            primary_instance_id=str(config.get("id") or ""),
-        )
-    ]
+
+    primary = build(config)
+    # 007 FR-1: provider failover on the production path. Backups are the other
+    # active instances of the same tenant_id/capability in priority order. With
+    # none configured this is a no-op (FR-9); 401/403 never fail over (FR-4).
+    # Without a canonical 32-hex instance id the primary cannot be excluded
+    # from the candidate list (it would become its own backup), so skip.
+    instance_id = str(config.get("id") or "")
+    backups: list[BaseLLMClient] = []
+    if is_valid_backend_id(instance_id):
+        backups = [
+            build(backup)
+            for backup in await get_fallback_runtime_configs(
+                tenant_id,
+                primary_instance_id=instance_id,
+            )
+        ]
     return wrap_resilient(primary, backups)

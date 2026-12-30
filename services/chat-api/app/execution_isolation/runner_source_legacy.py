@@ -2,28 +2,15 @@
 
 from __future__ import annotations
 
+from .runner_bootstrap import runner_bootstrap
 
-RUNNER_SOURCE = r'''
-import importlib.util
+
+RUNNER_SOURCE = runner_bootstrap("network access is disabled in script_plugin") + r'''
 import builtins
 import _io
 import io
-import json
-import os
-import socket
-import sys
 import sysconfig
 
-def _deny_network(*args, **kwargs):
-    raise RuntimeError("network access is disabled in script_plugin")
-
-plugin_path, stdin_path = sys.argv[1], sys.argv[2]
-with open(stdin_path, "r", encoding="utf-8") as f:
-    payload = json.load(f)
-context = payload.get("context") or {}
-if not context.get("allow_network"):
-    socket.socket = _deny_network
-    socket.create_connection = _deny_network
 
 work_dir = os.path.realpath(str(context.get("work_dir") or ""))
 skill_dir = os.path.realpath(str(context.get("skill_dir") or "")) if context.get("skill_dir") else ""
@@ -146,7 +133,7 @@ if result is None:
 if not isinstance(result, dict):
     raise RuntimeError("run(inputs, context) must return a dict")
 print(json.dumps(result, ensure_ascii=False))
-'''.strip()
+'''
 
 
 def runner_source() -> str:

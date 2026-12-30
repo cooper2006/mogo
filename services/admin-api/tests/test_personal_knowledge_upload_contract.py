@@ -14,7 +14,7 @@ def test_personal_upload_does_not_inherit_enterprise_version_form_default(monkey
 
     result = asyncio.run(routes.upload_personal_document(
         file=UploadFile(BytesIO(b"# Personal knowledge"), filename="personal.md"),
-        mainId="qa-tenant", ownerUserId="qa-owner", resourceId="qa-resource",
+        tenantId="qa-tenant", ownerUserId="qa-owner", resourceId="qa-resource",
         name="Personal knowledge", description="", tags="", replaceExisting=False,
         service_token="qa-service",
     ))

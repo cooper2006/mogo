@@ -130,13 +130,15 @@ SUPPORTED_CURSOR_METHODS: dict[str, str] = {
     "limit": "等价：LIMIT",
     "skip": "等价：OFFSET",
     "hint": "no-op：MongoDB 只影响执行计划、不改变结果集；PG 无等价提示",
+    "batch_size": "no-op：仅影响驱动批量取数大小，不改变结果集",
+    "max_time_ms": "no-op：单查询超时提示；PG 侧由语句/会话级超时配置约束",
     "to_list": "等价：取数（length 参数截断）",
     "explain": "显式 raise：EXPLAIN 输出形状与本兼容层不同（见 UNSUPPORTED_CURSOR_METHODS）",
     "collation": "显式 raise：排序规则由库级 lc_collate 决定（见 UNSUPPORTED_CURSOR_METHODS）",
 }
 
 #: 语义安全的显式 no-op 方法（调用后必须返回 self，不改变结果集）
-CURSOR_METHOD_NOOP: frozenset[str] = frozenset({"hint"})
+CURSOR_METHOD_NOOP: frozenset[str] = frozenset({"hint", "batch_size", "max_time_ms"})
 
 #: 明确不支持、调用即抛 ``PgCompatUnsupported`` 的 cursor 方法
 UNSUPPORTED_CURSOR_METHODS: dict[str, str] = {
@@ -1674,6 +1676,14 @@ class PgCursor:
         交给 PG planner 自行选择。
         """
         self._hint = index
+        return self
+
+    def batch_size(self, size: int) -> "PgCursor":
+        """接受并忽略批量取数大小提示（只影响驱动批次，不改变结果集）。"""
+        return self
+
+    def max_time_ms(self, ms: int | None) -> "PgCursor":
+        """接受并忽略单查询超时提示（PG 侧超时由语句/会话级配置约束）。"""
         return self
 
     def explain(self) -> Any:

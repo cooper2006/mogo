@@ -78,12 +78,37 @@ def _forward_upload(tenant_id: str, filename: str, content: bytes):
 
 @router.get("")
 async def list_plugins(admin=Depends(get_current_admin_user)):
-    return await asyncio.to_thread(_forward, "GET", "", str(admin["tenant_id"]))
+    result = await asyncio.to_thread(_forward, "GET", "", str(admin["tenant_id"]))
+    ids = admin.get("_limits", {}).get("dsh-plugins")
+    if ids is not None:
+        allowed = {str(i) for i in ids}
+        result["data"] = [item for item in result["data"] if item["id"] in allowed]
+    return result
+
+
+async def _record_creator(result, admin):
+    from app.core.db import get_db
+    from app.core.ids import is_valid_backend_id, to_backend_id
+
+    identity = (result.get("data") or {}).get("id")
+    if identity and is_valid_backend_id(identity) and admin.get("_id"):
+        await get_db().dsh_plugin_installations.update_one(
+            {"_id": to_backend_id(identity), "tenant_id": admin["tenant_id"], "owner_user_id": "",
+             "engine": "dsh", "admin_owner_id": {"$exists": False}},
+            {"$set": {"admin_owner_id": str(admin["_id"])}},
+        )
+    return result
 
 
 @router.post("/install")
 async def install_plugin(body: InstallRequest, admin=Depends(get_current_admin_user)):
-    return await asyncio.to_thread(_forward, "POST", "/install", str(admin["tenant_id"]), body.model_dump())
+    result = await asyncio.to_thread(_forward, "POST", "/install", str(admin["tenant_id"]), body.model_dump())
+    return await _record_creator(result, admin)
+
+
+@router.post("/preflight")
+async def preflight_plugin(body: InstallRequest, admin=Depends(get_current_admin_user)):
+    return await asyncio.to_thread(_forward, "POST", "/preflight", str(admin["tenant_id"]), body.model_dump())
 
 
 @router.post("/upload")
@@ -95,7 +120,8 @@ async def upload_plugin(file: UploadFile = File(...), admin=Depends(get_current_
         if total > 100 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="Plugin archive exceeds 100 MiB")
         chunks.append(chunk)
-    return await asyncio.to_thread(_forward_upload, str(admin["tenant_id"]), file.filename or "plugin.tgz", b"".join(chunks))
+    result = await asyncio.to_thread(_forward_upload, str(admin["tenant_id"]), file.filename or "plugin.tgz", b"".join(chunks))
+    return await _record_creator(result, admin)
 
 
 @router.post("/{plugin_id}/verify")

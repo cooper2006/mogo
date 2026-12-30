@@ -25,4 +25,6 @@ async def selected_plugin_scope(
             tenant_id=tenant_id, user_id=user_id, selected_id=skill_id,
         )
         return {"selected_plugin_id": str(plugin["installation_id"])}
-    return {}
+    # 普通 Skill 不是插件作用域：它仍然必须在发布 Profile 前完成编译校验，
+    # 因此作为 required_skill_id 交给 Profile 编译器（上游 065+ 契约）。
+    return {"required_skill_id": skill_id} if skill_id else {}

@@ -1,3 +1,8 @@
+import { steeringMessages } from './steeringMessages'
+import { skillTagMessages } from './skillTags'
+import { passwordMessages } from './passwordMessages'
+import { ssoMessages } from './ssoMessages'
+import { diagramMessages } from './diagramMessages'
 import { uncoveredMessages } from './uncoveredMessages'
 import { knowledgeMessages } from './knowledgeMessages'
 import { shortcutMessages } from './shortcutMessages'
@@ -56,6 +61,11 @@ export type MessageValue = string | Record<Locale, string>
 
 export const messages = {
   ...additionalMessages,
+  ...steeringMessages,
+  'teamSpaces.sidebar': { zh: '团队空间', en: 'Team spaces' },
+  ...passwordMessages,
+  ...ssoMessages,
+  ...diagramMessages,
   ...appShellMessages,
   ...authResponseMessages,
   ...browserAutomationNodeMessages,
@@ -112,6 +122,49 @@ export const messages = {
   'chat.question.submit': { zh: '提交回答', en: 'Submit answer' },
   'chat.question.submitting': { zh: '正在提交…', en: 'Submitting…' },
   'chat.question.answered': { zh: '已回答提问', en: 'Questions answered' },
+  'code.permission.heading': { zh: '应如何批准 MOGO 操作？', en: 'How should MOGO approve actions?' },
+  'code.permission.ask': { zh: '请求批准', en: 'Ask for approval' },
+  'code.permission.askHint': { zh: '编辑项目外文件等越界操作需要你批准', en: 'Ask before actions outside the project file sandbox' },
+  'code.permission.auto': { zh: '帮我批准', en: 'Auto review' },
+  'code.permission.autoHint': { zh: '独立审查器逐项审查文件沙箱越界操作；不确定时拒绝', en: 'An independent reviewer checks each file sandbox exception and denies uncertainty' },
+  'code.permission.full': { zh: '完全访问权限', en: 'Full access' },
+  'code.permission.fullHint': { zh: '不受文件沙箱限制，且不显示审批请求', en: 'No file sandbox and no approval prompts' },
+  'code.permission.custom': { zh: '自定义 (config.toml)', en: 'Custom (config.toml)' },
+  'code.permission.customHint': { zh: '使用本机配置文件设置文件沙箱与审批方式', en: 'Use a local config file for file sandbox and approvals' },
+  'code.permission.editConfig': { zh: '编辑自定义配置文件', en: 'Edit custom configuration' },
+  'code.permission.applyNextTurn': { zh: '保存文件后，再选择“自定义”进行校验；配置从下一回合生效。', en: 'Save the file, then select Custom to validate it. Changes take effect on the next turn.' },
+  'code.permission.invalidConfig': { zh: '配置文件无效。请检查三个设置项的名称和取值，保存后重新选择“自定义”。', en: 'Invalid configuration. Check the three setting names and values, save the file, then select Custom again.' },
+  'code.permission.networkLimit': { zh: '当前 DSH 仅隔离文件操作；联网不受此选项控制。', en: 'Current DSH modes only isolate file actions; this setting does not control network access.' },
+  'session.snapshot.title': { zh: '分享的 Code 记录', en: 'Shared Code history' },
+  'session.snapshot.readOnly': { zh: '只读快照 · 无法在此执行代码或继续对话', en: 'Read-only snapshot · Code execution and replies are unavailable' },
+  'session.snapshot.unavailable': { zh: '记录不可用，请确认链接未过期且登录了分享者所在企业的账号。', en: 'This snapshot is unavailable. Check the link and sign in to the sharer’s organization.' },
+  'session.snapshot.user': { zh: '用户', en: 'User' },
+  'session.snapshot.assistant': { zh: '助手', en: 'Assistant' },
+  'session.snapshot.hint': { zh: '链接仅供同企业已登录用户查看，保存当前已完成的对话文字，不包含本地代码文件。', en: 'Signed-in members of this organization can view a snapshot of the current conversation text. Local code files are excluded.' },
+  'session.snapshot.create': { zh: '生成只读链接', en: 'Create read-only link' },
+  'session.snapshot.createFailed': { zh: '生成链接失败，请检查用户端公开地址配置。', en: 'Could not create the link. Check the public user portal URL.' },
+  'session.snapshot.revokeFailed': { zh: '撤销链接失败', en: 'Could not revoke the link' },
+  'invite.title': { zh: '注册账号', en: 'Create an account' },
+  'invite.description': { zh: '填写邀请码，创建账号。', en: 'Enter an invitation code to create your account.' },
+  'invite.code': { zh: '邀请码', en: 'Invitation code' },
+  'invite.verify': { zh: '验证', en: 'Verify' },
+  'invite.username': { zh: '登录名', en: 'Username' },
+  'invite.name': { zh: '姓名', en: 'Name' },
+  'invite.email': { zh: '邮箱（选填）', en: 'Email (optional)' },
+  'invite.password': { zh: '密码（至少 10 位）', en: 'Password (at least 10 characters)' },
+  'invite.confirm_password': { zh: '确认密码', en: 'Confirm password' },
+  'invite.required': { zh: '请填写邀请码、登录名和姓名', en: 'Enter the invitation code, username, and name.' },
+  'invite.password_rule': { zh: '密码至少 10 位，且两次输入必须一致', en: 'Password must be at least 10 characters and match the confirmation.' },
+  'invite.invalid': { zh: '邀请码不可用', en: 'Invitation code is unavailable.' },
+  'invite.join_org': { zh: '将加入：{org}', en: 'Joining: {org}' },
+  'invite.register': { zh: '注册账号', en: 'Create account' },
+  'invite.submitting': { zh: '正在注册…', en: 'Registering…' },
+  'invite.success': { zh: '注册成功，请使用新账号登录。', en: 'Registration succeeded. Sign in with your new account.' },
+  'invite.back_login': { zh: '返回登录', en: 'Back to sign in' },
+  'invite.open_registration': { zh: '有邀请码？注册账号', en: 'Have an invitation code? Register' },
+  'chat.external_knowledge_name': { zh: '仅基于{name}', en: '{name} only' },
+  'evidence.external_knowledge': { zh: '外部知识库', en: 'External knowledge' },
+  'evidence.open_external_document': { zh: '在原知识库打开', en: 'Open in source system' },
   // Existing execution / generic labels
   'phase.thinking': { zh: '思考中', en: 'Thinking' },
   'phase.searching': { zh: '搜索中', en: 'Searching' },
@@ -171,6 +224,8 @@ export const messages = {
   'artifact.pptx': { zh: 'PPT 演示', en: 'PPT' },
   'artifact.md': { zh: 'Markdown', en: 'Markdown' },
   'artifact.txt': { zh: '文本文件', en: 'Plain text' },
+  'artifact.showRemaining': { zh: '展开剩余 {count} 个文件', en: 'Show remaining files ({count})' },
+  'artifact.collapse': { zh: '收起', en: 'Show less' },
   'artifact.html': { zh: 'HTML', en: 'HTML' },
   'artifact.email': { zh: '邮件草稿', en: 'Email draft' },
   'artifact.code': { zh: '代码', en: 'Code' },
@@ -672,6 +727,8 @@ export const messages = {
   'ppt.press_esc': { zh: '按 ESC 退出', en: 'Press ESC to exit' },
 
   // Chat window touch points
+  'chat.composer.shortcuts': { zh: '输入消息，@ 引用知识，/ 执行操作', en: 'Message · @ for knowledge · / for actions' },
+  'chat.composer.actions': { zh: '输入消息，/ 执行操作', en: 'Message · / for actions' },
   'chat.composer.placeholder': { zh: '输入问题或任务，⌘+Enter 发送', en: 'Describe a task or question, press ⌘+Enter to send' },
   'chat.upload_image': { zh: '上传图片', en: 'Upload image' },
   'chat.upload_document': { zh: '上传文档', en: 'Upload document' },

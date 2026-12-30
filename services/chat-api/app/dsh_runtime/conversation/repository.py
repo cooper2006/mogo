@@ -37,6 +37,20 @@ class UserMessageIdConflict(RuntimeError):
         )
 
 
+class MessageSequenceConflict(RuntimeError):
+    """A concurrent append won the conversation sequence reservation."""
+
+    code = "message_sequence_conflict"
+
+    def __init__(
+        self, *, conversation_id: str, seq: int | None = None, message_id: str | None = None
+    ) -> None:
+        self.conversation_id = conversation_id
+        self.seq = seq
+        self.message_id = message_id
+        super().__init__("message sequence was allocated by another append; retry with a fresh turn")
+
+
 class ConversationRepository:
     def __init__(self, db: Any) -> None:
         self._sessions = db.chat_sessions
@@ -129,6 +143,23 @@ class ConversationRepository:
             {"message_id": message_id, "tenant_id": tenant_id}
         )
 
+    async def recent_reference(self, *, tenant_id: str, conversation_id: str, before_message_id: str):
+        scope = {"tenant_id": tenant_id, "session_id": to_backend_id(conversation_id)}
+        current = await self._messages.find_one({**scope, "message_id": before_message_id}, {"seq": 1})
+        if not current or not current.get("seq"):
+            raise LookupError("Conversation recovery boundary unavailable")
+        # pg_compat 的 find() 只收 filter/projection，排序与限量走游标方法。
+        cursor = self._messages.find(
+            {**scope, "seq": {"$lt": current["seq"]}, "role": {"$in": ["user", "assistant"]}},
+            {"role": 1, "content": 1, "steerings": 1, "_id": 0},
+        ).sort("seq", -1).limit(48)
+        rows = await cursor.to_list(length=48)
+        if len(rows) < 48:
+            from .side_reference import append_parent_reference
+            await append_parent_reference(
+                self._sessions, self._messages, tenant_id, to_backend_id(conversation_id), rows,
+            )
+        return rows
     async def backfill_message_sequences(self, tenant_id: str, session_id: str) -> int:
         """Persist session ``seq`` ordinals onto historical unsequenced rows.
 
@@ -196,7 +227,9 @@ class ConversationRepository:
         message_id: str,
         images: list[dict[str, Any]] | None = None,
         documents: list[dict[str, Any]] | None = None,
+        knowledge_references: list[dict[str, Any]] | None = None,
         execution_events: list[dict[str, Any]] | None = None,
+        desktop_run: bool = False,
         client_supplied_id: bool = False,
     ) -> dict[str, Any]:
         existing = await self._messages.find_one({"message_id": message_id})
@@ -241,18 +274,28 @@ class ConversationRepository:
             "content": content,
             "images": list(images or []),
             "documents": list(documents or []),
+            "knowledge_references": list(knowledge_references or []),
             "message_id": message_id,
             "execution_events": list(execution_events or []),
             "created_at": now,
             "runtime_owner": "dsh",
+            **({"execution_location": "desktop"} if desktop_run else {}),
         }
         try:
             await self._messages.insert_one(document)
         except DuplicateKeyError:
             existing = await self._messages.find_one({"message_id": message_id})
             if existing is not None:
+                if client_supplied_id:
+                    raise UserMessageIdConflict(
+                        conversation_id=conversation_id, message_id=message_id
+                    ) from None
                 return existing
-            raise
+            raise MessageSequenceConflict(
+                conversation_id=conversation_id,
+                message_id=message_id,
+                seq=int(document["seq"]),
+            ) from None
         await self._sessions.update_one(
             {"_id": session["_id"], "tenant_id": tenant_id},
             {
@@ -302,17 +345,36 @@ class ConversationRepository:
         documents: list[dict[str, Any]] | None = None,
         execution_events: list[dict[str, Any]],
         evidence_bundles: list[dict[str, Any]] | None = None,
+        desktop_revision: int | None = None,
     ) -> None:
-        update = {"content": content, "execution_events": execution_events}
+        from app.dsh_runtime.steering.projection import archive, private_drafts
+        history, steerings = archive(execution_events)
+        update = {"content": content, "execution_events": history}
+        if history is not execution_events:
+            update["steering_drafts"] = private_drafts(execution_events)
+        if steerings:
+            update["steerings"] = steerings
         if documents is not None:
             update["documents"] = list(documents)
         if evidence_bundles is not None:
             update["evidence_bundles"] = list(evidence_bundles)
-        result = await self._messages.update_one(
+        if desktop_revision is not None:
+            scope = {"message_id": message_id, "tenant_id": tenant_id,
+                     "execution_events.type": {"$nin": ["run.completed", "run.failed", "run.cancelled"]}}
+            if desktop_revision == 0:
+                scope["$or"] = [{"desktop_revision": {"$exists": False}}, {"desktop_revision": 0}]
+            else:
+                scope["desktop_revision"] = desktop_revision
+            result = await self._messages.update_one(scope, {"$set": update, "$inc": {"desktop_revision": 1}})
+            if not result.matched_count:
+                raise ValueError("desktop_projection_changed")
+            return
+        from app.dsh_runtime.projected_documents import update_projection
+        result = await update_projection(self._messages,
             # Session-scoped: the finalizer may call with the binding subject,
             # which can differ from the message's author.
             {"message_id": message_id, "tenant_id": tenant_id},
-            {"$set": update},
+            update,
         )
         if result.matched_count == 0:
             raise LookupError("assistant_message_not_found")
@@ -395,11 +457,13 @@ class ConversationRepository:
 
     async def set_pending_approval_count(
         self, *, conversation_id: str, tenant_id: str, user_id: str, count: int,
+        message_id: str | None = None,
     ) -> None:
         if not is_valid_backend_id(conversation_id):
             return
         await self._sessions.update_one(
-            {"_id": to_backend_id(conversation_id), "tenant_id": tenant_id, "user_id": user_id},
+            {"_id": to_backend_id(conversation_id), "tenant_id": tenant_id,
+             **({"active_run.message_id": message_id} if message_id else {})},
             {"$set": {"pending_approval_count": max(0, int(count)), "updated_at": datetime.now(tz=timezone.utc)}},
         )
 

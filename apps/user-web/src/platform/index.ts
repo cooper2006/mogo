@@ -2,27 +2,19 @@
 
 import type { AgentStatus, BrowserBounds, BrowserOwner, BrowserPreviewFrame, BrowserPurpose, DesktopUpdateState, DshCodeSession, DshDirectoryEntry, DshExecutionEvent, DshFileDiff, DshFilePreview, DshGitBranchSnapshot, DshGitCommitResult, DshGitPushResult, DshPendingApproval, DshTaskChangeSet, DshTaskFileDiff, DshTerminalEvent, DshTurnCancelResult, DshWorkspace, DshWorkspaceInspection, DshWorkspaceSummary, EmbeddedBrowserState, EnterpriseConnectionResult, PlatformCapabilities, SaveResult, Settings } from './types'
 import * as web from './web'
+import * as electron from './electron'
 
 if (import.meta.env.DEV && new URLSearchParams(globalThis.location?.search || '').has('desktop-ui-contract')) {
   const { installDesktopUiTestHarness } = await import('./desktopUiTestHarness')
   installDesktopUiTestHarness()
 }
 
-let impl: typeof web = web
-
 function runningInElectron(): boolean {
   return typeof (globalThis as any)?.__ASKAI_ELECTRON__ !== 'undefined'
 }
 
-// Dynamically load the desktop implementation in Electron.
-// Top-level await keeps consumers synchronous after module init.
-if (runningInElectron()) {
-  try {
-    impl = (await import('./electron')) as unknown as typeof web
-  } catch (err) {
-    console.warn('[platform] Electron impl failed to load; falling back to web', err)
-  }
-}
+// A lazy adapter can import shared helpers from this entry chunk and deadlock its top-level await.
+const impl = runningInElectron() ? electron : web
 
 export const capabilities: PlatformCapabilities = impl.capabilities
 export const localizePluginUiUrl: (url: string) => Promise<string> = impl.localizePluginUiUrl
@@ -52,14 +44,16 @@ export const listDshWorkspaceBranches: (workspaceId: string, modelId?: string) =
 export const switchDshWorkspaceBranch: (workspaceId: string, fullRef: string, modelId?: string) => Promise<DshGitBranchSnapshot> = impl.switchDshWorkspaceBranch
 export const createDshWorkspaceBranch: (workspaceId: string, name: string, sourceRef?: string, modelId?: string) => Promise<DshGitBranchSnapshot> = impl.createDshWorkspaceBranch
 export const createDshCodeSession: (workspaceId: string, draftId: string, title: string, modelId?: string, useWorktree?: boolean, sourceRef?: string, permissionMode?: import('./types').CodePermissionMode) => Promise<DshCodeSession> = impl.createDshCodeSession
-export const sendDshCodeTurn: (sessionId: string, text: string, permissionMode?: import('./types').CodePermissionMode, selectedSkillId?: string) => Promise<{ accepted: boolean; messageId: string }> = impl.sendDshCodeTurn
-export const openDshPresentedFile: (sessionId: string, artifactId: string) => Promise<{ opened: boolean }> = impl.openDshPresentedFile
-export const saveDshPresentedFile: (sessionId: string, artifactId: string) => Promise<{ saved: boolean }> = impl.saveDshPresentedFile
-export const readDshPresentedText: (sessionId: string, artifactId: string) => Promise<{ text: string; filename: string }> = impl.readDshPresentedText
+export const sendDshCodeTurn: (sessionId: string, text: string, permissionMode?: import('./types').CodePermissionMode, selectedSkillId?: string, attachments?: Array<{ name: string; mediaType: string; data: Uint8Array }>, reasoningLevel?: string) => Promise<{ accepted: boolean; messageId: string }> = impl.sendDshCodeTurn
+export const openDshPresentedFile: (sessionId: string, artifactId: string, filename?: string) => Promise<{ opened: boolean }> = impl.openDshPresentedFile
+export const saveDshPresentedFile: (sessionId: string, artifactId: string, filename?: string) => Promise<{ saved: boolean }> = impl.saveDshPresentedFile
+export const readDshPresentedText: (sessionId: string, artifactId: string, filename?: string) => Promise<{ text: string; filename: string }> = impl.readDshPresentedText
 export const openDshCodePermissionConfig: () => Promise<string> = impl.openDshCodePermissionConfig
 export const validateDshCodePermissionConfig: () => Promise<string> = impl.validateDshCodePermissionConfig
-export const attachDshCodeConversation: (conversationId: string) => Promise<DshCodeSession | null> = impl.attachDshCodeConversation
-export const cancelDshCodeTurn: (sessionId: string) => Promise<DshTurnCancelResult> = impl.cancelDshCodeTurn
+export const codeHistory = impl.codeHistory
+export const historyPreset = impl.historyPreset
+export const attachDshCodeConversation: (conversationId: string, model?: string, prepare?: boolean) => Promise<DshCodeSession | null> = impl.attachDshCodeConversation
+export const cancelDshCodeTurn: (sessionId: string, expected?: string) => Promise<DshTurnCancelResult> = impl.cancelDshCodeTurn
 export const subscribeDshCodeEvents: (sessionId: string, after?: number) => Promise<{ subscribed: boolean }> = impl.subscribeDshCodeEvents
 export const unsubscribeDshCodeEvents: (sessionId: string) => Promise<{ unsubscribed: boolean }> = impl.unsubscribeDshCodeEvents
 export const onDshCodeEvent: (listener: (sessionId: string, event: DshExecutionEvent) => void) => () => void = impl.onDshCodeEvent

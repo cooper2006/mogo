@@ -730,6 +730,7 @@ class _CompletingRunner:
         text,
         temporal_context,
         turn_context,
+        image_owner_user_id="",
         live_stream,
     ):
         await self.release.wait()

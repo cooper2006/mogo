@@ -32,6 +32,7 @@ from app.dsh_runtime.profile.plugin_command_selection import PREFIX as PLUGIN_CO
 class TurnSkillSelection:
     selected_skill_id: str | None = None
     selected_writing_skill_id: str | None = None
+    selected_command_id: str | None = None
     #: 061 R-6：本轮经 gate 消费放行的审批票据（kernel 路由），供执行侧
     #: 回执写入 ``ActionReceipt.ticket_id``；无审批/宽限期为空串。
     approval_ticket_id: str = ""
@@ -359,6 +360,39 @@ async def admit_skill_selection(
     selected = str(selected_skill_id or "").strip()
     if not selected:
         return TurnSkillSelection(redacted_request=redacted_request, approval_ticket_id=approval_ticket_id)
+    if selected.startswith(PLUGIN_COMMAND_PREFIX):
+        await require_plugin_command(tenant_id=tenant_id, user_id=user_id, selected_id=selected)
+        await record_position_policy_event(
+            tenant_id=tenant_id, user_id=user_id,
+            action="capability.used", target="plugin_command",
+            details={"command_id": selected},
+        )
+        return TurnSkillSelection(
+            selected_command_id=selected,
+            redacted_request=redacted_request,
+            approval_ticket_id=approval_ticket_id,
+        )
+    if selected.startswith(PLUGIN_SKILL_PREFIX):
+        await require_plugin_skill(tenant_id=tenant_id, user_id=user_id, selected_id=selected)
+        await record_position_policy_event(
+            tenant_id=tenant_id, user_id=user_id,
+            action="capability.used", target="plugin_skill",
+            details={"skill_id": selected},
+        )
+        return TurnSkillSelection(
+            selected_skill_id=selected,
+            redacted_request=redacted_request,
+            approval_ticket_id=approval_ticket_id,
+        )
+    if not await resource_is_allowed(
+        "skill", main_id=tenant_id, user_id=user_id, resource_id=selected.removeprefix("org_skill:")
+    ):
+        await record_position_policy_event(
+            tenant_id=tenant_id, user_id=user_id,
+            action="capability.denied", target="skill",
+            details={"skill_id": selected},
+        )
+        raise PermissionError("该 Skill 未向当前用户开放")
     # 051 FR-002：员工边界与 006 岗位策略取交集——员工白名单外 Skill 拒绝（取交集，
     # 任一拒绝即拒绝；不实现为「员工白名单绕过岗位门禁」）。
     from app.employees.boundary import enforce_employee_skill_boundary
@@ -380,12 +414,16 @@ async def admit_skill_selection(
             details={"skill_id": selected},
         )
         raise PermissionError("当前岗位未开通该 Skill")
-    kind, _row = await require_selected_skill(
+    kind, row = await require_selected_skill(
         MongoSkillCatalog(MongoEmployeePolicyResolver()),
         skill_id=selected,
         tenant_id=tenant_id,
         user_id=user_id,
     )
+    if kind == "skill" and not await skill_execution_is_allowed(
+        row=row, tenant_id=tenant_id, user_id=user_id,
+    ):
+        raise PermissionError("Selected Skill requires an execution capability unavailable to this user")
     await record_position_policy_event(
         tenant_id=tenant_id,
         user_id=user_id,

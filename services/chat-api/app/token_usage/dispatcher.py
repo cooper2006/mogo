@@ -75,8 +75,15 @@ class TokenUsageDispatcher:
         self._worker = asyncio.create_task(self._run())
 
     async def stop(self) -> None:
+        """有序停机：先排空已接收的记录，再取消 worker。"""
         self._running = False
+        queue = self._queue
         if self._worker is not None:
+            if queue is not None:
+                try:
+                    await asyncio.wait_for(queue.join(), timeout=8)
+                except asyncio.TimeoutError:
+                    logger.warning("Pending usage will resume on restart")
             self._worker.cancel()
             try:
                 await self._worker
@@ -165,40 +172,53 @@ class TokenUsageDispatcher:
             raise
         return True
 
+    async def recover(self) -> None:
+        """崩溃恢复入口：把死信队列里未处理的记录重放回 token_usage_logs。
+
+        token_usage_reconciliation_loop 每小时自动调用一次；这里保留同名入口，
+        便于运维/启动期主动触发同一套 DLQ 对账。
+        """
+        await _reconcile_token_usage()
+
+    async def _process(self, record: TokenUsageRecord) -> None:
+        """结算并推送一条已落库的用量记录。
+
+        幂等由 ``_settle_billing_once`` 的 ``billing_settled`` 原子认领保证：
+        同一 request_id 重试或 DLQ 重放都不会重复扣点。
+        """
+        repo = TokenUsageRepository(get_db())
+        try:
+            await self._settle_billing_once(record)
+        except Exception as b_err:
+            logger.error(f"Failed to process billing for record {record.request_id}: {b_err}")
+            # 认领已回滚：转 DLQ，等对账按"补结算"状态重放，避免漏账。
+            await self._try_dlq_append(
+                record, reason=f"billing_error:{type(b_err).__name__}"
+            )
+
+        if get_settings().DEBUG:
+            logger.debug(
+                "token usage persisted",
+                extra={
+                    "event": "token_usage.persisted",
+                    "llm_request_id": record.request_id,
+                    "stage": record.stage,
+                    "trace_id": record.trace_id,
+                    "user_id": record.user_id,
+                    "total_tokens": record.total_tokens,
+                },
+            )
+        push_result = await self._push_service.push(record)
+        if push_result.enabled:
+            status = "success" if push_result.pushed else "failed"
+            await repo.mark_push_result(record.request_id, status=status, error=push_result.error)
+
     async def _run(self) -> None:
         while True:
             record = await self._queue.get()  # type: ignore[union-attr]
             try:
-                repo = TokenUsageRepository(get_db())
-                first_insert = await repo.upsert_for_billing(record)
-
-                # 同一 request_id 只结算一次；already_logged 时若账已结清仍按幂等跳过
-                try:
-                    if first_insert:
-                        await self._settle_billing_once(record)
-                except Exception as b_err:
-                    logger.error(f"Failed to process billing for record {record.request_id}: {b_err}")
-                    # 认领已回滚：转 DLQ，等对账按"补结算"状态重放，避免漏账。
-                    await self._try_dlq_append(
-                        record, reason=f"billing_error:{type(b_err).__name__}"
-                    )
-
-                if get_settings().DEBUG:
-                    logger.debug(
-                        "token usage persisted",
-                        extra={
-                            "event": "token_usage.persisted",
-                            "llm_request_id": record.request_id,
-                            "stage": record.stage,
-                            "trace_id": record.trace_id,
-                            "user_id": record.user_id,
-                            "total_tokens": record.total_tokens,
-                        },
-                    )
-                push_result = await self._push_service.push(record)
-                if push_result.enabled:
-                    status = "success" if push_result.pushed else "failed"
-                    await repo.mark_push_result(record.request_id, status=status, error=push_result.error)
+                await TokenUsageRepository(get_db()).insert(record)
+                await self._process(record)
             except Exception as exc:
                 metric_persist_failed.inc()
                 await self._try_dlq_append(record, reason=f"persist_error:{type(exc).__name__}")

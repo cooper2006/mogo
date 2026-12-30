@@ -1,6 +1,7 @@
 import type { AgentStatus, BrowserBounds, BrowserOwner, BrowserPreviewFrame, BrowserPurpose, DesktopUpdateState, DshCodeSession, DshDirectoryEntry, DshExecutionEvent, DshFileDiff, DshFilePreview, DshGitBranchSnapshot, DshGitCommitResult, DshGitPushResult, DshPendingApproval, DshTaskChangeSet, DshTaskFileDiff, DshTerminalEvent, DshTurnCancelResult, DshWorkspace, DshWorkspaceInspection, DshWorkspaceSummary, EmbeddedBrowserState, EnterpriseConnectionResult, PlatformCapabilities, SaveResult, Settings } from './types'
 
 interface ElectronApi {
+  authorizeSso(url: string, state: string): Promise<string | null>
   pluginUi: { relay(url: string): Promise<string> }
   compatibility: {
     state(): Promise<import('./types').DesktopCompatibilityState>
@@ -30,14 +31,16 @@ interface ElectronApi {
     createCodeSession(workspaceId: string, draftId: string, title: string, modelId?: string, useWorktree?: boolean, sourceRef?: string, permissionMode?: import('./types').CodePermissionMode): Promise<DshCodeSession>
   }
   dshCodeSession: {
-    openPresentedFile(sessionId: string, artifactId: string): Promise<{ opened: boolean }>
-    savePresentedFile(sessionId: string, artifactId: string): Promise<{ saved: boolean }>
-    readPresentedText(sessionId: string, artifactId: string): Promise<{ text: string; filename: string }>
-    attach(conversationId: string): Promise<DshCodeSession | null>
-    send(sessionId: string, text: string, permissionMode?: import('./types').CodePermissionMode, selectedSkillId?: string): Promise<{ accepted: boolean; messageId: string }>
+    openPresentedFile(sessionId: string, artifactId: string, filename?: string): Promise<{ opened: boolean }>
+    savePresentedFile(sessionId: string, artifactId: string, filename?: string): Promise<{ saved: boolean }>
+    readPresentedText(sessionId: string, artifactId: string, filename?: string): Promise<{ text: string; filename: string }>
+    codeHistory?(id: string, tasks: string[]): Promise<{ sessionId: string; changes: DshTaskChangeSet[] } | null>
+    historyPreset?(id: string): Promise<string | null>
+    attach(conversationId: string, model?: string, prepare?: boolean): Promise<DshCodeSession | null>
+    send(sessionId: string, text: string, permissionMode?: import('./types').CodePermissionMode, selectedSkillId?: string, attachments?: Array<{ name: string; mediaType: string; data: Uint8Array }>, reasoningLevel?: string): Promise<{ accepted: boolean; messageId: string }>
     openPermissionConfig(): Promise<string>
     validatePermissionConfig(): Promise<string>
-    cancel(sessionId: string): Promise<DshTurnCancelResult>
+    cancel(sessionId: string, expected?: string): Promise<DshTurnCancelResult>
     subscribe(sessionId: string, after?: number): Promise<{ subscribed: boolean }>
     unsubscribe(sessionId: string): Promise<{ unsubscribed: boolean }>
     onEvent(listener: (sessionId: string, event: DshExecutionEvent) => void): () => void
@@ -83,6 +86,11 @@ interface ElectronApi {
     onState(listener: (state: EmbeddedBrowserState) => void): () => void
     onLayoutRequest(listener: () => void): () => void
   }
+  dshNativeSession?: {
+    openPresentedFile(sessionId: string, artifactId: string, filename?: string): Promise<{ opened: boolean }>
+    savePresentedFile(sessionId: string, artifactId: string, filename?: string): Promise<{ saved: boolean }>
+    readPresentedText(sessionId: string, artifactId: string, filename?: string): Promise<{ text: string; filename: string }>
+  }
   resources: {
     open(url: string, purpose?: BrowserPurpose | 'external'): Promise<void>
     saveBytes(filename: string, bytes: Uint8Array): Promise<SaveResult>
@@ -114,7 +122,12 @@ export const capabilities: PlatformCapabilities = {
 
 export const getSettings = () => api().settings.get()
 export const updateSettings = (next: Settings) => api().settings.update(next)
-export const connectEnterpriseServer = (address: string) => api().enterprise.connect(address)
+export const authorizeDesktopSso = (url: string, state: string) => api().authorizeSso(url, state)
+export async function connectEnterpriseServer(address: string) {
+  const result = await api().enterprise.connect(address)
+  sessionStorage.removeItem('movo_sso_tenant_hint')
+  return result
+}
 export const localizePluginUiUrl = (url: string) => api().pluginUi.relay(url)
 export const getDesktopCompatibilityState = () => api().compatibility.state()
 export const checkDesktopCompatibility = () => api().compatibility.check()
@@ -143,14 +156,25 @@ export const switchDshWorkspaceBranch = (workspaceId: string, fullRef: string, m
 export const createDshWorkspaceBranch = (workspaceId: string, name: string, sourceRef = 'HEAD', modelId?: string) => api().dshWorkspace.createBranch(workspaceId, name, sourceRef, modelId)
 export const createDshCodeSession = (workspaceId: string, draftId: string, title: string, modelId?: string, useWorktree?: boolean, sourceRef?: string, permissionMode?: import('./types').CodePermissionMode) =>
   api().dshWorkspace.createCodeSession(workspaceId, draftId, title, modelId, useWorktree, sourceRef, permissionMode)
-export const sendDshCodeTurn = (sessionId: string, text: string, permissionMode?: import('./types').CodePermissionMode, selectedSkillId?: string) => api().dshCodeSession.send(sessionId, text, permissionMode, selectedSkillId)
-export const openDshPresentedFile = (sessionId: string, artifactId: string) => api().dshCodeSession.openPresentedFile(sessionId, artifactId)
-export const saveDshPresentedFile = (sessionId: string, artifactId: string) => api().dshCodeSession.savePresentedFile(sessionId, artifactId)
-export const readDshPresentedText = (sessionId: string, artifactId: string) => api().dshCodeSession.readPresentedText(sessionId, artifactId)
+export const sendDshCodeTurn = (sessionId: string, text: string, permissionMode?: import('./types').CodePermissionMode, selectedSkillId?: string, attachments?: Array<{ name: string; mediaType: string; data: Uint8Array }>, reasoningLevel?: string) => api().dshCodeSession.send(sessionId, text, permissionMode, selectedSkillId, attachments, reasoningLevel)
+export const openDshPresentedFile = (sessionId: string, artifactId: string, filename?: string) =>
+  sessionId.startsWith('dsh-native-') && api().dshNativeSession
+    ? api().dshNativeSession!.openPresentedFile(sessionId, artifactId, filename)
+    : api().dshCodeSession.openPresentedFile(sessionId, artifactId, filename)
+export const saveDshPresentedFile = (sessionId: string, artifactId: string, filename?: string) =>
+  sessionId.startsWith('dsh-native-') && api().dshNativeSession
+    ? api().dshNativeSession!.savePresentedFile(sessionId, artifactId, filename)
+    : api().dshCodeSession.savePresentedFile(sessionId, artifactId, filename)
+export const readDshPresentedText = (sessionId: string, artifactId: string, filename?: string) =>
+  sessionId.startsWith('dsh-native-') && api().dshNativeSession
+    ? api().dshNativeSession!.readPresentedText(sessionId, artifactId, filename)
+    : api().dshCodeSession.readPresentedText(sessionId, artifactId, filename)
 export const openDshCodePermissionConfig = () => api().dshCodeSession.openPermissionConfig()
 export const validateDshCodePermissionConfig = () => api().dshCodeSession.validatePermissionConfig()
-export const attachDshCodeConversation = (conversationId: string) => api().dshCodeSession.attach(conversationId)
-export const cancelDshCodeTurn = (sessionId: string) => api().dshCodeSession.cancel(sessionId)
+export const codeHistory = (id: string, tasks: string[]) => api().dshCodeSession.codeHistory?.(id, tasks)
+export const historyPreset = async (id: string) => api().dshCodeSession.historyPreset?.(id) ?? null
+export const attachDshCodeConversation = (conversationId: string, model?: string, prepare?: boolean) => api().dshCodeSession.attach(conversationId, model, prepare)
+export const cancelDshCodeTurn = (sessionId: string, expected?: string) => api().dshCodeSession.cancel(sessionId, expected)
 export const subscribeDshCodeEvents = (sessionId: string, after?: number) => api().dshCodeSession.subscribe(sessionId, after)
 export const unsubscribeDshCodeEvents = (sessionId: string) => api().dshCodeSession.unsubscribe(sessionId)
 export const onDshCodeEvent = (listener: (sessionId: string, event: DshExecutionEvent) => void) => api().dshCodeSession.onEvent(listener)

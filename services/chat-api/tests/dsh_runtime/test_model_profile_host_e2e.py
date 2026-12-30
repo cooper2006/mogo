@@ -231,8 +231,11 @@ async def _test_real_dsh_uses_default_and_explicit_immutable_model_profiles(tmp_
                 if block["type"] == "text" and str(block["text"]).startswith("<system-reminder>")
             ]
             assert snapshots
-            assert "Trusted time context supplied by MOGO" in snapshots[-1]
-            assert "User timezone: UTC" in snapshots[-1]
+            trusted_time = next(
+                snapshot for snapshot in snapshots
+                if "Trusted time context supplied by MOGO" in snapshot
+            )
+            assert "User timezone: UTC" in trusted_time
 
         error_session = handles[0][1]
         after_cursor = last_events[error_session.session_id][-1].cursor

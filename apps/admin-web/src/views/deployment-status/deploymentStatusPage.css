@@ -20,7 +20,7 @@
 .runtime-id strong { font-size: 15px; }
 .summary-metrics strong.danger { color: var(--mg-danger-text); }
 .inventory-card { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
-.inventory-empty { display: grid; justify-items: center; gap: 8px; padding: 54px 24px 64px; border-top: 1px solid var(--mg-divider); color: var(--mg-text-2); text-align: center; }
+.inventory-empty { display: grid; flex: 1; min-height: 0; overflow: auto; place-content: safe center; justify-items: center; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--mg-divider); color: var(--mg-text-2); text-align: center; }
 .inventory-empty p { max-width: 440px; margin: 0; color: var(--mg-text-3); font-size: 13px; }
 .empty-glyph { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: var(--mg-bg-subtle); color: var(--mg-text-3); font-size: 25px; }
 .inventory-tabs { display: flex; flex: none; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--mg-divider); }
@@ -60,5 +60,5 @@
 .manual-copy-card textarea { width: 100%; height: min(50vh, 400px); padding: 12px; border: 1px solid var(--mg-border); border-radius: 8px; background: var(--mg-bg-subtle); color: var(--mg-text-1); font: 12px/1.5 var(--mg-font-mono); resize: vertical; }
 .manual-copy-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 .load-error { margin-top: 4px; }
-.loading-panel { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 260px; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); color: var(--mg-text-3); }
+.loading-panel { display: flex; align-items: center; justify-content: center; gap: 14px; flex: 1; min-height: 0; border: 1px solid var(--mg-border); border-radius: var(--mg-radius-lg); background: var(--mg-bg-surface); color: var(--mg-text-3); }
 @media (max-width: 900px) { .deployment-page { padding: 12px; } .summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-state { flex-wrap: wrap; } .checked-at { margin-left: 0; } }

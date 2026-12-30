@@ -15,6 +15,8 @@ export interface ArtifactIdentity {
 }
 
 const SUPPORTED_KINDS = new Set([
+  'mp4', 'mov', 'webm', 'm4v', 'video',
+  'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'image', 'svg',
   'pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm', 'ppt', 'pptx', 'md', 'txt', 'html',
   'presentation_preview_bundle', 'email_draft', 'code_diff',
 ])
@@ -27,6 +29,9 @@ const SEMANTIC_KINDS = new Set([
 ])
 
 const MIME_KINDS: Record<string, string> = {
+  'video/mp4':'mp4', 'video/quicktime':'mov', 'video/webm':'webm',
+  'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/webp': 'webp',
+  'image/gif': 'gif', 'image/avif': 'avif',
   'application/pdf': 'pdf',
   'application/msword': 'doc',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
@@ -40,11 +45,21 @@ const MIME_KINDS: Record<string, string> = {
   'text/html': 'html',
 }
 
+/** 图片类工件判定：附件树据此渲染图片图标。 */
+export function isImageArtifact(artifact: ArtifactIdentity): boolean {
+  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'image'].includes(resolveArtifactKind(artifact))
+}
+
 function normalizedExtension(value: unknown): string {
   const clean = String(value || '').split(/[?#]/, 1)[0].replace(/\\/g, '/')
   const basename = clean.slice(clean.lastIndexOf('/') + 1)
   const dot = basename.lastIndexOf('.')
   return dot > 0 ? basename.slice(dot + 1).toLowerCase() : ''
+}
+
+export function presentedTextKind(filename: string): 'html' | 'code' | 'svg' {
+  if (normalizedExtension(filename) === 'svg') return 'svg'
+  return /\.html?$/i.test(filename) ? 'html' : 'code'
 }
 
 /** Resolve a deliverable type from stable file metadata, not a generic event kind. */
@@ -55,6 +70,7 @@ export function resolveArtifactKind(artifact: ArtifactIdentity): string {
   }
   for (const value of [artifact.filename, artifact.object_path, artifact.url, artifact.signed_url, artifact.title]) {
     const extension = normalizedExtension(value)
+    if (extension === 'htm') return 'html'
     if (SUPPORTED_KINDS.has(extension)) return extension
   }
   const mime = String(artifact.content_type || '').split(';', 1)[0].trim().toLowerCase()

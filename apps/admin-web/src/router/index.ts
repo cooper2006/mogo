@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router';
 import { appRoutes } from './routes';
+import { allowed, refreshAccess, settingsTarget } from '@/access/session';
 import { useAuthStore } from '@/stores/auth';
 import { useSetupStore } from '@/stores/setup';
 
@@ -26,7 +27,7 @@ async function resolveSetupRedirect(to: RouteLocationNormalized, setupStore: Set
 }
 
 /** 登录态与身份下的路由决议：返回 true 放行，或返回需要重定向的路径。 */
-function resolveAuthRedirect(to: RouteLocationNormalized, authStore: AuthStore): boolean | string {
+async function resolveAuthRedirect(to: RouteLocationNormalized, authStore: AuthStore): Promise<boolean | string> {
   if (to.meta.public) return true;
   const isPlatformAdmin = authStore.isPlatformAdmin;
   if (to.path === '/login') {
@@ -45,7 +46,33 @@ function resolveAuthRedirect(to: RouteLocationNormalized, authStore: AuthStore):
   if (isPlatformAdmin && !to.meta.platformOnly && !to.path.startsWith('/profile')) {
     return '/platform/tenants';
   }
-  return true;
+  // The platform console does not consume tenant business permissions.
+  if (to.meta.platformOnly || isPlatformAdmin) return true;
+  try {
+    await refreshAccess(to.path);
+  } catch {
+    authStore.clearSession();
+    return '/login';
+  }
+  // System-operator pages are authorized by the account group, which is not part
+  // of the tenant permission list; ``allowed()`` would reject the module path.
+  if (to.meta.systemOperatorOnly) return true;
+  if (to.path === '/settings') {
+    const target = settingsTarget();
+    if (target) return target;
+  }
+  if (allowed(to.path)) return true;
+  const routes = appRoutes.find((route) => route.path === '/')?.children ?? [];
+  const fallback = routes.find(
+    (route) =>
+      route.path &&
+      !route.redirect &&
+      !route.meta?.hideInMenu &&
+      !route.meta?.platformOnly &&
+      !route.meta?.systemOperatorOnly &&
+      allowed(route.path),
+  );
+  return fallback?.path || '/profile';
 }
 
 router.beforeEach(async (to) => {

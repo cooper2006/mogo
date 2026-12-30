@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
 from typing import Any
 from collections.abc import Sequence
 
-from .catalog import ModelCatalog
+from .catalog import ModelCatalog, UnavailableModel
+from .skills.selection import SelectedSkillError
 from .models import RuntimeProfileSnapshot
 from .tools import ToolProfileCompiler
 from .skills import SkillProfileCompiler
 from .plugins import MongoPluginCatalog, plugin_versions
+from app.dsh_runtime.presentation_prompt import PRESENTATION_VERSION
 from app.execution_isolation.runtime_policy import uses_on_demand_runtime
 
 logger = logging.getLogger(__name__)
@@ -46,6 +49,8 @@ class ModelProfileCompiler:
         preferred_plugin_ids: Sequence[str] | None = None,
         disabled_tool_ids: Sequence[str] | None = None,
         selected_plugin_ids: Sequence[str] | None = None,
+        local_workspace: bool = False,
+        required_skill_id: str = "",
     ) -> RuntimeProfileSnapshot:
         """Compile a snapshot.
 
@@ -72,20 +77,29 @@ class ModelProfileCompiler:
         if isinstance(raw_capabilities, str):
             raw_capabilities = [raw_capabilities]
         capabilities = tuple(sorted({str(value) for value in raw_capabilities if str(value)}))
-        tools = await self._tool_compiler.compile(tenant_id=tenant_id, user_id=user_id) if self._tool_compiler else ()
-        if disabled_tool_ids:
-            blocked = {str(item) for item in disabled_tool_ids if str(item)}
-            # 只做减法（066 FR-021）：按外部工具 id 或工具名匹配，匹配不上就不影响。
-            tools = tuple(
-                item
-                for item in tools
-                if str(getattr(item, "external_tool_id", "")) not in blocked
-                and str(getattr(item, "name", "")) not in blocked
-            )
-        skill_profile = await self._skill_compiler.compile(
-            tenant_id=tenant_id, user_id=user_id, tools=tools,
-        ) if self._skill_compiler else None
-        all_plugins = await self._plugin_catalog.list_enabled(tenant_id, user_id) if self._plugin_catalog else ()
+        async def compile_tools_and_skills():
+            tools = await self._tool_compiler.compile(tenant_id=tenant_id, user_id=user_id) if self._tool_compiler else ()
+            if disabled_tool_ids:
+                blocked = {str(item) for item in disabled_tool_ids if str(item)}
+                # 只做减法（066 FR-021）：按外部工具 id 或工具名匹配，匹配不上就不影响。
+                tools = tuple(
+                    item
+                    for item in tools
+                    if str(getattr(item, "external_tool_id", "")) not in blocked
+                    and str(getattr(item, "name", "")) not in blocked
+                )
+            skills = await self._skill_compiler.compile(
+                tenant_id=tenant_id, user_id=user_id, tools=tools,
+                **({"required_skill_id": required_skill_id} if required_skill_id else {}),
+            ) if self._skill_compiler else None
+            if required_skill_id and not (skills and any(s.source_id == required_skill_id for s in skills.skills)):
+                raise SelectedSkillError()
+            return tools, skills
+
+        async def load_plugins():
+            return await self._plugin_catalog.list_enabled(tenant_id, user_id) if self._plugin_catalog else ()
+
+        (tools, skill_profile), all_plugins = await asyncio.gather(compile_tools_and_skills(), load_plugins())
         on_demand = bool(user_id) and await uses_on_demand_runtime()
         # 067 FR-002 / FR-009：本轮多选先收敛到可见插件集合，不可见即静默剔除
         # （单值 ``selected_plugin_id`` 的 065 严格语义保持不变）。
@@ -165,9 +179,10 @@ class ModelProfileCompiler:
         presentation = await self._agent_presentation_resolver(tenant_id) if self._agent_presentation_resolver else None
         payload: dict[str, Any] = {
             "schema_version": "askai.runtime-profile.v1",
+            "presentation_version": PRESENTATION_VERSION,
             "tenant_id": tenant_id,
             "subject_user_id": user_id,
-            "model_source_tenant_id": str(instance.get("tenant_id")),
+            "model_source_tenant_id": self._source_tenant_id(instance),
             "model_instance_id": str(instance.get("_id")),
             "provider_id": str(provider.get("_id")),
             "provider_type": str(provider.get("provider_type") or "openai_compatible"),
@@ -209,8 +224,13 @@ class ModelProfileCompiler:
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     @staticmethod
-    def _validate(instance: dict[str, Any], provider: dict[str, Any], tenant_id: str) -> None:
-        if str(instance.get("tenant_id")) != tenant_id:
+    def _source_tenant_id(instance: dict[str, Any]) -> str:
+        """模型实例的归属租户：mogo 文档字段为 ``tenant_id``，上游旧形状为 ``main_id``。"""
+        return str(instance.get("tenant_id") or instance.get("main_id") or "")
+
+    @classmethod
+    def _validate(cls, instance: dict[str, Any], provider: dict[str, Any], tenant_id: str) -> None:
+        if cls._source_tenant_id(instance) != tenant_id:
             raise ValueError("cross-tenant model access is forbidden")
         if instance.get("status") != "active":
             raise ValueError("model instance is disabled")

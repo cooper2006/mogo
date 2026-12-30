@@ -5,6 +5,12 @@ export interface AdminProductMenuGroup {
   key: string
   label: string
   icon?: Component
+  order?: number
+}
+
+export interface AdminProductMenuRouteOverride {
+  menuGroup?: string
+  menuOrder?: number
 }
 
 export interface ModelAccessUiExtension {
@@ -48,12 +54,27 @@ export interface UserLoginAccessPolicyUiExtension {
 }
 
 export interface AdminProductUiExtension {
+  accountFields?: () => {
+    load: () => Promise<void>
+    planTitle: () => string
+    planLabel: (id:string) => string
+    validate: () => string
+    label: (id:string) => string
+    open: (id:string) => void
+    editor: (id:string) => import('vue').VNode
+    payload: (id:string) => Record<string,unknown>
+  }
+  managementDrawer?: Component
+  restrictedDashboard?: Component
+  trafficDepartmentQuotaPanel?: Component
   extensionId: string
   messages?: Record<string, { 'zh-CN': string; 'en-US': string }>
   productEditionLabel?: string
   productEditionTagType?: 'default' | 'error' | 'info' | 'success' | 'warning'
   dashboardEditionBadge?: Component
   dashboardBillingActions?: Component
+  dashboardSixthKpi?: Component
+  dashboardTodoPanel?: Component
   headerActions?: Component
   knowledgeDirectoryPermissions?: Component
   knowledgeDocumentVersions?: Component
@@ -78,5 +99,6 @@ export interface AdminProductUiExtension {
   inviteAccessPolicy?: InviteAccessPolicyUiExtension
   userLoginAccessPolicy?: UserLoginAccessPolicyUiExtension
   menuGroups?: AdminProductMenuGroup[]
+  menuRouteOverrides?: Record<string, AdminProductMenuRouteOverride>
   routes?: RouteRecordRaw[]
 }

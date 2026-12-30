@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -9,6 +10,9 @@ from app.dsh_runtime.bindings import KernelBindingRepository
 from app.dsh_runtime.contracts import CreateRuntimeRequest, CreateSessionRequest, SessionSpec
 from app.dsh_runtime.errors import DshAffinityError, DshRuntimeError, DshTransportError
 from app.dsh_runtime.gateway import DshAgentKernelGateway
+from app.dsh_runtime.presentation_profile import PresentationProfileProvisioner
+from app.dsh_runtime.profile.attachment_transfer import SeedAttachmentTransfer
+from app.dsh_runtime.profile.runtime_storage import MissingJournal
 from app.dsh_runtime.runtime_lock import RuntimeLock
 from app.dsh_runtime.session_affinity import SessionAffinityCache
 
@@ -22,11 +26,20 @@ class RuntimeCoordinator:
         bindings: KernelBindingRepository,
         affinity: SessionAffinityCache | None = None,
         runtime_lock: RuntimeLock | None = None,
+        *,
+        attachment_transfer: SeedAttachmentTransfer | None = None,
+        presentation_profile: PresentationProfileProvisioner | None = None,
     ) -> None:
+        if attachment_transfer is None and isinstance(affinity, SeedAttachmentTransfer):
+            # 上游调用契约把 SeedAttachmentTransfer 放在第三个位置参数，
+            # mogo 的第三个位置参数是 SessionAffinityCache；这里兼容两种传参。
+            attachment_transfer, affinity = affinity, None
         self._gateway = gateway
         self._bindings = bindings
         self._affinity = affinity
         self._runtime_lock = runtime_lock
+        self._attachment_transfer = attachment_transfer
+        self._presentation_profile = presentation_profile
 
     @staticmethod
     def isolation_key(tenant_id: str, profile_version: str) -> str:
@@ -61,6 +74,8 @@ class RuntimeCoordinator:
         seed_runtime_id: str | None = None,
         seed_session_id: str | None = None,
         sealed_seed: dict[str, Any] | None = None,
+        side: bool = False,
+        needs_history_reference: bool = False,
     ) -> dict[str, Any]:
         runtime = await self._runtime(tenant_id=tenant_id, profile_version=profile_version)
         session_request = CreateSessionRequest(
@@ -75,6 +90,7 @@ class RuntimeCoordinator:
                 workspace_id=workspace_id,
                 seed_runtime_id=seed_runtime_id,
                 seed_session_id=seed_session_id,
+                side=side, recover_side=side and needs_history_reference,
             ),
         )
         # Cross-replica rebuild (§12.4 option A): when the session's owning
@@ -130,6 +146,7 @@ class RuntimeCoordinator:
                 execution_mode=execution_mode,
                 worktree=worktree,
                 replaces_binding_id=replaces_binding_id,
+                **({"needs_history_reference": True} if needs_history_reference else {}),
             )
         except Exception:
             await self._gateway.dispose_session(session.session_id)
@@ -170,6 +187,7 @@ class RuntimeCoordinator:
             execution_mode=str(binding.get("execution_mode") or "") or None,
             worktree=bool(binding.get("worktree")),
             replaces_binding_id=str(binding["binding_id"]),
+            needs_history_reference=bool(binding.get("needs_history_reference")),
             seed_runtime_id=str(binding["runtime_id"]),
             seed_session_id=str(binding["kernel_session_id"]),
         )
@@ -181,6 +199,22 @@ class RuntimeCoordinator:
         except DshRuntimeError:
             return False
         return True
+
+    async def missing_side_journal(self, binding: dict[str, Any]) -> bool:
+        """Whether a side predecessor has no persisted journal to fork from."""
+        from app.core.config import get_settings
+
+        if not get_settings().DSH_RUNTIME_STORAGE_ROOT or self._attachment_transfer is None:
+            return False
+        storage = self._attachment_transfer.storage
+        if not storage.primary_root.is_dir() or storage.workspace_root is not None:
+            return False
+        key = self.isolation_key(binding["tenant_id"], binding["profile_version"])
+        try:
+            await asyncio.to_thread(storage.predecessor, key, binding["kernel_session_id"])
+        except MissingJournal:  # fail-open-exempt: MissingJournal 明确表示无持久化 journal，返回 True 是判定结果而非放行
+            return True
+        return False
 
     async def _locate_session_owner(
         self,
@@ -343,6 +377,7 @@ class RuntimeCoordinator:
             execution_mode=str(binding.get("execution_mode") or "") or None,
             worktree=bool(binding.get("worktree")),
             replaces_binding_id=old_binding_id,
+            needs_history_reference=not seeded or bool(binding.get("needs_history_reference")),
             # The new session may live on a different replica than the old one,
             # so prefer the sealed seed (works cross-replica) over the local
             # runtime/session reference (works only on the owning replica).
@@ -375,6 +410,8 @@ class RuntimeCoordinator:
 
     async def _runtime(self, *, tenant_id: str, profile_version: str):
         isolation_key = self.isolation_key(tenant_id, profile_version)
+        if self._presentation_profile is not None:
+            self._presentation_profile.ensure(isolation_key)
         runtime = await self._gateway.discover_runtime(
             tenant_id=tenant_id,
             profile_version=profile_version,

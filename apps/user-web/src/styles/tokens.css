@@ -678,6 +678,51 @@
   --mg-win-effect-83b8ff: transparent;
   --mg-win-state-b6c8df: #94a3b8;
   --mg-win-state-f5b66b: #94a3b8;
+
+  /* ---------- L2 semantic：恒深色媒体浮层色板（--mg-media-*）----------
+   * 全屏图片 / 视频预览与图像编辑浮层（MediaPreview / VideoPreview / media-edit.css）
+   * 底色恒为深色（rgb(9 11 16 / 95%) 遮罩），浅色主题下也不翻转，故 light / dark
+   * 两套取值相同。命名沿用 --mg-win-* 约定：--mg-media-<用途>-<原始hex>，
+   * 一个 (用途, 色值) 一个 token，保证迁移零视觉变化。
+   * ---------------------------------------------------------------- */
+  --mg-media-bg-080a0f: #080a0f;
+  --mg-media-bg-11151d: #11151d;
+  --mg-media-bg-171c26: #171c26;
+  --mg-media-bg-4b89ff: #4b89ff;
+  --mg-media-bg-2d68f0: #2d68f0;
+  --mg-media-text-eef2f8: #eef2f8;
+  --mg-media-text-f1f5fb: #f1f5fb;
+  --mg-media-text-f4f7fc: #f4f7fc;
+  --mg-media-text-f0f6ff: #f0f6ff;
+  --mg-media-text-eef5ff: #eef5ff;
+  --mg-media-text-eef4ff: #eef4ff;
+  --mg-media-text-edf1f7: #edf1f7;
+  --mg-media-text-e2e8f2: #e2e8f2;
+  --mg-media-text-dce6f5: #dce6f5;
+  --mg-media-text-dce5f2: #dce5f2;
+  --mg-media-text-d2dceb: #d2dceb;
+  --mg-media-text-cbd3df: #cbd3df;
+  --mg-media-text-c5d7f7: #c5d7f7;
+  --mg-media-text-c2cbd9: #c2cbd9;
+  --mg-media-text-bcd4ff: #bcd4ff;
+  --mg-media-text-bfd6ff: #bfd6ff;
+  --mg-media-text-b8d3ff: #b8d3ff;
+  --mg-media-text-b4cdfa: #b4cdfa;
+  --mg-media-text-9aa6b8: #9aa6b8;
+  --mg-media-text-95a3b8: #95a3b8;
+  --mg-media-text-93c5fd: #93c5fd;
+  --mg-media-text-93a8c9: #93a8c9;
+  --mg-media-text-8894a8: #8894a8;
+  --mg-media-text-8793a6: #8793a6;
+  --mg-media-text-7c889b: #7c889b;
+  --mg-media-text-727e92: #727e92;
+  --mg-media-line-84b0ff: #84b0ff;
+  --mg-media-line-7aa7ff: #7aa7ff;
+  --mg-media-accent-8ab4ff: #8ab4ff;
+  --mg-media-accent-60a5fa: #60a5fa;
+  --mg-media-danger-fca5a5: #fca5a5;
+  --mg-media-danger-fecaca: #fecaca;
+  --mg-media-warning-fde68a: #fde68a;
 }
 /* =============================================================================
  * 紧凑密度（html.mg-density-compact）
@@ -1247,6 +1292,46 @@ html.theme-dark {
   --mg-win-effect-83b8ff: #83b8ff;
   --mg-win-state-b6c8df: #b6c8df;
   --mg-win-state-f5b66b: #f5b66b;
+
+  /* ---------- 恒深色媒体浮层色板：浅深同值（浮层底色恒为深色，不随主题翻转）---------- */
+  --mg-media-bg-080a0f: #080a0f;
+  --mg-media-bg-11151d: #11151d;
+  --mg-media-bg-171c26: #171c26;
+  --mg-media-bg-4b89ff: #4b89ff;
+  --mg-media-bg-2d68f0: #2d68f0;
+  --mg-media-text-eef2f8: #eef2f8;
+  --mg-media-text-f1f5fb: #f1f5fb;
+  --mg-media-text-f4f7fc: #f4f7fc;
+  --mg-media-text-f0f6ff: #f0f6ff;
+  --mg-media-text-eef5ff: #eef5ff;
+  --mg-media-text-eef4ff: #eef4ff;
+  --mg-media-text-edf1f7: #edf1f7;
+  --mg-media-text-e2e8f2: #e2e8f2;
+  --mg-media-text-dce6f5: #dce6f5;
+  --mg-media-text-dce5f2: #dce5f2;
+  --mg-media-text-d2dceb: #d2dceb;
+  --mg-media-text-cbd3df: #cbd3df;
+  --mg-media-text-c5d7f7: #c5d7f7;
+  --mg-media-text-c2cbd9: #c2cbd9;
+  --mg-media-text-bcd4ff: #bcd4ff;
+  --mg-media-text-bfd6ff: #bfd6ff;
+  --mg-media-text-b8d3ff: #b8d3ff;
+  --mg-media-text-b4cdfa: #b4cdfa;
+  --mg-media-text-9aa6b8: #9aa6b8;
+  --mg-media-text-95a3b8: #95a3b8;
+  --mg-media-text-93c5fd: #93c5fd;
+  --mg-media-text-93a8c9: #93a8c9;
+  --mg-media-text-8894a8: #8894a8;
+  --mg-media-text-8793a6: #8793a6;
+  --mg-media-text-7c889b: #7c889b;
+  --mg-media-text-727e92: #727e92;
+  --mg-media-line-84b0ff: #84b0ff;
+  --mg-media-line-7aa7ff: #7aa7ff;
+  --mg-media-accent-8ab4ff: #8ab4ff;
+  --mg-media-accent-60a5fa: #60a5fa;
+  --mg-media-danger-fca5a5: #fca5a5;
+  --mg-media-danger-fecaca: #fecaca;
+  --mg-media-warning-fde68a: #fde68a;
 
   color-scheme: dark;
 }

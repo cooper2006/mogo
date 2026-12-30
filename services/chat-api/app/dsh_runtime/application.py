@@ -46,6 +46,7 @@ from app.governance.topic_admission import TopicAdmissionService
 from app.services.presentation.execution import PresentationJobRepository
 from app.infrastructure.observability.config import log_print
 from app.dsh_runtime.turn_recovery import TurnTerminalRecovery
+from app.dsh_runtime.context_usage import ContextUsageReader
 
 
 class DshRuntimeApplication:
@@ -53,7 +54,9 @@ class DshRuntimeApplication:
 
     def __init__(self) -> None:
         self._transport: HttpKernelHostTransport | None = None
+        self.steering_gateway: DshAgentKernelGateway | None = None
         self.chat: DshChatService | None = None
+        self.context_usage: ContextUsageReader | None = None
         self.tools: EnterpriseToolService | None = None
         self.model_gateway: ModelGatewayService | None = None
         self.desktop_bootstrap: DesktopRuntimeBootstrapService | None = None
@@ -105,6 +108,7 @@ class DshRuntimeApplication:
         # L3 backpressure: cap concurrent in-flight turns per chat-api
         # process so LLM load does not scale linearly with replica count.
         gateway.backpressure = TurnBackpressure(settings.DSH_RUNTIME_TURN_MAX_CONCURRENT)
+        self.steering_gateway = gateway
         conversations = ConversationRepository(db)
         bindings = KernelBindingRepository(db)
         events = KernelEventRepository(db)
@@ -172,6 +176,7 @@ class DshRuntimeApplication:
                 ttl_seconds=settings.DSH_RUNTIME_LOCK_TTL_SECONDS,
             ) if settings.DSH_RUNTIME_DISTRIBUTED_LOCK else None,
         )
+        self.context_usage = ContextUsageReader(bindings=bindings, coordinator=coordinator, gateway=gateway)
         self.plugin_ui = PluginUiService(
             publisher=publisher, coordinator=coordinator,
             runtime_host_url=settings.DSH_RUNTIME_HOST_URL,
@@ -223,7 +228,9 @@ class DshRuntimeApplication:
             await self.chat.shutdown()
         if self._transport is not None:
             await self._transport.close()
+        self.steering_gateway = None
         self.chat = None
+        self.context_usage = None
         self.tools = None
         self.model_gateway = None
         self.desktop_bootstrap = None

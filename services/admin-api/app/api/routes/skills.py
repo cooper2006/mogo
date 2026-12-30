@@ -12,7 +12,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from pydantic import BaseModel, Field
 
 from app.core.http_limits import open_no_redirect_url, read_bounded
+from app.product.authorization import scoped
+from app.product.resource_lifecycle import notify_resource_created
 from app.security.service_token import service_token_headers
+from app.services.skill_readiness import attach_environment_status
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import utc_iso
 from app.core.config import settings
@@ -262,8 +265,11 @@ class WritingStyleEnrichPayload(BaseModel):
 async def list_skills(current_user: dict = Depends(get_current_admin_user)) -> list[dict[str, Any]]:
     tenant_id = str(current_user.get("tenant_id") or "default")
     db = get_db()
-    cursor = db.skills.find({"tenant_id": tenant_id}).sort("updated_at", -1)
-    skills = [_serialize(doc) async for doc in cursor]
+    cursor = db.skills.find(scoped(current_user, "skills", {"tenant_id": tenant_id})).sort("updated_at", -1)
+    rows = [doc async for doc in cursor]
+    # 上游新增：给声明依赖的 Skill 补 environment_status（隔离构建环境状态）。
+    await attach_environment_status(rows, tenant_id)
+    skills = [_serialize(doc) for doc in rows]
     # T014-3 / T015-2: read the 011-shared ``marked_low_quality`` bit back so a
     # flagged skill is down-ranked (still visible, sorted last) in the market.
     marked = await fetch_marked_skill_keys(db, tenant_id=tenant_id)
@@ -298,6 +304,7 @@ async def create_skill(payload: SkillPayload, current_user: dict = Depends(get_c
         "created_at": now,
         "updated_at": now,
     }
+    doc["admin_owner_id"] = str(current_user.get("_id", ""))
     await db.skills.insert_one(doc)
     if str(doc.get("type") or "") in {"writing_style", "workflow"}:
         await OrganizationSkillLifecycle().initialize(tenant_id=tenant_id, skill_id=doc["_id"], draft=doc)
@@ -483,12 +490,24 @@ async def install_skill_zip(
         raise HTTPException(status_code=413, detail={
             "code": "archive_too_large", "message": "Skill ZIP 不能超过 5 MiB",
         })
-    return install_organization_skill_zip(
+    if confirm_replace and "_limits" in current_user:
+        from app.product.authorization import deny
+        deny()
+    result = install_organization_skill_zip(
         tenant_id=str(current_user.get("tenant_id") or "default"),
         filename=filename,
         content=content,
         confirm_replace=confirm_replace,
     )
+    skill_id = str(result.get("id") or "")
+    if skill_id:
+        await get_db().skills.update_one(
+            {"tenant_id": current_user["tenant_id"], "_id": skill_id, "admin_owner_id": {"$exists": False}},
+            {"$set": {"admin_owner_id": str(current_user.get("_id", ""))}})
+        await notify_resource_created(
+            "skill", str(current_user.get("tenant_id") or "default"), skill_id,
+        )
+    return result
 
 
 # Where the isolated build environment for a Skill's declared dependencies

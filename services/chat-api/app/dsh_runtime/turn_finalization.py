@@ -10,9 +10,10 @@ import logging
 from app.core.background_tasks import spawn_background_task
 from app.dsh_runtime.bindings import KernelBindingRepository
 from app.dsh_runtime.conversation import ConversationRepository
-from app.execution_isolation.task_audit import cleanup_task_audit, finalize_task_audit
+from app.execution_isolation.task_lifecycle import register_terminal, schedule_terminal
 from app.dsh_runtime.plugin_management.audit import index_plugin_calls
 from app.dsh_runtime.personal_output_delivery import deliver_personal_outputs
+from app.dsh_runtime.projected_documents import projected_documents
 
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,12 @@ class TurnStateFinalizer:
         if assistant is not None:
             delivered = None
             try:
-                delivered = await deliver_personal_outputs(binding, message_id)
+                delivered = await deliver_personal_outputs(
+                    binding, message_id,
+                    include_turn_directory=status == "completed" and clear_conversation,
+                    **({"history_events": assistant.execution_events}
+                       if any(row.get("item_kind") == "steering" for row in assistant.execution_events) else {}),
+                )
             except Exception:
                 logger.exception("failed to publish personal workspace outputs")
             await self._step(
@@ -84,7 +90,7 @@ class TurnStateFinalizer:
                     tenant_id=str(binding["tenant_id"]),
                     user_id=str(binding["user_id"]),
                     content=assistant.content,
-                    documents=delivered or None,
+                    documents=projected_documents(assistant.execution_events, delivered or []) or None,
                     execution_events=list(assistant.execution_events),
                     evidence_bundles=(
                         None
@@ -115,14 +121,14 @@ class TurnStateFinalizer:
         audit_pending = False
         if clear_conversation:
             audit_pending = await self._step(
-                lambda: finalize_task_audit(
+                lambda: register_terminal(
                     message_id=message_id,
                     tenant_id=str(binding["tenant_id"]),
                     user_id=str(binding["user_id"]),
                     conversation_id=str(binding["conversation_id"]),
                     status=status,
                 ),
-                "archive and release the code execution task",
+                "register terminal script task",
             )
         await self._step(
             lambda: self._finish_binding(binding, message_id, status),
@@ -139,13 +145,7 @@ class TurnStateFinalizer:
                 "clear the session active_run",
             )
             if audit_pending:
-                spawn_background_task(
-                    cleanup_task_audit(
-                        message_id=message_id,
-                        audit_id=f"{binding['tenant_id']}:{message_id}",
-                    ),
-                    name=f"task-audit-cleanup-{message_id}",
-                )
+                schedule_terminal(message_id)
         elif intervention is not None:
             await self._step(
                 lambda: self._conversations.suspend_active_run(

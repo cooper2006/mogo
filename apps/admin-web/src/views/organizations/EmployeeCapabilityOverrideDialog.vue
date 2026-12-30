@@ -25,6 +25,7 @@ const denyCapabilities = ref<AgentCapabilityKey[]>([]);
 
 const capabilityOptions = computed(() => [
   { label: t('legacy.content_generation'), value: 'content_generation' },
+  { label: t('media.video'), value: 'video_generation' },
   { label: t('legacy.image_generation'), value: 'image_generation' },
   { label: t('legacy.code_generation'), value: 'code_generation' },
   { label: t('legacy.browser_automation'), value: 'browser_automation' },

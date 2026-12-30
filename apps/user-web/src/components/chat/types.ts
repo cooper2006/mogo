@@ -8,9 +8,13 @@ export interface PendingDocument {
 }
 
 export interface DocumentInfo {
+  workspacePreview?: { sessionId: string; taskId: string; path: string; kind: 'html' | 'markdown' | 'image' }
+  local_only?: boolean
+  image_model_id?: string
   id?: string
-  type: 'pdf' | 'doc' | 'docx' | 'xls' | 'xlsx' | 'xlsm' | 'ppt' | 'pptx' | 'md' | 'txt' | 'csv' | 'tsv' | 'html' | 'presentation_preview_bundle' | 'generic'
+  type: 'pdf' | 'doc' | 'docx' | 'xls' | 'xlsx' | 'xlsm' | 'ppt' | 'pptx' | 'md' | 'txt' | 'csv' | 'tsv' | 'mp4' | 'webm' | 'mov' | 'm4v' | 'video' | 'svg' | 'html' | 'presentation_preview_bundle' | 'generic'
   url: string
+  relative_path?: string
   filename?: string
   title?: string
   object_path?: string

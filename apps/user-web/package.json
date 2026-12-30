@@ -53,7 +53,10 @@
         "test:composer-focus": "esbuild tests/composer-focus-policy.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/mogo-composer-focus-test.mjs && node node_modules/.tmp/mogo-composer-focus-test.mjs",
         "test:entry-visibility": "esbuild tests/entry-visibility.test.ts --bundle --platform=node --format=esm --alias:@mogo-product-extension=./tests/fixtures/entry-visibility-extension.ts --outfile=/tmp/mogo-entry-visibility-test.mjs && node /tmp/mogo-entry-visibility-test.mjs",
         "test:knowledge-source": "esbuild tests/knowledge-source-selection.test.ts --bundle --platform=node --format=esm --outfile=/tmp/mogo-knowledge-source-selection-test.mjs && node /tmp/mogo-knowledge-source-selection-test.mjs && esbuild tests/evidence-citations.test.ts --bundle --platform=node --format=esm --outfile=/tmp/mogo-evidence-citations-test.mjs && node /tmp/mogo-evidence-citations-test.mjs",
-        "test:inline-diagrams": "esbuild tests/inline-diagrams.test.ts --bundle --platform=node --format=esm --outfile=/tmp/mogo-inline-diagrams-test.mjs && node /tmp/mogo-inline-diagrams-test.mjs"
+        "test:inline-diagrams": "esbuild tests/inline-diagrams.test.ts --bundle --platform=node --format=esm --outfile=/tmp/mogo-inline-diagrams-test.mjs && node /tmp/mogo-inline-diagrams-test.mjs",
+        "test:steering": "mkdir -p node_modules/.tmp && esbuild tests/steering.test.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/mogo-steering-test.mjs && node node_modules/.tmp/mogo-steering-test.mjs",
+        "test:composer-attachments": "esbuild tests/composer-file-drop.test.ts --bundle --platform=node --format=esm --outfile=/tmp/mogo-composer-file-drop.mjs && node /tmp/mogo-composer-file-drop.mjs && esbuild tests/code-attachment-send.test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/mogo-code-attachment-send.mjs && node /tmp/mogo-code-attachment-send.mjs",
+        "preview": "vite preview"
     },
     "dependencies": {
         "@codemirror/commands": "^6.10.4",

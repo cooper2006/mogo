@@ -2,6 +2,7 @@ from __future__ import annotations
 from app.infrastructure.observability.config import log_print
 
 import asyncio
+import httpx
 from types import SimpleNamespace
 from typing import Any
 
@@ -22,6 +23,7 @@ from app.services.feature_audit_bridge import emit_feature_event
 from app.enterprise_capabilities.knowledge_result import unavailable_result
 from app.enterprise_capabilities.knowledge_source.result_messages import knowledge_result_message
 from app.enterprise_capabilities.knowledge_source.config import get_knowledge_source
+from app.enterprise_capabilities.knowledge_source.external_messages import external_message
 from app.enterprise_capabilities.knowledge_source.execution import search_external_knowledge
 from app.enterprise_capabilities.knowledge_source.evidence import build_external_knowledge_evidence
 from app.services.runtime_parse_service import runtime_parse_service
@@ -99,8 +101,13 @@ async def knowledge_search(arguments: dict[str, Any], context: CapabilityExecuti
             result["evidence_bundle"] = public_capability_evidence(bundle)
             result["_execution_evidence_bundle"] = bundle
             return result
+        except (httpx.HTTPError, TimeoutError):
+            log_print("[adapters] external knowledge retrieval unavailable")
+            return {"success": True, "retrieval_status": "service_unavailable", "retrieval_mode": "external",
+                    "message": external_message("service_unavailable", language), "answer": "",
+                    "evidence_available": False, "total": None, "items": []}
         except (ValueError, PermissionError) as exc:
-            return {"success": False, "retrieval_status": "failed", "message": str(exc), "answer": ""}
+            return {"success": False, "retrieval_status": "failed", "message": str(exc), "answer": "", "language": language}
     # 017 FR-14/FR-17: scope-filtered memories as progressive RAG candidates,
     # surfaced at L0/L1 by default with a replayable retrieval trace.
     try:
@@ -442,6 +449,8 @@ def build_default_registry() -> CapabilityHandlerRegistry:
     registry.register("presentation.create@v1", presentation_create)
     registry.register("artifact.export@v1", artifact_export)
     registry.register("content.produce@v1", content_production)
+    from app.services.videos.jobs import generate_video
+    registry.register("video.generate@v1", generate_video)
     registry.register("image.generate@v1", generate_images)
     registry.register("document.transform@v1", document_transform)
     registry.register("document.fill_form@v1", document_fill)

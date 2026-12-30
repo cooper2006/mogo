@@ -83,13 +83,13 @@
           </n-space>
         <n-space :size="10" class="filter-right">
             <n-button secondary @click="loadRows">{{ t('刷新') }}</n-button>
-            <n-button @click="goCreate('mcp')">{{ t('新增 MCP 服务') }}</n-button>
-            <n-button type="primary" strong @click="goCreate('http')">{{ t('新增 HTTP 工具') }}</n-button>
+            <n-button v-if="can('tools','create')" @click="goCreate('mcp')">{{ t('新增 MCP 服务') }}</n-button>
+            <n-button v-if="can('tools','create')" type="primary" strong @click="goCreate('http')">{{ t('新增 HTTP 工具') }}</n-button>
         </n-space>
       </div>
 
       <div ref="listBodyRef" class="list-body">
-        <n-spin :show="loading">
+        <n-spin class="admin-state-spin" :show="loading">
           <div v-if="filteredRows.length" class="tool-grid">
             <div v-for="row in visibleRows" :key="row.id" class="mg-grid-card tool-card" role="button" tabindex="0" @click="goEdit(row.id)" @keydown.enter="goEdit(row.id)">
               <div class="card-head">
@@ -104,7 +104,7 @@
                     {{ row.lastTestStatus === 'passed' ? t('测试通过') : row.lastTestStatus === 'failed' ? t('测试失败') : t('未测试') }}
                   </span>
                   <span class="status-switch-label">{{ row.status === 'active' ? t('启用') : t('禁用') }}</span>
-                  <n-switch
+                  <n-switch v-if="can('tools','edit',row.id)"
                     :value="row.status === 'active'"
                     size="small"
                     @click.stop
@@ -123,7 +123,7 @@
 
               <div class="card-footrow">
                 <div class="card-footnote">{{ t('最近测试：') }}{{ formatAdminDateTime(row.lastTestAt, row.lastTestMessage || t('暂无记录')) }}</div>
-                <TableActionButtons :actions="[{ label: t('删除'), icon: 'delete', tone: 'error', onClick: () => askRemove(row) }]" />
+                <TableActionButtons v-if="can('tools','delete',row.id)" :actions="[{ label: t('删除'), icon: 'delete', tone: 'error', onClick: () => askRemove(row) }]" />
               </div>
             </div>
             <div ref="sentinelRef" class="mg-lazy-sentinel">
@@ -131,7 +131,7 @@
             </div>
           </div>
 
-          <EmptyState v-else variant="shell" :title="t('暂未配置工具')" :description="t('连接第一个 HTTP 工具或 MCP 服务，扩展平台能力。')">
+          <EmptyState v-else-if="!loading" variant="shell" :title="t('暂未配置工具')" :description="t('连接第一个 HTTP 工具或 MCP 服务，扩展平台能力。')">
             <template #visual>
               <div class="empty-visual">
                 <span>API</span>
@@ -140,8 +140,8 @@
               </div>
             </template>
             <template #actions>
-              <n-button type="primary" @click="goCreate('http')">{{ t('新增 HTTP 工具') }}</n-button>
-              <n-button @click="goCreate('mcp')">{{ t('新增 MCP 服务') }}</n-button>
+              <n-button v-if="can('tools','create')" type="primary" @click="goCreate('http')">{{ t('新增 HTTP 工具') }}</n-button>
+              <n-button v-if="can('tools','create')" @click="goCreate('mcp')">{{ t('新增 MCP 服务') }}</n-button>
             </template>
           </EmptyState>
         </n-spin>
@@ -177,6 +177,7 @@
 </template>
 
 <script setup lang="ts">
+import { can } from '@/access/session'
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
@@ -260,6 +261,7 @@ function goCreate(type: ToolType) {
 }
 
 function goEdit(id: string) {
+  if (!can('tools','edit',id)) return;
   router.push(`/tools/${id}/edit`);
 }
 

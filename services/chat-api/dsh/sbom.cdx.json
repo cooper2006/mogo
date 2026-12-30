@@ -7979,14 +7979,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/fast-uri@3.1.6",
+      "bom-ref": "pkg:npm/fast-uri@3.1.7",
       "name": "fast-uri",
-      "version": "3.1.6",
-      "purl": "pkg:npm/fast-uri@3.1.6",
+      "version": "3.1.7",
+      "purl": "pkg:npm/fast-uri@3.1.7",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "EC871A975BC510CAF4A276D5CC40C8ADE336D88E24856F9FCF240FC2F005581A758B076C852651B0BE238D1BCF1BD24FD6E8AA30746DA3E614E91DBF0B30F3E5"
+          "content": "74EBD95738DD65DCFBA6177DBFA8C26F0C6B056DDF2BA9FC45CD02B5D98CE1BBA6CCC9F1CB005886EA61E89F35F51470FE4BBEACB6DE9707CCBA792DBB35551E"
         }
       ]
     },
@@ -10202,14 +10202,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/undici@8.12.4",
+      "bom-ref": "pkg:npm/undici@8.14.1",
       "name": "undici",
-      "version": "8.12.4",
-      "purl": "pkg:npm/undici@8.12.4",
+      "version": "8.14.1",
+      "purl": "pkg:npm/undici@8.14.1",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "F0CC7EB8D28A111D9B03801DB5E764A916F050220916BDA725C91745EE72AC3AB378FAB02CFED535C72D37CFD77660D26C5EE64BE8C9288B3394BFAF6DA9B554"
+          "content": "999F1E65E911C350AFF78C408A0997370649AAF2F3F154ADE30EB54D891FEB5B70AA34CCA20F35F2F3733886E79EE51EC9613956B2901C6DFAD3B595C111C419"
         }
       ]
     },

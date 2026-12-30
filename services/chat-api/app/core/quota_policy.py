@@ -35,6 +35,13 @@ SCOPE_ORDER = ("team", "project", "org", "user")
 VALID_PERIODS = {"monthly", "daily", "hourly"}
 DEFAULT_TIMEZONE = "Asia/Shanghai"
 
+_quota_adjuster = None
+
+
+def register_quota_adjuster(fn) -> None:
+    global _quota_adjuster
+    _quota_adjuster = fn
+
 
 class QuotaExceededError(ValueError):
     """配额超限。042 起携带超限层信息供调用方结构化取用（R-8）。"""
@@ -164,6 +171,7 @@ async def sum_usage(
         "tenant_id": tenant_id,
         "created_at": {"$gte": start_at, "$lt": end_at},
         "status": {"$ne": "failed"},
+        "report_only": {"$ne": True},
     }
     if user_ids is not None:
         match["user_id"] = {"$in": [str(item) for item in user_ids]}
@@ -553,6 +561,8 @@ async def get_quota_summary(tenant_id: str, user: dict[str, Any]) -> dict[str, A
         "orgRemainingPoints": max(0, org_total - org_used),
     }
     result.update(extra_fields)
+    if _quota_adjuster is not None:
+        result = await _quota_adjuster(db, tenant_id, user_id, result, org_policy, user_policy, org_start, org_end)
     return result
 
 

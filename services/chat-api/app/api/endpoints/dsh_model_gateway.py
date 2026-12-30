@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header
 from starlette.responses import JSONResponse, StreamingResponse
 
 from app.core.config import get_settings
+from app.dsh_runtime.model_gateway.image_cache import ImageMiss, image_cache
 from app.dsh_runtime.model_gateway.service import (
     ModelGatewayFailure,
     ModelGatewayRequest,
@@ -24,7 +25,9 @@ def _model_gateway() -> ModelGatewayService:
     from app.dsh_runtime.application import dsh_runtime_application
 
     if dsh_runtime_application.model_gateway is None:
-        raise RuntimeError("DSH Runtime Application is not started")
+        # 未启动（单测 / 独立脚本）时退回无 resolver 的实例：请求仍走网关，
+        # 只是不写 project_id 归属（生产路径始终使用已注入 resolver 的实例）。
+        return ModelGatewayService()
     return dsh_runtime_application.model_gateway
 
 
@@ -42,6 +45,8 @@ def _token_service() -> ModelGatewayTokenService:
 async def generate(
     request: ModelGatewayRequest,
     authorization: str = Header(default=""),
+    x_movo_images: str = Header(default=""),
+    content_length: int | None = Header(default=None),
 ):
     if not authorization.startswith("Bearer "):
         return JSONResponse(
@@ -50,6 +55,14 @@ async def generate(
         )
     try:
         claims = _token_service().verify(authorization.removeprefix("Bearer ").strip())
+        image_headers = {}
+        if x_movo_images == "v1" or request.imageRefs:
+            ModelGatewayService._validate_scope(request, claims)
+            try:
+                if image_cache.resolve(request, claims, content_length):
+                    image_headers["X-Movo-Images"] = "v1"
+            except ImageMiss:
+                return JSONResponse(status_code=409, content={"error": {"code": "image_cache_miss"}})
         events = await _model_gateway().stream(request, claims)
 
         async def ndjson_stream():
@@ -60,6 +73,7 @@ async def generate(
             ndjson_stream(),
             media_type="application/x-ndjson",
             headers={
+                **image_headers,
                 "Cache-Control": "no-cache, no-transform",
                 "X-Accel-Buffering": "no",
             },

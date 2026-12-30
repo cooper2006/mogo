@@ -23,6 +23,14 @@ async def profile_browser(tenant_id: str, user_id: str) -> bool:
     return True
 
 
+async def videos(tenant_id: str, user_id: str) -> bool:
+    from app.services.videos.jobs import resolve
+    try:
+        return bool(await resolve(tenant_id, user_id))
+    except (PermissionError, ValueError):
+        return False
+
+
 async def images(tenant_id: str, user_id: str) -> bool:
     from app.services.image_generation import resolve_image_generation_model
     try:

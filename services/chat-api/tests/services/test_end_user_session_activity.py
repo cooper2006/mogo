@@ -5,10 +5,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from bson import ObjectId
 from fastapi import HTTPException
 from pymongo.errors import NetworkTimeout
-
+from app.core.ids import new_backend_id
 from app.services import end_user_session as auth
 from app.services.end_user_session_activity import record_session_activity
 
@@ -20,15 +19,21 @@ def anyio_backend():
 
 @pytest.fixture
 def identity(monkeypatch):
-    session = {'_id': 'session', 'user_id': str(ObjectId()), 'main_id': 'tenant',
+    # mogo 存储契约：实体主键为 32-hex 字符串，租户字段为 tenant_id，
+    # 且会话归属的租户必须能在 tenants 注册表里查到（active 才可选）。
+    user_id = new_backend_id()
+    session = {'_id': 'session', 'user_id': user_id, 'tenant_id': 'tenant',
                'status': 'active', 'expires_at': datetime.utcnow() + timedelta(hours=1),
                'last_seen_at': datetime.utcnow() - timedelta(minutes=2)}
-    user = {'_id': ObjectId(session['user_id']), 'status': 'active', 'main_id': 'tenant'}
+    user = {'_id': user_id, 'status': 'active', 'tenant_id': 'tenant'}
     sessions = SimpleNamespace(find_one=AsyncMock(return_value=session), update_one=AsyncMock())
     users = SimpleNamespace(find_one=AsyncMock(return_value=user))
-    db = {'end_user_sessions': sessions, 'end_users': users}
+    tenants = SimpleNamespace(find=lambda *args, **kwargs: SimpleNamespace(
+        to_list=AsyncMock(return_value=[{'tenant_id': 'tenant', 'status': 'active'}])))
+    db = {'end_user_sessions': sessions, 'end_users': users, 'tenants': tenants}
     monkeypatch.setattr(auth, 'get_db', lambda: db)
-    monkeypatch.setattr(auth, 'get_settings', lambda: SimpleNamespace(END_USER_AUTH_SECRET='test'))
+    monkeypatch.setattr(auth, 'get_settings', lambda: SimpleNamespace(
+        END_USER_AUTH_SECRET='test', END_USER_AUTH_TOKEN_TTL_SECONDS=3600))
     monkeypatch.setattr(auth, 'parse_and_verify_session_token', lambda *_: 'token-id')
     return db, session, user
 
@@ -38,10 +43,9 @@ async def test_activity_write_timeout_does_not_reject_valid_identity(identity):
     db, session, user = identity
     db['end_user_sessions'].update_one.side_effect = NetworkTimeout('test activity write timeout')
     result = await auth.resolve_session_user('Bearer valid-test-token')
-    assert result == {'session': session, 'user': user, 'main_id': 'tenant'}
+    assert result == {'session': session, 'user': user, 'tenant_id': 'tenant', 'org_id': ''}
     db['end_user_sessions'].find_one.assert_awaited_once_with({'token_id': 'token-id', 'status': 'active'})
     db['end_users'].find_one.assert_awaited_once()
-
 
 @pytest.mark.anyio
 async def test_recent_activity_skips_write_but_still_checks_identity(identity):

@@ -6,6 +6,7 @@ from datetime import timezone
 import mimetypes
 import os
 import re
+from uuid import uuid4
 from pathlib import Path
 from typing import Any, BinaryIO, Dict, Optional
 from urllib.parse import quote, unquote, urlparse
@@ -128,8 +129,13 @@ class ObjectStorageClient:
         user_id: str,
         file_name: str,
         content_type: Optional[str] = None,
+        *,
+        unique_upload: bool = False,
     ) -> tuple[str, str]:
         object_path = self.generate_object_path(user_id, file_name)
+        if unique_upload:
+            prefix, name = object_path.rsplit("/", 1)
+            object_path = f"{prefix}/{uuid4().hex}/{name}"  # id-unification-hex32-exempt: 对象存储唯一目录段，非实体主键
         data = self._coerce_bytes(content)
         if self.storage_backend == "local":
             self.write_bytes(object_path, data, content_type=content_type)

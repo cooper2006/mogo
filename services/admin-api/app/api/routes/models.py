@@ -22,6 +22,7 @@ from pymongo.errors import DuplicateKeyError
 from starlette.responses import StreamingResponse
 
 from app.core.http_limits import read_bounded
+from app.product.authorization import visible
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import utc_iso
 from app.core.config import settings
@@ -53,11 +54,16 @@ from app.services.image_model_configuration import (
 )
 from app.services.model_image_connectivity import run_saved_image_model_test
 from app.services.model_pricing import normalize_pricing
+from app.services.model_reasoning import ReasoningChoice, reasoning_config
 
 from app.api.routes import model_groups, model_knowledge_tests
 from app.repositories.model_group_repository import find_group, list_groups
 
+from app.services.media_configuration import media_settings
+from .media_models import router as media_router
+
 router = APIRouter()
+router.include_router(media_router)
 router.include_router(model_groups.router)
 router.include_router(model_knowledge_tests.router)
 
@@ -127,6 +133,7 @@ def _format_instance(
         "apiKeyMasked": group.get("api_key_masked") or doc.get("api_key_masked", ""),
         "apiSecretMasked": doc.get("api_secret_masked", ""),
         "capabilities": capabilities,
+        "media": doc.get("media") or {},
         "runtimeKind": runtime_kind,
         "imageSettings": serialize_image_settings(image_settings),
         "maxContextTokens": doc.get("max_context_tokens", 0),
@@ -160,6 +167,7 @@ class ModelInstancePayload(BaseModel):
     apiSecret: str = Field(default="", max_length=600)
     capabilities: list[str] = Field(default_factory=lambda: ["chat"])
     runtimeKind: str = Field(default="", max_length=40)
+    media: dict[str, Any] = Field(default_factory=dict)
     imageSettings: dict[str, Any] = Field(default_factory=dict)
     maxContextTokens: int = Field(default=0, ge=0, le=5000000)
     status: str = Field(default="active", pattern=r"^(active|disabled)$")
@@ -203,7 +211,7 @@ async def get_model_instances(current_user: dict = Depends(get_current_admin_use
     tenant_id = str(current_user.get("tenant_id", "default"))
     providers = await list_providers()
     provider_map = {str(item["_id"]): item for item in providers}
-    instances = await list_instances(tenant_id)
+    instances = visible(current_user, "instances", await list_instances(tenant_id))
     group_map = {str(group["_id"]): group for group in await list_groups(tenant_id)}
     return [_format_instance(item, provider_map, group_map) for item in instances]
 
@@ -216,7 +224,7 @@ async def get_available_chat_models(
     tenant_id = str(current_user.get("tenant_id") or tenant_id or "default")
     providers = await list_providers()
     provider_map = {str(item["_id"]): item for item in providers}
-    instances = await list_instances(str(tenant_id or "default"))
+    instances = visible(current_user, "instances", await list_instances(str(tenant_id or "default")))
     group_map = {str(group["_id"]): group for group in await list_groups(tenant_id)}
     result: list[dict[str, object]] = []
     for item in instances:
@@ -340,6 +348,7 @@ async def post_model_instance(
         instance_id = await create_instance(
             {
                 **payload.model_dump(),
+                "admin_owner_id": str(current_user.get("_id", "")),
                 "provider_id": payload.providerId,
                 "group_id": payload.groupId,
                 "org_id": payload.orgId,
@@ -350,6 +359,7 @@ async def post_model_instance(
                 "api_key": "" if group else payload.apiKey,
                 "api_secret": payload.apiSecret,
                 "capabilities": capabilities,
+                "media": media_settings(payload.media, capabilities),
                 "runtime_kind": runtime_kind,
                 "settings": image_settings if runtime_kind else None,
                 "max_context_tokens": payload.maxContextTokens,
@@ -411,6 +421,8 @@ async def put_model_instance(
         raw=payload.imageSettings,
     )
 
+    if "media" not in payload.model_fields_set:
+        payload.media = existing.get("media") or {}
     try:
         ok = await update_instance(
             instance_id,
@@ -426,6 +438,7 @@ async def put_model_instance(
                 "api_key": "" if group else payload.apiKey,
                 "api_secret": payload.apiSecret,
                 "capabilities": capabilities,
+                "media": media_settings(payload.media, capabilities),
                 "runtime_kind": runtime_kind,
                 "settings": image_settings if runtime_kind else None,
                 "max_context_tokens": payload.maxContextTokens,
@@ -464,14 +477,34 @@ async def remove_model_instance(
     return {"success": True}
 
 
+class DefaultChatModelPayload(BaseModel):
+    reasoning: ReasoningChoice | None = None
+
+
 @router.post("/instances/{instance_id}/default")
 async def make_default_model_instance(
     instance_id: str,
     current_user: dict = Depends(get_current_admin_user),
+    payload: DefaultChatModelPayload | None = None,
 ) -> dict[str, bool]:
     tenant_id = str(current_user.get("tenant_id", "default"))
     try:
-        ok = await set_default_instance(instance_id, tenant_id)
+        instance = await find_instance_by_id(instance_id, tenant_id)
+        if not instance:
+            raise HTTPException(status_code=404, detail="model_not_found")
+        group_id = instance.get("group_id")
+        group = await find_group(str(group_id), tenant_id) if group_id else None
+        capabilities = normalize_capabilities(instance.get("capabilities", []))
+        if (instance.get("status") != "active" or "chat" not in capabilities
+                or (group_id and (not group or group.get("status") != "active"))):
+            raise HTTPException(status_code=400, detail="default_chat_model_unavailable")
+        options = {}
+        if payload and "reasoning" in payload.model_fields_set:
+            provider = await find_provider_by_id(str(instance["provider_id"]))
+            if not provider:
+                raise HTTPException(status_code=400, detail="model_provider_unavailable")
+            options["reasoning"] = reasoning_config(payload.reasoning, instance["model_name"], provider, capabilities)
+        ok = await set_default_instance(instance_id, tenant_id, **options)
     except InvalidId as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="模型配置ID无效") from exc
     if not ok:

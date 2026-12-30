@@ -18,8 +18,11 @@
           <n-space align="center" :size="10" class="filter-left">
             <n-input v-model:value="filters.keyword" clearable :placeholder="t('搜索技能名称、描述')" class="keyword-input" />
             <n-select v-model:value="filters.type" clearable :options="typeOptions" :placeholder="t('类型')" style="width: 160px" />
+            <n-select v-if="options.length" v-model:value="tagFilters" multiple :max-tag-count="1" clearable filterable :options="options" :placeholder="t('skillTags.filter')" />
           </n-space>
         <n-space :size="10" class="filter-right">
+            <n-button v-if="tagCatalog.editable && options.length && !batch" secondary @click="batch = true">{{ t('skillTags.batch') }}</n-button>
+            <n-button v-if="tagCatalog.editable" secondary @click="managing = true">{{ t('skillTags.manage') }}</n-button>
             <n-button secondary @click="loadRows">
               <template #icon>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -31,8 +34,8 @@
               </template>
               {{ t('刷新') }}
             </n-button>
-            <n-button secondary @click="installVisible = true">{{ t('从 ZIP 安装') }}</n-button>
-            <n-button type="primary" strong @click="openCreateModal">
+            <n-button v-if="can('skills','create')" secondary @click="installVisible = true">{{ t('从 ZIP 安装') }}</n-button>
+            <n-button v-if="can('skills','create')" type="primary" strong @click="openCreateModal">
               <template #icon>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14" />
@@ -44,17 +47,20 @@
         </n-space>
       </div>
 
-      <div ref="listBodyRef" class="list-body">
-        <n-spin :show="loading">
+      <SkillTagBatch v-if="batch && tagCatalog.editable" :rows="filteredRows" />
+      <div ref="listBody" class="list-body">
+        <n-spin class="admin-state-spin" :show="loading">
           <div v-if="filteredRows.length" class="skill-grid">
-            <button
-              v-for="row in visibleRows"
+            <article
+              v-for="row in pageRows"
               :key="row.id"
               class="mg-grid-card skill-card"
               :class="{ 'skill-card-disabled': !row.enabled }"
-              type="button"
-              @click="openSkill(row)"
+              tabindex="0"
+              @keydown.enter.self="batch ? toggle(row.id) : openSkill(row)"
+              @click="batch ? toggle(row.id) : openSkill(row)"
             >
+              <n-checkbox v-if="batch" :aria-label="row.name" :checked="selected.has(row.id)" @click.stop @update:checked="toggle(row.id)" />
               <div class="card-head">
                 <div class="card-tags">
                   <n-tag size="small" :bordered="false" :type="row.type === 'workflow' ? 'warning' : row.type === 'expert_package' ? 'success' : 'info'">
@@ -99,11 +105,12 @@
               </div>
 
               <div class="card-title">{{ row.name }}</div>
+              <SkillTagControl v-if="!batch && (tagCatalog.editable || index.has(row.id))" :skill="row.id" />
               <div class="card-desc">{{ row.description || t('未填写技能描述') }}</div>
 
-              <div class="card-footrow">
+              <div v-if="!batch" class="card-footrow">
                 <div class="card-actions">
-                  <div class="card-switch" @click.stop>
+                  <div v-if="can('skills','edit',row.id)" class="card-switch" @click.stop>
                     <span class="card-switch-label">{{ row.enabled ? t('启用中') : t('已禁用') }}</span>
                     <n-switch
                       size="small"
@@ -117,13 +124,13 @@
                       <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
                     </svg>
                   </n-button>
-                  <n-button v-if="row.type === 'writing_style' || row.type === 'workflow'" class="icon-only-btn" size="small" quaternary circle :title="t('编辑基础信息')" @click.stop="openEditModal(row)">
+                  <n-button v-if="can('skills','edit',row.id) && (row.type === 'writing_style' || row.type === 'workflow')" class="icon-only-btn" size="small" quaternary circle :title="t('编辑基础信息')" @click.stop="openEditModal(row)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M12 20h9" />
                       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
                     </svg>
                   </n-button>
-                  <n-button class="icon-only-btn delete-btn" size="small" quaternary circle :title="t('删除 Skill')" @click.stop="askDelete(row)">
+                  <n-button v-if="can('skills','delete',row.id)" class="icon-only-btn delete-btn" size="small" quaternary circle :title="t('删除 Skill')" @click.stop="askDelete(row)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M3 6h18" />
                       <path d="M8 6V4h8v2" />
@@ -134,13 +141,11 @@
                   </n-button>
                 </div>
               </div>
-            </button>
-            <div ref="sentinelRef" class="mg-lazy-sentinel">
-              <button v-if="hasMore" type="button" class="mg-lazy-more" @click="revealMore">{{ t('ui.load_more') }}</button>
-            </div>
+            </article>
           </div>
 
-          <EmptyState v-else variant="shell" :title="t('暂未创建 Skill')" :description="t('先创建基础字段，然后点击卡片进入配置页。')">
+          <n-empty v-else-if="!loading && rows.length" :description="t('skillTags.none')" />
+          <EmptyState v-else-if="!loading" variant="shell" :title="t('暂未创建 Skill')" :description="t('先创建基础字段，然后点击卡片进入配置页。')">
             <template #visual>
               <div class="empty-visual">
                 <span>SKILL</span>
@@ -149,12 +154,13 @@
               </div>
             </template>
             <template #actions>
-              <n-button @click="installVisible = true">{{ t('从 ZIP 安装') }}</n-button>
-              <n-button type="primary" @click="openCreateModal">{{ t('创建 Skill') }}</n-button>
+              <n-button v-if="can('skills','create')" @click="installVisible = true">{{ t('从 ZIP 安装') }}</n-button>
+              <n-button v-if="can('skills','create')" type="primary" @click="openCreateModal">{{ t('创建 Skill') }}</n-button>
             </template>
           </EmptyState>
         </n-spin>
       </div>
+      <n-pagination v-if="filteredRows.length > pageSize" v-model:page="page" :page-size="pageSize" :item-count="filteredRows.length" style="margin: 12px auto 0" />
     </ResourceListPanel>
   </div>
 
@@ -177,16 +183,18 @@
           </n-space>
         </n-radio-group>
       </n-form-item>
+      <n-form-item v-if="tagCatalog.editable" :label="t('skillTags.tag')"><SkillTagControl /></n-form-item>
     </n-form>
 
     <template #footer>
       <n-space justify="end">
         <n-button @click="createVisible = false">{{ t('取消') }}</n-button>
-        <n-button type="primary" :loading="creating" @click="submitCreate">{{ t('创建') }}</n-button>
+        <n-button type="primary" :loading="creating" :disabled="busy" @click="submitCreate">{{ t('创建') }}</n-button>
       </n-space>
     </template>
   </n-modal>
 
+  <SkillTagManager v-if="managing" :skills="rows" :types="typeOptions" />
   <SkillZipInstaller ref="zipInstallerRef" v-model:show="installVisible" @installed="loadRows" />
 
   <n-modal
@@ -218,12 +226,13 @@
       <n-form-item :label="t('类型')">
         <div class="edit-type-value">{{ typeText(editForm.type) }}（{{ t('创建后不可修改') }}）</div>
       </n-form-item>
+      <n-form-item v-if="tagCatalog.editable" :label="t('skillTags.tag')"><SkillTagControl /></n-form-item>
     </n-form>
 
     <template #footer>
       <n-space justify="end">
         <n-button @click="editVisible = false">{{ t('取消') }}</n-button>
-        <n-button type="primary" :loading="updating" @click="submitEdit">{{ t('保存') }}</n-button>
+        <n-button type="primary" :loading="updating" :disabled="busy" @click="submitEdit">{{ t('保存') }}</n-button>
       </n-space>
     </template>
   </n-modal>
@@ -260,9 +269,14 @@
 </template>
 
 <script setup lang="ts">
+import { can } from '@/access/session'
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage, type FormInst, type FormRules } from 'naive-ui';
+import SkillTagControl from './SkillTagControl.vue'
+import SkillTagBatch from './SkillTagBatch.vue'
+import SkillTagManager from './SkillTagManager.vue'
+import { useSkillTags } from './useSkillTags'
 import { t } from '@/composables/i18n';
 import { formatAdminDateTime, parseAdminDate } from '@/composables/adminTimezone';
 import { useLazyReveal } from '@/composables/useLazyReveal';
@@ -318,6 +332,7 @@ const creating = ref(false);
 const updating = ref(false);
 const deleting = ref(false);
 const rows = ref<SkillItem[]>([]);
+const { catalog: tagCatalog, managing, index, filters: tagFilters, options, loadTags, busy, batch, selected, toggle, begin, finish } = useSkillTags();
 const switchingIds = ref<Set<string>>(new Set());
 const installVisible = ref(false);
 const detailsVisible = ref(false);
@@ -397,12 +412,20 @@ const filteredRows = computed(() => {
       || row.description.toLowerCase().includes(keyword)
       || row.scenario.toLowerCase().includes(keyword);
     const typeHit = !filters.value.type || row.type === filters.value.type;
-    return keywordHit && typeHit;
+    return keywordHit && typeHit && (!tagFilters.value.length || index.value.get(row.id)?.some(tag => tagFilters.value.includes(tag.id)));
   });
 });
 const listBodyRef = ref<HTMLElement | null>(null);
 const { visible: visibleRows, hasMore, sentinelRef, revealMore, reset } = useLazyReveal(filteredRows, { root: listBodyRef });
 watch([() => filters.value.keyword, () => filters.value.type], reset);
+
+const pageSize = 48
+const page = ref(1)
+const listBody = ref<HTMLElement>()
+const pageRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+watch([filters, tagFilters], () => { page.value = 1 }, { deep: true })
+watch(page, () => listBody.value?.scrollTo(0, 0))
+watch(filteredRows, items => { page.value = Math.min(page.value, Math.max(1, Math.ceil(items.length / pageSize))) })
 
 const metricCards = computed(() => {
   const total = rows.value.length;
@@ -435,11 +458,13 @@ function resetCreateForm() {
 }
 
 function openCreateModal() {
+  begin();
   resetCreateForm();
   createVisible.value = true;
 }
 
 function openEditModal(row: SkillItem) {
+  begin(row.id);
   editForm.value = {
     id: row.id,
     name: row.name,
@@ -482,7 +507,7 @@ function askDelete(row: SkillItem) {
 async function loadRows() {
   loading.value = true;
   try {
-    const data = await fetchSkills();
+    const [data] = await Promise.all([fetchSkills(), loadTags()]);
     rows.value = data.sort((a, b) => {
       const timeA = parseAdminDate(a.createdAt || (a as any).created_at)?.getTime() || 0;
       const timeB = parseAdminDate(b.createdAt || (b as any).created_at)?.getTime() || 0;
@@ -502,7 +527,8 @@ async function submitCreate() {
   await createFormRef.value?.validate();
   creating.value = true;
   try {
-    await createSkill({ ...createForm.value, enabled: false });
+    const created = await createSkill({ ...createForm.value, enabled: false });
+    await finish(created.id);
     message.success(t('Skill 创建成功，默认已禁用'));
     createVisible.value = false;
     await loadRows();
@@ -526,6 +552,7 @@ async function submitEdit() {
       config: editForm.value.config || {},
       enabled: editForm.value.enabled,
     });
+    await finish(editForm.value.id);
     message.success(t('Skill 基础信息已更新'));
     editVisible.value = false;
     await loadRows();
@@ -703,15 +730,38 @@ onMounted(() => {
 }
 
 .filter-left {
-  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 350px;
+  min-width: 0;
+  max-width: 530px;
 }
 
 .keyword-input {
-  width: 360px;
+  flex: 1.6;
+  min-width: 0;
+  max-width: 230px;
+  font-size: 13px;
+}
+
+.filter-left .n-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 142px;
 }
 
 .filter-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.list-filter-row { container-type: inline-size; }
+
+@container (max-width: 1040px) {
+  .filter-right .n-button { padding-inline: 9px; font-size: 13px; }
 }
 
 .list-filter-row {
@@ -906,8 +956,15 @@ onMounted(() => {
     align-items: stretch;
   }
 
+  .filter-left {
+    flex: none;
+    flex-wrap: wrap;
+    max-width: none;
+  }
+
   .keyword-input {
-    width: 100%;
+    flex: 0 0 100%;
+    max-width: none;
   }
 }
 </style>

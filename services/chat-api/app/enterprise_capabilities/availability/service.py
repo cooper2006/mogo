@@ -11,6 +11,7 @@ DEPENDENCIES: dict[str, str] = {
     "knowledge.search@v1": "knowledge",
     "skills.install_skillhub@v1": "skillhub",
     "browser.task@v1": "browser",
+    "video.generate@v1": "videos",
     "image.generate@v1": "images",
     "vision.extract_facts@v1": "vision",
     "research.search_web@v1": "search",

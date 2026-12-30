@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 import logging
 import urllib.error
 import urllib.request
@@ -9,6 +10,7 @@ from typing import Any
 from app.common.http_limits import open_no_redirect_url, read_bounded, read_error_detail
 from app.common.numeric_limits import bounded_int
 from app.core.config import settings
+from app.services.knowledge_usage import record_usage
 from app.services.model_center_runtime import ModelCenterConfigError, resolve_model_instance
 
 
@@ -27,10 +29,10 @@ def rerank(query: str, candidates: list[dict[str, Any]], config: dict[str, Any])
     provider = str(rerank_config.get("provider") or "model_center")
     try:
         if provider == "model_center":
-            return _model_center_rerank(query, candidates, rerank_config, str(config.get("_tenantId") or ""))
+            return _model_center_rerank(query, candidates, rerank_config, str(config.get("_tenantId") or config.get("_mainId") or ""))
         if provider != "dashscope_qwen":
             raise RerankerError(f"不支持的 rerank provider: {provider}")
-        return _dashscope_rerank(query, candidates, rerank_config)
+        return _dashscope_rerank(query, candidates, rerank_config, str(config.get("_tenantId") or config.get("_mainId") or ""))
     except Exception as exc:
         fallback = str(rerank_config.get("fallbackPolicy") or "return_vector_results")
         logger.warning("knowledge rerank failed; fallback=%s error_type=%s", fallback, type(exc).__name__)
@@ -41,7 +43,7 @@ def rerank(query: str, candidates: list[dict[str, Any]], config: dict[str, Any])
         raise
 
 
-def _dashscope_rerank(query: str, candidates: list[dict[str, Any]], config: dict[str, Any]) -> list[dict[str, Any]]:
+def _dashscope_rerank(query: str, candidates: list[dict[str, Any]], config: dict[str, Any], main_id: str = "") -> list[dict[str, Any]]:
     api_key = settings.dashscope_api_key.strip()
     endpoint = str(config.get("endpoint") or "").strip()
     model = str(config.get("model") or "qwen3-vl-rerank").strip()
@@ -68,11 +70,13 @@ def _dashscope_rerank(query: str, candidates: list[dict[str, Any]], config: dict
         },
         method="POST",
     )
+    started = time.time()
     try:
         with open_no_redirect_url(request, timeout=timeout) as response:
             body = json.loads(read_bounded(response).decode("utf-8", errors="replace") or "{}")
     except urllib.error.URLError as exc:
         raise RerankerError(f"DashScope rerank 调用失败: {exc}") from exc
+    record_usage(main_id, "knowledge_rerank", "", model, started, body)
     return _merge_results(candidates, _extract_results(body), top_n=top_n, threshold=threshold)
 
 
@@ -110,6 +114,7 @@ def _model_center_rerank(
         },
         method="POST",
     )
+    started = time.time()
     try:
         with open_no_redirect_url(request, timeout=timeout) as response:
             body = json.loads(read_bounded(response).decode("utf-8", errors="replace") or "{}")
@@ -118,6 +123,7 @@ def _model_center_rerank(
         raise RerankerError(f"Rerank 请求失败: HTTP {exc.code} {detail[:500]}") from exc
     except urllib.error.URLError as exc:
         raise RerankerError(f"Rerank 调用失败: {exc}") from exc
+    record_usage(tenant_id, "knowledge_rerank", str(config.get("modelInstanceId") or ""), runtime["modelName"], started, body)
     return _merge_results(candidates, _extract_results(body), top_n=top_n, threshold=threshold)
 
 

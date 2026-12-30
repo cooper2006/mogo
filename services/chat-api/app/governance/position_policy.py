@@ -11,6 +11,7 @@ MIGRATION_COLLECTION = "position_role_migrations"
 CAPABILITY_KEYS = (
     "content_generation",
     "image_generation",
+    "video_generation",
     "code_generation",
     "browser_automation",
     "internal_knowledge",
@@ -20,8 +21,11 @@ INTERNAL_CAPABILITY_REQUIREMENTS = {
     "content.produce@v1": "content_generation",
     "presentation.create@v1": "content_generation",
     "document.pdf_retain_pages@v1": "content_generation",
+    "video.generate@v1": "video_generation",
     "image.generate@v1": "image_generation",
     "browser.task@v1": "browser_automation",
+    "dsh.browser_use@v1": "browser_automation",
+    "dsh.computer_use@v1": "browser_automation",
     "knowledge.search@v1": "internal_knowledge",
     "knowledge.read_document@v1": "internal_knowledge",
 }

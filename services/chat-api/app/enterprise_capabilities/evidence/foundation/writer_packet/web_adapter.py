@@ -19,7 +19,7 @@ def build_web_materials(
         if isinstance(item, dict) and classify_record(item) == "web"
     ]
     combined["results"] = web_records
-    payload = build_user_evidence_payload(combined)
+    payload = build_user_evidence_payload(combined, source_limit=12)
     excerpts: List[Dict[str, Any]] = []
     citations: List[Dict[str, Any]] = []
     seen: set[str] = set()

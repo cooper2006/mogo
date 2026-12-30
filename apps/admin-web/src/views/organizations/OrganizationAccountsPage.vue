@@ -20,7 +20,7 @@
           />
         </n-space>
         <n-space :size="10">
-          <n-button @click="groupManagerVisible = true">
+          <n-button :disabled="!loaded" @click="groupManagerVisible = true">
             <template #icon>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -31,7 +31,7 @@
             </template>
             {{ t('legacy.manage_groups') }}
           </n-button>
-          <n-button type="primary" @click="openCreateAccount">
+          <n-button v-if="(!enterprise || fields) && can('organizations/accounts','create')" type="primary" :disabled="!loaded" @click="openCreateAccount">
             <template #icon>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -63,7 +63,7 @@
   <n-modal v-model:show="groupManagerVisible" preset="card" :title="t('legacy.manage_groups')" style="width: min(860px, calc(100vw - 32px))">
     <div class="toolbar group-toolbar">
       <span class="section-muted">{{ t('legacy.simple_mode_add_edit_or_delete_account_groups') }}</span>
-      <n-button type="primary" size="small" @click="openCreateGroup">
+      <n-button v-if="(!enterprise || fields) && can('organizations/accounts','create')" type="primary" size="small" @click="openCreateGroup">
         <template #icon>
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14" />
@@ -84,8 +84,8 @@
     />
   </n-modal>
 
-  <n-modal v-model:show="groupEditorVisible" preset="card" :title="groupEditorTitle" style="width: min(560px, calc(100vw - 32px))">
-    <n-form :model="groupForm" label-placement="left" label-width="84">
+  <n-modal v-model:show="groupEditorVisible" preset="card" :title="groupEditorTitle" :style="{ width: 'min(560px, 96vw)', maxHeight: '92vh', overflow: 'auto' }" :mask-closable="false">
+    <n-form :model="groupForm" label-placement="left" :label-width="84">
       <n-form-item :label="t('legacy.group_name')">
         <n-input v-model:value="groupForm.name" :placeholder="t('legacy.example_org_operations_admin_group')" />
       </n-form-item>
@@ -101,8 +101,8 @@
     </template>
   </n-modal>
 
-  <n-modal v-model:show="accountEditorVisible" preset="card" :title="accountEditorTitle" style="width: min(620px, calc(100vw - 32px))">
-    <n-form :model="accountForm" label-placement="left" label-width="84">
+  <n-modal v-model:show="accountEditorVisible" preset="card" :title="accountEditorTitle" :style="{ width: fields ? 'min(720px, 96vw)' : 'min(620px, 96vw)', maxHeight: '92vh', overflow: 'auto' }" :mask-closable="false">
+    <n-form :model="accountForm" label-placement="left" :label-width="fields ? 120 : 84">
       <n-grid :cols="2" :x-gap="12">
         <n-grid-item>
           <n-form-item :label="t('legacy.username')" required>
@@ -133,7 +133,7 @@
             <n-select v-model:value="accountForm.groupCode" :options="groupOptions" />
           </n-form-item>
         </n-grid-item>
-        <n-grid-item>
+        <n-grid-item v-if="!enterprise">
           <n-form-item :label="t('legacy.role')" required>
             <n-select v-model:value="accountForm.roleName" :options="roleOptions" />
           </n-form-item>
@@ -156,6 +156,7 @@
         </n-grid-item>
       </n-grid>
     </n-form>
+    <component v-if="fields && accountEditorVisible" :is="fields.editor(accountForm.id)" />
     <template #footer>
       <n-space justify="end">
         <n-button @click="accountEditorVisible = false">{{ t('legacy.cancel') }}</n-button>
@@ -166,6 +167,8 @@
 </template>
 
 <script setup lang="ts">
+import { can, unrestricted } from '@/access/session'
+import { wording } from '@/access/links'
 import type { DataTableColumns } from 'naive-ui';
 import { useMessage } from 'naive-ui';
 import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
@@ -174,7 +177,9 @@ import { computed, h, onMounted, ref, watch } from 'vue';
 import axios from 'axios';
 import { t, translateSourceText } from '@/composables/i18n';
 import { renderMgStatus } from '@/composables/mgStatus';
-import { accountRoleValues, legacyEnglishRoleValues } from '@/locales/legacyRecognitionValues';
+import product from '@mogo-admin-product-extension';
+const fields = unrestricted() ? product.accountFields?.() : undefined;
+const enterprise = product.extensionId !== 'mogo.community';
 import { formatAdminDateTime } from '@/composables/adminTimezone';
 import {
   createAccount,
@@ -211,20 +216,14 @@ interface AccountForm {
 
 const message = useMessage();
 const saving = ref(false);
+const loaded = ref(false);
 const groups = ref<AccountGroupItem[]>([]);
 const accounts = ref<AccountItem[]>([]);
 
-const roleOptions = computed(() => [
-  { label: t('legacy.platform_admin'), value: accountRoleValues.platformAdmin },
-  { label: t('legacy.organization_administrator'), value: accountRoleValues.organizationAdmin },
-  { label: t('legacy.auditor'), value: accountRoleValues.auditor },
-  { label: t('legacy.operator'), value: accountRoleValues.operator },
-]);
-
-// Keep compatibility with accounts created by older API versions that persisted
-// the English role label instead of the stable Chinese message key.
-function roleLabel(value: string) {
-  return t(legacyEnglishRoleValues[value] || value);
+const roleOptions = computed(() => ['admin','viewer'].map(value=>({value,label:wording(value as 'admin'|'viewer')})));
+function roleLabel(value:string) {
+  if (value==='admin'||value==='viewer') return wording(value);
+  return value;
 }
 
 const statusOptions = computed(() => [
@@ -256,7 +255,7 @@ const accountForm = ref<AccountForm>({
   email: '',
   phone: '',
   groupCode: '',
-  roleName: t('legacy.organization_administrator'),
+  roleName: enterprise ? 'managed' : 'viewer',
   status: 'active',
   initialPassword: '',
 });
@@ -267,7 +266,7 @@ const accountEditorTitle = computed(() =>
 );
 
 const groupOptions = computed(() =>
-  groups.value.map((item) => ({
+  groups.value.filter(item=>item.code!=='system_admin').map((item) => ({
     label: item.name,
     value: item.code,
   })),
@@ -327,7 +326,8 @@ const accountColumns = computed<DataTableColumns<AccountItem>>(() => [
   { title: t('legacy.username'), key: 'username', width: 150, fixed: 'left' },
   { title: t('legacy.name'), key: 'displayName', width: 130, fixed: 'left' },
   { title: t('legacy.account_group'), key: 'groupName', width: 160 },
-  { title: t('legacy.role'), key: 'roleName', width: 140, render: (row) => roleLabel(row.roleName) },
+  { title: t('legacy.role'), key: 'roleName', width: 140, render: (row) => row.isProtected ? wording('admin') : enterprise ? fields?.label(row.id) || '—' : roleLabel(row.roleName) },
+  ...(fields ? [{title: fields.planTitle(), key: 'plan', width: 170, render: (row: AccountItem) => row.isProtected ? wording('admin') : fields.planLabel(row.id)}] : []),
   { title: t('legacy.email'), key: 'email', width: 200 },
   { title: t('legacy.mobile'), key: 'phone', width: 140 },
   {
@@ -348,9 +348,22 @@ const accountColumns = computed<DataTableColumns<AccountItem>>(() => [
     key: 'actions',
     width: 220,
     render: (row) => {
-      const actions: TableAction[] = [{ label: t('legacy.edit'), icon: 'edit', onClick: () => openEditAccount(row) }];
+      const actions: TableAction[] = [
+        {
+          label: t('legacy.edit'),
+          icon: 'edit',
+          disabled: row.isProtected || !can('organizations/accounts', 'edit'),
+          onClick: () => openEditAccount(row),
+        },
+      ];
       if (!row.isProtected) {
-        actions.push({ label: t('legacy.delete'), icon: 'delete', tone: 'error', onClick: () => removeAccount(row) });
+        actions.push({
+          label: t('legacy.delete'),
+          icon: 'delete',
+          tone: 'error',
+          disabled: !can('organizations/accounts', 'delete'),
+          onClick: () => removeAccount(row),
+        });
       }
       return h('span', { class: 'mg-table-actions' }, [
         ...actions.map(actionButton),
@@ -366,7 +379,17 @@ function formatStatus(status: StatusType) {
 
 function parseError(error: unknown, fallback = t('legacy.request_failed')) {
   if (axios.isAxiosError(error)) {
-    const detail = (error.response?.data as { detail?: string } | undefined)?.detail?.trim();
+    const rawDetail = (error.response?.data as { detail?: unknown } | undefined)?.detail;
+    const detail =
+      typeof rawDetail === 'string'
+        ? rawDetail.trim()
+        : Array.isArray(rawDetail)
+          ? rawDetail
+              .map((item) => (typeof item === 'object' && item && 'msg' in item ? String((item as { msg?: unknown }).msg || '') : ''))
+              .filter(Boolean)
+              .join('; ')
+          : '';
+    if (detail === "admin_policy_changed") return wording("conflict");
     if (detail) {
       return translateSourceText(detail);
     }
@@ -450,7 +473,7 @@ async function removeGroup(row: AccountGroupItem) {
 }
 
 function openCreateAccount() {
-  if (!groups.value.length) {
+  if (!groupOptions.value.length) {
     message.warning(t('legacy.please_create_an_account_group_first'));
     return;
   }
@@ -461,11 +484,13 @@ function openCreateAccount() {
     displayName: '',
     email: '',
     phone: '',
-    groupCode: groups.value[0].code,
-    roleName: t('legacy.organization_administrator'),
+    groupCode: groupOptions.value[0]?.value || '',
+    roleName: enterprise ? 'managed' : 'viewer',
     status: 'active',
     initialPassword: '',
   };
+  fields?.open(accountForm.value.id);
+  void fields?.load();
   accountEditorVisible.value = true;
 }
 
@@ -478,14 +503,18 @@ function openEditAccount(row: AccountItem) {
     email: row.email,
     phone: row.phone,
     groupCode: row.groupCode,
-    roleName: legacyEnglishRoleValues[row.roleName] || row.roleName,
+    roleName: row.roleName,
     status: row.status,
     initialPassword: '',
   };
+  fields?.open(accountForm.value.id);
+  void fields?.load();
   accountEditorVisible.value = true;
 }
 
 async function saveAccount() {
+  const issue = fields?.validate();
+  if (issue) return message.warning(issue);
   if (!accountForm.value.username.trim() || !accountForm.value.displayName.trim()) {
     message.warning(t('legacy.please_enter_username_and_display_name'));
     return;
@@ -511,6 +540,7 @@ async function saveAccount() {
         email: accountForm.value.email.trim(),
         phone: accountForm.value.phone.trim(),
         groupCode: accountForm.value.groupCode,
+        ...fields?.payload(accountForm.value.id),
         roleName: accountForm.value.roleName,
         status: accountForm.value.status,
         initialPassword: accountForm.value.initialPassword.trim(),
@@ -522,6 +552,7 @@ async function saveAccount() {
         email: accountForm.value.email.trim(),
         phone: accountForm.value.phone.trim(),
         groupCode: accountForm.value.groupCode,
+        ...fields?.payload(accountForm.value.id),
         roleName: accountForm.value.roleName,
         status: accountForm.value.status,
       });
@@ -550,15 +581,26 @@ async function removeAccount(row: AccountItem) {
 }
 
 async function loadData() {
-  const [groupData, accountData] = await Promise.all([fetchAccountGroups(), fetchAccounts()]);
+  const [groupData, accountData] = await Promise.all([fetchAccountGroups(), fetchAccounts(), fields?.load()]);
   groups.value = groupData;
   accounts.value = accountData;
+  loaded.value = true;
 }
 
 onMounted(async () => {
   try {
     await loadData();
   } catch (error) {
+    if (axios.isAxiosError(error) && !error.response) {
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+      try {
+        await loadData();
+        return;
+      } catch (retryError) {
+        message.error(parseError(retryError, t('legacy.failed_to_load_account_data')));
+        return;
+      }
+    }
     message.error(parseError(error, t('legacy.failed_to_load_account_data')));
   }
 });

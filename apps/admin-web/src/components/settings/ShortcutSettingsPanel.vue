@@ -444,7 +444,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
     </div>
 
     <n-alert type="info" :bordered="false">{{ t('锁定分组后，员工不能调整该分组及其中的入口；快捷入口不会改变 Skill 本身的权限。') }}</n-alert>
-    <n-spin :show="loading">
+    <n-spin :class="{ 'admin-settings-state': loading }" :show="loading">
       <div v-if="plan" class="group-list">
         <section v-for="(group, groupIndex) in entryGroups" :key="group.key" class="entry-group">
           <header class="group-header">

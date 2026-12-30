@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 MAX_AUDIT_BYTES = 512 * 1024 * 1024
 MAX_INDEXED_FILES = 1000
+EXCLUDED_ROOTS = {"environments", ".terminal.json", ".binding.json", ".compute-released"}
 
 
 def _archive(workspace: Path) -> tuple[bytes, list[dict], list[dict]]:
@@ -35,7 +36,7 @@ def _archive(workspace: Path) -> tuple[bytes, list[dict], list[dict]]:
     memory = io.BytesIO()
     with zipfile.ZipFile(memory, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=3) as archive:
         for path in sorted(workspace.rglob("*")):
-            if path.is_symlink():
+            if path.relative_to(workspace).parts[0] in EXCLUDED_ROOTS or path.is_symlink():
                 continue
             if not path.is_file():
                 continue
@@ -68,13 +69,14 @@ def _manager_action(task_id: str, *, freeze: bool) -> None:
 
 
 async def finalize_task_audit(*, message_id: str, tenant_id: str, user_id: str,
-                              conversation_id: str, status: str) -> None:
+                              conversation_id: str, status: str, released: bool = False) -> bool:
     if not container_backend_enabled():
         return
     workspace = task_workspace(message_id)
     if not (workspace / "work").is_dir():
-        return
-    await asyncio.to_thread(_manager_action, message_id, freeze=True)
+        return False
+    if not released:
+        await asyncio.to_thread(_manager_action, message_id, freeze=True)
     collection = get_db().sandbox_task_audits
     audit_id = f"{tenant_id}:{message_id}"
     existing = await collection.find_one({"_id": audit_id}, {"object_path": 1, "cleanup_pending": 1})
@@ -88,28 +90,30 @@ async def finalize_task_audit(*, message_id: str, tenant_id: str, user_id: str,
         )
         # ③ Sandbox 执行记录：把每次 call 落为可查询的扁平文档
         # （区别于 sandbox_task_audits 的 message 级嵌套 calls[]）。
-        flat = get_db().sandbox_execution_records
-        flat_ops = []
-        for c in calls:
-            flat_ops.append(UpdateOne(
-                {"_id": f"{tenant_id}:{message_id}:{c.get('call_id')}"},
-                {"$set": {
-                    "tenant_id": tenant_id, "user_id": user_id,
-                    "agent_id": c.get("agent_id") or "", "message_id": message_id,
-                    "conversation_id": conversation_id, "call_id": c.get("call_id"),
-                    "started_at": c.get("started_at") or "",
-                    "finished_at": c.get("completed_at") or "",
-                    "duration_ms": c.get("duration_ms") or 0,
-                    "exit_code": c.get("exit_code"),
-                    "status": c.get("status") or "",
-                    "rejected": (c.get("status") == "rejected"),
-                    "skill_digest": c.get("skill_digest") or "",
-                    "image_ref": c.get("image_ref") or "",
-                }},
-                upsert=True,
-            ))
-        if flat_ops:
-            await flat.bulk_write(flat_ops)
+        # 只有确实存在 call 时才访问集合：无调用的任务（以及只注入
+        # sandbox_task_audits 的测试替身）不应因此额外依赖该集合。
+        if calls:
+            flat_ops = [
+                UpdateOne(
+                    {"_id": f"{tenant_id}:{message_id}:{c.get('call_id')}"},
+                    {"$set": {
+                        "tenant_id": tenant_id, "user_id": user_id,
+                        "agent_id": c.get("agent_id") or "", "message_id": message_id,
+                        "conversation_id": conversation_id, "call_id": c.get("call_id"),
+                        "started_at": c.get("started_at") or "",
+                        "finished_at": c.get("completed_at") or "",
+                        "duration_ms": c.get("duration_ms") or 0,
+                        "exit_code": c.get("exit_code"),
+                        "status": c.get("status") or "",
+                        "rejected": (c.get("status") == "rejected"),
+                        "skill_digest": c.get("skill_digest") or "",
+                        "image_ref": c.get("image_ref") or "",
+                    }},
+                    upsert=True,
+                )
+                for c in calls
+            ]
+            await get_db().sandbox_execution_records.bulk_write(flat_ops)
         await collection.update_one(
             {"_id": audit_id},
             {"$set": {
@@ -130,10 +134,11 @@ async def finalize_task_audit(*, message_id: str, tenant_id: str, user_id: str,
     return True
 
 
-async def cleanup_task_audit(*, message_id: str, audit_id: str) -> bool:
+async def cleanup_task_audit(*, message_id: str, audit_id: str, released: bool = False) -> bool:
     """Release archived resources without holding the conversation's run lock."""
     try:
-        await asyncio.to_thread(_manager_action, message_id, freeze=False)
+        if not released:
+            await asyncio.to_thread(_manager_action, message_id, freeze=False)
         workspace = task_workspace(message_id)
         if workspace.exists():
             await asyncio.to_thread(shutil.rmtree, workspace)

@@ -13,6 +13,7 @@ from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
 from app.dsh_runtime.errors import DshSessionMissingError, DshTransportError
 
+from .catalog import UnavailableModel
 from .continuity import can_defer_profile_change
 from .selected_plugin_scope import selected_plugin_scope
 
@@ -53,14 +54,7 @@ class ConversationProfileSynchronizer:
         selected_plugin_ids: Sequence[str] | None = None,
     ) -> ProfileSyncResult:
         missing_session = False
-        try:
-            restored = await self._coordinator.restore(binding)
-        except DshSessionMissingError:
-            # The business conversation and messages remain durable even when
-            # the host's separate session volume was lost. A missing host
-            # session cannot seed a successor; replace only at a turn boundary.
-            restored = binding
-            missing_session = True
+        restored = binding
         previous_version = str(restored["profile_version"])
         previous_model_id = str(restored["model_instance_id"])
         desired_model_id = model_instance_id or previous_model_id
@@ -77,9 +71,10 @@ class ConversationProfileSynchronizer:
         compile_scope: dict[str, Any] = {
             "tenant_id": tenant_id,
             "user_id": user_id,
-            "model_instance_id": desired_model_id,
             **scope,
         }
+        if selected_skill_id and not scope.get("selected_plugin_id"):
+            compile_scope["required_skill_id"] = selected_skill_id
         if plugin_preference is not None:
             compile_scope["preferred_plugin_ids"] = plugin_preference
         # 066 FR-021：工具减法同样只在"有减法项"时才进编译实参（零回归）。
@@ -89,7 +84,23 @@ class ConversationProfileSynchronizer:
         if selected_plugin_ids:
             # 067 FR-002：本轮显式多选参与放置；不可见 id 由 compiler 收敛剔除。
             compile_scope["selected_plugin_ids"] = list(selected_plugin_ids)
-        desired = await self._profiles.compile_model_profile(**compile_scope)
+
+        async def compile_profile(model):
+            return await self._profiles.compile_model_profile(
+                model_instance_id=model, **compile_scope,
+            )
+
+        try:
+            desired = await compile_profile(model_instance_id or previous_model_id)
+        except (UnavailableModel, PermissionError):
+            if model_instance_id or scope.get("selected_plugin_id"):
+                raise
+            desired = await compile_profile(None)
+        if desired.profile_version == previous_version:
+            try:
+                restored = await self._coordinator.restore(binding)
+            except DshSessionMissingError:
+                missing_session = True
         if desired.profile_version == previous_version and not missing_session:
             return ProfileSyncResult(
                 binding=restored,

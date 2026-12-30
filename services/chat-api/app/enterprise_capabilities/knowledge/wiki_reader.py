@@ -7,9 +7,9 @@ from app.core.db import get_db
 from app.enterprise_capabilities.knowledge.document_reader import _resolve_document
 
 
-async def get_knowledge_settings(tenant_id: str) -> dict[str, Any]:
+async def get_knowledge_settings(tenant_id: str, db: Any = None) -> dict[str, Any]:
     """Read tenant settings; prefer a tenant_id row, fall back to a legacy main_id row."""
-    collection = get_db().knowledge_document_settings
+    collection = (db if db is not None else get_db()).knowledge_document_settings
     settings = await collection.find_one({"tenant_id": tenant_id, "kind": "knowledge"})
     if settings is None:
         settings = await collection.find_one({"main_id": tenant_id, "kind": "knowledge"})

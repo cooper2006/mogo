@@ -136,6 +136,11 @@ const SHARED_PAIRS = [
     admin: 'apps/admin-web/src/components/ResourceListPanel.vue',
     user: 'apps/user-web/src/components/ResourceListPanel.vue',
   },
+  {
+    label: 'Skill 标签配色（标签色调到色值的映射，两端必须一致）',
+    admin: 'apps/admin-web/src/skillTagColors.ts',
+    user: 'apps/user-web/src/skillTagColors.ts',
+  },
 ];
 
 /**

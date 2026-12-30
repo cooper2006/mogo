@@ -1,10 +1,12 @@
+import { artifactAccessError } from './artifactAccessError'
+import { presentedTextKind } from '../../features/execution-v3/domain/artifactKind'
 import { onBeforeUnmount, ref } from 'vue'
 import { fetchChatFilePreviewText, prepareChatFilePreview, prepareDraftFilePreview, type ChatFilePreviewState } from '../../api/chatFilePreviews'
 import { uploadChatDocument } from '../../api/chat'
-import { readDshPresentedText } from '../../platform'
+import { previewDshWorkspaceFile, readDshPresentedText } from '../../platform'
 import type { DocumentInfo, PendingDocument } from './types'
 
-export function useChatFilePreview(getSessionId: () => string | undefined, getUserId: () => string | undefined, getToken: () => string | undefined) {
+export function useChatFilePreview(getSessionId: () => string | undefined, getUserId: () => string | undefined, getToken: () => string | undefined, localOnly = () => false) {
   const open = ref(false)
   const document = ref<DocumentInfo | null>(null)
   const state = ref<ChatFilePreviewState | null>(null)
@@ -28,18 +30,30 @@ export function useChatFilePreview(getSessionId: () => string | undefined, getUs
     const sessionId = getSessionId()
     const current = ++generation
     stopTimer()
-    if (!selected || (!draft && !(selected.local_session_id && selected.local_artifact_id) && (!selected.object_path || !sessionId))) {
+    if (!selected || (!draft && !selected.workspacePreview && !(selected.local_session_id && selected.local_artifact_id) && (!selected.object_path || !sessionId))) {
       error.value = 'unavailable'
       return
     }
     busy.value = true
     error.value = ''
     try {
+      if (selected.workspacePreview) {
+        const { sessionId, path, kind } = selected.workspacePreview
+        const file = await previewDshWorkspaceFile(sessionId, path)
+        if (current !== generation) return
+        if (file.truncated || file.kind !== (kind === 'image' ? 'image' : 'text')) {
+          state.value = { kind: 'unsupported', status: 'unsupported', filename: file.name }
+          return
+        }
+        text.value = file.content
+        state.value = { kind, status: 'ready', filename: file.name }
+        return
+      }
       if (selected.local_session_id && selected.local_artifact_id) {
-        const result = await readDshPresentedText(selected.local_session_id, selected.local_artifact_id)
+        const result = await readDshPresentedText(selected.local_session_id, selected.local_artifact_id, selected.filename)
         if (current !== generation) return
         text.value = result.text
-        state.value = { kind: 'code', status: 'ready', filename: result.filename }
+        state.value = { kind: presentedTextKind(result.filename), status: 'ready', filename: result.filename }
         return
       }
       if (draft) {
@@ -50,11 +64,15 @@ export function useChatFilePreview(getSessionId: () => string | undefined, getUs
           state.value = { kind: 'pdf', status: 'ready', filename: draft.file.name, url: localUrl }
           return
         }
-        if (['.txt', '.md', '.csv', '.tsv'].some(ext => name.endsWith(ext))) {
+        if (name.endsWith('.svg') || ['.txt', '.md', '.csv', '.tsv'].some(ext => name.endsWith(ext))) {
           if (draft.file.size > 5 * 1024 * 1024) throw new Error('Text preview is too large')
           text.value = await draft.file.text()
           if (current !== generation) return
-          state.value = { kind: 'text', status: 'ready', filename: draft.file.name }
+          state.value = { kind: name.endsWith('.svg') ? 'svg' : 'text', status: 'ready', filename: draft.file.name }
+          return
+        }
+        if (localOnly()) {
+          state.value = { kind: 'unsupported', status: 'unsupported', filename: draft.file.name }
           return
         }
         if (!draft.uploadPromise && !draft.uploaded) {
@@ -71,7 +89,7 @@ export function useChatFilePreview(getSessionId: () => string | undefined, getUs
       }
       const result = await prepareChatFilePreview(sessionId!, selected.object_path!, retry)
       if (current !== generation) return
-      if (result.status === 'ready' && (result.kind === 'text' || result.kind === 'code' || (result.kind === 'html' && !result.render_url)) && result.url) {
+      if (result.status === 'ready' && (result.kind === 'text' || result.kind === 'code' || result.kind === 'svg' || (result.kind === 'html' && !result.render_url)) && result.url) {
         const content = await fetchChatFilePreviewText(result.url)
         if (current !== generation) return
         text.value = content
@@ -82,7 +100,7 @@ export function useChatFilePreview(getSessionId: () => string | undefined, getUs
       if (draft && !draft.uploaded) draft.uploadPromise = undefined
       if (current === generation) {
         state.value = { kind: 'unsupported', status: 'failed', filename: selected.filename || '' }
-        error.value = cause instanceof Error ? cause.message : String(cause)
+        error.value = selected.local_artifact_id ? artifactAccessError(cause) : cause instanceof Error ? cause.message : String(cause)
       }
     } finally {
       if (current === generation) busy.value = false

@@ -61,7 +61,7 @@ def retryable_failure(detail: str) -> bool:
         "timeoutexpired", "timed out", "readtimeout", "connecttimeout",
         "connection refused", "connection reset", "temporary failure in name resolution",
         "name or service not known", "could not resolve", "network is unreachable",
-        "eai_again", "econnreset", "econnrefused", "enotfound",
+        "eai_again", "econnreset", "econnrefused", "enotfound", "etimedout",
         "502 bad gateway", "503 service unavailable", "504 gateway timeout",
         # TLS 校验失败按链路/注册源问题处理：换镜像源重试（如 npmjs 证书链
         # 在本地网络不可验证时回退 npmmirror），而不是直接判死整个准备。

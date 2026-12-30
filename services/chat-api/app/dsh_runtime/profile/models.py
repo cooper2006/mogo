@@ -16,6 +16,7 @@ class RuntimeProfileSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: Literal["askai.runtime-profile.v1"] = "askai.runtime-profile.v1"
+    presentation_version: str = Field(default="", max_length=64)
     profile_version: str = Field(min_length=1, max_length=128)
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     tenant_id: str = Field(min_length=1, max_length=256)

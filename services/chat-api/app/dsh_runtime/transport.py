@@ -491,6 +491,9 @@ class HttpKernelHostTransport:
                         raise DshAffinityError(
                             f"DSH Runtime Host has no such runtime/session: {message_text}"
                         )
+                    if "/steering" in path and response.status_code in (400, 403, 404, 409, 413, 429):
+                        from .errors import SteeringRejected
+                        raise SteeringRejected(response.status_code, code or "steering_rejected")
                     raise DshTransportError(f"DSH Runtime Host rejected the request: {message_text}")
                 return payload
         except DshProtocolError:

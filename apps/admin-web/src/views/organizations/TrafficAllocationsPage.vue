@@ -289,6 +289,8 @@ import TablePagination from '@mogo/shared-ui/components/TablePagination.vue';
 import { useClientPagination } from '@/composables/useClientPagination';
 import { actionSpace } from '../../utils/tableActions';
 import { t, useLocale } from '@/composables/i18n';
+import { canGrantAllEmployees } from '@/access/session';
+import adminProduct from '@mogo-admin-product-extension';
 import { formatAdminShortDateTime } from '@/composables/adminTimezone';
 import {
   deleteTeamQuotaPolicy,
@@ -316,6 +318,10 @@ import {
 } from '@/api/projects';
 
 const message = useMessage();
+const departmentQuotaPanel = adminProduct.trafficDepartmentQuotaPanel;
+const canManageOrgQuota = computed(() => canGrantAllEmployees());
+const activeTab = ref<'members' | 'departments'>('members');
+const deptQuotaRef = ref<{ reload?: () => Promise<void> } | null>(null);
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
@@ -820,7 +826,14 @@ async function saveUserPolicy() {
     });
     message.success(t('保存成功'));
     editorVisible.value = false;
-    await reload();
+    await Promise.all([reload(), deptQuotaRef.value?.reload?.()]);
+  } catch (error: any) {
+    const detail = error?.response?.data?.detail;
+    if (typeof detail === 'string' && detail) {
+      message.error(detail);
+    } else {
+      message.error(t('legacy.request_failed'));
+    }
   } finally {
     savingUser.value = false;
   }
@@ -953,7 +966,7 @@ onMounted(async () => {
 }
 
 .table-shell {
-  height: max(360px, calc(100vh - 250px));
+  flex: 1;
   min-height: 0;
   overflow: hidden;
 }

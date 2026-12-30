@@ -6,6 +6,9 @@ import json
 from typing import Any, Mapping
 
 from app.dsh_runtime.contracts import KernelEventEnvelope
+from .failure_details import public_failure_message, terminal_failure
+
+
 class KernelEventProjector:
     """Project native kernel events into ASKAI's stable enterprise UI model.
 
@@ -33,6 +36,16 @@ class KernelEventProjector:
 
         if event_type == "turn.started":
             projected_type, payload = "run.started", {"kernel": "dsh"}
+        elif event_type in {"context.compaction.started", "context.compaction.completed"}:
+            started = event_type.endswith(".started")
+            failed = bool(event.payload.get("error"))
+            projected_type = "item.started" if started else ("item.failed" if failed else "item.completed")
+            item_kind = "activity"
+            item_id = f"{message_id}:compaction:{event.payload.get('compactionId', 'manual')}"
+            payload = {
+                "category": "compaction",
+                "label": "context.compacting" if started else ("context.compactionFailed" if failed else "context.compacted"),
+            }
         elif event_type == "skill.selected":
             source_id = str(event.payload.get("sourceId") or event.payload.get("source_id") or "").strip()
             skill_name = str(event.payload.get("displayName") or event.payload.get("display_name") or "").strip()
@@ -53,6 +66,12 @@ class KernelEventProjector:
                 "source_scope": source_scope,
                 "selection_mode": selection_mode,
             }
+        elif event_type == "user.steering":
+            from app.dsh_runtime.steering.projection import project
+            steering = project(event.payload, message_id)
+            if not steering:
+                return None
+            projected_type, item_kind, item_id, payload = steering
         elif event_type == "agent.message.delta":
             text = self._delta_text(event.payload)
             if not text:
@@ -133,10 +152,18 @@ class KernelEventProjector:
                 "status": "succeeded" if ok else "failed",
                 "ok": ok,
             }
+            if presentation.get("delivery_mode") == "authoritative_markdown":
+                from app.dsh_runtime.steering.contracts import enabled
+                if enabled():
+                    payload["delivery_mode"] = "authoritative_markdown"
+            if name == "run_script" and isinstance(result_value, dict):
+                receipt = result_value.get("execution_environment")
+                if isinstance(receipt, dict):
+                    payload["execution_environment"] = receipt
             if summary:
                 payload["result_summary"] = summary
             if error:
-                payload["error"] = error
+                payload["error"] = public_failure_message(error)
             evidence = self._tool_evidence(name, result_value, call_id)
             if evidence is not None:
                 payload["evidence_bundle"] = evidence
@@ -151,6 +178,9 @@ class KernelEventProjector:
             # Native DSH approval events remain in the kernel inbox for audit,
             # but cannot safely drive UI state because `decided` omits callId.
             return None
+        elif event_type == "model.request.failed" and event.payload.get("code") in {"transport", "timeout"}:
+            # DSH can retry this attempt. Only turn/end determines the outcome.
+            return None
         elif event_type in {"model.request.failed", "runtime.failed"}:
             projected_type, item_kind, item_id = (
                 ("run.failed", None, None)
@@ -159,7 +189,7 @@ class KernelEventProjector:
             )
             payload = {
                 "code": str(event.payload.get("code") or "dsh_runtime_failed"),
-                "message": str(event.payload.get("message") or "DSH execution failed"),
+                "message": public_failure_message(str(event.payload.get("message") or "DSH execution failed")),
                 "retryable": bool(event.payload.get("retryable")),
             }
         elif event_type == "turn.completed":
@@ -171,9 +201,9 @@ class KernelEventProjector:
                 projected_type = "run.failed"
             else:
                 projected_type = "run.completed"
-            payload = {"reason": reason_kind}
-            if reason_kind == "error" and isinstance(reason, dict):
-                # The turn's failure reason carries the actual cause
+            payload = {"reason": reason_kind, **terminal_failure(reason)}
+            if "message" not in payload and reason_kind == "error" and isinstance(reason, dict):
+                # mogo: the turn's failure reason carries the actual cause
                 # ({"kind": "error", "error": {"message": ..., "code": ...}}).
                 # Dropping it left run.failed with only a bare reason, so the
                 # UI could not tell the user anything beyond a generic
@@ -185,7 +215,7 @@ class KernelEventProjector:
                     message = str(error.get("message") or "").strip()
                     code = str(error.get("code") or "").strip()
                     if message:
-                        payload["message"] = message
+                        payload["message"] = public_failure_message(message)
                     if code:
                         payload["code"] = code
         else:
@@ -320,7 +350,7 @@ class KernelEventProjector:
             projected.get("sources") or projected.get("confirmed_facts")
         ):
             return {"id": f"evidence-{call_id}", **dict(projected)}
-        if name != "knowledge_search":
+        if name != "knowledge_search" or value.get("retrieval_mode") == "unified":
             return None
         language = str(value.get("language") or "zh")
         fallback_title = "Internal knowledge" if language.lower().startswith("en") else "内部知识"

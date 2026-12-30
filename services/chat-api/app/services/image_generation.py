@@ -149,7 +149,7 @@ class ConfiguredImageGenerationService:
             raise ModelConfigError(
                 "未配置可用的图片生成模型，请在管理后台的模型中心添加并启用 image_generation 模型"
             )
-        return await self._generate_from_model_config(
+        result = await self._generate_from_model_config(
             config=config,
             prompt=prompt_text,
             negative_prompt=negative_prompt,
@@ -160,6 +160,10 @@ class ConfiguredImageGenerationService:
             model_source=model_source,
             log_hook=log_hook,
         )
+
+        from .media_usage import record_image
+        await record_image(config, user_id, result.response, size if _normalize_settings(config).get("size") else None)
+        return result
 
     async def generate_and_persist(
         self,
@@ -217,7 +221,7 @@ class ConfiguredImageGenerationService:
         merged_output_spec = dict(get_request_context() or {})
         if isinstance(output_spec, dict):
             merged_output_spec.update(output_spec)
-        tenant_id = resolve_tenant_id(merged_output_spec.get("tenant_id") or merged_output_spec.get("tenantId"))
+        tenant_id = resolve_tenant_id(merged_output_spec.get("tenant_id") or merged_output_spec.get("tenantId") or merged_output_spec.get("main_id"))
         image_model_id = str(
             merged_output_spec.get("image_model_id")
             or merged_output_spec.get("imageModelId")
@@ -226,7 +230,7 @@ class ConfiguredImageGenerationService:
         policy = get_product_extension().model_access_policy
         if policy is not None and user_id and user_id != "admin_model_test":
             image_model_id = str(await policy.resolve_model_id(
-                main_id=main_id,
+                main_id=tenant_id,
                 user_id=user_id,
                 model_id=image_model_id or None,
                 capability="image_generation",
@@ -562,6 +566,7 @@ class ConfiguredImageGenerationService:
         return {
             "request_id": str(getattr(response, "request_id", "") or ""),
             "output": getattr(response, "output", {}) or {},
+            "usage": getattr(response, "usage", {}) or {},
         }
 
     def _extract_dashscope_v1_image_url(self, data: dict[str, Any]) -> str:

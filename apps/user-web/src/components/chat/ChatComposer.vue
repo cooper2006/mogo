@@ -4,8 +4,8 @@ import type { ChatModelOption } from '../../api/models'
 import { fetchSelectableSkills, type SelectableSkillItem, type SelectableSkillPage } from '../../api/skills'
 import { fetchPortalEmployees, type PortalEmployeeItem } from '../../api/employees'
 import { t, useLocale } from '../../composables/i18n'
-import type { ChatDocumentKind, PendingDocument } from './types'
-import { NModal } from 'naive-ui'
+import type { PendingDocument } from './types'
+import { NModal, useMessage } from 'naive-ui'
 import SkillFeedbackPanel from '../skills/SkillFeedbackPanel.vue'
 import ComposerActionButton from './ComposerActionButton.vue'
 import ComposerSelections from './ComposerSelections.vue'
@@ -16,15 +16,25 @@ import {
 } from '../../composables/useComposerCapabilities'
 import ComposerAttachmentMenu from './ComposerAttachmentMenu.vue'
 import ComposerCapabilityPanel from './ComposerCapabilityPanel.vue'
-
-interface PendingImage {
-  file: File
-  previewUrl: string
-}
+// 上游 v0.3.0+：运行中追加指令（steering）与附件（文件/文件夹/拖拽）统一走 composable。
+import { useSteering } from '../../features/steering/context'
+import { useSteeringDraft } from '../../features/steering/useSteeringDraft'
+import SteeringActions from '../../features/steering/SteeringActions.vue'
+import { useComposerAttachments } from './useComposerAttachments'
+import { fileAccept } from './attachments/files'
+import type { KnowledgeReference } from '../../api/knowledgeReferences'
 
 const props = defineProps<{
   running: boolean
   stopping?: boolean
+  /** 上游新增：当前 pane 是否为活动会话（非活动时不允许发送 steering）。 */
+  active?: boolean
+  /** 上游新增：只读/历史/外键占用等场景下整体禁用输入。 */
+  blocked?: boolean
+  /** 上游新增：代码工作区可只发附件不发文字。 */
+  codeAttachments?: boolean
+  /** 上游新增：⊕ 菜单里的视频入口文案（无视频能力时不传）。 */
+  videoLabel?: string
   isNewSessionView: boolean
   chatModels: ChatModelOption[]
   selectedModelId: string
@@ -33,6 +43,7 @@ const props = defineProps<{
   docIcon: (type: string) => string
   userId?: string
   tenantId?: string
+  mainId?: string
   allowKnowledge?: boolean
   allowSkills?: boolean
   /** 067：会话 id，用于拉取会话能力基线；新建会话为空串 → 按偏好预填。 */
@@ -40,6 +51,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (e: 'video'): void
   (e: 'send', payload: { text: string; images: File[]; documents: PendingDocument[]; knowledgeQaEnabled: boolean; selectedSkillId?: string; modelId?: string; employeeId?: string; selectedPluginIds?: string[]; ontology?: { scope: 'all' | 'selected'; ids: string[] }; memoryScope?: string; knowledgeBaseIds?: string[]; knowledgeDocumentIds?: string[] }): void
   (e: 'stop'): void
   (e: 'select-model', modelId: string): void
@@ -47,15 +59,40 @@ const emit = defineEmits<{
 }>()
 
 const { locale } = useLocale()
+const message = useMessage()
 
 const userInput = ref('')
 const composerInputRef = ref<HTMLTextAreaElement | null>(null)
-const pendingImages = ref<PendingImage[]>([])
-const pendingDocuments = ref<PendingDocument[]>([])
-const imageInputRef = ref<HTMLInputElement | null>(null)
-const documentInputRef = ref<HTMLInputElement | null>(null)
 const attachmentMenuOpen = ref(false)
 const attachmentMenuRef = ref<HTMLElement | null>(null)
+// 上游 v0.3.0+：steering——运行中把新内容作为「追加指令」发给当前 run（上下文未提供时自动退化为原行为）。
+const steering = useSteering()
+const steeringActive = computed(() => !!steering?.target.value && !props.blocked)
+const filesBlocked = computed(() => steeringActive.value && !steering?.features.value.files)
+const inputLocked = ref(false)
+const disabled = computed(() => !!(props.blocked || (props.running && !steeringActive.value) || inputLocked.value))
+/** 附件统一走上游 composable：数量限制、去重、文件夹导入与 i18n 提示同源。 */
+const {
+  importing, dropFiles, folderInputRef,
+  pendingImages, pendingDocuments, fileInputRef, validate: validateAttachments,
+  revokePendingImage, removePendingImage, removePendingDocument,
+  onFilesSelected, onComposerPaste,
+} = useComposerAttachments({
+  disabled: () => disabled.value || filesBlocked.value,
+  context: () => [props.userId, props.tenantId, props.sessionId, steering?.target.value?.run],
+  code: () => !!props.codeAttachments,
+  pasteDocuments: () => steeringActive.value,
+  warn: (key, params) => message.warning(t(key, params)),
+  onAttach: () => {
+    closeSkillPicker()
+    closeAttachmentMenu()
+  },
+  focusInput: () => composerInputRef.value?.focus(),
+})
+const inputPlaceholder = computed(() => {
+  if (disabled.value || props.running || !props.userId) return t('chat.composer.placeholder')
+  return props.allowKnowledge === false ? t('chat.composer.actions') : t('chat.composer.shortcuts')
+})
 // 067：⊕ 菜单「本轮能力」——候选只读、状态仅本轮，默认值取会话基线（066）。
 const capability = useComposerCapabilities({ userId: props.userId, tenantId: props.tenantId })
 const capabilityOpenPanel = capability.openPanel
@@ -143,6 +180,26 @@ const skillScopeOptions = computed<Array<{ key: 'all' | 'user' | 'organization';
   { key: 'organization', label: locale.value === 'zh' ? '企业' : 'Org' },
 ])
 
+/** mogo 侧暂无 @ 知识引用，steering 草稿以空引用列表参与读写。 */
+const knowledgeReferences = ref<KnowledgeReference[]>([])
+const guide = useSteeringDraft({
+  text: userInput, images: pendingImages, documents: pendingDocuments, references: knowledgeReferences,
+  focus: () => { autoResizeComposerInput(); composerInputRef.value?.focus() },
+  blocked: () => !!(props.blocked || props.stopping || importing.value || props.active === false),
+  owner: () => JSON.stringify([props.mainId, props.userId, props.sessionId]),
+  reset: () => { closeSkillPicker(); closeAttachmentMenu(); resetComposerInputHeight() },
+})
+const sendingToRun = computed(() => props.running && steeringActive.value && guide.hasContent.value && !props.stopping)
+function activateComposer() {
+  if (!props.running) return sendMessage()
+  if (!sendingToRun.value) return emit('stop')
+  if (!disabled.value && !importing.value && validateAttachments()) guide.send()
+}
+
+watch([guide.busy, guide.pending], () => {
+  inputLocked.value = guide.busy.value || !!guide.pending.value
+}, { flush: 'sync' })
+
 function autoResizeComposerInput() {
   const el = composerInputRef.value
   if (!el) return
@@ -154,14 +211,6 @@ function resetComposerInputHeight() {
   const el = composerInputRef.value
   if (!el) return
   el.style.height = ''
-}
-
-function revokePendingImage(url: string) {
-  try {
-    URL.revokeObjectURL(url)
-  } catch {
-    // ignore
-  }
 }
 
 function closeAttachmentMenu() {
@@ -218,22 +267,11 @@ function toggleAttachmentMenu() {
   attachmentMenuOpen.value = !attachmentMenuOpen.value
 }
 
-function openImagePicker() {
-  imageInputRef.value?.click()
-}
-
-function openDocumentPicker() {
-  documentInputRef.value?.click()
-}
-
-function selectImageAttachment() {
+function pickAttachments(folder: boolean) {
   closeAttachmentMenu()
-  openImagePicker()
-}
-
-function selectDocumentAttachment() {
-  closeAttachmentMenu()
-  openDocumentPicker()
+  if (disabled.value || importing.value) return
+  const input = folder ? folderInputRef : fileInputRef
+  input.value?.click()
 }
 
 function toggleKnowledgeQa() {
@@ -250,75 +288,6 @@ function enableKnowledgeQa() {
   if (props.allowKnowledge === false) return
   knowledgeQaEnabled.value = true
   closeAttachmentMenu()
-}
-
-function removePendingImage(index: number) {
-  const item = pendingImages.value[index]
-  if (!item) return
-  revokePendingImage(item.previewUrl)
-  pendingImages.value.splice(index, 1)
-}
-
-function removePendingDocument(index: number) {
-  pendingDocuments.value.splice(index, 1)
-}
-
-// eslint-disable-next-line complexity -- existing complexity debt, scheduled for refactor
-function detectDocumentType(file: File): ChatDocumentKind | null {
-  const name = String(file.name || '').toLowerCase()
-  if (name.endsWith('.pdf')) return 'pdf'
-  if (name.endsWith('.docx') || name.endsWith('.doc')) return 'docx'
-  if (name.endsWith('.pptx') || name.endsWith('.ppt')) return 'pptx'
-  if (name.endsWith('.md')) return 'md'
-  if (name.endsWith('.txt')) return 'txt'
-  if (name.endsWith('.html') || name.endsWith('.htm')) return 'html'
-  if (name.endsWith('.xlsx') || name.endsWith('.xlsm') || name.endsWith('.xls')) return 'xlsx'
-  if (name.endsWith('.csv') || name.endsWith('.tsv')) return 'xlsx'
-  return null
-}
-
-function addImageFiles(files: File[]) {
-  for (const file of files) {
-    if (!(file.type || '').startsWith('image/')) continue
-    const previewUrl = URL.createObjectURL(file)
-    pendingImages.value.push({ file, previewUrl })
-  }
-}
-
-function onImageSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  if (!input.files || input.files.length === 0) return
-  addImageFiles(Array.from(input.files))
-  input.value = ''
-}
-
-function onComposerPaste(event: ClipboardEvent) {
-  if (props.running) return
-  const items = Array.from(event.clipboardData?.items || [])
-  const imageFiles = items
-    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
-    .map((item) => item.getAsFile())
-    .filter((file): file is File => Boolean(file))
-  if (imageFiles.length === 0) return
-  event.preventDefault()
-  closeSkillPicker()
-  closeAttachmentMenu()
-  addImageFiles(imageFiles)
-  nextTick(() => {
-    composerInputRef.value?.focus()
-  })
-}
-
-function onDocumentSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  if (!input.files || input.files.length === 0) return
-  const files = Array.from(input.files)
-  for (const file of files) {
-    const kind = detectDocumentType(file)
-    if (!kind) continue
-    pendingDocuments.value.push({ file, kind })
-  }
-  input.value = ''
 }
 
 function toggleModelDropdown() {
@@ -608,16 +577,22 @@ function onComposerKeydown(event: KeyboardEvent) {
       selectActiveSkill()
       return
     }
+    if (props.running) {
+      if (sendingToRun.value && !event.repeat) activateComposer()
+      return
+    }
     sendMessage()
   }
 }
 
 async function sendMessage() {
+  if (props.blocked || importing.value) return
   if (props.running) {
     if (props.stopping) return
     emit('stop')
     return
   }
+  if (!validateAttachments()) return
   const hasText = !!userInput.value.trim()
   const hasImages = pendingImages.value.length > 0
   const hasDocuments = pendingDocuments.value.length > 0
@@ -686,7 +661,11 @@ function sameSkillId(left: string, right: string): boolean {
   return normalize(left) === normalize(right)
 }
 
+const canDropFiles = computed(() => props.active !== false && !disabled.value && !filesBlocked.value && !importing.value)
+
 defineExpose({
+  canDropFiles,
+  dropFiles,
   enableKnowledgeQa,
   setTextAndFocus,
   selectShortcutSkill,
@@ -787,22 +766,8 @@ watch(() => props.allowSkills, (allowed) => {
 </script>
 
 <template>
-  <input
-    ref="imageInputRef"
-    type="file"
-    accept="image/*"
-    multiple
-    class="hidden"
-    @change="onImageSelected"
-  />
-  <input
-    ref="documentInputRef"
-    type="file"
-    accept=".pdf,.doc,.docx,.ppt,.pptx,.md,.txt,.xlsx,.xlsm,.csv,.tsv,.xls,.html,.htm"
-    multiple
-    class="hidden"
-    @change="onDocumentSelected"
-  />
+  <input ref="fileInputRef" type="file" :accept="fileAccept" multiple class="hidden" @change="onFilesSelected" />
+  <input ref="folderInputRef" type="file" webkitdirectory multiple class="hidden" @change="onFilesSelected" />
 
   <div class="mg-composer-shell" :class="{ 'chat-composer-landing': isNewSessionView }">
     <div class="max-w-4xl mx-auto">
@@ -820,7 +785,7 @@ watch(() => props.allowSkills, (allowed) => {
           />
           <button
             class="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-black/70 text-xs text-white"
-            @click="removePendingImage(idx)"
+            @click="!inputLocked && removePendingImage(idx)"
           >
             x
           </button>
@@ -839,13 +804,14 @@ watch(() => props.allowSkills, (allowed) => {
           </div>
           <button
             class="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-black/70 text-xs text-white"
-            @click="removePendingDocument(idx)"
+            @click="!inputLocked && removePendingDocument(idx)"
           >
             x
           </button>
         </div>
       </div>
-      <ComposerSelections
+      <button v-if="guide.saved.value && !running" type="button" class="mb-1 text-xs text-blue-600" @click="guide.restore">{{ t('steer.restore') }}</button>
+      <ComposerSelections v-if="!steeringActive"
         :knowledge-qa-enabled="knowledgeQaEnabled"
         :knowledge-label="t('chat.knowledge_qa_active')"
         :selected-skill="selectedSkill"
@@ -907,6 +873,10 @@ watch(() => props.allowSkills, (allowed) => {
       <div class="composer-context-slot"><slot name="context" /></div>
       <slot name="prompt-guide" />
       <div class="mg-composer-card">
+        <div v-if="importing" role="status" class="mb-1 text-sm text-blue-600">{{ t('composer.loading') }}</div>
+        <SteeringActions v-if="steeringActive" v-model:approval="guide.approval.value" v-model:replaces="guide.replaces.value"
+          :editing="!!guide.editing.value" :busy="guide.busy.value" :unknown="!!guide.pending.value"
+          @cancel="guide.cancel" @check="guide.check" />
         <div
           v-if="skillPickerOpen"
           ref="skillPickerRef"
@@ -998,8 +968,9 @@ watch(() => props.allowSkills, (allowed) => {
           @compositionstart="onComposerCompositionStart"
           @compositionend="onComposerCompositionEnd"
           rows="1"
-          :placeholder="t('chat.composer.placeholder')"
-          :disabled="running"
+          data-testid="chat-composer-input"
+          :placeholder="inputPlaceholder"
+          :disabled="disabled"
           :aria-expanded="skillPickerOpen"
           aria-haspopup="listbox"
           :aria-activedescendant="skillPickerOpen && activeSkillIndex >= 0 ? `skill-picker-option-${activeSkillIndex}` : undefined"
@@ -1010,13 +981,16 @@ watch(() => props.allowSkills, (allowed) => {
         <div ref="attachmentMenuRef" class="relative shrink-0" style="width: 1.75rem">
           <ComposerAttachmentMenu
             :open="attachmentMenuOpen"
-            :running="running"
-            :allow-knowledge="allowKnowledge"
+            :video-label="steeringActive ? undefined : videoLabel"
+            @video="attachmentMenuOpen = false; emit('video')"
+            :running="running && !steeringActive"
+            :blocked="disabled || importing || filesBlocked"
+            :allow-knowledge="!steeringActive && allowKnowledge"
             :knowledge-qa-enabled="knowledgeQaEnabled"
             :knowledge-label="t('chat.knowledge_qa')"
             @toggle="toggleAttachmentMenu"
-            @image="selectImageAttachment"
-            @document="selectDocumentAttachment"
+            @file="pickAttachments(false)"
+            @folder="pickAttachments(true)"
             @knowledge="toggleKnowledgeQa"
             @capability="openCapabilityPanel"
           />
@@ -1084,11 +1058,11 @@ watch(() => props.allowSkills, (allowed) => {
           </Teleport>
         </div>
         <ComposerActionButton
-          :running="running"
+          :running="running && !sendingToRun"
           :stopping="stopping"
-          :disabled="stopping || (!userInput.trim() && pendingImages.length === 0 && pendingDocuments.length === 0 && !selectedSkill && !running)"
+          :disabled="sendingToRun ? disabled || importing : (!running && importing) || blocked || stopping || (!userInput.trim() && pendingImages.length === 0 && pendingDocuments.length === 0 && !selectedSkill && !running)"
           :locale="locale"
-          @activate="sendMessage"
+          @activate="activateComposer"
         />
         </div>
       </div>

@@ -118,7 +118,7 @@
               </span>
             </n-button>
           </n-dropdown>
-          <component :is="productUi.headerActions" v-if="productUi.headerActions" />
+          <component :is="productUi.headerActions" v-if="productUi.headerActions && can('automation')" />
           <n-dropdown trigger="click" show-arrow :options="languageOptions" @select="handleLanguageSelect">
             <n-button quaternary circle class="header-round-button" :title="`${t('语言')}: ${currentLanguageLabel}`">
               <span class="header-icon" aria-hidden="true">
@@ -192,17 +192,20 @@
         class="shell-sider"
         content-style="padding: 16px 8px 14px;"
       >
-        <n-menu
-          :collapsed="collapsed"
-          :collapsed-width="48"
-          :collapsed-icon-size="18"
-          :indent="16"
-          :options="menuOptions"
-          :expanded-keys="expandedKeys"
-          :value="selectedKey"
-          @update:value="handleUpdate"
-          @update:expanded-keys="handleExpandedKeysUpdate"
-        />
+        <div class="sider-menu-scroll">
+          <n-menu
+            :collapsed="collapsed"
+            :collapsed-width="48"
+            :collapsed-icon-size="18"
+            :indent="16"
+            :root-indent="12"
+            :options="menuOptions"
+            :expanded-keys="expandedKeys"
+            :value="selectedKey"
+            @update:value="handleUpdate"
+            @update:expanded-keys="handleExpandedKeysUpdate"
+          />
+        </div>
         <div class="sider-footer">
           <n-button tertiary circle @click="toggleSidebar">
             {{ collapsed ? '»' : '«' }}
@@ -211,8 +214,10 @@
       </n-layout-sider>
 
       <n-layout>
+        <component v-if="productUi.managementDrawer && unrestricted() && managementTarget" :is="productUi.managementDrawer" v-bind="managementTarget" @close="managementTarget=undefined" />
         <n-layout-content>
-          <router-view />
+          <component v-if="productUi.restrictedDashboard && !unrestricted() && $route.path === '/dashboard'" :is="productUi.restrictedDashboard" />
+          <router-view v-else />
         </n-layout-content>
       </n-layout>
     </n-layout>
@@ -222,6 +227,10 @@
 </template>
 
 <script setup lang="ts">
+import {managementTarget} from '@/access/links'
+import {onBeforeUnmount} from 'vue'
+onBeforeUnmount(()=>{managementTarget.value=undefined})
+import { can, unrestricted } from "@/access/session"
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
@@ -493,8 +502,47 @@ async function handleSelect(key: string) {
   padding: 0;
 }
 
+.sider-menu-scroll {
+  max-height: calc(100vh - 134px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sider-menu-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 :deep(.n-menu-item-content-header) {
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child) {
+  height: 36px;
+  margin-top: 2px;
+}
+
+:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child .n-menu-item-content) {
+  padding-left: 24px !important;
+  border-radius: 8px;
+}
+
+:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child .n-menu-item-content__icon) {
+  margin-right: 7px !important;
+}
+
+:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child .menu-symbol svg) {
+  width: 16px;
+  height: 16px;
+}
+
+:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child .n-menu-item-content-header) {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child .n-menu-item-content--selected .n-menu-item-content-header) {
+  font-weight: 600;
 }
 
 /* 分组型一级菜单（如「资产中心」）：点文字跳转到自身页面，点箭头展开二级 */
@@ -512,17 +560,19 @@ async function handleSelect(key: string) {
   line-height: 1;
 }
 
+:deep(.n-menu:not(.n-menu--collapsed) > .n-menu-item .menu-symbol),
+:deep(.n-menu:not(.n-menu--collapsed) > .n-submenu > .n-menu-item .menu-symbol) {
+  top: -1px;
+  position: relative;
+}
+
 :deep(.menu-symbol svg) {
   width: 18px;
   height: 18px;
 }
 
 :deep(.n-menu:not(.n-menu--collapsed) .n-menu-item-content) {
-  padding-right: 12px !important;
-}
-
-:deep(.n-menu:not(.n-menu--collapsed) .n-menu-item--child .n-menu-item-content) {
-  padding-left: 16px !important;
+  padding-right: 10px !important;
 }
 
 :deep(.n-menu.n-menu--collapsed .n-menu-item-content__icon) {

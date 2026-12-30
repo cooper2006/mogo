@@ -1,108 +1,177 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
-import { saveBlobDownload } from '../../utils/desktopResources'
+import { computed, inject, ref, watch } from 'vue'
+import EyeOutline from '@vicons/ionicons5/es/EyeOutline'
 import { t } from '../../composables/i18n'
+import MediaPreview from './MediaPreview.vue'
+import ImageEditPanel from './ImageEditPanel.vue'
+import { imageEditingKey, type ImageEditingContext } from './imageEditingContext'
+import type { DocumentInfo } from './types'
 
-const props = defineProps<{ src: string; alt: string }>()
+interface ImageRevision {
+  src: string
+  objectPath?: string
+}
+
+const props = defineProps<{
+  src: string
+  alt: string
+  editContext?: ImageEditingContext
+  objectPath?: string
+}>()
+
 const emit = defineEmits<{ (event: 'close'): void }>()
-const closeButton = ref<HTMLButtonElement | null>(null)
-const downloading = ref(false)
-const downloadError = ref(false)
-const viewport = ref<HTMLDivElement | null>(null)
-const viewportSize = ref({ width: 0, height: 0 })
-const naturalSize = ref({ width: 0, height: 0 })
-const zoom = ref(1)
-const baseWidth = computed(() => {
-  const { width, height } = naturalSize.value
-  if (!width || !height || !viewportSize.value.width || !viewportSize.value.height) return 0
-  return Math.min(width, 1400, viewportSize.value.width, width * viewportSize.value.height / height)
+const inheritedContext = inject(imageEditingKey, undefined)
+
+const revisions = ref<ImageRevision[]>([{ src: props.src, objectPath: props.objectPath }])
+const activeIndex = ref(0)
+const comparingOriginal = ref(false)
+const panelBusy = ref(false)
+
+watch(
+  () => props.src,
+  (value) => {
+    revisions.value = [{ src: value, objectPath: props.objectPath }]
+    activeIndex.value = 0
+    comparingOriginal.value = false
+  },
+)
+
+const activeRevision = computed(() => {
+  if (comparingOriginal.value) return revisions.value[0]!
+  return revisions.value[activeIndex.value] || revisions.value[0]!
 })
-const displayWidth = computed(() => Math.round(baseWidth.value * zoom.value))
-const isOverflowing = computed(() => displayWidth.value > viewportSize.value.width ||
-  (displayWidth.value * naturalSize.value.height / naturalSize.value.width) > viewportSize.value.height)
 
-function measureViewport() {
-  viewportSize.value = { width: viewport.value?.clientWidth || 0, height: viewport.value?.clientHeight || 0 }
-}
+const currentSrc = computed(() => activeRevision.value.src)
+const currentPath = computed(() => activeRevision.value.objectPath)
 
-function onImageLoad(event: Event) {
-  const image = event.target as HTMLImageElement
-  naturalSize.value = { width: image.naturalWidth, height: image.naturalHeight }
-  measureViewport()
-}
-
-function changeZoom(next: number) {
-  zoom.value = Math.max(0.5, Math.min(3, Math.round(next * 100) / 100))
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') emit('close')
-}
-
-function imageFilename(): string {
-  try {
-    const name = decodeURIComponent(new URL(props.src, window.location.href).pathname.split('/').pop() || '')
-    return name && /\.(?:png|jpe?g|webp|gif|svg|avif)$/i.test(name) ? name : 'movo-image.png'
-  } catch {
-    return 'movo-image.png'
-  }
-}
-
-async function downloadImage() {
-  if (downloading.value) return
-  downloading.value = true
-  downloadError.value = false
-  try {
-    const response = await fetch(props.src)
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    await saveBlobDownload(await response.blob(), imageFilename())
-  } catch {
-    downloadError.value = true
-  } finally {
-    downloading.value = false
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-  window.addEventListener('resize', measureViewport)
-  nextTick(() => { closeButton.value?.focus(); measureViewport() })
+const editing = computed(() => {
+  const context = props.editContext || inheritedContext?.value
+  return context?.canEditImage(currentSrc.value, currentPath.value) ? context : undefined
 })
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('resize', measureViewport)
-})
+
+function onEdited(document: DocumentInfo) {
+  const nextSrc = document.signed_url || document.url
+  revisions.value = [...revisions.value, { src: nextSrc, objectPath: document.object_path }]
+  activeIndex.value = revisions.value.length - 1
+  comparingOriginal.value = false
+}
+
+function stopCompare() {
+  comparingOriginal.value = false
+}
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="image-preview-backdrop" role="dialog" aria-modal="true" :aria-label="alt || t('chat.image_preview.title')" @click.self="emit('close')">
-      <div class="image-preview-toolbar">
-        <button type="button" :aria-label="t('chat.image_preview.zoom_out')" :disabled="zoom <= 0.5" @click="changeZoom(zoom - 0.25)">−</button>
-        <button type="button" :aria-label="t('chat.image_preview.reset_zoom')" @click="changeZoom(1)">{{ Math.round(zoom * 100) }}%</button>
-        <button type="button" :aria-label="t('chat.image_preview.zoom_in')" :disabled="zoom >= 3" @click="changeZoom(zoom + 0.25)">＋</button>
-        <button type="button" :disabled="downloading" @click="downloadImage">{{ t(downloading ? 'chat.image_preview.downloading' : 'chat.image_preview.download') }}</button>
-        <button ref="closeButton" type="button" :aria-label="t('chat.image_preview.close')" @click="emit('close')">{{ t('ui.close') }}</button>
+  <MediaPreview
+    :src="currentSrc"
+    :alt="alt"
+    :title="t(editing ? 'imageEdit.title' : 'chat.image_preview.title')"
+    :busy="panelBusy"
+    :busy-text="t('imageEdit.working')"
+    @close="emit('close')"
+  >
+    <template v-if="revisions.length > 1" #header-extra>
+      <div class="revision-bar">
+        <div class="revision-pills" role="tablist">
+          <button
+            v-for="(rev, idx) in revisions"
+            :key="`${idx}:${rev.src}`"
+            type="button"
+            class="rev-pill"
+            :class="{ 'is-active': !comparingOriginal && activeIndex === idx }"
+            :disabled="panelBusy"
+            @click="activeIndex = idx"
+          >
+            {{ idx === 0 ? t('imageEdit.original') : `V${idx}` }}
+          </button>
+        </div>
+
+        <button
+          v-if="activeIndex > 0"
+          type="button"
+          class="compare-hold-btn"
+          :class="{ 'is-holding': comparingOriginal }"
+          :disabled="panelBusy"
+          @pointerdown="comparingOriginal = true"
+          @pointerup="stopCompare"
+          @pointerleave="stopCompare"
+          @pointercancel="stopCompare"
+        >
+          <EyeOutline aria-hidden="true" />
+          <span>{{ t('imageEdit.compareHold') }}</span>
+        </button>
       </div>
-      <div ref="viewport" class="image-preview-viewport" :class="{ 'is-overflowing': isOverflowing }" @click.self="emit('close')">
-        <img :src="src" :alt="alt" class="image-preview-picture" :style="displayWidth ? { width: `${displayWidth}px` } : undefined" @load="onImageLoad" />
-      </div>
-      <p v-if="downloadError" class="image-preview-error" role="alert">{{ t('chat.image_preview.download_failed') }}</p>
-    </div>
-  </Teleport>
+    </template>
+
+    <ImageEditPanel
+      v-if="editing"
+      :src="currentSrc"
+      :context="editing"
+      :object-path="currentPath"
+      @edited="onEdited"
+      @busy-change="panelBusy = $event"
+    />
+  </MediaPreview>
 </template>
 
 <style scoped>
-.image-preview-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(3, 9, 22, .88); display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 24px; box-sizing: border-box; -webkit-app-region: no-drag; }
-.image-preview-toolbar { display: flex; flex: none; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.image-preview-toolbar button { border: 1px solid rgba(255,255,255,.28); border-radius: 8px; background: rgba(255,255,255,.12); color: rgba(255,255,255,1); padding: 7px 14px; cursor: pointer; }
-.image-preview-toolbar button:hover:not(:disabled), .image-preview-toolbar button:focus-visible { background: rgba(255,255,255,.25); }
-.image-preview-toolbar button:disabled { opacity: .6; cursor: not-allowed; }
-.image-preview-viewport { display: flex; align-items: center; justify-content: center; width: 100%; flex: 1; min-height: 0; overflow: auto; }
-.image-preview-viewport.is-overflowing { display: block; }
-.image-preview-picture { display: block; flex: none; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
-.is-overflowing .image-preview-picture { max-width: none; max-height: none; margin: auto; }
-.image-preview-error { position: absolute; bottom: 20px; border-radius: 8px; background: var(--mg-danger-bg); color: var(--mg-danger-text); padding: 8px 12px; }
-/* Native caption controls are composited above web content. */
-:global(html.platform-desktop .image-preview-backdrop) { top: max(48px, env(titlebar-area-height, 0px)); }
+.revision-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.revision-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+
+.rev-pill {
+  min-width: 34px !important;
+  min-height: 22px !important;
+  height: 22px;
+  padding: 0 9px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgb(154 167 186) !important;
+}
+
+.rev-pill.is-active {
+  background: rgb(79 140 255 / 26%) !important;
+  border-color: rgb(125 174 255 / 38%) !important;
+  color: rgb(240 246 255) !important;
+}
+
+.compare-hold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px !important;
+  height: 26px;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgb(255 255 255 / 12%) !important;
+  background: rgb(255 255 255 / 5%) !important;
+  color: rgb(199 210 226) !important;
+  font-size: 11.5px;
+  user-select: none;
+}
+
+.compare-hold-btn svg {
+  width: 13.5px !important;
+  height: 13.5px !important;
+}
+
+.compare-hold-btn.is-holding {
+  border-color: rgb(118 168 255 / 50%) !important;
+  background: rgb(79 140 255 / 24%) !important;
+  color: rgb(255 255 255) !important;
+}
 </style>

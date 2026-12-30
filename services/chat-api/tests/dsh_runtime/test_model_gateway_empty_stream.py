@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
+import httpx
+
 from app.dsh_runtime.model_gateway.service import ModelGatewayRequest, ModelGatewayService
 from app.dsh_runtime.model_gateway.token import ModelGatewayClaims
 from app.llm.types import LLMResponse, Message, Role
@@ -150,3 +152,22 @@ def test_empty_retry_reuses_single_llm_request_id(monkeypatch) -> None:
     assert inner.calls == 2
     assert len(submitted) == 2
     assert submitted[0].request_id == submitted[1].request_id
+def test_transient_failure_delegates_only_unpublished_attempts_to_host():
+    for failure, code in (
+        (httpx.RemoteProtocolError("incomplete chunked read"), "model_transport"),
+        (httpx.ReadError("reset"), "model_transport"),
+        (httpx.ReadTimeout(""), "model_timeout"),
+    ):
+        for partial in (_chunk(), _chunk("partial"), _chunk(tool_calls=[{"index": 0, "arguments_delta": "{"}])):
+            class Interrupted(SequenceClient):
+                async def astream(self, messages, **kwargs):
+                    self.calls += 1
+                    yield partial
+                    raise failure
+
+            client = Interrupted([])
+            events = asyncio.run(_events(client))
+            assert client.calls == 1
+            assert events[-1]["error"]["code"] == code
+            assert events[-1]["error"]["retryable"] == (not partial.content and not partial.tool_calls)
+            assert not any(event["type"] == "tool-call" for event in events)

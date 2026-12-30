@@ -284,6 +284,9 @@ async def list_user_allocations(
     tenant_id = _tenant_id(current_user)
     db = get_db()
     query: dict[str, Any] = {"tenant_id": tenant_id}
+    limited_users = (current_user.get("_limits") or {}).get("users")
+    if limited_users is not None:
+        query["_id"] = {"$in": [to_backend_id(u) for u in limited_users if is_valid_backend_id(str(u))]}
     if statusFilter:
         query["status"] = statusFilter
     if keyword.strip():
@@ -340,6 +343,10 @@ async def update_user_policy(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="当前企业本周期总额度为 0，不能为用户分配大于 0 的额度。请先配置企业总额度。"
         )
+
+    from app.core import quota_policy as _qp
+    if _qp._allocation_validator is not None:
+        await _qp._allocation_validator(db, tenant_id, user_id, int(payload.quotaTokens))
 
     query = {"tenant_id": tenant_id, "scope_type": "user", "scope_id": user_id}
     existing = await db[USER_QUOTA_POLICY_COLLECTION].find_one(query)
@@ -401,7 +408,15 @@ async def list_allocation_logs(
             {
                 "id": str(row.get("_id")),
                 "userId": str(row.get("user_id") or ""),
-                "userName": "新成员默认额度" if row.get("user_id") == "default_policy" else "企业本周期总额度" if row.get("user_id") == "org_policy" else user_map.get(str(row.get("user_id") or ""), {}).get("name") or "",
+                "userName": (
+                    "新成员默认额度"
+                    if row.get("user_id") == "default_policy"
+                    else "企业本周期总额度"
+                    if row.get("user_id") == "org_policy"
+                    else f"部门 · {row.get('department_name') or str(row.get('user_id') or '').removeprefix('department:')}"
+                    if str(row.get("user_id") or "").startswith("department:")
+                    else user_map.get(str(row.get("user_id") or ""), {}).get("name") or ""
+                ),
                 "action": row.get("action") or "set",
                 "beforeQuotaTokens": int(row.get("before_quota_tokens") or 0),
                 "afterQuotaTokens": int(row.get("after_quota_tokens") or 0),

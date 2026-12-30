@@ -132,6 +132,8 @@ def _serialize_project(doc: dict) -> dict:
         "member_user_ids": [str(item) for item in (doc.get("member_user_ids") or []) if str(item)],
         "created_at": doc.get("created_at"),
         "updated_at": doc.get("updated_at"),
+        # 删除留墓碑（removed=True）时对外显式回传，便于客户端确认绑定已解除。
+        **({"removed": True} if doc.get("removed") else {}),
     }
 
 
@@ -268,7 +270,7 @@ async def create_desktop_project(
                 "status": "active",
                 "created_at": now,
             },
-            "$set": {"title": payload.title.strip(), "worktree": payload.worktree, "updated_at": now},
+            "$set": {"title": payload.title.strip(), "worktree": payload.worktree, "updated_at": now, "removed": False},
         },
         upsert=True,
     )
@@ -295,7 +297,40 @@ async def list_desktop_projects(authorization: str | None = Header(default=None)
         ],
     }
     cursor = get_db().projects.find(visible).sort("updated_at", -1)
-    return ApiResponse(data=[_serialize_project(item) async for item in cursor])
+    # 软删除墓碑（DELETE /projects/{id}）不再出现在侧边栏；重新建同名工作区时
+    # create 会把 removed 复位成 False，因此绑定可以恢复。
+    return ApiResponse(data=[
+        _serialize_project(item) async for item in cursor if not item.get("removed")
+    ])
+
+
+@router.delete("/projects/{workspace_id}", response_model=ApiResponse)
+async def remove_desktop_project(workspace_id: str, authorization: str | None = Header(default=None)):
+    """解除桌面工作区绑定：留墓碑（removed=True）而不是物理删除。
+
+    历史会话仍可能引用该 workspace_id —— 物理删除会让它们把侧边栏分组重新
+    建出来。墓碑让 `list_desktop_projects` 直接跳过；重新 POST 同名工作区时
+    create 会把 removed 复位成 False，绑定随之恢复。
+    """
+    tenant_id, user_id = await _identity(authorization)
+    if workspace_id == DEFAULT_PROJECT_ID or workspace_id.startswith(DEFAULT_PROJECT_DOC_PREFIX):
+        return ApiResponse(code=400, message="默认项目不可归档或删除")
+    now = datetime.now(tz=timezone.utc)
+    await get_db().projects.update_one(
+        {"tenant_id": tenant_id, "user_id": user_id, "workspace_id": workspace_id},
+        {
+            "$setOnInsert": {
+                "_id": _project_doc_id(tenant_id, user_id, workspace_id),
+                "tenant_id": tenant_id,
+                "user_id": user_id,
+                "status": "active",
+                "created_at": now,
+            },
+            "$set": {"removed": True, "updated_at": now},
+        },
+        upsert=True,
+    )
+    return ApiResponse(data={"removed": True})
 
 
 @router.patch("/projects/{project_id}", response_model=ApiResponse)

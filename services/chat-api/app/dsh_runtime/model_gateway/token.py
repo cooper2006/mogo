@@ -16,11 +16,11 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class ModelGatewayClaims:
     tenant_id: str
-    user_id: str
     profile_version: str
     model_instance_id: str
     issued_at: int
     expires_at: int
+    user_id: str = ""
 
 
 class ModelGatewayTokenService:

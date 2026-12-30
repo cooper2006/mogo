@@ -79,6 +79,14 @@ SYNC_CURSOR_BLOCK = '''class PgCursor:
         self._hint = index
         return self
 
+    def batch_size(self, size: int) -> "PgCursor":
+        """接受并忽略批量取数大小提示（只影响驱动批次，不改变结果集）。"""
+        return self
+
+    def max_time_ms(self, ms: int | None) -> "PgCursor":
+        """接受并忽略单查询超时提示（PG 侧超时由语句/会话级配置约束）。"""
+        return self
+
     def __iter__(self) -> Iterator[dict[str, Any]]:
         yield from self._collection._run_find(self)
 

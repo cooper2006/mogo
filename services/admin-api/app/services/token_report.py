@@ -25,7 +25,7 @@ def _format_utc_datetime(value: Any) -> str | None:
     return normalized.isoformat().replace("+00:00", "Z")
 
 
-def pipeline(match):
+def pipeline(match, *, live=False):
     group_id_expr = {
         "$cond": {
             "if": {"$or": [{"$eq": ["$user_request_id", ""]}, {"$not": ["$user_request_id"]}]},
@@ -50,7 +50,7 @@ def pipeline(match):
             "failed_count": {"$sum": {"$cond": [{"$eq": ["$status", "failed"]}, 1, 0]}},
             "error_text": {"$first": {"$ifNull": ["$response_payload.error", "$push_error"]}},
             "model_name": {"$first": "$model_name"},
-            "usage_parts": {"$push": {"model_id": "$model_id", "model_name": "$model_name", "prompt_tokens": "$prompt_tokens", "completion_tokens": "$completion_tokens"}},
+            "usage_parts": {"$push": {"tokens": "$total_tokens", "model_id": "$model_id", "model_name": "$model_name", "prompt_tokens": "$prompt_tokens", "completion_tokens": "$completion_tokens"}},
             "request_title_zh": {"$first": "$request_title_zh"},
             "request_title_en": {"$first": "$request_title_en"},
             "prompt": {"$first": "$prompt"},
@@ -65,6 +65,11 @@ def pipeline(match):
         }},
         {"$sort": {"created_at": -1, "_id": -1}},
     ]
+    if live:
+        # Live titles come from scoped messages. Preserve the offline pipeline contract.
+        group = next(stage["$group"] for stage in data_pipeline if "$group" in stage)
+        for field in ("prompt", "request_title_en", "request_title_zh"):
+            group.pop(field)
     return data_pipeline
 
 
@@ -76,17 +81,38 @@ async def normalize(rows, tenant):
             failed_count=row.get("failed_count"), error_text=row.get("error_text"))
 
 
+
+def _is_ghost_group_row(row: dict[str, Any]) -> bool:
+    """pg_compat GROUP BY 伪行判定（见 records() 注释）。"""
+    return (
+        not str(row.get("_id") or "").strip()
+        and row.get("created_at") is None
+        and int(row.get("total_tokens") or 0) == 0
+        and int(row.get("prompt_tokens") or 0) == 0
+        and int(row.get("completion_tokens") or 0) == 0
+        and not row.get("calls")
+    )
+
 async def records(db, match, grouped, status, tenant):
     coll = db.token_usage_logs
-    cursor = (coll.aggregate(pipeline(match), allowDiskUse=True, batchSize=256) if grouped else
-              coll.find(match, {"request_payload": 0, "response_payload": 0}).sort(
-                  [("end_time", -1), ("created_at", -1), ("_id", -1)]))
+    order = ([("start_time", 1), ("end_time", 1), ("_id", 1)] if match.get("user_request_id")
+             else [("end_time", -1), ("created_at", -1), ("_id", -1)])
+    excluded = {"request_payload": 0, "response_payload": 0, "prompt": 0}
+    # mogo：pg_compat 的 find 游标不支持 .batch_size()，聚合走 batchSize 选项。
+    cursor = (coll.aggregate(pipeline(match, live=True), allowDiskUse=True, batchSize=256) if grouped else
+              coll.find(match, excluded).sort(order))
     try:
         while batch := await cursor.to_list(length=256):
             if grouped and status in REQUEST_STATUS_VALUES:
                 await normalize(batch, tenant)
                 batch = [row for row in batch if row["status"] == status]
             for row in batch:
+                # 幽灵行过滤（mogo 2026-12-02）：pg_compat 的 GROUP BY 在部分数据上会
+                # 多带出一条 ``_id`` 为空、聚合值全空的伪行（``_id=None``、``$sum`` 也是
+                # None），排在 ``created_at`` 降序最前，让词元统计首行时间列显示「—」。
+                # 判定「无归属键 + 无时间 + 三个 token 计数全 0 + calls 空」同时成立才丢。
+                if grouped and _is_ghost_group_row(row):
+                    continue
                 yield row
             await asyncio.sleep(0)
     finally:
@@ -160,7 +186,8 @@ async def report(db, match, grouped, requested_status, resolved_main_id, offset,
     if active_user_ids:
         dept_match: dict[str, Any] = {"user_id": {"$in": active_user_ids}}
         if resolved_main_id:
-            dept_match["main_id"] = resolved_main_id
+            # mogo：end_user_org_relations 的租户列是 tenant_id。
+            dept_match["tenant_id"] = resolved_main_id
         distinct_depts = await db[USER_ORG_REL_COLLECTION].distinct("org_id", dept_match)
         active_dept_count = len([dept_id for dept_id in distinct_depts if str(dept_id or "").strip()])
 

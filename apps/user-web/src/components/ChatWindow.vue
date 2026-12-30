@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, nextTick, onMounted, onUpdated, onBeforeUnmount, watch } from 'vue'
+import { provideSteering } from '../features/steering/context'
 import { renderDocument, renderPresentationPptx, signDocument, fetchBlueprintJson, type RenderDocumentResponse } from '../api/documents'
 import BrowserWorkspace from './browser/BrowserWorkspace.vue'
 import LocalBrowserInterventionPrompt from './execution/LocalBrowserInterventionPrompt.vue'
@@ -677,6 +678,8 @@ const approvalControl = useDshToolApprovals({
 const activeDshApprovals = approvalControl.active
 const approvalBusy = approvalControl.busy
 const approvalErrors = approvalControl.errors
+// 上游 v0.3.0+：为运行中的 turn 提供 steering（追加指令）上下文；后端未开通时自动不可用。
+provideSteering(props, messages, approvalControl.active, approvalControl.refresh)
 
 const questionControl = useUserQuestions({
   active: () => props.active,
@@ -2578,6 +2581,8 @@ function formatErrorMessage(raw: string): string {
         :allow-knowledge="allowKnowledge"
         :allow-skills="allowSkills"
         :session-id="props.sessionId || ''"
+        :active="props.active"
+        :main-id="props.tenantId || 'default'"
         @send="(payload) => emit('send', payload)"
         @stop="emit('stop')"
         @select-model="selectChatModel"

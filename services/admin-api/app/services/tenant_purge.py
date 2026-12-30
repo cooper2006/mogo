@@ -243,6 +243,11 @@ TENANT_SCOPED_COLLECTIONS: list[str] = [
     "identity_connector_policies",
     "identity_connectors",
     "knowledge_usage_events",
+    # 上游新增模块：DSH 插件安装（dsh_plugins.py 以 tenant_id 写入）与知识 Wiki 页面
+    # （knowledge_wiki*.py 系列以 tenant_id 写入）。漏掉会让被删租户的插件/页面残留。
+    # 2026-12-30 同步时 test_tenant_purge 全树扫描发现。
+    "dsh_plugin_installations",
+    "knowledge_wiki_pages",
 ]
 
 # Governance-layer collections partitioned by ``tenant_id`` (= tenant_id).

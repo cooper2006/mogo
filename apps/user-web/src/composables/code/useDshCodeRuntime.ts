@@ -1,3 +1,6 @@
+import { checkSilentTurn, stopDesktopTurn } from '../desktopTurnStop'
+import { desktopSkillError } from '../../locales/skillSelectionErrors'
+import { relativePath } from '../../components/chat/attachments/files'
 import { computed, onBeforeUnmount, reactive } from 'vue'
 import {
   capabilities,
@@ -30,15 +33,19 @@ export type CodePaneState = {
   busy: boolean
   restoring: boolean
   stopping: boolean
+  cancelPending?: boolean
   error: string
   cursor: number
   events: DshExecutionEvent[]
   approvals: DshPendingApproval[]
   approvalBusy: Record<string, boolean>
+  /** 可中止的准备阶段（如创建会话/上传附件前的准备），准备中允许取消。 */
+  preparation?: AbortController
+  preparingText?: string
 }
 
 type ChatRuntimeBoundary = {
-  beginExternalTurn(key: string, text: string, sessionId: string): ExternalTurnHandle
+  beginExternalTurn(key: string, text: string, sessionId: string, project: DshCodeSession, files?: File[]): ExternalTurnHandle
 }
 
 function draftState(): CodePaneState {
@@ -66,8 +73,10 @@ export function useDshCodeRuntime(chat: ChatRuntimeBoundary) {
         entry.events.push(event)
         if (entry.events.length > 10_000) entry.events.splice(0, entry.events.length - 10_000)
         turns.get(sessionId)?.apply(event)
-        if (event.item_kind === 'approval') void refreshApprovals(entry)
-        if (terminal(event)) {
+        if (event.item_kind === 'approval') {
+          void refreshApprovals(entry)
+        }
+        if (terminal(event) && !entry.stopping && !entry.cancelPending) {
           const turn = turns.get(sessionId)
           turns.delete(sessionId)
           entry.busy = false
@@ -201,7 +210,19 @@ export function useDshCodeRuntime(chat: ChatRuntimeBoundary) {
     catch (error) { state.error = codeRuntimeErrorMessage(error, getLocale()) }
   }
 
-  async function send(key: string, text: string, modelId?: string, selectedSkillId?: string) {
+  // The native approval event can arrive before the runtime registers its
+  // pending request. Reconcile while a turn is running instead of relying on
+  // that single event to populate the approval controls.
+  const approvalPoll = capabilities.codeExecution ? setInterval(() => {
+    for (const state of panes.values()) {
+      if (state.busy && state.session) {
+        void refreshApprovals(state)
+        void checkSilentTurn(state, turns, false, subscribed)
+      }
+    }
+  }, 2_000) : null
+
+  async function send(key: string, text: string, modelId?: string, selectedSkillId?: string, files: File[] = [], reasoningLevel?: string, onCreated?: (id: string) => void) {
     const state = stateFor(key)
     const workspace = state.workspace
     if (!workspace) return false
@@ -210,6 +231,13 @@ export function useDshCodeRuntime(chat: ChatRuntimeBoundary) {
     state.busy = true
     state.error = ''
     try {
+      if (files.length > 20 || files.reduce((total, file) => total + file.size, 0) > 50 * 1024 * 1024) {
+        throw new Error('Task attachment limits exceeded')
+      }
+      const attachments = await Promise.all(files.map(async file => ({
+        name: relativePath(file) || file.name, mediaType: file.type, data: new Uint8Array(await file.arrayBuffer()),
+      })))
+      if (state.preparation?.signal.aborted) return false
       if (!state.session) {
         state.session = await createDshCodeSession(
           workspace.workspace_id, state.draftId, text.trim().slice(0, 120) || 'Code task', modelId, state.worktree,
@@ -221,14 +249,28 @@ export function useDshCodeRuntime(chat: ChatRuntimeBoundary) {
       const conversationId = state.session.conversation_id
       if (!conversationId) throw new Error('desktop Code Session was not committed to 墨攻 history')
       await ensureSubscribed(state)
-      turns.set(sessionId, chat.beginExternalTurn(key, text, conversationId))
-      const sent = await sendDshCodeTurn(sessionId, text, state.permissionMode, selectedSkillId)
+      if (state.preparation?.signal.aborted) return false
+      onCreated?.(conversationId)
+      const turn = chat.beginExternalTurn(key, text, conversationId, state.session, files)
+      turns.set(sessionId, turn)
+      delete state.preparingText
+      const sent = await sendDshCodeTurn(sessionId, text, state.permissionMode, selectedSkillId, attachments, reasoningLevel)
+      if (!sent.accepted) {
+        if (!sent.messageId) turn.discardPending?.()
+        else { turn.bindMessageId(sent.messageId); turn.finish() }
+        turns.delete(sessionId)
+        state.busy = false
+        return false
+      }
       turns.get(sessionId)?.bindMessageId(sent.messageId)
       await refreshApprovals(state)
       return true
     } catch (error) {
-      state.error = codeRuntimeErrorMessage(error, getLocale())
-      turns.get(state.session?.kernel_session_id || '')?.finish()
+      const skillError = desktopSkillError(error, getLocale())
+      state.error = skillError || codeRuntimeErrorMessage(error, getLocale())
+      const pending = turns.get(state.session?.kernel_session_id || '')
+      if (skillError) pending?.discardPending?.()
+      else pending?.finish()
       turns.delete(state.session?.kernel_session_id || '')
       state.busy = false
       throw error
@@ -238,37 +280,24 @@ export function useDshCodeRuntime(chat: ChatRuntimeBoundary) {
   async function stop(key: string) {
     const state = stateFor(key)
     const sessionId = state.session?.kernel_session_id
-    if (!sessionId || state.stopping) return false
-    state.stopping = true
-    state.error = ''
-    try {
-      const result = await cancelDshCodeTurn(sessionId)
-      if (!result.accepted || result.turn_pending || result.jobs_pending) {
-        throw new Error('DSH Runtime did not confirm that the turn stopped')
+    if (!sessionId) return false
+    const result = await stopDesktopTurn(state, turns, sessionId, cancelDshCodeTurn)
+    if (!result) return false
+    if (result.runtime_recovered) {
+      for (const id of subscribed) await unsubscribeDshCodeEvents(id)
+      subscribed.clear()
+      for (const entry of panes.values()) {
+        const id = entry.session?.kernel_session_id
+        if (!id) continue
+        turns.get(id)?.finish()
+        turns.delete(id)
+        entry.busy = false
+        entry.stopping = false
+        entry.approvals = []
+        await ensureSubscribed(entry)
       }
-      turns.get(sessionId)?.finish()
-      turns.delete(sessionId)
-      state.busy = false
-      if (result.runtime_recovered) {
-        for (const id of subscribed) await unsubscribeDshCodeEvents(id)
-        subscribed.clear()
-        for (const entry of panes.values()) {
-          const id = entry.session?.kernel_session_id
-          if (!id) continue
-          turns.get(id)?.finish()
-          turns.delete(id)
-          entry.busy = false
-          entry.stopping = false
-          await ensureSubscribed(entry)
-        }
-      }
-      return true
-    } catch (error) {
-      state.error = codeRuntimeErrorMessage(error, getLocale())
-      throw error
-    } finally {
-      state.stopping = false
     }
+    return true
   }
 
   async function decide(
@@ -302,6 +331,7 @@ export function useDshCodeRuntime(chat: ChatRuntimeBoundary) {
   }
 
   onBeforeUnmount(() => {
+    if (approvalPoll) clearInterval(approvalPoll)
     eventDispose()
     for (const sessionId of subscribed) void unsubscribeDshCodeEvents(sessionId)
   })

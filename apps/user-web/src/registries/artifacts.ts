@@ -58,7 +58,11 @@ registerArtifact('ppt',  { icon: ICON_PPT,  labelKey: 'artifact.pptx', actions: 
 registerArtifact('presentation_preview_bundle',
                           { icon: ICON_PPT,  labelKey: 'artifact.pptx', actions: ['edit', 'preview', 'export'] })
 registerArtifact('md',   { icon: ICON_MD,   labelKey: 'artifact.md',   actions: ['preview', 'copy', 'download'] })
-registerArtifact('txt',  { icon: ICON_TXT,  labelKey: 'artifact.txt',  actions: ['download'] })
+registerArtifact('txt',  { icon: ICON_TXT,  labelKey: 'artifact.txt',  actions: ['preview', 'download'] })
+registerArtifact('csv',  { icon: ICON_XLSX, labelKey: 'artifact.generic', actions: ['preview', 'download'] })
+registerArtifact('tsv',  { icon: ICON_XLSX, labelKey: 'artifact.generic', actions: ['preview', 'download'] })
+for (const ext of ['mp4','mov','webm','m4v','video']) registerArtifact(ext, { icon: ICON_GENERIC, labelKey: 'artifact.generic', actions: ['preview','download'] })
+registerArtifact('svg', { icon: ICON_GENERIC, labelKey: 'artifact.generic', actions: ['preview', 'download'] })
 registerArtifact('html', { icon: ICON_HTML, labelKey: 'artifact.html', actions: ['preview', 'download'] })
 registerArtifact('email_draft',
                           { icon: ICON_GENERIC, labelKey: 'artifact.email', actions: ['edit'] })

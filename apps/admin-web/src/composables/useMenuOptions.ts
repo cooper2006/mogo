@@ -15,6 +15,16 @@ import { useMenuConfigStore } from '@/stores/menuConfig';
 
 type Overrides = Map<string, MenuNodeOverride>;
 
+/** 详情页高亮其归属的一级菜单（/settings/* → /settings 等）。 */
+function resolveActiveMenuPath(path: string): string {
+  if (path.startsWith('/settings/')) return '/settings';
+  if (path.startsWith('/skills/')) return '/skills';
+  if (path.startsWith('/tools/')) return '/tools';
+  if (path.startsWith('/knowledge/documents/')) return '/knowledge/documents';
+  if (path.startsWith('/automation/')) return '/automation';
+  return path;
+}
+
 function renderMenuIcon(icon: unknown) {
   if (typeof icon === 'string') {
     return h('span', { class: 'menu-symbol', 'aria-hidden': 'true' }, icon);
@@ -180,7 +190,7 @@ export function useMenuOptions() {
 
   return {
     menuOptions,
-    selectedKey: computed(() => route.path),
+    selectedKey: computed(() => resolveActiveMenuPath(route.path)),
     expandedKeys,
     handleUpdate: (key: string) => {
       router.push(key);

@@ -26,6 +26,8 @@ class RuntimeProfilePublisher:
         preferred_plugin_ids: Sequence[str] | None = None,
         disabled_tool_ids: Sequence[str] | None = None,
         selected_plugin_ids: Sequence[str] | None = None,
+        local_workspace: bool = False,
+        required_skill_id: str = "",
     ) -> RuntimeProfileSnapshot:
         snapshot = await self._compiler.compile(
             tenant_id=tenant_id,
@@ -36,6 +38,8 @@ class RuntimeProfilePublisher:
             preferred_plugin_ids=preferred_plugin_ids,
             disabled_tool_ids=disabled_tool_ids,
             selected_plugin_ids=selected_plugin_ids,
+            local_workspace=local_workspace,
+            required_skill_id=required_skill_id,
         )
         await self._store.publish(snapshot, actor_id=actor_id, activate=activate)
         return snapshot
@@ -51,6 +55,8 @@ class RuntimeProfilePublisher:
         preferred_plugin_ids: Sequence[str] | None = None,
         disabled_tool_ids: Sequence[str] | None = None,
         selected_plugin_ids: Sequence[str] | None = None,
+        local_workspace: bool = False,
+        required_skill_id: str = "",
     ) -> RuntimeProfileSnapshot:
         """Compile the desired immutable snapshot without producing an audit row."""
         return await self._compiler.compile(
@@ -62,6 +68,8 @@ class RuntimeProfilePublisher:
             preferred_plugin_ids=preferred_plugin_ids,
             disabled_tool_ids=disabled_tool_ids,
             selected_plugin_ids=selected_plugin_ids,
+            local_workspace=local_workspace,
+            required_skill_id=required_skill_id,
         )
 
     async def publish_snapshot(

@@ -1,22 +1,24 @@
 from __future__ import annotations
 
+import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
-from app.core.ids import is_valid_backend_id, to_backend_id
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import parse_utc_datetime
 from app.core.db import get_db
+from app.core.ids import is_valid_backend_id, to_backend_id
+from app.core.report_capacity import report_slot
+from app.product.authorization import scoped
 from app.repositories.directory_repository import DEPARTMENT_COLLECTION, USER_COLLECTION, USER_ORG_REL_COLLECTION
-from app.services.token_usage_analytics_helpers import (
-    extract_user_question_from_prompt,
-    load_execution_statuses,
-    load_user_request_texts,
-)
-from app.services.token_usage_status import REQUEST_STATUS_VALUES, normalize_request_status
+from app.services.directory_scope import department_user_ids
+from app.services.token_audit import call_tools, permissions, require, safe_text, visible_summary
+from app.services.token_usage_analytics_helpers import load_user_request_texts
+from app.services.token_usage_category import UsageCategory, category_filter, usage_category
+from app.services.token_usage_chat_history import load_visible_turn
 
 router = APIRouter()
 # Pagination depth cap: an unbounded offset lets a client force deep slices
@@ -53,7 +55,7 @@ def _escape_regex(text: str) -> dict[str, str]:
 
 
 def _to_ms(value: Any) -> int:
-    """start_time/end_time may be epoch int or BSON datetime; normalize to ms."""
+    """start_time/end_time may be epoch int 或 BSON datetime；normalize to ms."""
     if value is None:
         return 0
     if isinstance(value, datetime):
@@ -87,15 +89,35 @@ def _summary_defaults() -> dict[str, Any]:
         "last24hTokens": 0,
         "activeUsers": 0,
         "activeDepartments": 0,
+        "costsByCurrency": {"CNY": 0.0, "USD": 0.0},
+        "pricedCallsByCurrency": {"CNY": 0, "USD": 0},
+        "avgCostsByCurrency": {"CNY": 0.0, "USD": 0.0},
+        "last24hCostsByCurrency": {"CNY": 0.0, "USD": 0.0},
+        "unpricedCalls": 0,
+        "totalCost": 0.0,
+        "avgCost": 0.0,
+        "last24hCost": 0.0,
     }
 
 
-def _normalize_utc_datetime(value: Any) -> datetime | None:
-    """时间字段归一（PanWeiDB 读回 ISO 字符串，Mongo 时代是 datetime）。
+def _merge_legacy_cost_fields(summary: dict[str, Any]) -> dict[str, Any]:
+    """mogo 前端仍展示 totalCost/avgCost/last24hCost（USD 口径的单一数值）。
 
-    统一走 ``app.api.time_utils.parse_utc_datetime``，避免与本文件早期的
-    私有实现分叉——出站审计/账号表格就是「两套实现只修一套」才漏掉的。
+    上游把成本拆成 ``*ByCurrency`` 分币种结构；这里按 USD 桶折算回 mogo 的三个
+    标量字段，保证两套前端都能取到值。
     """
+    merged = dict(summary)
+    costs = merged.get("costsByCurrency") or {}
+    avg_costs = merged.get("avgCostsByCurrency") or {}
+    recent_costs = merged.get("last24hCostsByCurrency") or {}
+    merged["totalCost"] = round(float(costs.get("USD") or 0.0), 4)
+    merged["avgCost"] = round(float(avg_costs.get("USD") or 0.0), 4)
+    merged["last24hCost"] = round(float(recent_costs.get("USD") or 0.0), 4)
+    return merged
+
+
+def _normalize_utc_datetime(value: Any) -> datetime | None:
+    """时间字段归一（PanWeiDB 读回 ISO 字符串，Mongo 时代是 datetime）。"""
     return parse_utc_datetime(value)
 
 
@@ -106,21 +128,28 @@ def _format_utc_datetime(value: Any) -> str | None:
     return normalized.isoformat().replace("+00:00", "Z")
 
 
-@router.get("/token-usage")
+@router.get("/token-usage", dependencies=[Depends(report_slot)])
 async def list_token_usage(
     current_user: dict[str, Any] = Depends(get_current_admin_user),
     tenantId: str = Query(default=""),
     departmentId: str = Query(default=""),
+    userId: str = Query(default=""),
     modelName: str = Query(default=""),
     stage: str = Query(default=""),
     statusText: str = Query(default="", alias="status"),
     q: str = Query(default=""),
     offset: int = Query(default=0, ge=0, le=MAX_ANALYTICS_OFFSET),
     limit: int = Query(default=20, ge=1, le=200),
+    category: UsageCategory = "all",
     groupBy: str = Query(default="user_request"),
     sessionId: str = Query(default=""),
     userRequestId: str = Query(default=""),
+    callId: str = "",
 ) -> dict[str, Any]:
+    access = permissions(current_user)
+    grouped = groupBy in {"user_request", "session"}
+    if not grouped:
+        require(access, "calls")
     db = get_db()
     usage_coll = db.token_usage_logs
     user_coll = db[USER_COLLECTION]
@@ -129,13 +158,17 @@ async def list_token_usage(
 
     scope_match, resolved_tenant_id = _resolve_main_scope(current_user, tenantId)
 
-    match: dict[str, Any] = dict(scope_match)
+    match: dict[str, Any] = {**scope_match, **category_filter(category)}
     if modelName.strip():
         match["model_name"] = modelName.strip()
+    if userId.strip():
+        match["user_id"] = userId.strip()
     if stage.strip():
         match["stage"] = stage.strip()
     requested_status = statusText.strip()
 
+    if callId.strip():
+        match["request_id"] = callId.strip()
     session_id_val = sessionId.strip()
     if session_id_val:
         match["session_id"] = session_id_val
@@ -145,146 +178,41 @@ async def list_token_usage(
 
     department_id = departmentId.strip()
     if department_id:
-        rel_match: dict[str, Any] = {"org_id": department_id}
-        if resolved_tenant_id:
-            rel_match["tenant_id"] = resolved_tenant_id
-        elif scope_match.get("tenant_id"):
-            rel_match["tenant_id"] = scope_match["tenant_id"]
+        allowed_user_ids = await department_user_ids(db, resolved_tenant_id, department_id)
+        match["user_id"] = (
+            {"$in": [userId.strip()] if userId.strip() in allowed_user_ids else []}
+            if userId.strip() else {"$in": allowed_user_ids}
+        )
 
-        rel_rows = await user_org_rel_coll.find(rel_match, {"user_id": 1}).to_list(length=50000)
-        allowed_user_ids = [str(row.get("user_id") or "") for row in rel_rows if str(row.get("user_id") or "").strip()]
-        if not allowed_user_ids:
-            return {
-                "summary": _summary_defaults(),
-                "items": [],
-                "offset": offset,
-                "limit": limit,
-                "total": 0,
-                "hasMore": False,
-                "filterOptions": {
-                    "enterprises": [],
-                    "departments": [],
-                    "models": [],
-                    "stages": [],
-                    "statuses": [],
-                },
-            }
-        match["user_id"] = {"$in": allowed_user_ids}
-
+    match = scoped(current_user, "detail", match, "user_id")
+    if "detail" in current_user.get("_limits", {}) and current_user["_limits"]["detail"] is not None:
+        scope_match = scoped(current_user, "detail", scope_match, "user_id")
     keyword = q.strip()
     if keyword:
+        from app.services.token_question_search import question_keys
+
         regex = _escape_regex(keyword)
-        match = {
-            "$and": [
-                match,
-                {
-                    "$or": [
-                        {"prompt": regex},
-                        {"model_name": regex},
-                        {"stage": regex},
-                        {"status": regex},
-                        {"request_title_zh": regex},
-                        {"request_title_en": regex},
-                        {"user_request_id": regex},
-                        {"trace_id": regex},
-                    ]
-                },
-            ]
-        }
+        terms = [{key: regex} for key in ("model_name", "stage", "status", "request_id", "trace_id", "user_request_id")]
+        if access["content"] and category != "other":
+            try:
+                keys = await question_keys(db, resolved_tenant_id, regex)
+            except Exception as exc:  # PanWeiDB(pg_compat) 不支持 $lookup 聚合，退化为字段匹配
+                logging.getLogger(__name__).info("question_keys unavailable: %s", type(exc).__name__)
+                keys = []
+            if keys:
+                terms.append({"user_request_id": {"$in": keys}})
+        match = {"$and": [match, {"$or": terms}]}
 
-    if groupBy in {"user_request", "session"}:
-        group_id_expr = {
-            "$cond": {
-                "if": {"$or": [{"$eq": ["$user_request_id", ""]}, {"$not": ["$user_request_id"]}]},
-                "then": "$request_id",
-                "else": "$user_request_id"
-            }
-        }
-        # 1. 统计分组后的总条数
-        count_pipeline = [
-            {"$match": match},
-            {"$group": {"_id": group_id_expr}},
-            {"$count": "count"}
-        ]
-        count_res = await usage_coll.aggregate(count_pipeline).to_list(length=1)
-        total = count_res[0]["count"] if count_res else 0
+    from app.services.token_report import report
+    from app.product.extensions import get_admin_product_extension
 
-        # 2. 查询分页数据
-        data_pipeline = [
-            {"$match": match},
-            {"$sort": {"created_at": 1}},
-            {"$group": {
-                "_id": group_id_expr,
-                "session_id": {"$first": "$session_id"},
-                "user_request_id": {"$first": "$user_request_id"},
-                "trace_id": {"$first": "$trace_id"},
-                "request_id": {"$first": "$request_id"},
-                "tenant_id": {"$first": "$tenant_id"},
-                "user_id": {"$first": "$user_id"},
-                "stage": {"$first": "$stage"},
-                "intent": {"$first": "$intent"},
-                "node_id": {"$first": "$node_id"},
-                "failed_count": {"$sum": {"$cond": [{"$eq": ["$status", "failed"]}, 1, 0]}},
-                "error_text": {"$first": {"$ifNull": ["$response_payload.error", "$push_error"]}},
-                "model_name": {"$first": "$model_name"},
-                "request_title_zh": {"$first": "$request_title_zh"},
-                "request_title_en": {"$first": "$request_title_en"},
-                "prompt": {"$first": "$prompt"},
-                "start_time": {"$min": "$start_time"},
-                "end_time": {"$max": "$end_time"},
-                "total_tokens": {"$sum": {"$ifNull": ["$total_tokens", 0]}},
-                "prompt_tokens": {"$sum": {"$ifNull": ["$prompt_tokens", 0]}},
-                "completion_tokens": {"$sum": {"$ifNull": ["$completion_tokens", 0]}},
-                "created_at": {"$min": "$created_at"},
-                "updated_at": {"$max": "$updated_at"},
-                "calls": {"$sum": 1}
-            }},
-            {"$sort": {"created_at": -1}},
-        ]
-        rows = await usage_coll.aggregate(data_pipeline).to_list(length=50000)
-        # 幽灵行过滤（2026-12-02）：pg_compat 的 GROUP BY 在部分数据上会多带出
-        # 一条 ``_id`` 为空、聚合值全空的伪行（实测 ``_id=None``、``$sum`` 也是
-        # None）。它排在 ``created_at`` 降序最前，于是词元统计第一行的时间列显示
-        # 「—」，看着像「整列时间坏了」，其实只有这一行且不含任何业务信息。
-        # 判定用「无归属键 + 无时间 + 三个 token 计数全 0 + calls 空」，四者同时
-        # 成立才丢，避免误删真实但恰好零 token 的请求。
-        rows = [
-            row
-            for row in rows
-            if not (
-                not str(row.get("_id") or "").strip()
-                and row.get("created_at") is None
-                and int(row.get("total_tokens") or 0) == 0
-                and int(row.get("prompt_tokens") or 0) == 0
-                and int(row.get("completion_tokens") or 0) == 0
-                and not row.get("calls")
-            )
-        ]
-        execution_statuses = await load_execution_statuses(rows, resolved_tenant_id)
-        for row in rows:
-            group_key = str(row.get("_id") or "").strip()
-            row["status"] = normalize_request_status(
-                execution_status=execution_statuses.get(group_key, ""),
-                failed_count=row.get("failed_count"),
-                error_text=row.get("error_text"),
-            )
-        if requested_status in REQUEST_STATUS_VALUES:
-            rows = [row for row in rows if str(row.get("status") or "") == requested_status]
-        filtered_rows = rows
-        total = len(filtered_rows)
-        rows = filtered_rows[offset : offset + limit]
-    else:
-        total = int(await usage_coll.count_documents(match))
-        cursor = (
-            usage_coll.find(match)
-            .sort([("end_time", -1), ("created_at", -1)])
-            .skip(offset)
-            .limit(limit)
-        )
-        rows = await cursor.to_list(length=limit)
-        for row in rows:
-            row["calls"] = 1
-        filtered_rows = rows
+    reader = get_admin_product_extension().token_report_reader
+    cached = None
+    if reader and current_user.get("_limits", {}).get("detail") is None and grouped and match == scope_match and not requested_status:
+        cached = await reader(db, resolved_tenant_id, offset, limit)
+    rows, total, summary = cached or await report(
+        db, match, grouped, requested_status, resolved_tenant_id, offset, limit)
+    summary = _merge_legacy_cost_fields(summary)
 
     user_ids = list({str(row.get("user_id") or "").strip() for row in rows if str(row.get("user_id") or "").strip()})
     user_oid_map = {uid: to_backend_id(uid) for uid in user_ids if is_valid_backend_id(uid)}
@@ -313,7 +241,8 @@ async def list_token_usage(
         dept_docs = await dept_coll.find({"_id": {"$in": list(dept_oid_map.values())}}, {"name": 1}).to_list(length=50000)
     dept_map = {str(doc.get("_id")): str(doc.get("name") or "") for doc in dept_docs}
 
-    request_texts = await load_user_request_texts(rows, resolved_tenant_id)
+    request_texts = await load_user_request_texts(rows, resolved_tenant_id) if grouped and access["content"] else {}
+    tools = await call_tools(db, resolved_tenant_id, rows) if not grouped and access["execution"] else {}
 
     items: list[dict[str, Any]] = []
     for row in rows:
@@ -332,20 +261,8 @@ async def list_token_usage(
         start_time = _to_ms(row.get("start_time"))
         end_time = _to_ms(row.get("end_time"))
         duration_ms = max(0, end_time - start_time) if start_time and end_time else 0
-        title_zh = str(row.get("request_title_zh") or "").strip()
-        title_en = str(row.get("request_title_en") or "").strip()
-        intent = str(row.get("intent") or "").strip()
-        prompt_text = str(row.get("prompt") or "").strip()
         user_request_id = str(row.get("user_request_id") or "").strip()
-        request_text = request_texts.get(user_request_id, "")
-        title = request_text
-        if not title and intent == "knowledge_qa":
-            title = extract_user_question_from_prompt(prompt_text)
-        if not title:
-            title = title_zh or title_en or intent or "LLM 调用"
-            if (title in ("意图路由", "LLM 调用", "LLM_Call", "Knowledge Qa", "Knowledge QA") or not title) and prompt_text:
-                title = extract_user_question_from_prompt(prompt_text)
-        prompt_preview = request_text or extract_user_question_from_prompt(prompt_text)
+        title = safe_text(request_texts.get(user_request_id, ""))
         items.append(
             {
                 "requestId": str(row.get("request_id") or ""),
@@ -356,13 +273,17 @@ async def list_token_usage(
                 "departmentName": dept_name,
                 "modelName": str(row.get("model_name") or ""),
                 "stage": str(row.get("stage") or ""),
+                "category": usage_category(row),
                 "status": str(row.get("status") or ""),
                 "requestTitle": title,
-                "promptPreview": prompt_preview,
+                "promptPreview": title,
+                "tools": tools.get(row.get("request_id"), []),
+                "callKind": row.get("call_kind", "") if not grouped and access["execution"] else "",
+                "caption": safe_text(row.get("call_caption"))[:121]
+                if not grouped and access["execution"] and access["content"] else "",
                 "totalTokens": int(row.get("total_tokens") or 0),
                 "promptTokens": int(row.get("prompt_tokens") or 0),
                 "completionTokens": int(row.get("completion_tokens") or 0),
-                "costUsd": _cost_usd(row),
                 "createdAt": _format_utc_datetime(created_at),
                 "durationMs": duration_ms,
                 "calls": int(row.get("calls") or 1),
@@ -370,98 +291,34 @@ async def list_token_usage(
             }
         )
 
-    total_calls = 0
-    total_tokens = 0
-    prompt_tokens = 0
-    completion_tokens = 0
-    total_cost = 0.0
-    last_called_at = None
-    all_active_users = set()
-    all_active_user_requests = set()
-    recent_calls = 0
-    recent_tokens = 0
-    recent_cost = 0.0
-    now = datetime.now(timezone.utc)
-    recent_threshold = now - timedelta(days=1)
-
-    for row in filtered_rows:
-        row_prompt = int(row.get("prompt_tokens") or 0)
-        row_comp = int(row.get("completion_tokens") or 0)
-        # 035 T013: the summary and each drilldown row share one cost source.
-        row_cost = _cost_usd(row)
-        row_total = int(row.get("total_tokens") or 0)
-        row_calls = int(row.get("calls") or 1)
-
-        total_calls += row_calls
-        total_tokens += row_total
-        prompt_tokens += row_prompt
-        completion_tokens += row_comp
-        total_cost += row_cost
-
-        row_last = _normalize_utc_datetime(row.get("created_at"))
-        if row_last:
-            if last_called_at is None or row_last > last_called_at:
-                last_called_at = row_last
-
-        row_user_id = str(row.get("user_id") or "").strip()
-        if row_user_id:
-            all_active_users.add(row_user_id)
-        row_request_id = str(row.get("user_request_id") or row.get("_id") or row.get("request_id") or "").strip()
-        if row_request_id:
-            all_active_user_requests.add(row_request_id)
-        if isinstance(row_last, datetime) and row_last >= recent_threshold:
-            recent_calls += row_calls
-            recent_tokens += row_total
-            recent_cost += row_cost
-
-    active_user_ids = list(all_active_users)
-    active_dept_count = 0
-    if active_user_ids:
-        dept_match: dict[str, Any] = {"user_id": {"$in": active_user_ids}}
+    enterprises = [resolved_tenant_id] if total else []
+    if not total and (match != scope_match or requested_status):
+        if await usage_coll.find_one(scope_match, {"_id": 1}):
+            enterprises = [resolved_tenant_id]
+    models = summary.get("_modelOptions")
+    if models is not None:
+        summary = {k: v for k, v in summary.items() if k != "_modelOptions"}
+    else:
+        model_scope_match = dict(scope_match)
         if resolved_tenant_id:
-            dept_match["tenant_id"] = resolved_tenant_id
-        distinct_depts = await user_org_rel_coll.distinct("org_id", dept_match)
-        active_dept_count = len([dept_id for dept_id in distinct_depts if str(dept_id or "").strip()])
-
-    request_count = len(all_active_user_requests)
-    avg_tokens = 0.0
-    avg_cost = 0.0
-    if request_count > 0:
-        avg_tokens = float(total_tokens) / request_count
-        avg_cost = total_cost / request_count
-
-    summary = {
-        "totalCalls": total_calls,
-        "totalTokens": total_tokens,
-        "promptTokens": prompt_tokens,
-        "completionTokens": completion_tokens,
-        "avgTokens": round(avg_tokens, 1),
-        "lastCalledAt": _format_utc_datetime(last_called_at),
-        "last24hCalls": recent_calls,
-        "last24hTokens": recent_tokens,
-        "activeUsers": len(active_user_ids),
-        "activeDepartments": int(active_dept_count),
-        "totalCost": round(total_cost, 4),
-        "avgCost": round(avg_cost, 4),
-        "last24hCost": round(recent_cost, 4),
-    }
-
-    enterprise_scope_match = dict(scope_match)
-    enterprises = sorted([str(item or "") for item in await usage_coll.distinct("tenant_id", enterprise_scope_match) if str(item or "").strip()])
-    model_scope_match = dict(scope_match)
-    if resolved_tenant_id:
-        model_scope_match["tenant_id"] = resolved_tenant_id
-    models = sorted([str(item or "") for item in await usage_coll.distinct("model_name", model_scope_match) if str(item or "").strip()])[:200]
-    statuses = ["completed", "user_cancelled", "runtime_error", "network_error"]
+            model_scope_match["tenant_id"] = resolved_tenant_id
+        models = sorted(str(item) for item in await usage_coll.distinct("model_name", model_scope_match)
+                        if str(item or "").strip())[:200]
 
     department_options: list[dict[str, str]] = []
     if resolved_tenant_id:
         dept_cursor = dept_coll.find({"tenant_id": resolved_tenant_id}, {"name": 1}).sort("created_at", 1)
         dept_rows = await dept_cursor.to_list(length=5000)
-        department_options = [{"label": str(row.get("name") or ""), "value": str(row.get("_id"))} for row in dept_rows if str(row.get("name") or "").strip()]
+        department_options = [
+            {"label": str(row.get("name") or ""), "value": str(row.get("_id"))}
+            for row in dept_rows if str(row.get("name") or "").strip()
+        ]
+
+    statuses = ["completed", "user_cancelled", "runtime_error", "network_error"]
 
     return {
-        "summary": summary,
+        "summary": visible_summary(summary, access),
+        "permissions": access,
         "items": items,
         "offset": offset,
         "limit": limit,
@@ -470,6 +327,7 @@ async def list_token_usage(
         "filterOptions": {
             "enterprises": [{"label": item, "value": item} for item in enterprises],
             "departments": department_options,
+            "users": [],
             "models": [{"label": item, "value": item} for item in models],
             "stages": [],
             "statuses": [{"label": item, "value": item} for item in statuses],
@@ -482,146 +340,72 @@ async def get_token_usage_detail(
     request_id: str,
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    db = get_db()
-    usage_coll = db.token_usage_logs
-
-    own_tenant_id = str(current_user.get("tenant_id") or "default")
-
-    row = await usage_coll.find_one({"request_id": request_id})
-    if not row:
-        raise HTTPException(status_code=404, detail="未找到对应的调用记录")
-
-    if str(row.get("tenant_id") or "default") != own_tenant_id:
-        raise HTTPException(status_code=403, detail="无权查看该记录")
+    access = permissions(current_user)
+    require(access, "calls")
+    row = await _authorized_call(request_id, current_user, include_content=access["content"])
 
     # 035 T024/T025: expose the single-call cost and its attribution dimensions so
     # the drilldown and the 043 trace viewer read the same data source.
-    return {
+    # 内容类字段（prompt / 请求响应体）走 token_audit 的 content 授权。
+    payload = {
         "requestId": str(row.get("request_id") or ""),
-        "prompt": str(row.get("prompt") or ""),
-        "requestPayload": row.get("request_payload") or {},
-        "responsePayload": row.get("response_payload") or {},
+        "stage": row.get("stage"),
+        "status": row.get("status"),
         "modelName": str(row.get("model_name") or ""),
         "totalTokens": int(row.get("total_tokens") or 0),
         "promptTokens": int(row.get("prompt_tokens") or 0),
         "completionTokens": int(row.get("completion_tokens") or 0),
-        "costUsd": _cost_usd(row),
+        "costUsd": _cost_usd(row) if access["cost"] else 0.0,
         "agentId": str(row.get("agent_id") or row.get("node_id") or ""),
         "skillId": str(row.get("skill_id") or ""),
         "projectId": str(row.get("project_id") or row.get("workspace_id") or ""),
     }
+    if access["content"]:
+        payload.update(
+            {
+                "prompt": str(row.get("prompt") or ""),
+                "requestPayload": row.get("request_payload") or {},
+                "responsePayload": row.get("response_payload") or {},
+            }
+        )
+    return payload
+
+
+async def _authorized_call(request_id: str, current_user: dict, *, include_content: bool = False) -> dict:
+    tenant = str(current_user.get("tenant_id") or "default")
+    # 内容类字段只有拿到 token_audit 的 content 授权才读出来（mogo 的钻取视图需要
+    # prompt / 请求响应体；上游默认投影掉这三列）。
+    projection: dict[str, int] | None = None if include_content else {
+        "request_payload": 0, "response_payload": 0, "prompt": 0,
+    }
+    row = await get_db().token_usage_logs.find_one(
+        scoped(current_user, "detail", {"tenant_id": tenant, "request_id": request_id}, "user_id"),
+        projection,
+    )
+    if not row:
+        raise HTTPException(404, "Request unavailable")
+    return row
 
 
 @router.get("/token-usage/{request_id}/chat-history")
 async def get_session_chat_history(
     request_id: str,
+    request: Request,
     sessionId: str = Query(default=""),
     userRequestId: str = Query(default=""),
     current_user: dict[str, Any] = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    db = get_db()
-    own_tenant_id = str(current_user.get("tenant_id") or "default")
-    
-    # 1. 优先按一次用户请求定位当前 assistant 消息，并补上它前一条 user 消息。
-    session_id_val = sessionId.strip()
-    user_request_id_val = userRequestId.strip()
-    messages = []
-    session_title = ""
-
-    def _message_payload(msg: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "id": str(msg.get("_id")),
-            "role": str(msg.get("role") or ""),
-            "content": str(msg.get("content") or ""),
-            "plan": msg.get("plan") or None,
-            "progress": msg.get("progress") or None,
-            "documents": msg.get("documents") or [],
-            "images": msg.get("images") or [],
-            "createdAt": _format_utc_datetime(msg.get("created_at")),
-        }
-
-    if user_request_id_val:
-        assistant_msg = await db.chat_messages.find_one(
-            {
-                "tenant_id": own_tenant_id,
-                "message_id": user_request_id_val,
-                "message_type": {"$ne": "context_summary"},
-            }
-        )
-        if assistant_msg:
-            session_oid = assistant_msg.get("session_id")
-            session_doc = await db.chat_sessions.find_one({"_id": session_oid, "tenant_id": own_tenant_id}) if session_oid else None
-            session_title = str(session_doc.get("title") or "单次请求详情") if session_doc else "单次请求详情"
-            prev_user_msg = await db.chat_messages.find_one(
-                {
-                    "tenant_id": own_tenant_id,
-                    "session_id": session_oid,
-                    "role": "user",
-                    "message_type": {"$ne": "context_summary"},
-                    "seq": {"$lt": int(assistant_msg.get("seq") or 0)},
-                },
-                sort=[("seq", -1)],
-            ) if session_oid else None
-            if prev_user_msg:
-                messages.append(_message_payload(prev_user_msg))
-            messages.append(_message_payload(assistant_msg))
-
-    # 2. 如果没有查到会话历史，则根据 request_id 进行平滑降级（只组装当前单次请求的内容）
-    if not messages:
-        row = await db.token_usage_logs.find_one({"request_id": request_id})
-        if not row:
-            raise HTTPException(status_code=404, detail="未找到对应的调用或会话记录")
-        
-        row_tenant_id = str(row.get("tenant_id") or "default")
-        if row_tenant_id != own_tenant_id:
-            raise HTTPException(status_code=403, detail="无权查看该记录")
-        
-        # 提取回复内容
-        reply_content = ""
-        response_payload = row.get("response_payload")
-        if response_payload and isinstance(response_payload, dict):
-            choices = response_payload.get("choices")
-            if choices and isinstance(choices, list) and len(choices) > 0:
-                msg_body = choices[0].get("message")
-                if msg_body and isinstance(msg_body, dict):
-                    reply_content = msg_body.get("content") or ""
-            if not reply_content:
-                reply_content = response_payload.get("output") or ""
-        
-        if not reply_content:
-            reply_content = "暂无回复内容或回复格式无法解析"
-
-        session_title = str(row.get("request_title_zh") or row.get("intent") or "单次调用详情")
-        
-        # 封装为单轮对话消息流
-        created_at_val = _format_utc_datetime(row.get("created_at"))
-        
-        # 提问消息
-        messages.append({
-            "id": f"msg_user_{request_id}",
-            "role": "user",
-            "content": str(row.get("prompt") or ""),
-            "plan": None,
-            "progress": None,
-            "documents": [],
-            "images": [],
-            "createdAt": created_at_val,
-        })
-        
-        # 回复消息
-        messages.append({
-            "id": f"msg_ai_{request_id}",
-            "role": "assistant",
-            "content": reply_content,
-            "plan": None,
-            "progress": None,
-            "documents": [],
-            "images": [],
-            "createdAt": created_at_val,
-        })
-
+    access = permissions(current_user)
+    require(access, "content")
+    row = await _authorized_call(request_id, current_user)
+    data = await load_visible_turn(
+        get_db(), row, str(row.get("tenant_id") or ""), language=request.headers.get("accept-language") or "zh",
+        allow_estimate=False,
+    )
     return {
-        "sessionId": session_id_val,
-        "title": session_title,
-        "messages": messages,
+        "sessionId": data["sessionId"],
+        "title": data["title"],
+        "hasTitle": data["hasTitle"],
+        "match": data["match"],
+        "messages": data["messages"],
     }

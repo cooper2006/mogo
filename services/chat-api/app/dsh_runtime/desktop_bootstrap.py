@@ -29,6 +29,7 @@ class DesktopRuntimeBootstrapService:
         user_id: str,
         model_instance_id: str | None,
         requested_profile_version: str | None = None,
+        local_workspace: bool = False,
     ) -> DesktopRuntimeBootstrap:
         desired = await self._publisher.publish_model_profile(
             tenant_id=tenant_id,
@@ -36,6 +37,7 @@ class DesktopRuntimeBootstrapService:
             user_id=user_id,
             model_instance_id=model_instance_id,
             activate=False,
+            **({"local_workspace": True} if local_workspace else {}),
         )
         snapshot = desired
         requested_version = str(requested_profile_version or "").strip()

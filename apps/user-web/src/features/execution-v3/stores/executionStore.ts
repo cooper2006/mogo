@@ -1,3 +1,4 @@
+import { acceptsTransition, replaceOutputs } from '../../steering/transitions'
 import { computed, markRaw, reactive } from 'vue'
 import type { ArtifactItem, EvidenceBundleItem } from '../domain/delivery'
 import type { ExecutionItemV3, ExecutionStateV3, V3ItemStatus } from '../domain/model'
@@ -37,7 +38,8 @@ function clearsBrowserIntervention(existing: ExecutionItemV3 | undefined, event:
 
 // 合并既有 payload 与本次载荷，增量文本按段追加
 function buildItemPayload(existing: ExecutionItemV3 | undefined, event: ExecutionEventV3): Record<string, any> {
-  const payload = { ...(existing?.payload || {}), ...(event.payload || {}) }
+  const steering = existing?.kind === 'steering'
+  const payload = { ...(!steering && existing?.payload || {}), ...(event.payload || {}) }
   if (event.type === 'item.delta') payload.text = String(existing?.payload?.text || '') + String(event.payload?.text || '')
   return payload
 }
@@ -105,10 +107,16 @@ export function createExecutionStoreV3() {
 
   // 运行终止时收尾仍在运行的项目
   function finalizeRunningItems(event: ExecutionEventV3): void {
-    if (!['run.completed', 'run.failed', 'run.cancelled'].includes(event.type)) return
+    if (!TERMINAL_RUN_EVENT_TYPES.has(event.type)) return
     for (const id of state.order) {
       const item = state.items[id]
       if (item.status !== 'running') continue
+      if (item.kind === 'steering') {
+        item.status = 'abandoned'
+        item.payload = { ...item.payload, phase: 'unknown' }
+        continue
+      }
+      if (event.type === 'run.blocked') continue
       item.status = statusForTerminalRun(event.type)
     }
   }
@@ -120,7 +128,8 @@ export function createExecutionStoreV3() {
     if (!itemId || !itemKind) return null
     const existing = state.items[itemId]
     const clearsIntervention = clearsBrowserIntervention(existing, event)
-    if (existing && event.revision <= existing.revision && !clearsIntervention) return null
+    if (existing?.kind === 'steering' && !acceptsTransition(existing, event)) return null
+    if (existing && existing.kind !== 'steering' && event.revision <= existing.revision && !clearsIntervention) return null
     const payload = buildItemPayload(existing, event)
     const item = buildExecutionItem(event, itemId, itemKind, existing, clearsIntervention, payload)
     state.items[item.id] = item
@@ -130,6 +139,7 @@ export function createExecutionStoreV3() {
 
   // 项目落地后的派生副作用（产物、证据、干预、错误）
   function applyItemSideEffects(item: ExecutionItemV3, event: ExecutionEventV3, payload: Record<string, any>): void {
+    if (item.kind === 'steering') replaceOutputs(state, item.payload)
     if (item.kind === 'final_answer' && event.type === 'item.completed') state.finalAnswerComplete = true
     if (item.kind === 'browser_handoff') {
       state.intervention = event.type === 'item.completed' ? null : payload

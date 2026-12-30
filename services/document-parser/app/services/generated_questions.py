@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.request
 from typing import Any
 
+from app.services.knowledge_usage import record_usage
 from app.services.model_center_runtime import resolve_model_instance
 
 
@@ -16,7 +18,7 @@ def generate_questions(chunk: dict[str, Any], config: dict[str, Any]) -> list[st
     model_id = str(settings.get("modelInstanceId") or "")
     if not model_id:
         return []
-    runtime = resolve_model_instance(str(config.get("_mainId") or ""), model_id, "chat")
+    runtime = resolve_model_instance(str(config.get("_tenantId") or config.get("_mainId") or ""), model_id, "chat")
     base_url = runtime["baseUrl"]
     model_name = runtime["modelName"]
     is_azure = runtime["providerType"] == "azure_openai"
@@ -42,8 +44,10 @@ def generate_questions(chunk: dict[str, Any], config: dict[str, Any]) -> list[st
         headers={**headers, "Content-Type": "application/json", "Accept": "application/json"},
         method="POST",
     )
+    started = time.time()
     with urllib.request.urlopen(request, timeout=30) as response:
         result = json.load(response)
+    record_usage(str(config.get("_tenantId") or config.get("_mainId") or ""), "knowledge_questions", model_id, model_name, started, result)
     content = str(result["choices"][0]["message"]["content"] or "").strip()
     if content.startswith("```"):
         content = content.split("\n", 1)[-1].rsplit("```", 1)[0].strip()

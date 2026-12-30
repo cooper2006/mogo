@@ -4,7 +4,7 @@
 /* The desktop chat has a hard-coded white workspace while the shared dark
    utilities turn its text light. Keep both sides of that contrast pair dark. */
 html.platform-desktop.theme-dark .browser-workspace,
-html.platform-desktop.theme-dark .app-main {
+html.theme-dark:is(.platform-desktop, :not(.platform-windows)) .app-main {
   background: var(--mg-win-surface-111827) !important;
 }
 
@@ -12,12 +12,15 @@ html.platform-desktop.theme-dark .assistant-markdown {
   color: var(--mg-win-text-e2e8f0) !important;
 }
 
-html.platform-desktop.theme-dark .browser-workspace .bg-blue-50 {
+html.platform-desktop.theme-dark .browser-workspace .bg-blue-50,
+html.theme-dark .eb-split-workspace .bg-blue-50 {
   background-color: var(--mg-win-surface-1e3a5f) !important;
 }
 
 html.platform-desktop.theme-dark .browser-workspace .text-slate-800,
-html.platform-desktop.theme-dark .browser-workspace .text-gray-900 {
+html.platform-desktop.theme-dark .browser-workspace .text-gray-900,
+html.theme-dark .eb-split-workspace .text-slate-800,
+html.theme-dark .eb-split-workspace .text-gray-900 {
   color: var(--mg-win-text-f1f5f9) !important;
 }
 

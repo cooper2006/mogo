@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 const username = process.env.MOGO_E2E_USERNAME;
 const password = process.env.MOGO_E2E_PASSWORD;
 const expectedText = process.env.MOGO_E2E_EXPECTED_TEXT;
-const composerSelector = 'textarea[placeholder="有问题，尽管问"]';
+const composerSelector = 'textarea[data-testid="chat-composer-input"]';
 
 test.beforeAll(() => {
   if (!username || !password) {
@@ -13,11 +13,11 @@ test.beforeAll(() => {
 
 async function login(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.locator('#movo-login-username')).toBeVisible();
-  await page.locator('#movo-login-username').fill(username!);
-  await page.locator('#movo-login-password').fill(password!);
+  await expect(page.locator('#mogo-login-username')).toBeVisible();
+  await page.locator('#mogo-login-username').fill(username!);
+  await page.locator('#mogo-login-password').fill(password!);
   await page.locator('button[type="submit"]').click();
-  await expect(page.locator('#movo-login-username')).toBeHidden({ timeout: 30_000 });
+  await expect(page.locator('#mogo-login-username')).toBeHidden({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: '新建对话' }).first()).toBeVisible();
 }
 

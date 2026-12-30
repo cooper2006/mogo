@@ -23,6 +23,7 @@ from app.dsh_runtime.events.projection_writer import ProjectionScope
 from app.dsh_runtime.events.turn_channel import TurnEventRegistry
 from app.dsh_runtime.gateway import DshAgentKernelGateway
 from app.dsh_runtime.locale import resolve_turn_locale
+from app.dsh_runtime.profile.selected_plugin_scope import selected_plugin_scope
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.profile.synchronizer import ConversationProfileSynchronizer
 from app.dsh_runtime.runtime_coordinator import RuntimeCoordinator
@@ -156,6 +157,7 @@ class DshChatService:
         language_name: str | None = None,
         selected_writing_skill_id: str | None = None,
         selected_skill_id: str | None = None,
+        selected_command_id: str | None = None,
         project_id: str = "default",
         claim_token: str | None = None,
         user_message_id: str | None = None,
@@ -191,6 +193,8 @@ class DshChatService:
             turn_context["selected_writing_skill_id"] = str(selected_writing_skill_id)
         if selected_skill_id:
             turn_context["selected_skill_id"] = str(selected_skill_id)
+        if selected_command_id:
+            turn_context["selected_command_id"] = str(selected_command_id)
         # 067 FR-011：本轮能力选择（插件多选 / 本体范围 / 记忆范围）进 turn_context。
         # 空选择不写任何键，未使用选择器时请求与行为逐字段等价（FR-014）。
         if turn_selection is not None:
@@ -243,6 +247,7 @@ class DshChatService:
                     user_id=user_id,
                     model_instance_id=model_instance_id,
                     activate=False,
+                    **await selected_plugin_scope(tenant_id, user_id, selected_skill_id, selected_command_id),
                 )
                 try:
                     binding = await self._coordinator.create_binding(
@@ -328,6 +333,7 @@ class DshChatService:
                     user_id=user_id,
                     model_instance_id=sync_model_id,
                     selected_skill_id=selected_skill_id,
+                    selected_command_id=selected_command_id,
                     selected_plugin_ids=selection_plugin_ids or None,
                 )).binding
             except BindingReplacementConflict as exc:
@@ -344,6 +350,7 @@ class DshChatService:
                 # Conversation profiles include the user's visible Tool set;
                 # they are immutable execution snapshots, not tenant defaults.
                 activate=False,
+                **await selected_plugin_scope(tenant_id, user_id, selected_skill_id, selected_command_id),
             )
             conversation = await self._conversations.create(
                 tenant_id=tenant_id,
@@ -503,6 +510,7 @@ class DshChatService:
                 text=text,
                 temporal_context=temporal_context,
                 turn_context=turn_context,
+                image_owner_user_id=user_id,
                 live_stream=live_stream,
             ),
             name=f"dsh-turn:{message_id}",
@@ -532,7 +540,7 @@ class DshChatService:
 
     @staticmethod
     def _safe_attachments(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        allowed = {"object_path", "filename", "content_type", "size"}
+        allowed = {"object_path", "filename", "content_type", "size", "relative_path"}
         return [
             {key: value for key, value in dict(item).items() if key in allowed and value not in (None, "")}
             for item in items[:20]
@@ -627,7 +635,13 @@ class DshChatService:
         if message is None:
             raise LookupError("message_not_found")
         binding = await self._bindings.by_message(message_id, tenant_id=tenant_id, user_id=user_id)
-        if binding and str((binding.get("active_turn") or {}).get("status")) == "running":
+        if (message.get("execution_location") == "desktop" or message_id.startswith("desktop-msg-")
+                or (binding or {}).get("execution_location") == "desktop"):
+            from .desktop_terminal import desktop_snapshot
+            return await desktop_snapshot(self._conversations, self._bindings, binding, message, message_id,
+                                          tenant_id, user_id, after_cursor)
+        if (binding and str((binding.get("active_turn") or {}).get("status")) == "running"
+                and self._gateway.is_attached(str(binding["kernel_session_id"]))):
             try:
                 binding = await self._coordinator.restore(binding)
                 await self._terminal_recovery.ingest_once(
@@ -639,6 +653,9 @@ class DshChatService:
                     f"message {message_id} failed, proceeding with stale binding: {exc}",
                     flush=True,
                 )
+        from .steering.projection import initiator
+        from .events.repository import KernelEventRepository
+        private = isinstance(self._events, KernelEventRepository) and initiator(message, user_id, binding)
         # 前端按 next_cursor 逐页拉取，单次快照只返回有界增量，
         # 避免长会话一次性把全部事件读入内存。
         rows = await self._events.list_for_message(
@@ -647,6 +664,7 @@ class DshChatService:
             user_id=user_id,
             after_cursor=after_cursor,
             limit=1000,
+            **({"initiator": True} if private else {}),
         )
         all_rows = await self._events.all_for_message(message_id, tenant_id=tenant_id, user_id=user_id)
         terminal = next(
@@ -668,9 +686,10 @@ class DshChatService:
             "live": terminal is None,
         }
 
-    async def cancel(self, conversation_id: str, *, tenant_id: str, user_id: str) -> bool:
+    async def cancel(self, conversation_id: str, *, tenant_id: str, user_id: str,
+                     expected_message_id: str | None = None) -> bool:
         return await self._cancellation.cancel(
-            conversation_id, tenant_id=tenant_id, user_id=user_id
+            conversation_id, tenant_id=tenant_id, user_id=user_id, expected_message_id=expected_message_id
         )
 
     async def dispose_conversation(self, conversation_id: str, *, tenant_id: str, user_id: str) -> None:

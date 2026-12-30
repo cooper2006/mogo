@@ -6,7 +6,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
+from app.product.authorization import scoped
+from app.product.knowledge_projection import document_catalog_pipeline
 from app.api.deps import get_current_admin_user
 from app.core.db import get_db
 
@@ -86,15 +89,17 @@ async def get_directory_tree(current_user: dict = Depends(get_current_admin_user
     db = get_db()
     
     # Find all directories that are not deleted.
-    cursor = db[KNOWLEDGE_DIR_COLLECTION].find({
+    cursor = db[KNOWLEDGE_DIR_COLLECTION].find(scoped(current_user, "directory", {
         "tenant_id": tenant_id,
         "deleted_at": None
-    }).sort("created_at", 1)
+    })).sort("created_at", 1)
     dirs = await cursor.to_list(length=5000)
     
     # Count active documents directly attached to each directory.
     doc_counts: dict[str, int] = {}
-    doc_cursor = db[KNOWLEDGE_DOC_COLLECTION].aggregate([
+    doc_cursor = db[KNOWLEDGE_DOC_COLLECTION].aggregate([  # pg-compat-exempt: document_catalog_pipeline 由产品扩展注入，动态阶段无法静态解析
+        *document_catalog_pipeline(tenant_id),
+        {"$match": scoped(current_user, "knowledge/documents", {})},
         {
             "$match": {
                 "tenant_id": tenant_id,
@@ -191,17 +196,21 @@ async def create_directory(
     now = _now()
     directory_id = uuid.uuid4().hex
     
-    await db[KNOWLEDGE_DIR_COLLECTION].insert_one({
-        "_id": directory_id,
-        "tenant_id": tenant_id,
-        "name": name,
-        "parent_id": parent_id,
-        "path_ids": path_ids,
-        "path_names": path_names,
-        "created_at": now,
-        "updated_at": now,
-        "deleted_at": None
-    })
+    try:
+        await db[KNOWLEDGE_DIR_COLLECTION].insert_one({
+            "_id": directory_id,
+            "admin_owner_id": str(current_user.get("_id", "")),
+            "tenant_id": tenant_id,
+            "name": name,
+            "parent_id": parent_id,
+            "path_ids": path_ids,
+            "path_names": path_names,
+            "created_at": now,
+            "updated_at": now,
+            "deleted_at": None
+        })
+    except DuplicateKeyError as exc:
+        raise HTTPException(status_code=409, detail="directory_already_exists") from exc
     
     return {
         "id": directory_id,

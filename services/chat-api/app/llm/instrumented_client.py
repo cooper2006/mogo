@@ -11,10 +11,11 @@ from app.core.config import get_settings
 from app.core.tenant import resolve_tenant_id
 from app.llm.base import BaseLLMClient
 from app.llm.resilience.retry import retry_with_backoff
-from app.llm.types import LLMResponse, Message
+from app.llm.types import LLMResponse, EphemeralMessage, Message, Role
 from app.infrastructure.observability.execution_trace import ensure_trace_id
 from app.infrastructure.observability.spans import log_span
 from app.infrastructure.request_context import get_request_context
+from app.token_usage.call_purpose import CallPurpose
 from app.token_usage.models import TokenUsageRecord
 from app.token_usage.sanitize import (
     build_request_payload,
@@ -24,6 +25,8 @@ from app.token_usage.sanitize import (
     extract_prompt,
 )
 
+
+from app.token_usage.turn_scope import current_turn
 
 logger = logging.getLogger(__name__)
 
@@ -107,11 +110,14 @@ class InstrumentedLLMClient(BaseLLMClient):
         request_id = self._request_id_for(call_output_spec, "astream", kwargs)
         kwargs = self._downstream_kwargs(kwargs)
         status = "completed"
+        purpose = CallPurpose() if self._stage == "dsh_agent_turn" else None
         final_response: LLMResponse | None = None
         error_text = ""
         try:
             async with log_span("llm.stream", stage=self._stage or "astream", model=self._model_name, method="astream"):
                 async for chunk in self._inner.astream(messages, **kwargs):
+                    if purpose is not None:
+                        purpose.observe(chunk)
                     if chunk.usage or chunk.raw_response:
                         final_response = chunk
                     yield chunk
@@ -121,8 +127,9 @@ class InstrumentedLLMClient(BaseLLMClient):
             error_text = str(exc)
             raise
         finally:
-            await self._submit_record(
+            usage = await self._submit_record(
                 method="astream",
+                purpose=purpose,
                 messages=messages,
                 kwargs=kwargs,
                 started_at=started_at,
@@ -134,6 +141,11 @@ class InstrumentedLLMClient(BaseLLMClient):
                 output_spec=call_output_spec,
                 request_id=request_id,
             )
+
+        # Streaming providers may send usage only in a terminal metadata frame.
+        # Share the record already consumed for accounting, even if its write failed.
+        if self._stage == "dsh_agent_turn" and usage and not (final_response and final_response.usage):
+            yield LLMResponse(message=Message(role=Role.ASSISTANT, content=""), usage=usage)
 
     async def ainvoke_structured(
         self,
@@ -204,7 +216,9 @@ class InstrumentedLLMClient(BaseLLMClient):
         structured_output: Dict[str, Any] | None,
         output_spec: Dict[str, Any],
         request_id: str | None = None,
-    ) -> None:
+        purpose: CallPurpose | None = None,
+    ) -> Dict[str, int]:
+        usage = {}
         try:
             provider_meta = self._inner.consume_invocation_record() or {}
             # 请求前原子预扣的估算 tokens 由 output_spec 透传；只消费一次，
@@ -240,10 +254,16 @@ class InstrumentedLLMClient(BaseLLMClient):
                 for key in ("failover_from", "failover_to", "degradation_step")
                 if provider_meta.get(key) is not None
             }
+            ephemeral = (
+                self._stage == "memory"
+                or bool((self._output_spec or {}).get("ephemeral"))
+                or any(isinstance(message, EphemeralMessage) for message in messages)
+            )
             record = TokenUsageRecord(
                 request_id=request_id or ("llm_%s" % uuid.uuid4().hex[:20]),
                 user_request_id=user_request_id,
-                tenant_id=resolve_tenant_id(output_spec.get("tenant_id") or output_spec.get("tenantId")),
+                tenant_id=resolve_tenant_id(output_spec.get("tenant_id") or output_spec.get("tenantId") or output_spec.get("main_id")),
+                **(purpose.fields(ephemeral, status) if purpose else {}),
                 user_id=coerce_user_id(output_spec.get("user_id")),
                 session_id=str(output_spec.get("session_id") or output_spec.get("task_id") or "").strip(),
                 trace_id=ensure_trace_id(output_spec),
@@ -264,14 +284,14 @@ class InstrumentedLLMClient(BaseLLMClient):
                 # the same output_spec this client holds; empty means "not tiered".
                 tier=str(output_spec.get("model_tier") or "").strip(),
                 tier_declared=str(output_spec.get("model_tier_declared") or "").strip(),
-                prompt=extract_prompt(messages),
+                prompt="" if ephemeral else extract_prompt(messages),
                 request_title_zh=title_zh,
                 request_title_en=title_en,
-                request_payload={
+                request_payload={} if ephemeral else {
                     **build_request_payload(messages=messages, kwargs=kwargs),
                     **({"quota_reserved_tokens": reserved_tokens} if reserved_tokens > 0 else {}),
                 },
-                response_payload=build_response_payload(response_payload or raw_response),
+                response_payload={} if ephemeral else build_response_payload(response_payload or raw_response),
                 start_time=started_at,
                 end_time=finished_at,
                 total_tokens=int(usage.get("total_tokens") or 0),
@@ -313,6 +333,8 @@ class InstrumentedLLMClient(BaseLLMClient):
         except Exception as exc:
             logger.warning("token usage submit failed", extra={"event": "token_usage.submit_failed", "error": str(exc)})
 
+        return usage
+
     def _resolved_output_spec(self) -> Dict[str, Any]:
         resolved = dict(self._output_spec or {})
         dynamic = get_request_context()
@@ -322,6 +344,10 @@ class InstrumentedLLMClient(BaseLLMClient):
             if isinstance(value, str) and not value.strip():
                 continue
             resolved[key] = value
+        turn = current_turn.get()
+        if turn and self._stage not in {"memory", "model_connectivity_test", "model_vision_probe", "verification_policy_test"}:
+            if (resolved.get("tenant_id") or resolved.get("main_id") or turn.tenant) == turn.tenant and resolved.get("user_id", turn.user) == turn.user:
+                resolved.update(tenant_id=turn.tenant, user_id=turn.user, session_id=turn.session, message_id=turn.message)
         return resolved
 
 

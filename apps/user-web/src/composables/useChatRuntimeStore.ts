@@ -1,8 +1,14 @@
+import { skillSelectionError } from '../locales/skillSelectionErrors'
+import { preserveTaskChanges } from './code/taskChangeHistory'
+import { desktopTurnBinding } from './code/desktopTurnBinding'
+import type { DshCodeSession } from '../platform/types'
 import type { KnowledgeReference } from '../api/knowledgeReferences'
 import type { QuestionAnswerEntry } from '../components/chat/questionAnswerHistory'
 import { computed, markRaw, reactive, ref } from 'vue'
 import { fetchOrgBilling } from '../api/auth'
-import { uploadChatDocument, uploadChatImage, type UploadedDocument, type UploadedImage } from '../api/chat'
+import type { UploadedDocument } from '../api/chat'
+import { relativePath } from '../components/chat/attachments/files'
+import { uploadAttachments } from './uploadAttachments'
 import {
   getSession,
   type ChatMessage,
@@ -47,12 +53,16 @@ import { ensureMessageExecutionV3, reconcileMessageExecutionSnapshot } from '../
 import { refreshAfterRun } from './chatRuntimeRefresh'
 import { applyAssistantContentEvent } from '../features/execution-v3/domain/assistantContent'
 import type { BrowserAssistanceHandoff } from './browser/useBrowserWorkspace'
-import { stopChatGeneration } from './chatCancellation'
+import { stopChatGeneration, type ResumedRun } from './chatCancellation'
+import { followRestoredTurn, ownsRestoredTurn } from './resumedTurnPolling'
+import { recoverDesktopTurn } from '../platform/nativeAutomationBridge'
 
 export type RuntimeDocumentInfo = {
+  local_only?: boolean
   id?: string
-  type: 'pdf' | 'docx' | 'ppt' | 'pptx' | 'md' | 'txt' | 'html' | 'xlsx' | 'presentation_preview_bundle'
+  type: 'pdf' | 'docx' | 'ppt' | 'pptx' | 'md' | 'txt' | 'html' | 'xlsx' | 'presentation_preview_bundle' | 'generic'
   url: string
+  relative_path?: string
   filename?: string
   title?: string
   object_path?: string
@@ -66,6 +76,7 @@ export type RuntimeImageInfo = {
   object_path?: string
   url?: string
   signed_url?: string
+  relative_path?: string
   filename?: string
   content_type?: string
   size?: number
@@ -105,6 +116,9 @@ export type RuntimeMessage = {
 export type PendingRuntimeDocument = {
   file: File
   kind: RuntimeDocumentInfo['type']
+  /** 上游增量：附件可在发送前预上传，复用同一结果。 */
+  uploaded?: UploadedDocument
+  uploadPromise?: Promise<UploadedDocument>
 }
 
 export type RuntimeIntervention = {
@@ -129,6 +143,7 @@ export type ChatRuntimePane = {
   running: boolean
   stopping: boolean
   lastActivatedAt: number
+  resumedRun?: ResumedRun | null
   activeStream: ChatStreamHandle | null
   abortController: AbortController | null
   activeAssistantMessageId: string | null
@@ -230,7 +245,7 @@ export type ExternalTurnHandle = {
   /** 把渲染端拿到的服务端消息 id 绑到本轮的 assistant 行，供会话执行帧按 id 归位。 */
   bindMessageId(messageId: string): void
   apply(event: ExecutionEventV3): boolean
-  finish(): void
+  finish(reconcile?: boolean): void
   setCodeChanges(changes: DshTaskChangeSet): void
   discardPending?(): void
 }
@@ -297,6 +312,7 @@ function createPane(input: { key?: string; sessionId: string | null; messages?: 
     running: Boolean(input.running),
     stopping: false,
     lastActivatedAt: Date.now(),
+    resumedRun: null,
     activeStream: null,
     liveStream: null,
     liveGeneration: 0,
@@ -396,6 +412,7 @@ function markUnread(sessionId: string) {
 function setPaneRunning(pane: ChatRuntimePane, running: boolean) {
   const wasRunning = pane.running
   pane.running = running
+  if (!running) pane.stopping = false
   if (wasRunning && !running && pane.sessionId && pane.key !== state.activeKey) {
     markUnread(pane.sessionId)
   }
@@ -403,9 +420,8 @@ function setPaneRunning(pane: ChatRuntimePane, running: boolean) {
 }
 
 /** 目标字段为空时，用另一个 pane 的同名字段填充（保留 keeper 已有运行态）。 */
-/** 目标字段为空时，用另一个 pane 的同名字段填充（保留 keeper 已有运行态）。 */
 function copyPaneFieldIfAbsent<
-  K extends 'activeStream' | 'abortController' | 'activeAssistantMessageId' | 'activeIntervention' | 'authResumeController' | 'liveAuth',
+  K extends 'activeStream' | 'abortController' | 'activeAssistantMessageId' | 'activeIntervention' | 'authResumeController' | 'liveAuth' | 'resumedRun' | 'activeAuthToken',
 >(keeper: ChatRuntimePane, removed: ChatRuntimePane, field: K): void {
   if (!keeper[field] && removed[field]) keeper[field] = removed[field]
 }
@@ -427,6 +443,8 @@ function mergeDuplicatePane(pane: ChatRuntimePane, duplicate: ChatRuntimePane, s
   copyPaneFieldIfAbsent(keeper, removed, 'liveAuth')
   // T7：被合并掉的 pane 的实时流由 keeper 接管，避免同一会话两条流。
   stopPaneLiveStream(removed)
+  copyPaneFieldIfAbsent(keeper, removed, 'resumedRun')
+  copyPaneFieldIfAbsent(keeper, removed, 'activeAuthToken')
   startPaneLiveStream(keeper)
   if (state.activeKey === removed.key) state.activeKey = keeper.key
   state.panes = state.panes.filter((item) => item !== removed)
@@ -445,34 +463,9 @@ function resolvePaneSession(pane: ChatRuntimePane, sessionId: string, callbacks:
   syncPaneLiveStream()
 }
 
+/** 取（并惰性建立）消息的 execV3 执行态存储；合并时该 helper 被漏掉导致多处 ensureExecV3 未定义。 */
 function ensureExecV3(msg: RuntimeMessage): ExecutionStoreV3 {
   return ensureMessageExecutionV3(msg)
-}
-
-async function uploadImages(userId: string, files: File[], authToken?: string | null): Promise<UploadedImage[]> {
-  const uploaded: UploadedImage[] = []
-  for (const file of files) {
-    uploaded.push(await uploadChatImage(userId, file, authToken))
-  }
-  return uploaded
-}
-
-async function uploadDocuments(userId: string, docs: PendingRuntimeDocument[], authToken?: string | null): Promise<RuntimeDocumentInfo[]> {
-  const uploaded: RuntimeDocumentInfo[] = []
-  for (const item of docs) {
-    const result: UploadedDocument = await uploadChatDocument(userId, item.file, authToken)
-    uploaded.push({
-      type: item.kind,
-      url: result.url || result.signed_url || '',
-      filename: result.filename || item.file.name,
-      title: result.filename || item.file.name,
-      object_path: result.object_path,
-      signed_url: result.signed_url,
-      content_type: result.content_type,
-      size: result.size,
-    })
-  }
-  return uploaded
 }
 
 function resetPanePreview(pane: ChatRuntimePane) {
@@ -578,6 +571,26 @@ async function reopenPaneLiveStream(pane: ChatRuntimePane, generation: number, s
   if (!handle || !cursor) return
   if (pane.liveStream !== handle || !paneLiveCallbackValid(pane, generation, sessionId)) return
   handle.openFreshStream(cursor)
+}
+
+async function reconcileFinishedMessage(pane: ChatRuntimePane, sessionId: string, attempt = 0): Promise<void> {
+  const auth = pane.liveAuth
+  const operation = pane.operationId
+  if (!auth || pane.sessionId !== sessionId || findPaneByKey(pane.key) !== pane) return
+  let detail: SessionDetail
+  try {
+    detail = await getSession(sessionId, auth.userId, auth.tenantId, auth.authToken)
+  } catch {
+    if (attempt < 4 && pane.sessionId === sessionId && pane.liveAuth === auth) {
+      window.setTimeout(() => { void reconcileFinishedMessage(pane, sessionId, attempt + 1) }, 1000 * 2 ** attempt)
+    }
+    return
+  }
+  if (pane.operationId !== operation || pane.sessionId !== sessionId || pane.liveAuth !== auth || findPaneByKey(pane.key) !== pane) return
+  pane.messages = mergeAuthoritativeMessages(pane.messages, detail.messages || []).messages
+  for (const message of pane.messages) {
+    if (message.role === 'assistant') reconcileMessageExecutionSnapshot(message)
+  }
 }
 
 /**
@@ -782,6 +795,7 @@ function hasSendIdentity(input: SendInput): input is SendInputReady {
 function pushSendFailure(pane: ChatRuntimePane, operationId: number, input: SendInput, uploadErr: unknown): void {
   // 停止/重新发送后旧预检请求的失败不得污染新轮次（成功路径已有相同校验）。
   if (pane.operationId !== operationId) return
+  input.onRejected?.()
   pane.messages.push({
     _id: nextMessageId(),
     role: 'assistant',
@@ -813,7 +827,7 @@ async function checkSendQuota(pane: ChatRuntimePane, operationId: number, input:
   return false
 }
 
-type PreparedAttachments = { images: UploadedImage[]; documents: RuntimeDocumentInfo[] }
+type PreparedAttachments = { images: RuntimeImageInfo[]; documents: RuntimeDocumentInfo[] }
 
 /** 上传本轮附件；失败时写入错误消息并复位 running，返回 null 表示不可继续。 */
 async function prepareSendAttachments(
@@ -822,10 +836,10 @@ async function prepareSendAttachments(
   input: SendInputReady,
 ): Promise<PreparedAttachments | null> {
   try {
-    const uploadedImages = await uploadImages(input.userId, input.images, input.authToken)
+    const uploaded = await uploadAttachments(input.userId, input.images, input.documents, input.authToken,
+      () => pane.operationId !== operationId)
     if (pane.operationId !== operationId) return null
-    const uploadedDocuments = await uploadDocuments(input.userId, input.documents, input.authToken)
-    return { images: uploadedImages, documents: uploadedDocuments }
+    return { images: uploaded.images as RuntimeImageInfo[], documents: uploaded.documents }
   } catch (uploadErr) {
     pushSendFailure(pane, operationId, input, uploadErr)
     return null
@@ -1162,7 +1176,10 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
         userMessageId: localPostUserMessageId,
         onSessionId: (sid) => handleStreamSessionId(pane, input, assistantMsg, sid, callbacks),
         onMessageId: (mid) => {
-          assistantMsg.message_id = mid
+          // Publish the header through Vue's proxy so task controls observe the new identity.
+          const live = pane.messages.find(row => row._id === assistantMsg._id)
+          if (live) live.message_id = mid
+          else assistantMsg.message_id = mid
           adoptLocalPostMessageId(pane, mid)
         },
         onUserMessageId: (mid) => { applyEffectiveUserMessageId(userMessage, mid) },
@@ -1193,7 +1210,12 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
       },
     })
   } catch (error: any) {
-    if (error instanceof ChatStreamHttpError && error.status === 409 && isManualOnlyConflict(error.code)) {
+    const skillError = error instanceof ChatStreamHttpError && skillSelectionError(error.code, input.locale)
+    if (skillError) {
+      pane.messages = withoutMessages(pane.messages, [userMessage._id, assistantMsg._id])
+      notifySessionBusy(pane, error.code, skillError)
+      input.onRejected?.()
+    } else if (error instanceof ChatStreamHttpError && error.status === 409 && isManualOnlyConflict(error.code)) {
       // T8 手动模式的 409（并发运行 / 用户消息 id 冲突）：两条乐观行都撤掉，
       // 只保留会话顶部的一次性提示，输入框保持可用——不产生错误气泡、不重试、
       // 不入队。onRejected 让宿主把草稿还给用户，onSessionBusy 是全局提示面。
@@ -1234,10 +1256,10 @@ async function executeChatStreamTurn(ctx: ChatTurnContext): Promise<void> {
 
 // T8：手动模式下的 409 只是会话顶部的瞬时提示，属于 pane 自己——绝不进消息流，
 // 不产生错误气泡，不排队也不重试。token 让重复触发重启计时，避免被旧计时提前收走。
-function notifySessionBusy(pane: ChatRuntimePane, code: string | null) {
-  pane.busyNotice = code === 'session_already_running'
+function notifySessionBusy(pane: ChatRuntimePane, code: string | null, notice?: string) {
+  pane.busyNotice = notice || (code === 'session_already_running'
     ? t('app.chat.session_busy_notice')
-    : t('app.sidebar.session_running')
+    : t('app.sidebar.session_running'))
   pane.busyNoticeToken += 1
   const token = pane.busyNoticeToken
   window.setTimeout(() => {
@@ -1300,12 +1322,22 @@ async function sendMessage(key: string, input: SendInput, callbacks: RuntimeCall
 async function stopGeneration(key: string) {
   const pane = findPaneByKey(key)
   if (!pane) return false
-  return await stopChatGeneration(pane, (running) => setPaneRunning(pane, running))
+  if (pane.stopping || pane.accessLost || !pane.running) return false
+  const resumed = pane.resumedRun
+  const stopped = await stopChatGeneration(pane, (running) => setPaneRunning(pane, running))
+  if (stopped && resumed) {
+    await reconcileFinishedMessage(pane, resumed.conversationId)
+    await refreshAfterRun(runtimeCallbacks, resumed.conversationId)
+  } else if (!stopped && resumed && pane.resumedRun === resumed) {
+    notifySessionBusy(pane, null, t(resumed.requiresDesktop ? 'app.cancelOnDesktop' : 'app.cancelPending'))
+  }
+  return stopped
 }
 
 /**
- * 自己发起的运行在重新打开会话时续跑：按 active_run.message_id 找回 assistant
- * 行，再把执行状态机接回事件流。外来运行交给实时流 + 权威快照，不走这里。
+ * 重新打开会话时接回 active_run 的事件流：按 active_run.message_id 找回 assistant
+ * 行，再把执行状态机接回事件流。仅自己发起的运行（initiator_user_id === userId）
+ * 设置运行态与停止句柄；外来运行或 legacy 无发起人记录只跟随进度，不提供停止。
  */
 function startOwnedRunRecovery(
   pane: ChatRuntimePane,
@@ -1317,8 +1349,6 @@ function startOwnedRunRecovery(
   const activeRun = detail.active_run
   const messageId = activeRun?.message_id
   if (!messageId) return
-  // 只有自己发起的运行才续跑；外来运行交给实时流 + 快照。
-  if (activeRun?.initiator_user_id && activeRun.initiator_user_id !== userId) return
   const assistant = [...pane.messages].reverse().find(
     (item) => item.role === 'assistant' && item.message_id === messageId,
   )
@@ -1329,31 +1359,28 @@ function startOwnedRunRecovery(
   const controller = new AbortController()
   pane.abortController = controller
   pane.activeAssistantMessageId = assistant._id || null
-  setPaneRunning(pane, true)
+  const runInitiatorUserId = activeRun.initiator_user_id || ''
+  if (runInitiatorUserId === userId) {
+    pane.activeAuthToken = authToken
+    pane.resumedRun = {
+      conversationId: sessionId,
+      messageId,
+      stopDesktop: pane.executionLocation === 'desktop'
+        ? () => recoverDesktopTurn(!pane.codeProject, sessionId, messageId, true)
+        : undefined,
+    }
+    setPaneRunning(pane, true)
+  }
+  const applyIntervention = (event: ExecutionEventV3) => {
+    const transition = browserInterventionTransition(event)
+    if (transition.kind === 'cleared') pane.activeIntervention = null
+    if (transition.kind === 'activated') pane.activeIntervention = transition.intervention
+  }
   void (async () => {
     const store = restoredStore
-    store.resumeLive()
-    let cursor = Math.max(0, ...store.state.rawEvents.map((event) => Number(event.stream_seq_end || event.stream_seq || 0)))
     try {
-      try {
-        while (!controller.signal.aborted) {
-          const recovered = await fetchChatMessageEvents(messageId, cursor, { authToken })
-          for (const event of recovered.events) {
-            if (!isExecutionEventV3(event)) continue
-            store.applyEvent(event)
-            applyAssistantContentEvent(assistant, event)
-            const transition = browserInterventionTransition(event)
-            if (transition.kind === 'cleared') pane.activeIntervention = null
-            if (transition.kind === 'activated') pane.activeIntervention = transition.intervention
-          }
-          cursor = recovered.next_cursor
-          if (!recovered.live && recovered.status !== 'live') break
-          await new Promise((resolve) => setTimeout(resolve, 2000))
-        }
-      } catch {
-        // Sidebar polling and a future re-open provide another recovery path.
-      }
-      if (pane.activeIntervention) {
+      await followRestoredTurn(pane, controller, sessionId, messageId, assistant, store, authToken, applyIntervention)
+      if (!controller.signal.aborted && pane.activeIntervention) {
         await resumeBrowserInterventionTaskUntilSettled({
           userId,
           sessionId,
@@ -1369,17 +1396,19 @@ function startOwnedRunRecovery(
           onEvent: (event) => {
             store.applyEvent(event)
             applyAssistantContentEvent(assistant, event)
-            const transition = browserInterventionTransition(event)
-            if (transition.kind === 'cleared') pane.activeIntervention = null
-            if (transition.kind === 'activated') pane.activeIntervention = transition.intervention
+            applyIntervention(event)
           },
           onMessageId: (nextMessageId) => { assistant.message_id = nextMessageId },
         })
       }
     } finally {
-      if (pane.abortController === controller) pane.abortController = null
+      if (!ownsRestoredTurn(pane, controller, sessionId, assistant)) return
+      pane.abortController = null
+      pane.resumedRun = null
+      pane.activeAuthToken = null
       pane.activeAssistantMessageId = null
       setPaneRunning(pane, false)
+      if (pane.sessionId) await reconcileFinishedMessage(pane, pane.sessionId)
       await refreshAfterRun(callbacks, pane.sessionId)
     }
   })()
@@ -1437,7 +1466,10 @@ export function useChatRuntimeStore(callbacks: RuntimeCallbacks = {}) {
       const detail = await getSession(sessionId, auth.userId, auth.tenantId, auth.authToken)
       if (findPaneBySessionId(sessionId) !== pane) return null
       pane.shared = detail.access === 'shared' || (detail.participant_count ?? 0) > 0
-      pane.messages = mergeAuthoritativeMessages(pane.messages, detail.messages || []).messages
+      const refreshed = mergeAuthoritativeMessages(pane.messages, detail.messages || []).messages
+      // 上游增量：Code 项目刷新时保留本地任务改动，避免权威快照覆盖掉在途 _codeChanges。
+      if (pane.codeProject) preserveTaskChanges(pane.messages, refreshed)
+      pane.messages = refreshed
       for (const message of pane.messages) {
         if (message.role === 'assistant') reconcileMessageExecutionSnapshot(message)
       }
@@ -1560,15 +1592,20 @@ export function useChatRuntimeStore(callbacks: RuntimeCallbacks = {}) {
    * It deliberately reuses the authoritative message and V3 execution stores;
    * local Code must not grow a second chat/timeline implementation.
    */
-  function beginExternalTurn(key: string, text: string, sessionId: string): ExternalTurnHandle {
+  function beginExternalTurn(key: string, text: string, sessionId: string, project?: DshCodeSession, files?: File[]): ExternalTurnHandle {
     const pane = findPaneByKey(key)
     if (!pane) throw new Error('chat pane is unavailable')
     if (pane.running) throw new Error('chat pane already has an active turn')
+    pane.operationId++
+    Object.assign(pane, desktopTurnBinding(project))
     resolvePaneSession(pane, sessionId, callbacks)
     pane.executionLocation = 'desktop'
     pane.runtimePresetId = 'code'
     const user: RuntimeMessage = {
       _id: nextMessageId(), role: 'user', content: text, created_at: new Date().toISOString(),
+      documents: files?.map(file => ({
+        type: 'generic', url: '', local_only: true, relative_path: relativePath(file), filename: file.name, size: file.size,
+      })),
     }
     const assistant: RuntimeMessage = { _id: nextMessageId(), role: 'assistant', content: '' }
     pane.messages.push(user, assistant)
@@ -1591,9 +1628,11 @@ export function useChatRuntimeStore(callbacks: RuntimeCallbacks = {}) {
         applyAssistantContentEvent(assistant, event)
         return true
       },
-      finish() {
+      finish(reconcile = false) {
+        if (pane.activeAssistantMessageId !== assistant._id) return
         pane.activeAssistantMessageId = null
         setPaneRunning(pane, false)
+        if (reconcile) void reconcileFinishedMessage(pane, sessionId)
         void refreshAfterRun(callbacks, pane.sessionId)
       },
       setCodeChanges(changes: DshTaskChangeSet) {

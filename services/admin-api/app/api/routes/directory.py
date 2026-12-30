@@ -12,6 +12,9 @@ from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from app.core.report_capacity import report_slot
+from app.product.authorization import scoped, visible
+from app.services.department_counts import member_counts
 from app.api.deps import get_current_admin_user
 from app.api.time_utils import utc_iso
 from app.core.config import settings
@@ -110,18 +113,57 @@ async def _all_departments(tenant_id: str) -> list[dict]:
     return await cursor.to_list(length=5000)
 
 
-def _dept_tree(rows: list[dict], user_count_map: dict[str, int]) -> list[dict[str, Any]]:
+def _extract_leader_ids(row: dict[str, Any]) -> list[str]:
+    raw = row.get("leader_user_ids")
+    if isinstance(raw, list):
+        items = [str(item).strip() for item in raw if str(item).strip()]
+    else:
+        single = str(row.get("leader_user_id") or row.get("manager_id") or "").strip()
+        items = [single] if single else []
+    return list(dict.fromkeys(items))
+
+
+async def _resolve_leader_names(db, tenant_id: str, leader_ids: set[str]) -> dict[str, str]:
+    if not leader_ids:
+        return {}
+    # mogo：主键统一 32-hex 字符串（to_backend_id 只做字符串化），租户列为 tenant_id。
+    lookup_values = [to_backend_id(item) for item in leader_ids if str(item or "").strip()]
+    if not lookup_values:
+        return {}
+    names: dict[str, str] = {}
+    for collection in (USER_COLLECTION, "admin_accounts"):
+        cursor = db[collection].find(
+            {"tenant_id": tenant_id, "_id": {"$in": lookup_values}},
+            {"_id": 1, "name": 1, "display_name": 1, "username": 1, "login_name": 1},
+        )
+        async for row in cursor:
+            key = str(row["_id"])
+            label = str(row.get("name") or row.get("display_name") or row.get("username") or row.get("login_name") or key)
+            names.setdefault(key, label)
+    return names
+
+
+def _dept_tree(
+    rows: list[dict], user_count_map: dict[str, int], leader_name_map: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
+    name_lookup = leader_name_map or {}
     node_map: dict[str, dict[str, Any]] = {}
     roots: list[dict[str, Any]] = []
     for row in rows:
         node_id = str(row["_id"])
+        leader_ids = _extract_leader_ids(row)
         node_map[node_id] = {
             "id": node_id,
             "name": row.get("name", ""),
             "code": row.get("code", ""),
             "status": row.get("status", "active"),
+            "source": row.get("source", "local"),
+            "sourceDeptId": row.get("source_dept_id", ""),
+            "connectorId": row.get("connector_id", ""),
             "parentId": row.get("parent_id"),
             "userCount": user_count_map.get(node_id, 0),
+            "leaderUserIds": leader_ids,
+            "leaderNames": [name_lookup.get(uid, uid) for uid in leader_ids],
             "children": [],
         }
     for node in node_map.values():
@@ -262,26 +304,40 @@ class InviteAcceptPayload(BaseModel):
 async def get_department_tree(current_user: dict = Depends(get_current_admin_user)) -> list[dict[str, Any]]:
     tenant_id = _tenant_id(current_user)
     db = get_db()
-    departments = await _all_departments(tenant_id)
-    rel_rows = await db[USER_ORG_REL_COLLECTION].find({"tenant_id": tenant_id}).to_list(length=20000)
-    dept_scope_map = {
-        str(department.get("_id")): {
-            str(department.get("_id")),
-            *(str(row.get("_id")) for row in departments if str(department.get("_id")) in (row.get("path_ids") or [])),
-        }
-        for department in departments
-    }
-    user_ids_by_dept: dict[str, set[str]] = {dept_id: set() for dept_id in dept_scope_map}
-    for rel in rel_rows:
-        org_id = str(rel.get("org_id", ""))
-        user_id = str(rel.get("user_id") or "")
-        if not org_id or not user_id:
-            continue
-        for dept_id, scoped_dept_ids in dept_scope_map.items():
-            if org_id in scoped_dept_ids:
-                user_ids_by_dept.setdefault(dept_id, set()).add(user_id)
-    user_count_map = {dept_id: len(user_ids) for dept_id, user_ids in user_ids_by_dept.items()}
-    return _dept_tree(departments, user_count_map)
+    departments = visible(current_user, "departments", await _all_departments(tenant_id))
+    rel_rows = await db[USER_ORG_REL_COLLECTION].find(
+        {"tenant_id": tenant_id}, {"org_id": 1, "user_id": 1}
+    ).to_list(length=20000)
+    user_count_map = member_counts(departments, rel_rows)
+    allowed = current_user.get("_limits", {}).get("users")
+    if allowed is not None:
+        leader_scope = {str(i) for i in allowed}
+        for dept in departments:
+            dept["leader_user_ids"] = [i for i in _extract_leader_ids(dept) if i in leader_scope]
+    all_leader_ids = {uid for dept in departments for uid in _extract_leader_ids(dept)}
+    leader_name_map = await _resolve_leader_names(db, tenant_id, all_leader_ids)
+    return _dept_tree(departments, user_count_map, leader_name_map)
+
+
+@router.get("/leader-candidates")
+async def list_leader_candidates(
+    keyword: str = Query(default="", max_length=100),
+    current_user: dict = Depends(get_current_admin_user),
+) -> list[dict[str, str]]:
+    tenant_id = _tenant_id(current_user)
+    db = get_db()
+    selector: dict[str, Any] = {"tenant_id": tenant_id, "status": "active"}
+    if keyword.strip():
+        pattern = re.compile(re.escape(keyword.strip()), re.I)
+        selector["$or"] = [{field: pattern} for field in ("name", "display_name", "username", "login_name", "mobile", "email")]
+    options: dict[str, dict[str, str]] = {}
+    for collection in (USER_COLLECTION, "admin_accounts"):
+        cursor = db[collection].find(scoped(current_user, "users", selector), {"_id": 1, "name": 1, "display_name": 1, "username": 1, "login_name": 1}).limit(80)
+        async for row in cursor:
+            uid = str(row["_id"])
+            label = str(row.get("name") or row.get("display_name") or row.get("username") or row.get("login_name") or uid)
+            options.setdefault(uid, {"value": uid, "label": label})
+    return list(options.values())[:80]
 
 
 @router.post("/departments", status_code=status.HTTP_201_CREATED)
@@ -444,7 +500,7 @@ async def delete_department(department_id: str, current_user: dict = Depends(get
     return {"success": True}
 
 
-@router.get("/users")
+@router.get("/users", dependencies=[Depends(report_slot)])
 async def list_users(
     current_user: dict = Depends(get_current_admin_user),
     departmentId: str | None = Query(default=None),
@@ -491,6 +547,8 @@ async def list_users(
                     tenant_id,
                     departmentId,
                 )
+    # 上游新增：受限管理员（_limits）只看授权范围内的用户。
+    query = scoped(current_user, "users", query)
     users = await db[USER_COLLECTION].find(query).sort("updated_at", -1).to_list(length=5000)
     deps = await db[DEPARTMENT_COLLECTION].find({"tenant_id": tenant_id}).to_list(length=5000)
     dep_map = {str(item["_id"]): item.get("name", "") for item in deps}
@@ -701,7 +759,10 @@ async def update_user(user_id: str, payload: UserUpdatePayload, current_user: di
     update_ops: dict[str, Any] = {"$set": update_doc}
     if login_name:
         update_doc["login_name"] = login_name
-    else:
+    elif existing.get("source") != payload.source or existing.get("source_user_id", "") != payload.sourceUserId.strip():
+        # Editing a synchronized profile must not discard a self-enrolled credential.
+        # 注：上游此处一并 $unset ``password_login``（admin-api 内无其它引用、mogo 库无此字段），
+        # 会清掉 self_register 的凭据标记（tests/test_directory_user_update_*.py 契约），故保留 mogo 语义。
         update_ops["$unset"] = {"login_name": "", "password_hash": "", "password_salt": ""}
     if reset_password:
         password_hash, password_salt = hash_password(reset_password)

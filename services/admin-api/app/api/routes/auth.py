@@ -106,6 +106,15 @@ class PasswordChangeRequest(BaseModel):
 
 
 router = APIRouter()
+
+
+@router.get("/permissions")
+async def permissions(user: dict = Depends(get_authenticated_admin)):
+    # mogo：平台超管也要能读自己的访问画像（前端 BasicLayout 会统一拉取），
+    # 因此与 auth.py 其它自助端点一致，用 get_authenticated_admin。
+    from app.product.authorization import profile
+    return profile(user)
+
 LOGIN_CHALLENGE_COLLECTION = "admin_login_challenges"
 AVATAR_CONTENT_TYPES = {
     "image/jpeg": "jpg",
@@ -239,6 +248,7 @@ def _profile_from_user(user: dict[str, Any], tenant_id: str) -> dict[str, object
         "avatarUpdatedAt": utc_iso(user.get("avatar_updated_at")),
         "lastLoginAt": utc_iso(user.get("last_login_at")),
         "tenantId": tenant_id,
+        "isSystemOperator": bool(user.get("is_protected") and user.get("is_system_operator")),
     }
 
 

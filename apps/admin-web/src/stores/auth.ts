@@ -15,6 +15,8 @@ export interface AdminProfile {
   avatarUpdatedAt?: string;
   lastLoginAt?: string;
   tenantId?: string;
+  mainId?: string;
+  isSystemOperator?: boolean;
 }
 
 interface AuthState {
@@ -139,6 +141,8 @@ export const useAuthStore = defineStore('auth', {
         avatarUpdatedAt: profile.avatarUpdatedAt,
         lastLoginAt: profile.lastLoginAt,
         tenantId: profile.tenantId,
+        mainId: profile.mainId,
+        isSystemOperator: profile.isSystemOperator,
       });
     },
     /** 仅真实鉴权失败（401/403）清会话；网络抖动 / 5xx 保留本地登录态。 */

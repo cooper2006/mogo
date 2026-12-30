@@ -15,7 +15,7 @@ import { SystemAuditIcon } from '@/icons/SystemAuditIcon';
 import { HookRulesIcon } from '@/icons/HookRulesIcon';
 import { OntologyIcon } from '@/icons/OntologyIcon';
 import { ResourceCenterIcon } from '@/icons/ResourceCenterIcon';
-import { ArchiveOutline, BookOutline, GitNetworkOutline, LinkOutline, PulseOutline } from '@vicons/ionicons5';
+import { ArchiveOutline, BookOutline, GitNetworkOutline, LinkOutline, PulseOutline, SpeedometerOutline } from '@vicons/ionicons5';
 import adminProductUiExtension from '@mogo-admin-product-extension';
 
 const productRoutes = adminProductUiExtension.routes ?? [];
@@ -190,13 +190,13 @@ export const appRoutes: RouteRecordRaw[] = [
         path: '/knowledge/wiki',
         name: 'KnowledgeWiki',
         component: () => import('@/views/knowledge/KnowledgeWikiPage.vue'),
-        meta: { title: 'wiki.title', icon: BookOutline, menuGroup: 'knowledge' },
+        meta: { title: 'wiki.title', icon: BookOutline, menuGroup: 'knowledge', menuOrder: 20 },
       },
       {
         path: '/knowledge/graph',
         name: 'KnowledgeGraph',
         component: () => import('@/views/knowledge/KnowledgeGraphPage.vue'),
-        meta: { title: 'graph.title', icon: GitNetworkOutline, menuGroup: 'knowledge' },
+        meta: { title: 'graph.title', icon: GitNetworkOutline, menuGroup: 'knowledge', menuOrder: 30 },
       },
       {
         path: '/knowledge/documents/:id',
@@ -215,6 +215,12 @@ export const appRoutes: RouteRecordRaw[] = [
         path: '/resources/knowledge/documents/:id',
         redirect: (to) => ({ name: 'KnowledgeDocumentDetail', params: to.params, query: to.query, hash: to.hash }),
         meta: { hideInMenu: true },
+      },
+      {
+        path: '/capability-stats',
+        name: 'CapabilityStats',
+        component: () => import('@/views/capability-stats/CapabilityStatsPage.vue'),
+        meta: { title: 'capStats.menuTitle', icon: SpeedometerOutline },
       },
       {
         path: '/analytics',
@@ -268,7 +274,7 @@ export const appRoutes: RouteRecordRaw[] = [
       },
       {
         path: '/organizations',
-        redirect: '/organizations/accounts',
+        redirect: '/organizations/users',
         meta: { hideInMenu: true },
       },
       {
@@ -280,8 +286,9 @@ export const appRoutes: RouteRecordRaw[] = [
         path: '/governance/connectors',
         name: 'OrganizationConnectors',
         component: () => import('@/views/organizations/connectors/OrganizationConnectorsPage.vue'),
-        meta: { title: 'connectors.menuTitle', icon: LinkOutline, menuGroup: 'governance' },
+        meta: { title: 'connectors.menuTitle', icon: LinkOutline, menuGroup: 'integrations', menuOrder: 10 },
       },
+      ...productRoutes,
       {
         path: '/ontologies',
         redirect: '/resources/ontologies',

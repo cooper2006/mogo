@@ -148,6 +148,7 @@ async def install_template(
 
     doc = await create_tool_record(
         tenant_id=tenant_id,
+        owner_id=str(current_user.get("_id", "")),
         payload={
             "name": name,
             "type": "http",

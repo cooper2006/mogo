@@ -7,6 +7,9 @@ import logging
 from time import monotonic
 from typing import Any
 
+from app.api.chat_attachments import folder_prompt
+from app.memory.turn import prepare_memory
+from app.memory.jobs import finish_memory
 from app.dsh_runtime.bindings import KernelBindingRepository
 from app.dsh_runtime.credential_lease import ActiveTurnCredentialLease
 from app.infrastructure.observability.config import log_print
@@ -24,11 +27,19 @@ from app.dsh_runtime.evidence_projection import (
     project_execution_evidence,
 )
 from app.dsh_runtime.gateway import DshAgentKernelGateway
+from app.dsh_runtime.context_usage import capture_usage
+from app.dsh_runtime.turn_output_directory import turn_output_prompt
+from app.dsh_runtime.profile.continuation import continuation_text
 from app.dsh_runtime.profile.service import RuntimeProfilePublisher
 from app.dsh_runtime.turn_backpressure import TurnBackpressure
 from app.dsh_runtime.turn_finalization import TurnStateFinalizer
 from app.dsh_runtime.turn_reply_buffer import classified_turn_events
 from app.enterprise_capabilities.evidence import ExecutionEvidenceRepository
+from app.dsh_runtime.steering.contracts import run_metadata
+from app.dsh_runtime.image_input import image_content_blocks
+from app.dsh_runtime.personal_inputs import stage_personal_inputs
+from app.knowledge_references.admission import reference_prompt
+from app.enterprise_capabilities.knowledge.usage_tracking import record_answer_usage
 
 
 logger = logging.getLogger(__name__)
@@ -85,6 +96,7 @@ class DshTurnRunner:
         temporal_context: TemporalContext,
         live_stream: LiveTurnStream,
         turn_context: dict[str, Any] | None = None,
+        image_owner_user_id: str = "",
     ) -> None:
         status = "interrupted"
         assistant_text = ""
@@ -138,12 +150,35 @@ class DshTurnRunner:
             attach_after = await self._attach_cursor(binding, message_id)
             last_native_cursor = max(last_native_cursor, attach_after)
             skipped_stale = 0
+            # Refresh before the first model call so a long-lived Runtime uses
+            # the current speaker-scoped credential for usage attribution.
+            await prepare_memory(binding, image_owner_user_id, text, message_id)
+            await credential_lease.refresh_now()
+            if turn_context:
+                documents = list(turn_context.get("documents") or [])
+                images = list(turn_context.get("images") or [])
+                if documents or images:
+                    staged = await stage_personal_inputs(binding, message_id, documents + images)
+                    turn_context = {
+                        **turn_context,
+                        "documents": staged[:len(documents)],
+                        "images": staged[len(documents):],
+                    }
+            image_blocks = await image_content_blocks(
+                list((turn_context or {}).get("images") or []),
+                user_id=image_owner_user_id or str(binding["user_id"]),
+            )
+            prompt = await continuation_text(self._conversations, binding, message_id, text)
+            prompt += folder_prompt(turn_context)
+            delivery_prompt = turn_output_prompt(binding, message_id)
+            references = reference_prompt((turn_context or {}).get("knowledge_references") or [])
             await self._gateway.send(
                 SendRequest(
                     session_id=str(binding["kernel_session_id"]),
                     request_id=request_id,
                     mode=SendMode.FOLLOWUP,
-                    content=[ContentBlock(type="text", data={"text": text})],
+                    steering=run_metadata(message_id, turn_context),
+                    content=[ContentBlock(type="text", data={"text": text if text.strip() == "/compact" else prompt + references + delivery_prompt}), *image_blocks],
                     temporal_context=temporal_context,
                     turn_context=kernel_turn_context(turn_context),
                 )
@@ -291,6 +326,7 @@ class DshTurnRunner:
                 execution_events=history_events,
                 evidence_bundles=evidence_bundles,
             )
+            await capture_usage(self._gateway, self._bindings, binding, message_id)
             await self._finalizer.finalize(
                 binding=binding,
                 message_id=message_id,

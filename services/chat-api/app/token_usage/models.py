@@ -9,6 +9,9 @@ from pydantic import BaseModel, Field
 
 class TokenUsageRecord(BaseModel):
     request_id: str
+    call_tools: list[str] = Field(default_factory=list)
+    call_kind: str = ""
+    call_caption: str = ""
     user_request_id: str = ""
     tenant_id: str = DEFAULT_TENANT_ID
     user_id: str = ""

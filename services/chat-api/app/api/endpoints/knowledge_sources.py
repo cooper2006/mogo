@@ -158,20 +158,22 @@ async def get_knowledge_source_chunk(
     document_id: str,
     chunk_id: str,
     authorization: str | None = Header(default=None),
+    generationId: str | None = Query(default=None),
 ) -> dict[str, Any]:
     user_id, tenant_id = await _current_scope(authorization)
-    await _find_document_or_404(document_id, tenant_id, user_id)
-    chunk = await get_db()[CHUNK_COLLECTION].find_one(
-        {
-            "tenant_id": tenant_id,
-            "document_id": document_id,
-            "chunk_id": chunk_id,
-            "$or": [{"chunk_stage": "rag"}, {"chunk_stage": {"$exists": False}}],
-        }
-    )
+    doc = await _find_document_or_404(document_id, tenant_id, user_id)
+    generation = str(doc.get("active_generation_id") or "")
+    if generationId is not None and generationId != generation:
+        raise HTTPException(status_code=409, detail="knowledge_source_version_changed")
+    chunk = await get_db()[CHUNK_COLLECTION].find_one({
+        "tenant_id": tenant_id, "document_id": document_id, "chunk_id": chunk_id,
+        "deleted_at": None,
+        "generation_id": generation if generation else {"$in": ["", None]},
+        "$or": [{"chunk_stage": {"$in": ["raw", "rag", "parent"]}}, {"chunk_stage": {"$exists": False}}],
+    })
     if not chunk:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="chunk not found")
-    return _serialize_chunk(chunk)
+    return {**_serialize_chunk(chunk), "generationId": generation}
 
 
 @router.get("/knowledge/sources/documents/{document_id}/preview")

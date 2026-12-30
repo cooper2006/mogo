@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.routes import analytics, auth, approval_todos, capability_assets, connector_market, connectors, dashboard, deployment_status, directory, directory_import, directory_scope, dsh_plugins, egress, employees, external_search, gatekeeper_internal, governance, hooks, invite_history, invite_members, knowledge_directories, knowledge_documents, knowledge_graph, knowledge_rebuild, knowledge_settings, knowledge_source_settings, knowledge_usage, knowledge_wiki, knowledge_wiki_tree, memories, menu_settings, models, offline_packages, ontologies, ontology_permission_internal, organizations, page_collection, personal_knowledge_internal, position_roles, portal_admin, presentation_settings, sandbox_executions, sandbox_images, sandbox_settings, setup, shortcut_settings, skill_canary, skill_eval, skill_lifecycle, skill_monitoring, skill_preparation_records, skills, system, system_audit, templates, tools, topic_admission, traffic_allocations, trust_ratings, compatibility
+from app.api.routes import analytics, auth, approval_todos, capability_analytics, capability_assets, connector_market, connectors, dashboard, deployment_status, directory, directory_import, directory_scope, dsh_plugins, egress, employees, external_search, gatekeeper_internal, governance, hooks, invite_history, invite_members, knowledge_directories, knowledge_documents, knowledge_graph, knowledge_rebuild, knowledge_settings, knowledge_source_settings, knowledge_usage, knowledge_wiki, knowledge_wiki_tree, memories, menu_settings, models, offline_packages, ontologies, ontology_permission_internal, organizations, page_collection, personal_knowledge_internal, position_roles, portal_admin, presentation_settings, sandbox_executions, sandbox_images, sandbox_settings, setup, shortcut_settings, skill_canary, skill_eval, skill_lifecycle, skill_monitoring, skill_preparation_records, skill_tags, skills, system, system_audit, templates, tools, topic_admission, traffic_allocations, trust_ratings, compatibility
 from app.api.routes.platform import tenants as platform_tenants
 
 api_router = APIRouter()
@@ -45,7 +45,9 @@ api_router.include_router(gatekeeper_internal.router, prefix="/internal/gatekeep
 # 056 US1：统一审批待办（跨 tool/portal/sop 三来源的只读聚合视图）。
 api_router.include_router(approval_todos.router, prefix="/admin/approvals", tags=["approval-todos"])
 api_router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
+api_router.include_router(capability_analytics.router, prefix="/analytics", tags=["analytics"])
 api_router.include_router(traffic_allocations.router, prefix="/traffic-allocations", tags=["traffic-allocations"])
+api_router.include_router(skill_tags.router, prefix="/skills", tags=["skills"])
 api_router.include_router(skills.router, prefix="/skills", tags=["skills"])
 api_router.include_router(skill_preparation_records.router, prefix="/skills", tags=["skills"])
 api_router.include_router(skill_canary.router, tags=["skill-canary"])

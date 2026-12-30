@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { NSelect } from 'naive-ui'
+import { tagStyle } from '../../skillTagColors'
 import { computed, ref } from 'vue'
 import type { SelectableSkillItem } from '../../api/skills'
 import { t } from '../../composables/i18n'
 type Scope = 'all' | 'user' | 'organization'
 defineProps<{
   items: SelectableSkillItem[]
+  view: 'commands' | 'skills'
+  businessTags?: { id: string; name: string }[]
+  tagId?: string[]
   scope: Scope
   loading: boolean
   loadingMore: boolean
@@ -12,6 +17,8 @@ defineProps<{
   activeIndex: number
 }>()
 const emit = defineEmits<{
+  (e: 'back'): void
+  (e: 'tag', id: string[]): void
   (e: 'scope', scope: Scope): void
   (e: 'select', skill: SelectableSkillItem): void
   (e: 'active-index', index: number): void
@@ -63,6 +70,12 @@ function unavailableMessage(reason?: string) {
       </button>
     </div>
   </div>
+  <div v-if="view === 'skills' && scope !== 'user' && businessTags?.length" class="px-3 py-1">
+    <n-select multiple filterable clearable size="small" :menu-props="{ class: 'skill-tag-options' }" :max-tag-count="2"
+      :placeholder="t('skillTags.filter')" :value="tagId" :options="businessTags.map(tag => ({ label:tag.name, value:tag.id }))"
+      @update:value="ids => emit('tag', ids || [])" />
+
+  </div>
   <div
     class="max-h-[300px] overflow-y-auto py-1"
     role="listbox"
@@ -105,6 +118,7 @@ function unavailableMessage(reason?: string) {
         </span>
         <span class="min-w-0 flex-1">
           <span class="block break-words text-sm font-semibold text-slate-900">{{ skill.name }}</span>
+          <span v-for="tag in skill.businessTags" :key="tag.id" :style="tagStyle(tag.color)" class="mr-1 inline-block rounded px-1 text-xs" style="background: var(--mg-bg-subtle); color: var(--mg-text-2)">{{ tag.name }}</span>
           <span class="mt-1 flex flex-wrap items-center gap-1.5">
             <span v-if="skill.entryKind === 'command'" class="shrink-0 rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">{{ t('composer.skill.pluginCommand') }}</span>
             <span v-if="skill.pluginName" class="shrink-0 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">{{ t('composer.skill.pluginSource', { name: skill.pluginName }) }}</span>
