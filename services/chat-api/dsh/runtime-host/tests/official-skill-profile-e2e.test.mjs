@@ -71,7 +71,9 @@ test('ASKAI Runtime Profile mounts its Skills through the official DSH skill too
   try {
     await runtime.start()
     const session = await runtime.createSession({ sessionId: 'step7-session' })
-    assert.deepEqual(session.modelTools, ['ask_user_question', 'skill'])
+    // native-trajectory（aeea9a2c）把官方 web 平面改为恒装配后，enterprise
+    // preset 下官方 ui-cua 插件的工具以 cua_run_code 名注册并进入 modelTools。
+    assert.deepEqual(session.modelTools, ['ask_user_question', 'cua_run_code', 'skill'])
     assert.ok(session.capabilityTools.includes('skill'))
   } finally {
     await runtime.dispose()
@@ -160,7 +162,7 @@ test('official DSH reads a resource from an automatically selected Skill package
   try {
     await runtime.start()
     const session = await runtime.createSession({ sessionId: 'step7-resource-session' })
-    assert.deepEqual(session.modelTools, ['ask_user_question', 'skill', 'skill_resource_read'])
+    assert.deepEqual(session.modelTools, ['ask_user_question', 'cua_run_code', 'skill', 'skill_resource_read'])
     runtime.send({
       sessionId: 'step7-resource-session', mode: 'prompt',
       content: [{ type: 'text', data: { text: '佛山大学招生电话是什么？' } }],
@@ -283,7 +285,7 @@ test('official DSH automatically selects a referenced Skill with a resource bund
   try {
     await runtime.start()
     const session = await runtime.createSession({ sessionId: 'large-skill-session' })
-    assert.deepEqual(session.modelTools, ['ask_user_question', 'skill', 'skill_resource_read'])
+    assert.deepEqual(session.modelTools, ['ask_user_question', 'cua_run_code', 'skill', 'skill_resource_read'])
     runtime.send({
       sessionId: 'large-skill-session', mode: 'prompt',
       content: [{ type: 'text', data: { text: 'Use the large guide.' } }],

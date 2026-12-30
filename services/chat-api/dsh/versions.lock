@@ -1,4 +1,4 @@
-# Updated for the admitted DSH 0.4.0-rc.1 train on 2026-12-27.
+# Updated for the admitted DSH 0.4.0-rc.2 train on 2026-12-30.
 # This file records approved direct artifacts; pnpm-lock.yaml and the SBOM pin
 # the resolved graph, and the release gate rejects a mixed DSH release train.
 
@@ -17,12 +17,12 @@ allow_floating_versions = false
 # installable release train, so source-to-package provenance remains explicitly
 # unverified until DeepSeek publishes that mapping.
 [release_train]
-version = "0.4.0-rc.1"
+version = "0.4.0-rc.2"
 source_mapping = "unverified-by-upstream"
-policy = "all @deepseek-ai/dsh and @deepseek-ai/dsh-* packages must resolve exactly to 0.4.0-rc.1"
+policy = "all @deepseek-ai/dsh and @deepseek-ai/dsh-* packages must resolve exactly to 0.4.0-rc.2"
 # 0.4.0-rc.1 的依赖图里不再出现 @deepseek-ai/dsh-invariants（上游顶版仍是
-# 0.2.0-rc.2，但该 peer 已不再被解析进图），原 0.2.1-rc.5 列车的混用白名单
-# 因此清空。机器可读白名单：release gate 只认这一行，格式为
+# 0.2.0-rc.2，但该 peer 已不再被解析进图），0.4.0-rc.2 延续该依赖图，原
+# 0.2.1-rc.5 列车的混用白名单因此清空。机器可读白名单：release gate 只认这一行，
 # "<包名>@<版本>"，逐字匹配；条目一旦不再被依赖图或 SBOM 观测到就必须删除，
 # 否则守卫会因「例外已失效」报错。守卫脚本不依赖 TOML 库，故用行内数组。
 allowed_mixed_exceptions = []
@@ -30,13 +30,13 @@ allowed_mixed_exceptions = []
 
 [[artifact]]
 name = "@deepseek-ai/dsh"
-version = "0.4.0-rc.1"
+version = "0.4.0-rc.2"
 registry = "https://registry.npmjs.org"
-tarball = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.1.tgz"
-integrity = "sha512-Z255EeeCHrUA7b/4Wp2nR0NvlpqN/rG2Yd3Axci4/7ddnvGd/gsjLcnGjVSIEDp07eav5ZRci3g16hSOmHbJfQ=="
-shasum = "2475e5f02b71d56bdaa28451397114878433368e"
+tarball = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.2.tgz"
+integrity = "sha512-n5YMXGD3N7V6EtogLmrHo7zGZvLMU6NbLnDn5yFBEaZAyGocSGbWIiLa/Yr0mksP9BAbniGJtEMszHIwIQPNyg=="
+shasum = "cba542cd39ccc41c36def240825557eb2bed5e31"
 
-# 0.4.0-rc.1 train：cordis 对齐到 4.3.0（pnpm-workspace.yaml 的
+# 0.4.0-rc.2 train：cordis 仍对齐 4.3.0（pnpm-workspace.yaml 的
 # override 必须同步，否则带 cordis peer 的 dsh 包会被 fork 成多份），
 # plugin-loader / include / timer 解析到该列车依赖图中实际钉死版本（见
 # pnpm-lock.yaml）。cordis-plugin-hmr 在依赖图中仍未被引用。
